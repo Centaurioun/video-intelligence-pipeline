@@ -677,14 +677,29 @@ def _handle_personal_local_persistent_search(args: Any) -> int:
     return _emit_personal_hits(args, result, evidence)
 
 
+def _reference_envelope(args: Any, modality: Any) -> Any:
+    from .query_modality import CoarseReferenceInterval, QueryEnvelope, ReferenceQuery
+
+    if args.query is not None:
+        raise ValueError("REFERENCE_QUERY_CANNOT_INCLUDE_TEXT")
+    interval = None
+    start, end = args.interval_start_seconds, args.interval_end_seconds
+    if (start is None) != (end is None):
+        raise ValueError("COARSE_REFERENCE_INTERVAL_REQUIRES_BOTH_ENDPOINTS")
+    if start is not None:
+        interval = CoarseReferenceInterval(start_seconds=start, end_seconds=end)
+    reference = ReferenceQuery(
+        reference_id=args.reference_id,
+        provenance_ref=args.provenance_ref,
+        source_revision_ref=args.source_revision_ref,
+        interval=interval,
+    )
+    return QueryEnvelope.from_reference(modality, reference)
+
+
 def _query_envelope(args: Any) -> Any:
     """Parse query arguments into a typed envelope before opening any runtime."""
-    from .query_modality import (
-        CoarseReferenceInterval,
-        QueryEnvelope,
-        QueryModality,
-        ReferenceQuery,
-    )
+    from .query_modality import QueryEnvelope, QueryModality
 
     modality_by_cli = {
         "text": QueryModality.TEXT,
@@ -698,21 +713,7 @@ def _query_envelope(args: Any) -> Any:
             raise ValueError("TEXT_QUERY_CANNOT_INCLUDE_REFERENCE_FIELDS")
         envelope = QueryEnvelope.from_text(args.query or "")
     else:
-        if args.query is not None:
-            raise ValueError("REFERENCE_QUERY_CANNOT_INCLUDE_TEXT")
-        interval = None
-        start, end = args.interval_start_seconds, args.interval_end_seconds
-        if (start is None) != (end is None):
-            raise ValueError("COARSE_REFERENCE_INTERVAL_REQUIRES_BOTH_ENDPOINTS")
-        if start is not None:
-            interval = CoarseReferenceInterval(start_seconds=start, end_seconds=end)
-        reference = ReferenceQuery(
-            reference_id=args.reference_id,
-            provenance_ref=args.provenance_ref,
-            source_revision_ref=args.source_revision_ref,
-            interval=interval,
-        )
-        envelope = QueryEnvelope.from_reference(modality, reference)
+        envelope = _reference_envelope(args, modality)
     if not envelope.executable:
         raise ValueError(f"QUERY_MODALITY_NOT_EXECUTABLE:{envelope.modality.value}")
     return envelope

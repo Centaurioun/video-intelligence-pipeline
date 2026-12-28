@@ -33,7 +33,7 @@ import shutil
 import stat
 import traceback
 import uuid
-from contextlib import closing, contextmanager, nullcontext
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import partial
@@ -929,6 +929,20 @@ class _IndexEncoder:
         return self._embedder
 
 
+def _reconcile_index_tail(generation, spec):
+    conn = connect_db(
+        generation,
+        _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+    )
+    try:
+        reconcile_vector_tail(
+            generation, conn, _row_width_bytes(spec),
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
+    finally:
+        conn.close()
+
+
 def index_inputs(
     input_path: Path,
     index_root: Path,
@@ -946,10 +960,11 @@ def index_inputs(
     if authentic_v2 and not execution_authorization_ref:
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
 
+    unchanged = None
     if encoder.lazy and expected_source_sha256 is None and expected_stream_index is None:
         unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
-        if unchanged is not None:
-            return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
+    if unchanged is not None:
+        return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
     # Materialize before generation creation, schema writes and failure records.
     source_embedder = encoder.resolve()
 
@@ -957,18 +972,7 @@ def index_inputs(
         Path(index_root), spec, session=encoder.session if authentic_v2 else None,
         base_attestation_sha256=base_attestation_sha256,
     ) as (generation, prior_attestation):
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-        try:
-            reconcile_vector_tail(
-                generation, conn, _row_width_bytes(spec),
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-        finally:
-            conn.close()
-
+        _reconcile_index_tail(generation, spec)
         inputs = _discover_bound_inputs(input_path, expected_source_sha256, expected_stream_index)
         results = tuple(
             index_one_source(
@@ -1006,6 +1010,28 @@ def index_inputs(
     )
 
 
+def _require_resume_evidence(target, base_attestation_sha256):
+    if not (target / "manifest.json").is_file():
+        raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+    if not base_attestation_sha256:
+        raise ValueError("BASE_ATTESTATION_REQUIRED")
+
+
+@contextmanager
+def _resume_verified_generation(index_root, spec, target, base_attestation_sha256):
+    from persistent_local_index.storage import _reject_sibling_generation_with_other_space
+
+    _require_resume_evidence(target, base_attestation_sha256)
+    generations = target.parent
+    with WriterLock.existing_exclusive(generations / ".creation.lock"):
+        generation = generation_paths(target)
+        _reject_sibling_generation_with_other_space(generations, spec)
+        with WriterLock.existing_exclusive(generation.lock):
+            from persistent_local_index.generation_provenance import verify_generation_attestation
+            verified = verify_generation_attestation(generation, base_attestation_sha256)
+            yield _open_generation_after_checks(index_root, spec), verified
+
+
 @contextmanager
 def _index_generation_lock(
     index_root: Path, spec: GenerationSpec, *, session: object | None,
@@ -1013,76 +1039,45 @@ def _index_generation_lock(
 ):
     """Acquire v2 trust and writer locks before write-open; v1 keeps its old path."""
     trusted_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    if not trusted_v2:
-        target = index_root / "generations" / spec.generation_id
-        if target.exists():
+    target = index_root / "generations" / spec.generation_id
+    if target.exists():
+        if trusted_v2:
+            with _resume_verified_generation(index_root, spec, target, base_attestation_sha256) as opened:
+                yield opened
+        else:
             generation = _open_generation_after_checks(index_root, spec)
             with WriterLock(generation.lock):
                 yield generation, None
-            return
-
-    target = index_root / "generations" / spec.generation_id
-    if target.exists():
-        if not (target / "manifest.json").is_file():
-            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-        if not base_attestation_sha256:
-            raise ValueError("BASE_ATTESTATION_REQUIRED")
-        generations = target.parent
-        root_lock = WriterLock.existing_exclusive(generations / ".creation.lock")
-        root_lock.__enter__()
-        generation = generation_paths(target)
-        lock = WriterLock.existing_exclusive(generation.lock)
-        lock_acquired = False
-        try:
-            from persistent_local_index.storage import _reject_sibling_generation_with_other_space
-            _reject_sibling_generation_with_other_space(generations, spec)
-            lock.__enter__()
-            lock_acquired = True
-            from persistent_local_index.generation_provenance import verify_generation_attestation
-            verified = verify_generation_attestation(generation, base_attestation_sha256)
-            opened = _open_generation_after_checks(index_root, spec)
-            yield opened, verified
-        finally:
-            if lock_acquired:
-                lock.__exit__(None, None, None)
-            root_lock.__exit__(None, None, None)
         return
 
     from persistent_local_index.storage import _reject_sibling_generation_with_other_space
     generations = index_root / "generations"
     _reject_sibling_generation_with_other_space(generations, spec)
     generations.mkdir(parents=True, exist_ok=True)
-    root_lock = WriterLock.blocking_exclusive(generations / ".creation.lock")
-    root_lock.__enter__()
-    target_lock = None
-    try:
-        if target.exists():
-            if trusted_v2 and not (target / "manifest.json").is_file():
-                raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-            if trusted_v2 and not base_attestation_sha256:
-                raise ValueError("BASE_ATTESTATION_REQUIRED")
-            generation = generation_paths(target)
-            target_lock = (
-                WriterLock.existing_exclusive(generation.lock)
-                if trusted_v2 else WriterLock.blocking_exclusive(generation.lock)
-            )
-            target_lock.__enter__()
-        else:
-            generation = _open_generation_after_checks(index_root, spec)
-            target_lock = WriterLock.blocking_exclusive(generation.lock)
-            target_lock.__enter__()
-    finally:
-        root_lock.__exit__(None, None, None)
-    verified = None
-    try:
+    with ExitStack() as locks:
+        with WriterLock.blocking_exclusive(generations / ".creation.lock"):
+            generation, writer = _creation_writer(index_root, spec, target, base_attestation_sha256)
+            locks.enter_context(writer)
+        # Keep the generation locked after releasing the creation lock.
+        verified = None
         if trusted_v2 and target.exists() and base_attestation_sha256:
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verified = verify_generation_attestation(generation, base_attestation_sha256)
             generation = _open_generation_after_checks(index_root, spec)
         yield generation, verified
-    finally:
-        if target_lock is not None:
-            target_lock.__exit__(None, None, None)
+
+
+def _creation_writer(index_root, spec, target, base_attestation_sha256):
+    """A concurrent creator may have published the target while we waited."""
+    if not target.exists():
+        generation = _open_generation_after_checks(index_root, spec)
+        return generation, WriterLock.blocking_exclusive(generation.lock)
+    if spec.schema_version == 2 and spec.provenance_contract_version == 1:
+        _require_resume_evidence(target, base_attestation_sha256)
+        generation = generation_paths(target)
+        return generation, WriterLock.existing_exclusive(generation.lock)
+    generation = generation_paths(target)
+    return generation, WriterLock.blocking_exclusive(generation.lock)
 
 
 def _open_generation_after_checks(index_root: Path, spec: GenerationSpec) -> GenerationPaths:
