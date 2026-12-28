@@ -215,7 +215,7 @@ func resolveWorkspacePreferenceDefaults(arguments: [String], environment: [Strin
         return .standard
     }
     let lower = requestedSuite.lowercased()
-    if requestedSuite.isEmpty || lower == "ephemeral" || lower == "in-memory" {
+    if ["", "ephemeral", "in-memory"].contains(lower) {
         return nil
     }
     let forbiddenDomains: Set<String?> = [
@@ -231,7 +231,7 @@ func resolveWorkspacePreferenceDefaults(arguments: [String], environment: [Strin
     return UserDefaults(suiteName: requestedSuite)
 }
 
-private func isSafeAbsoluteStartupPath(_ path: String) -> Bool {
+func isSafeAbsoluteStartupPath(_ path: String) -> Bool {
     guard !path.isEmpty, path.hasPrefix("/") else { return false }
     return !path.split(separator: "/").contains("..")
 }
@@ -307,42 +307,43 @@ private struct BridgeLaunchPlan {
     }
 
     func appendRetrieval(to arguments: inout [String]) throws {
-        let usesRealEG2 = !settings.realEG2ModelRoot.isEmpty
-            || !settings.realEG2ReceiptPath.isEmpty
-            || !settings.expectedRealEG2ReceiptSHA256.isEmpty
-        let usesLocalV2 = settings.localV2Selected
-            || !settings.localV2ConfigPath.isEmpty
-            || !settings.expectedLocalV2ConfigSHA256.isEmpty
-        let usesPersonalLocalLibrary = settings.personalLocalLibrarySearchConfiguration != nil
-        if let actualPilot = settings.actualPilotRetrievalConfiguration {
-            guard !actualPilot.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  isValidSHA256(actualPilot.expectedConfigSHA256),
-                  settings.personalLocalRetrievalConfiguration == nil,
-                  !usesRealEG2,
-                  !usesLocalV2,
-                  !usesPersonalLocalLibrary else {
-                throw BridgeError.invalidArguments
-            }
-            for (name, value) in actualPilot.arguments { arguments += [name, value] }
-        } else if let personalLocal = settings.personalLocalRetrievalConfiguration {
-            guard !personalLocal.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !usesRealEG2, !usesLocalV2, !usesPersonalLocalLibrary else {
-                throw BridgeError.invalidArguments
-            }
-            for (name, value) in personalLocal.arguments { arguments += [name, value] }
+        let usesRealEG2 = ![settings.realEG2ModelRoot, settings.realEG2ReceiptPath,
+                            settings.expectedRealEG2ReceiptSHA256].allSatisfy(\.isEmpty)
+        if let options = try retrievalOptions() {
+            guard !usesRealEG2, !settings.localV2Selected, settings.localV2ConfigPath.isEmpty,
+                  settings.expectedLocalV2ConfigSHA256.isEmpty,
+                  settings.personalLocalLibrarySearchConfiguration == nil else { throw BridgeError.invalidArguments }
+            for (name, value) in options { arguments += [name, value] }
         } else if usesRealEG2 {
-            if !settings.realEG2ModelRoot.isEmpty {
-                arguments += ["--real-eg2-model-root", settings.realEG2ModelRoot]
-            }
-            if !settings.realEG2ReceiptPath.isEmpty {
-                arguments += ["--real-eg2-receipt-json", settings.realEG2ReceiptPath]
-            }
-            if !settings.expectedRealEG2ReceiptSHA256.isEmpty {
-                arguments += ["--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256]
-            }
+            appendEG2(to: &arguments)
         } else {
             arguments += ["--fake-embedder"]
         }
+    }
+
+    private func retrievalOptions() throws -> [(String, String)]? {
+        switch (settings.actualPilotRetrievalConfiguration, settings.personalLocalRetrievalConfiguration) {
+        case (nil, nil): return nil
+        case (let pilot?, nil):
+            guard !pilot.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  isValidSHA256(pilot.expectedConfigSHA256) else { throw BridgeError.invalidArguments }
+            return pilot.arguments
+        case (nil, let local?):
+            guard !local.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw BridgeError.invalidArguments
+            }
+            return local.arguments
+        default: throw BridgeError.invalidArguments
+        }
+    }
+
+    private func appendEG2(to arguments: inout [String]) {
+        let options = [
+            ("--real-eg2-model-root", settings.realEG2ModelRoot),
+            ("--real-eg2-receipt-json", settings.realEG2ReceiptPath),
+            ("--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256),
+        ]
+        for (flag, value) in options where !value.isEmpty { arguments += [flag, value] }
     }
 
     func appendLocalOptions(to arguments: inout [String]) {
@@ -399,6 +400,15 @@ private struct BridgeLaunchPlan {
         }
     }
 
+    private func configureEnvironment(_ environment: inout [String: String]) {
+        for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
+            if let value = parentEnvironment[key] { environment[key] = value }
+        }
+        guard isSandboxed else { return }
+        environment["VIP_FFMPEG"] = environment["VIP_FFMPEG"] ?? bundledHelpers.ffmpegExecutable
+        environment["VIP_FFPROBE"] = environment["VIP_FFPROBE"] ?? bundledHelpers.ffprobeExecutable
+    }
+
     func development(_ original: [String]) throws -> BridgeLaunchConfiguration {
         var arguments = original
         #if DEBUG
@@ -410,17 +420,7 @@ private struct BridgeLaunchPlan {
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
         ]
-        for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
-            if let value = parentEnvironment[key] { environment[key] = value }
-        }
-        if isSandboxed {
-            if environment["VIP_FFMPEG"] == nil, let ffmpeg = bundledHelpers.ffmpegExecutable {
-                environment["VIP_FFMPEG"] = ffmpeg
-            }
-            if environment["VIP_FFPROBE"] == nil, let ffprobe = bundledHelpers.ffprobeExecutable {
-                environment["VIP_FFPROBE"] = ffprobe
-            }
-        }
+        configureEnvironment(&environment)
         var executable = settings.pythonPath
         if isSandboxed, let bundledPython = bundledHelpers.pythonExecutable,
            !settings.pythonPath.hasPrefix(Bundle.main.bundlePath + "/") {
@@ -469,174 +469,9 @@ private struct BridgeLaunchPlan {
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
         ]
-        for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
-            if let value = parentEnvironment[key] { environment[key] = value }
-        }
-        if isSandboxed {
-            if environment["VIP_FFMPEG"] == nil, let ffmpeg = bundledHelpers.ffmpegExecutable {
-                environment["VIP_FFMPEG"] = ffmpeg
-            }
-            if environment["VIP_FFPROBE"] == nil, let ffprobe = bundledHelpers.ffprobeExecutable {
-                environment["VIP_FFPROBE"] = ffprobe
-            }
-        }
+        configureEnvironment(&environment)
         return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "desktop"] + arguments,
                                          environment: environment)
-    }
-}
-
-struct MediaPresentationStartupConfiguration: Equatable, Sendable {
-    let configPath: String
-    let configSHA256: String
-
-    static func parse(arguments: [String]) -> MediaPresentationStartupConfiguration? {
-        let pathFlag = "--media-presentation-config"
-        let digestFlag = "--expected-media-presentation-config-sha256"
-        var values: [String: String] = [:]
-        var index = 0
-        while index < arguments.count {
-            let flag = arguments[index]
-            guard flag == pathFlag || flag == digestFlag else { index += 1; continue }
-            guard index + 1 < arguments.count, !arguments[index + 1].hasPrefix("--"), values[flag] == nil else { return nil }
-            values[flag] = arguments[index + 1]
-            index += 2
-        }
-        guard values.count == 2, let path = values[pathFlag], !path.isEmpty,
-              let digest = values[digestFlag], isValidSHA256(digest) else { return nil }
-        return MediaPresentationStartupConfiguration(configPath: path, configSHA256: digest)
-    }
-}
-
-struct CoreBridgeStartupConfiguration: Equatable, Sendable {
-    var pythonPath: String = ""
-    var projectRoot: String = ""
-    var manifestPath: String = ""
-    var indexRoot: String = ""
-    var sourceManifestPaths: [String] = []
-    var allowedInventoryRoot: String = ""
-    var expectedAttestationSHA256: String = ""
-    var modelProfilePath: String = ""
-    var hybridConfigPath: String = ""
-    var videoConfigPath: String = ""
-    var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
-    var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
-    var developmentRuntimeOverride: Bool = false
-    var workspaceRoot: String = ""
-    var syntheticRecoveryConfigPath: String = ""
-    var allowHostWorkspaceFallback: Bool = false
-    var attributeVerifiedOccurrences: Bool? = nil
-
-    static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
-        let singleFlags: Set<String> = [
-            "--python-path",
-            "--project-root",
-            "--manifest-path",
-            "--index-root",
-            "--allowed-inventory-root",
-            "--expected-attestation-sha256",
-            "--model-profile-json",
-            "--hybrid-config-json",
-            "--video-config-json",
-            "--actual-pilot-retrieval-config",
-            "--expected-actual-pilot-retrieval-config-sha256",
-            "--personal-local-retrieval-config",
-            "--workspace-root",
-            "--synthetic-recovery-config",
-        ]
-        let sourceManifestFlag = "--source-manifest-json"
-        var singleValues: [String: String] = [:]
-        var sourceManifestPaths: [String] = []
-        var sawRecognizedFlag = false
-        var developmentRuntimeOverride = false
-        var allowHostWorkspaceFallback = false
-        var attributeVerifiedOccurrences: Bool?
-        var index = 0
-        while index < arguments.count {
-            let flag = arguments[index]
-            if flag == "--development-runtime" {
-                guard !developmentRuntimeOverride else { return nil }
-                developmentRuntimeOverride = true
-                sawRecognizedFlag = true
-                index += 1
-            } else if flag == "--allow-host-workspace-fallback" {
-                guard !allowHostWorkspaceFallback else { return nil }
-                allowHostWorkspaceFallback = true
-                sawRecognizedFlag = true
-                index += 1
-            } else if flag == "--attribute-verified-occurrences" {
-                guard attributeVerifiedOccurrences == nil else { return nil }
-                attributeVerifiedOccurrences = true
-                sawRecognizedFlag = true
-                index += 1
-            } else if singleFlags.contains(flag) {
-                sawRecognizedFlag = true
-                guard index + 1 < arguments.count else { return nil }
-                let value = arguments[index + 1]
-                guard !value.isEmpty, !value.hasPrefix("--"), singleValues[flag] == nil else { return nil }
-                if (flag == "--expected-attestation-sha256" || flag == "--expected-actual-pilot-retrieval-config-sha256"),
-                   !isValidSHA256(value) { return nil }
-                if (flag == "--workspace-root" || flag == "--synthetic-recovery-config"),
-                   !isSafeAbsoluteStartupPath(value) { return nil }
-                singleValues[flag] = value
-                index += 2
-            } else if flag == sourceManifestFlag {
-                sawRecognizedFlag = true
-                guard index + 1 < arguments.count else { return nil }
-                let value = arguments[index + 1]
-                guard !value.isEmpty, !value.hasPrefix("--") else { return nil }
-                sourceManifestPaths.append(value)
-                index += 2
-            } else {
-                index += 1
-            }
-        }
-        guard sawRecognizedFlag else { return nil }
-        let actualPilotConfigPath = singleValues["--actual-pilot-retrieval-config"]
-        let actualPilotConfigSHA256 = singleValues["--expected-actual-pilot-retrieval-config-sha256"]
-        let actualPilotConfiguration: ActualPilotRetrievalStartupConfiguration?
-        switch (actualPilotConfigPath, actualPilotConfigSHA256) {
-        case (nil, nil):
-            actualPilotConfiguration = nil
-        case let (path?, digest?):
-            guard !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  isValidSHA256(digest) else { return nil }
-            actualPilotConfiguration = ActualPilotRetrievalStartupConfiguration(
-                configPath: path,
-                expectedConfigSHA256: digest
-            )
-        default:
-            return nil
-        }
-        let personalPath = singleValues["--personal-local-retrieval-config"]
-        let personalConfiguration: PersonalLocalRetrievalStartupConfiguration?
-        if let personalPath {
-            guard actualPilotConfiguration == nil,
-                  !personalPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            personalConfiguration = PersonalLocalRetrievalStartupConfiguration(configPath: personalPath)
-        } else {
-            personalConfiguration = nil
-        }
-        let workspaceRoot = singleValues["--workspace-root"] ?? ""
-        if developmentRuntimeOverride && !workspaceRoot.isEmpty { return nil }
-        return CoreBridgeStartupConfiguration(
-            pythonPath: singleValues["--python-path"] ?? "",
-            projectRoot: singleValues["--project-root"] ?? "",
-            manifestPath: singleValues["--manifest-path"] ?? "",
-            indexRoot: singleValues["--index-root"] ?? "",
-            sourceManifestPaths: sourceManifestPaths,
-            allowedInventoryRoot: singleValues["--allowed-inventory-root"] ?? "",
-            expectedAttestationSHA256: singleValues["--expected-attestation-sha256"] ?? "",
-            modelProfilePath: singleValues["--model-profile-json"] ?? "",
-            hybridConfigPath: singleValues["--hybrid-config-json"] ?? "",
-            videoConfigPath: singleValues["--video-config-json"] ?? "",
-            actualPilotRetrievalConfiguration: actualPilotConfiguration,
-            personalLocalRetrievalConfiguration: personalConfiguration,
-            developmentRuntimeOverride: developmentRuntimeOverride,
-            workspaceRoot: workspaceRoot,
-            syntheticRecoveryConfigPath: singleValues["--synthetic-recovery-config"] ?? "",
-            allowHostWorkspaceFallback: allowHostWorkspaceFallback,
-            attributeVerifiedOccurrences: attributeVerifiedOccurrences
-        )
     }
 }
 

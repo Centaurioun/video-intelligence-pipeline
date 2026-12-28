@@ -231,33 +231,11 @@ final class PythonBridge: @unchecked Sendable {
 
     func stop() -> BridgeShutdownDisposition {
         guard let transition = operationOwnership.beginStop(seconds: operationTimeout) else {
-            if operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil ||
-                operationOwnership.currentUninstalledChildGeneration() != nil {
-                let recovery = recoverAfterDrainTimeout()
-                if recovery == .unresolved, operationOwnership.transitionInProgress { return .drainTimedOut }
-                return recovery
-            }
-            return .drainTimedOut
+            return stopAfterDrainTimeout()
         }
         let activeGeneration = currentChildGeneration()
         let generation = activeGeneration ?? operationOwnership.currentUninstalledChildGeneration()
-        if let generation {
-            let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
-            guard exited, !controller.isRunning else {
-                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
-                return .childExitTimedOut
-            }
-            guard controller.cleanupAfterExit(generation: generation) else {
-                operationOwnership.markTransitionUnresolved(.unresolved)
-                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
-                return .unresolved
-            }
-        } else if controller.isRunning {
-            operationOwnership.markTransitionUnresolved(.unresolved)
-            _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
-            return .unresolved
-        }
+        if let failure = stopChild(generation, transition: transition) { return failure }
         if let generation {
             if activeGeneration != nil { clearActiveConfiguration(generation: generation) }
             else if !operationOwnership.reconcileUninstalledChild(generation: generation, transition: transition) {
@@ -268,6 +246,39 @@ final class PythonBridge: @unchecked Sendable {
         }
         _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
         return .stopped
+    }
+
+    private func stopChild(_ generation: UUID?, transition: UUID) -> BridgeShutdownDisposition? {
+        guard let generation else {
+            return controller.isRunning ? failStop(.unresolved, transition: transition) : nil
+        }
+        let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+        guard exited, !controller.isRunning else { return failStop(.childExitTimedOut, transition: transition) }
+        guard controller.cleanupAfterExit(generation: generation) else {
+            return failStop(.unresolved, transition: transition)
+        }
+        return nil
+    }
+
+    private func failStop(_ reason: BridgeShutdownDisposition, transition: UUID) -> BridgeShutdownDisposition {
+        operationOwnership.markTransitionUnresolved(reason)
+        _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
+        return reason
+    }
+
+    private var needsDrainRecovery: Bool {
+        if operationOwnership.hasActiveExchange { return true }
+        if operationOwnership.blockedDisposition != nil { return true }
+        return operationOwnership.currentUninstalledChildGeneration() != nil
+    }
+
+    private func stopAfterDrainTimeout() -> BridgeShutdownDisposition {
+        if needsDrainRecovery {
+            let recovery = recoverAfterDrainTimeout()
+            if recovery == .unresolved, operationOwnership.transitionInProgress { return .drainTimedOut }
+            return recovery
+        }
+        return .drainTimedOut
     }
 
     private func exchange(operation: String, arguments: [String: Any]) throws -> Data {
@@ -314,31 +325,45 @@ final class PythonBridge: @unchecked Sendable {
             ) else { throw BridgeError.notRunning }
             return outcome
         } catch {
-            if let operationToken {
-                let corrupt = isBridgeCorruption(error)
-                _ = operationOwnership.finishExchange(operationToken, terminal: corrupt)
-                if corrupt { quarantineIfCorrupt(error, generation: currentChildGeneration(), alreadyTerminal: true) }
-            }
-            if case BridgeError.childExitTimedOut = error { operationOwnership.markTransitionUnresolved(.childExitTimedOut) }
-            if let pending = operationOwnership.currentUninstalledChildGeneration(),
-               let current = operationOwnership.currentChildGeneration(), current != pending {
-                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-            }
-            if operationOwnership.currentChildGeneration() == nil,
-               operationOwnership.currentUninstalledChildGeneration() == nil, !controller.isRunning {
-                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
-                throw error
-            }
-            if isNonCorruptOperationError(error), controller.isRunning {
-                _ = operationOwnership.finishTransition(
-                    transition, configuration: configuration, childRunning: true, success: true
-                )
-            } else {
-                _ = operationOwnership.finishTransition(
-                    transition, configuration: nil, childRunning: controller.isRunning, success: false
-                )
-            }
+            finishFailedExchange(operationToken, error: error)
+            reconcileTransitionFailure(transition, configuration: configuration, error: error)
             throw error
+        }
+    }
+
+    private func finishFailedExchange(_ operationToken: BridgeOperationOwnership.ExchangeToken?, error: Error) {
+        if let operationToken {
+            let corrupt = isBridgeCorruption(error)
+            _ = operationOwnership.finishExchange(operationToken, terminal: corrupt)
+            if corrupt { quarantineIfCorrupt(error, generation: currentChildGeneration(), alreadyTerminal: true) }
+        }
+    }
+
+    private func recordPendingChildFailure(_ error: Error) {
+        if case BridgeError.childExitTimedOut = error { operationOwnership.markTransitionUnresolved(.childExitTimedOut) }
+        if let pending = operationOwnership.currentUninstalledChildGeneration(),
+           let current = operationOwnership.currentChildGeneration(), current != pending {
+            operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+        }
+    }
+
+    private func reconcileTransitionFailure(
+        _ transition: UUID, configuration: BridgeLaunchConfiguration, error: Error
+    ) {
+        recordPendingChildFailure(error)
+        if operationOwnership.currentChildGeneration() == nil,
+           operationOwnership.currentUninstalledChildGeneration() == nil, !controller.isRunning {
+            _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
+            return
+        }
+        if isNonCorruptOperationError(error), controller.isRunning {
+            _ = operationOwnership.finishTransition(
+                transition, configuration: configuration, childRunning: true, success: true
+            )
+        } else {
+            _ = operationOwnership.finishTransition(
+                transition, configuration: nil, childRunning: controller.isRunning, success: false
+            )
         }
     }
 
@@ -354,6 +379,23 @@ final class PythonBridge: @unchecked Sendable {
             transition: transition, generation: generation, configuration: configuration
         ) else { throw BridgeError.notRunning }
 
+        try retirePreviousChild(transition: transition, generation: generation)
+        do {
+            let started = try controller.start(configuration: configuration, generation: generation)
+            guard started == generation else { throw BridgeError.staleOperation }
+            guard operationOwnership.installChild(
+                transition: transition, generation: generation, configuration: configuration
+            ) else {
+                throw BridgeError.notRunning
+            }
+            return generation
+        } catch {
+            cleanFailedStart(transition: transition, generation: generation)
+            throw error
+        }
+    }
+
+    private func retirePreviousChild(transition: UUID, generation: UUID) throws {
         if let previous = operationOwnership.currentChildGeneration() {
             let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: previous)
             guard exited, !controller.isRunning, controller.cleanupAfterExit(generation: previous) else {
@@ -366,26 +408,16 @@ final class PythonBridge: @unchecked Sendable {
                 throw BridgeError.lifecycleUnresolved
             }
         }
+    }
 
-        do {
-            let started = try controller.start(configuration: configuration, generation: generation)
-            guard started == generation else { throw BridgeError.staleOperation }
-            guard operationOwnership.installChild(
-                transition: transition, generation: generation, configuration: configuration
-            ) else {
-                throw BridgeError.notRunning
+    private func cleanFailedStart(transition: UUID, generation: UUID) {
+        if operationOwnership.currentUninstalledChildGeneration() == generation {
+            let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+            if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
+                _ = operationOwnership.reconcileUninstalledChild(generation: generation, transition: transition)
+            } else {
+                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
             }
-            return generation
-        } catch {
-            if operationOwnership.currentUninstalledChildGeneration() == generation {
-                let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
-                if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
-                    _ = operationOwnership.reconcileUninstalledChild(generation: generation, transition: transition)
-                } else {
-                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-                }
-            }
-            throw error
         }
     }
 
@@ -398,8 +430,14 @@ final class PythonBridge: @unchecked Sendable {
         let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
         do { try controller.writeRequest(bytes, generation: generation) }
         catch { throw BridgeError.transportUncertain(String(describing: error)) }
-        let response: Data
-        do { response = try readResponse(generation: generation) }
+        let response = try readExchange(generation: generation)
+        try validateEnvelope(response, operation: operation, requestID: requestID)
+        try validatePayload(response, operation: operation, requestID: requestID, arguments: arguments)
+        return (requestID, response)
+    }
+
+    private func readExchange(generation: UUID) throws -> Data {
+        do { return try readResponse(generation: generation) }
         catch let error as BridgeError {
             switch error {
             case .notRunning, .processExited:
@@ -409,6 +447,9 @@ final class PythonBridge: @unchecked Sendable {
         } catch {
             throw BridgeError.transportUncertain(String(describing: error))
         }
+    }
+
+    private func validateEnvelope(_ response: Data, operation: String, requestID: String) throws {
         guard response.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
         var scanner = BridgeJSONSpanScanner(response)
         _ = try scanner.resultSpan(required: false)
@@ -419,20 +460,24 @@ final class PythonBridge: @unchecked Sendable {
         }
         guard let typedOperation = BridgeOperation(rawValue: operation) else { throw BridgeError.unsupportedOperation }
         try BridgeResponseContract.validate(envelope, operation: typedOperation)
-        if operation == "search_personal_local_library" {
+    }
+
+    private func validatePayload(
+        _ response: Data, operation: String, requestID: String, arguments: [String: Any]
+    ) throws {
+        switch operation {
+        case "search_personal_local_library":
             guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
             _ = try decodePersonalLocalSearchResponse(
                 from: response, expectedRequestID: requestID, submittedQuery: query,
                 requestedTopK: arguments["top_k"] as? Int
             )
-        }
-        if operation == "search_actual_pilot_video" {
+        case "search_actual_pilot_video":
             _ = try decodeActualPilotVideoSearchResponse(
                 from: response, expectedRequestID: requestID,
                 requestedTopK: arguments["top_k"] as? Int
             )
-        }
-        if operation == "source_identity_playback" {
+        case "source_identity_playback":
             guard let occurrenceID = arguments["occurrence_id"] as? String,
                   let sourceRevisionID = arguments["source_revision_id"] as? String else {
                 throw BridgeError.invalidPayload
@@ -441,8 +486,8 @@ final class PythonBridge: @unchecked Sendable {
                 from: response, expectedRequestID: requestID, occurrenceID: occurrenceID,
                 sourceRevisionID: sourceRevisionID
             )
+        default: break
         }
-        return (requestID, response)
     }
 
     private func recoverAfterDrainTimeout() -> BridgeShutdownDisposition {
@@ -478,15 +523,8 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     private func quarantineIfCorrupt(_ error: Error, generation: UUID?, alreadyTerminal: Bool = false) {
-        if case BridgeError.requestTooLarge = error { return }
+        guard !isNonCorruptOperationError(error), generation == currentChildGeneration() else { return }
         if case BridgeError.staleOperation = error { return }
-        let currentGeneration = currentChildGeneration()
-        guard generation == currentGeneration else { return }
-        guard !(error is BridgeError && {
-            if case BridgeError.operationFailure = error { return true }
-            if case BridgeError.transportFailure = error { return true }
-            return false
-        }()) else { return }
         guard let generation, let recovery = operationOwnership.beginRecovery(generation: generation) else { return }
         defer { _ = operationOwnership.finishRecovery(recovery) }
         if !alreadyTerminal { operationOwnership.markTransitionUnresolved() }
