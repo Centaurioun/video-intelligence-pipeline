@@ -72,13 +72,16 @@ struct MCPWorkspacePanel: View {
     @ViewBuilder private var profileDetails: some View {
         LabeledContent("Local launcher", value: launcherFound ? "Executable found" : "Unavailable")
         if let profile {
-            GroupBox("Configured permissions") {
+            GroupBox {
                 VStack(spacing: 12) {
                     LabeledContent("Listed libraries", value: String(Set(profile.libraries).count))
                     LabeledContent("Frame previews", value: profile.frames ? "Allowed" : "Off")
                     LabeledContent("Relative paths", value: profile.paths ? "Allowed" : "Off")
                     LabeledContent("Playback authorizations", value: String(Set(profile.playback_library_ids).count))
                 }.padding(12)
+                .accessibilityElement(children: .contain)
+            } label: {
+                Text("Configured permissions").accessibilityAddTraits(.isHeader)
             }
         } else {
             Label("No readable profile. Permissions could not be verified.", systemImage: "exclamationmark.triangle")
@@ -86,7 +89,7 @@ struct MCPWorkspacePanel: View {
     }
 
     private func libraryAccess(_ profile: LocalMCPProfile) -> some View {
-        GroupBox("Desktop libraries") {
+        GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(libraries) { library in
                     LabeledContent(library.name, value: profile.summary(for: library.id))
@@ -97,6 +100,9 @@ struct MCPWorkspacePanel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
+            .accessibilityElement(children: .contain)
+        } label: {
+            Text("Desktop libraries").accessibilityAddTraits(.isHeader)
         }
     }
 

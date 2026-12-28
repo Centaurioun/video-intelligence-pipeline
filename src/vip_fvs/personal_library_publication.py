@@ -349,6 +349,10 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
     return manifest, identity
 
 
+class PublicationDigestMismatch(ValueError):
+    """A different record format or damaged bytes cannot be admitted."""
+
+
 def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | None = None):
     """Readers pin one pointer value and revalidate without touching source media."""
     directory = _directory(index, library_id)
@@ -406,7 +410,7 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
     record_stat = _fstat_tuple(record_path)
     raw = _read(record_path)
     if hashlib.sha256(raw).hexdigest() != token:
-        raise ValueError("GENERATION_DIGEST_MISMATCH")
+        raise PublicationDigestMismatch("GENERATION_DIGEST_MISMATCH")
     record = _parse_canonical_record_json(raw)
     if set(record) == _PUBLICATION_RECORD_V1_FIELDS or "schema_id" not in record:
         raise ValueError("GENERATION_RECORD_INCOMPATIBLE_V1")

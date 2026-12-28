@@ -7,7 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .personal_library_publication import (
-    completed_generation, completed_generation_with_inventory, search, validate_library_query,
+    PublicationDigestMismatch, completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
 from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
@@ -157,6 +157,9 @@ class LibraryManagement:
                 )
             try:
                 manifest, _ = completed_generation(self.index, key, self.jobs)
+            except PublicationDigestMismatch:
+                result["coverage"] = "INVALID"
+                result.setdefault("error_code", "LIBRARY_INDEX_VERIFICATION_FAILED")
             except FileNotFoundError:
                 pointer = self.index / key / "current"
                 result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"

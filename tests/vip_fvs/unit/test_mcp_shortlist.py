@@ -279,3 +279,14 @@ def test_similar_to_returns_frame_evidence_unavailable_when_reference_fails():
 
     assert result == {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
     assert calls == ["hit-0"]
+
+
+def test_shortlist_identifies_only_uniform_index_verification_failures():
+    from vip_fvs.personal_shortlist import shortlist
+
+    def search(library_id, **_):
+        code = "LIBRARY_OFFLINE" if library_id == "offline" else "LIBRARY_INDEX_VERIFICATION_FAILED"
+        return dict(status="ERROR", error_code=code)
+
+    assert shortlist(search, ["a", "b"], "dance")["error_code"] == "LIBRARY_INDEX_VERIFICATION_FAILED"
+    assert shortlist(search, ["a", "offline"], "dance")["error_code"] == "DISCOVERY_FAILED"

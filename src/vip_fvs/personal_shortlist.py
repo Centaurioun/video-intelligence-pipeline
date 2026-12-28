@@ -41,7 +41,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
     top_k = 100 if reviewed_refs or similar_to else min(100, max(10, alternatives * 8))
     pages, unavailable = _fetch_pages(search, library_ids, english_query, top_k)
     if not pages:
-        return dict(status="ERROR", error_code="DISCOVERY_FAILED", unavailable=unavailable)
+        return _unavailable_shortlist(unavailable)
     hits = _distinct_hits(pages, english_query)
     by_ref = {h["review_ref"]: h for h in hits}
     if reviewed_refs is not None:
@@ -62,6 +62,12 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
     return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
                 shortfall=alternatives - len(groups), requested_seconds=seconds,
                 evidence="UNVERIFIED_CANDIDATES", **visual)
+
+
+def _unavailable_shortlist(unavailable):
+    codes = {item["error_code"] for item in unavailable}
+    code = "LIBRARY_INDEX_VERIFICATION_FAILED" if codes == {"LIBRARY_INDEX_VERIFICATION_FAILED"} else "DISCOVERY_FAILED"
+    return dict(status="ERROR", error_code=code, unavailable=unavailable)
 
 
 def _fetch_pages(search, library_ids, english_query, top_k):

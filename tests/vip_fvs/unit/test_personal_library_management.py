@@ -512,3 +512,27 @@ def test_library_status_never_discloses_unstructured_job_errors(management):
     ):
         assert result["error_code"] == "INDEXING_FAILED"
         assert "/private/" not in str(result)
+
+
+def test_legacy_index_is_diagnosed_without_using_it_for_search(management):
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    directory = service.index / key
+    directory.mkdir(parents=True)
+    manifest = {"library_id": key, "schema_id": "vip.personal-local.library-generation-manifest.v1"}
+    token = hashlib.sha256(canonical_bytes(manifest)).hexdigest()
+    record = dict(manifest=manifest, inventory={}, generation="old", revision="old", job_id="old")
+    (directory / token).write_bytes(canonical_bytes(record))
+    (directory / "current").write_text(token)
+    service.client = object()
+    handlers = service.mcp_handlers({key})
+    status = handlers["library_status"](library_id=key)
+    assert status["coverage"] == "INVALID"
+    assert status.get("error_code") == "LIBRARY_INDEX_VERIFICATION_FAILED"
+    response = handlers["library_search"](library_id=key, query="barre")
+    assert response == {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
+    (directory / token).write_bytes(canonical_bytes(dict(record, manifest={"other": 1})))
+    assert handlers["library_status"](library_id=key).get("error_code") == "LIBRARY_INDEX_VERIFICATION_FAILED"

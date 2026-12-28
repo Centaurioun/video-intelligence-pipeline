@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass
 
 from .personal_library_publication import (
+    PublicationDigestMismatch,
     MissingSearchPublication,
     validate_library_query,
 )
@@ -219,6 +220,8 @@ def mcp_search(service, scope, search, arguments):
     try:
         result = search(service.index, request.key, service.jobs, service.client,
                         request.query, top_k=request.top_k, **options)
+    except PublicationDigestMismatch:
+        return {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
     except MissingSearchPublication:
         return _missing_publication(service.index / request.key / "current")
     return _format_search_page(
