@@ -21,6 +21,7 @@ from vip_fvs.source_authority.macos import (
 from vip_fvs.source_authority import macos_identity as macos_identity_module
 from vip_fvs.source_authority import macos_runtime as macos_runtime_module
 from vip_fvs.source_authority import macos_deployment as macos_deployment_module
+from vip_fvs.source_authority.macos_protocol import MAX_RESPONSE_BYTES, decode_response
 from vip_fvs.source_authority.macos_runtime import HelperRuntime
 from vip_fvs.source_authority.contracts import (
     DiscoverMember,
@@ -620,3 +621,96 @@ def test_auth2_sign_rejects_non_utf8_message_before_runner(helper_runtime: Helpe
         verifier.sign(b"VIP-SOURCE-AUTHORITY-GRANT/v1\x00\xff", valid_summary, key_ref)
     assert error.value.code is NativeErrorCode.INVALID_INPUT
     assert runner.calls == []
+
+
+def _framed_verify_response(total_bytes: int) -> bytes:
+    prefix = b'{"version":1,"ok":true,"valid":true'
+    suffix = b"}\n"
+    padding = total_bytes - len(prefix) - len(suffix)
+    assert padding >= 0
+    return prefix + (b" " * padding) + suffix
+
+
+def test_auth2_wire_framing_accepts_4096_bytes_with_newline_and_rejects_4097(helper_runtime: HelperRuntime):
+    assert macos_runtime_module._MAX_STREAM_BYTES == MAX_RESPONSE_BYTES == 4_096
+
+    exact_frame = _framed_verify_response(MAX_RESPONSE_BYTES)
+    assert len(exact_frame) == 4_096 and exact_frame.endswith(b"\n")
+    assert MacOSSignatureVerifier(replace(helper_runtime, runner=Runner(exact_frame))).verify(
+        PUBLIC_KEY, MESSAGE, SIGNATURE
+    ) is True
+
+    oversized_frame = _framed_verify_response(MAX_RESPONSE_BYTES + 1)
+    assert len(oversized_frame) == 4_097 and oversized_frame.endswith(b"\n")
+    with pytest.raises(NativeAuthorityError) as protocol_error:
+        MacOSSignatureVerifier(replace(helper_runtime, runner=Runner(oversized_frame))).verify(
+            PUBLIC_KEY, MESSAGE, SIGNATURE
+        )
+    assert protocol_error.value.code is NativeErrorCode.MALFORMED_RESPONSE
+
+    emit_exact = f"import os; os.write(1, {exact_frame!r})"
+    exact_run = macos_runtime_module._run_helper(
+        [sys.executable, "-c", emit_exact],
+        input=b"",
+        capture_output=True,
+        timeout=5,
+        check=False,
+        shell=False,
+    )
+    assert exact_run.returncode == 0
+    assert exact_run.stdout == exact_frame
+    assert decode_response(exact_run, {"version", "ok", "valid"}) == {"version": 1, "ok": True, "valid": True}
+
+    emit_oversized = f"import os; os.write(1, {oversized_frame!r})"
+    with pytest.raises(NativeAuthorityError) as runtime_error:
+        macos_runtime_module._run_helper(
+            [sys.executable, "-c", emit_oversized],
+            input=b"",
+            capture_output=True,
+            timeout=5,
+            check=False,
+            shell=False,
+        )
+    assert runtime_error.value.code is NativeErrorCode.NATIVE_FAILURE
+
+
+def test_auth2_unsupported_version_refusal_is_preserved_and_unknown_code_falls_back(helper_runtime: HelperRuntime):
+    version_runner = Runner(b'{"code":"UNSUPPORTED_VERSION","ok":false,"version":1}\n')
+    version_runner.returncode = 2
+    with pytest.raises(NativeAuthorityError) as version_error:
+        MacOSSignatureVerifier(replace(helper_runtime, runner=version_runner)).capabilities()
+    assert version_error.value.code is NativeErrorCode.UNSUPPORTED_VERSION
+
+    unknown_runner = Runner(b'{"code":"FUTURE_UNRECOGNIZED_REFUSAL","ok":false,"version":1}\n')
+    unknown_runner.returncode = 2
+    with pytest.raises(NativeAuthorityError) as unknown_error:
+        MacOSSignatureVerifier(replace(helper_runtime, runner=unknown_runner)).capabilities()
+    assert unknown_error.value.code is NativeErrorCode.NATIVE_FAILURE
+
+
+def test_auth2_native_helper_rejects_unsupported_version(native_helper: Path):
+    refusal = subprocess.run(
+        [str(native_helper)],
+        input=b'{"operation":"capabilities","version":2}',
+        capture_output=True,
+        timeout=10,
+        check=False,
+        shell=False,
+    )
+    assert refusal.returncode == 2
+    assert len(refusal.stdout) <= MAX_RESPONSE_BYTES
+    assert refusal.stdout.endswith(b"\n")
+    assert json.loads(refusal.stdout) == {"version": 1, "ok": False, "code": "UNSUPPORTED_VERSION"}
+    with pytest.raises(NativeAuthorityError) as error:
+        decode_response(
+            refusal,
+            {
+                "version",
+                "ok",
+                "macos_supported",
+                "secure_enclave_host_candidate",
+                "user_presence_capability",
+                "secure_enclave_signing",
+            },
+        )
+    assert error.value.code is NativeErrorCode.UNSUPPORTED_VERSION
