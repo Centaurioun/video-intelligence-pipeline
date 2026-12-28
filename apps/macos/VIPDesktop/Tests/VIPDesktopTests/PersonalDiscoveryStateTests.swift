@@ -116,6 +116,87 @@ extension PersonalDiscoveryStateTests {
         XCTAssertEqual(cache.decodedBytes, 0)
     }
 
+    func testPersonalPreviewCacheStoreReturnsEvictedKeysAndSynchronizesPreviewStates() {
+        var cache = PersonalPreviewCache()
+        var states: [String: PersonalPreviewCardState] = [:]
+        XCTAssertTrue(cache.sync(library: "library", generation: "g1"))
+
+        let image = NSImage(size: NSSize(width: 1024, height: 1024))
+        image.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
+                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                  isPlanar: false, colorSpaceName: .deviceRGB,
+                                                  bytesPerRow: 0, bitsPerPixel: 0)!)
+
+        let first = cache.store(image, for: "hit-0", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(first, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: []))
+        XCTAssertEqual(states["hit-0"], .available)
+
+        let second = cache.store(image, for: "hit-1", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(second, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: []))
+        XCTAssertEqual(states["hit-1"], .available)
+
+        // Storing a third 4 MiB image exceeds the 10 MiB budget and evicts hit-0.
+        let third = cache.store(image, for: "hit-2", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(third, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: ["hit-0"]))
+        XCTAssertNil(cache.images["hit-0"])
+        XCTAssertEqual(states["hit-0"], .notRequested)
+        XCTAssertEqual(states["hit-1"], .available)
+        XCTAssertEqual(states["hit-2"], .available)
+
+        // Oversized image (> 10 MiB) is rejected without evicting retained entries or marking .available.
+        let oversized = NSImage(size: NSSize(width: 2048, height: 2048))
+        oversized.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2048, pixelsHigh: 2048,
+                                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                      isPlanar: false, colorSpaceName: .deviceRGB,
+                                                      bytesPerRow: 0, bitsPerPixel: 0)!)
+        states["hit-oversized"] = .loading
+        let rejected = cache.store(oversized, for: "hit-oversized", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(rejected, PersonalPreviewCache.StoreResult(stored: false, evictedIDs: []))
+        XCTAssertNil(cache.images["hit-oversized"])
+        XCTAssertEqual(states["hit-oversized"], .unavailable)
+        XCTAssertEqual(Set(cache.images.keys), Set(["hit-1", "hit-2"]))
+
+        // Mismatched generation is rejected and never marks the entry .available.
+        states["hit-stale"] = .loading
+        let stale = cache.store(image, for: "hit-stale", library: "library", generation: "g0", updating: &states)
+        XCTAssertEqual(stale, PersonalPreviewCache.StoreResult(stored: false, evictedIDs: []))
+        XCTAssertEqual(states["hit-stale"], .notRequested)
+    }
+
+    func testPreviewPlaceholderStateNeverResolvesAvailableWithoutImage() {
+        let allStates: [PersonalPreviewCardState] = [
+            .notRequested, .loading, .available, .unavailable, .failed("MEDIA_IMAGE_FAILED"),
+        ]
+        for state in allStates {
+            let resolvedWithoutImage = state.resolved(hasImage: false)
+            XCTAssertNotEqual(resolvedWithoutImage, .available)
+            XCTAssertNotEqual(resolvedWithoutImage.accessibilityDescription, "Preview available")
+        }
+        XCTAssertEqual(PersonalPreviewCardState.available.resolved(hasImage: false), .notRequested)
+        XCTAssertEqual(PersonalPreviewCardState.available.resolved(hasImage: true), .available)
+        XCTAssertEqual(PersonalPreviewCardState.loading.resolved(hasImage: false), .loading)
+        XCTAssertEqual(PersonalPreviewCardState.unavailable.resolved(hasImage: false), .unavailable)
+        XCTAssertEqual(PersonalPreviewCardState.failed("ERR").resolved(hasImage: false), .failed("ERR"))
+    }
+
+    func testHoverPreviewMissingImageMessageDistinguishesLoadingNotRequestedAndUnavailable() {
+        let loading = PersonalSourceSamples.missingHoverPreviewMessage(for: .loading)
+        let notRequested = PersonalSourceSamples.missingHoverPreviewMessage(for: .notRequested)
+        let missingState = PersonalSourceSamples.missingHoverPreviewMessage(for: nil)
+        let staleAvailable = PersonalSourceSamples.missingHoverPreviewMessage(for: .available)
+        let unavailable = PersonalSourceSamples.missingHoverPreviewMessage(for: .unavailable)
+        let failed = PersonalSourceSamples.missingHoverPreviewMessage(for: .failed("MEDIA_IMAGE_FAILED"))
+
+        XCTAssertEqual(unavailable, "Selected sample preview unavailable.")
+        XCTAssertNotEqual(loading, unavailable)
+        XCTAssertNotEqual(notRequested, unavailable)
+        XCTAssertEqual(missingState, notRequested)
+        XCTAssertEqual(staleAvailable, notRequested)
+        XCTAssertTrue(loading.localizedCaseInsensitiveContains("loading"))
+        XCTAssertTrue(failed.contains("MEDIA_IMAGE_FAILED"))
+        XCTAssertNotEqual(failed, unavailable)
+    }
+
     func testStatusObservationRejectsSupersededJobAndRequest() {
         var observation = PersonalStatusObservation()
         let token = observation.beginRequest()

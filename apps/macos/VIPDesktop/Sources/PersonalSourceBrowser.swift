@@ -355,14 +355,29 @@ struct PersonalSourceSamples: View {
         return samples.first
     }
 
+    nonisolated static func missingHoverPreviewMessage(for state: PersonalPreviewCardState?) -> String {
+        switch (state ?? .notRequested).resolved(hasImage: false) {
+        case .loading:
+            return "Loading selected sample preview…"
+        case .notRequested, .available:
+            return "Selected sample preview not requested yet."
+        case .unavailable:
+            return "Selected sample preview unavailable."
+        case .failed(let code):
+            return "Selected sample preview failed (\(code))."
+        }
+    }
+
     @ViewBuilder
     private var hoverPreviewContent: some View {
         if let previewSample = hoverPreviewSample {
-            if let image = images[hit(for: previewSample).id] {
+            let previewHit = hit(for: previewSample)
+            if let image = images[previewHit.id] {
                 Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
-                Text(verbatim: hit(for: previewSample).windowTiming).font(.caption.monospaced())
+                Text(verbatim: previewHit.windowTiming).font(.caption.monospaced())
             } else {
-                Text("Selected sample preview unavailable.").font(.caption).foregroundStyle(.secondary)
+                Text(Self.missingHoverPreviewMessage(for: states[previewHit.id]))
+                    .font(.caption).foregroundStyle(.secondary)
             }
         } else if matchingSelection != nil {
             if failed || (didFinishInitialLoad && samples.count >= total) {
@@ -390,7 +405,7 @@ struct PersonalSourceSamples: View {
                     .frame(maxWidth: display == .cards ? .infinity : 150)
                     .frame(height: display == .cards ? 160 : 88)
             } else {
-                Text(states[hit.id]?.accessibilityDescription ?? "Preview not requested")
+                Text((states[hit.id] ?? .notRequested).resolved(hasImage: false).accessibilityDescription)
                     .font(.caption)
                     .frame(maxWidth: display == .cards ? .infinity : 150)
                     .frame(height: display == .cards ? 160 : 88)
