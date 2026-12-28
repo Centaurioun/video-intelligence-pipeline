@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sys
 import subprocess
+import tempfile
 from threading import Thread
 import time
 import uuid
@@ -94,9 +95,16 @@ def prepare(parent):
     return root
 
 
+def _temp_root() -> Path:
+    for candidate in (Path("/private/tmp"), Path("/tmp")):
+        if candidate.is_dir():
+            return candidate.resolve()
+    return Path(tempfile.gettempdir()).resolve()
+
+
 def validate(root):
     if (root.resolve() != root or not root.name.startswith("vip-generated-")
-            or not root.is_relative_to(Path("/private/tmp")) or root.stat().st_uid != os.getuid()
+            or not root.is_relative_to(_temp_root()) or root.stat().st_uid != os.getuid()
             or root.stat().st_mode & 0o077):
         raise ValueError("GENERATED_ROOT_REQUIRED")
     for path in root.iterdir():
@@ -285,7 +293,7 @@ def serve(root, mode, scope):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["gui-owner"]:
-        root = prepare(Path("/private/tmp"))
+        root = prepare(_temp_root())
         (root / "gui").touch()
         with fixture_owner(root):
             print(root, flush=True)

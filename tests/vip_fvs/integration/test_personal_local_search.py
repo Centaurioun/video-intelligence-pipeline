@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pytest
+
+_UNIT_DIR = str(Path(__file__).resolve().parents[1] / "unit")
+if _UNIT_DIR not in sys.path:
+    sys.path.insert(0, _UNIT_DIR)
 
 
 def _canonical(value):
