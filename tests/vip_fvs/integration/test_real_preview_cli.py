@@ -600,3 +600,105 @@ def test_preview_real_rejects_stripped_symlink_auth_and_existing_differing_evide
         cli._preview_real(args_valid)
     assert existing_verifier.read_text(encoding="utf-8") == '{"status":"PRIOR"}\n'
     assert receipt_saved == []
+
+
+def test_preview_cli_maps_blocked_receipt_status_without_coercing_to_fail(
+    monkeypatch, tmp_path: Path, capsys,
+):
+    from types import SimpleNamespace
+
+    from vip_fvs import (
+        local_preview,
+        real_plan,
+        real_preview_qc,
+        real_preview_receipt,
+        real_preview_verifier,
+    )
+
+    assert cli._cli_preview_status("SUCCEEDED") == "PASS"
+    assert cli._cli_preview_status("BLOCKED") == "BLOCKED"
+    assert cli._cli_preview_status("FAILED") == "FAIL"
+    assert cli._cli_preview_status("REFUSED") == "FAIL"
+
+    output_root = tmp_path / "out"
+    output_root.mkdir()
+    d = "a" * 64
+    artifacts = SimpleNamespace(
+        plan=SimpleNamespace(plan_scope="REAL", digest=d),
+        plan_digest=d, placement_digest=d, mapping_digest=d,
+    )
+    auth = local_preview.PreviewAuthorization.create(
+        authorization_id="cli-auth",
+        policy_identity="policy",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest=d,
+        source_revision_id="rev-1",
+        source_sha256="b" * 64,
+        placement_digest="c" * 64,
+        mapping_digest="d" * 64,
+        output_root=output_root,
+        ffprobe_tool_digest="e" * 64,
+        ffmpeg_tool_digest="f" * 64,
+        tool_config_digest="0" * 64,
+        review_bundle_record_digest=d,
+        review_bundle_dependency_digest=d,
+        human_decision_digest=d,
+    )
+    record = {**auth.__dict__, "output_root": str(output_root)}
+    auth_path = tmp_path / "auth.json"
+    auth_path.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+
+    preview_path = output_root / "preview.mp4"
+    preview_path.write_bytes(b"preview-bytes")
+    preview_artifact = SimpleNamespace(
+        source_revision_id="rev-1", source_sha256_before="b" * 64, source_sha256_after="b" * 64,
+        source_byte_count_before=10, source_byte_count_after=10, selected_stream_index=0,
+        source_timebase_num=1, source_timebase_den=1000, output_path=preview_path,
+        output_sha256=hashlib.sha256(b"preview-bytes").hexdigest(), output_bytes=13,
+        source_start_pts=0, source_end_pts=1000,
+        ffprobe_tool={"sha256": "e" * 64}, ffmpeg_tool={"sha256": "f" * 64},
+        ffprobe_argv=("ffprobe",), ffmpeg_argv=("ffmpeg",),
+    )
+
+    class PreviewAdapterDouble:
+        def render_preview(self, _rendered, **_kwargs):
+            return preview_artifact
+
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
+    monkeypatch.setattr(local_preview, "LocalPreviewAdapter", PreviewAdapterDouble)
+    monkeypatch.setattr(
+        real_preview_verifier, "verify_preview",
+        lambda *_a, **_k: SimpleNamespace(
+            status="PASS",
+            to_record=lambda: {"status": "PASS", "attempt_id": "attempt-1"},
+        ),
+    )
+    monkeypatch.setattr(
+        real_preview_qc, "TechnicalQC",
+        SimpleNamespace(evaluate=staticmethod(lambda _v: SimpleNamespace(
+            status="BLOCKED",
+            to_record=lambda: {"status": "BLOCKED", "attempt_id": "attempt-1"},
+        ))),
+    )
+
+    rc = cli.main([
+        "preview-real",
+        "--plan", str(tmp_path / "plan.json"),
+        "--source", str(tmp_path / "source.mp4"),
+        "--authorization", str(auth_path),
+        "--output-root", str(output_root),
+        "--ffprobe-executable", "ffprobe",
+        "--ffmpeg-executable", "ffmpeg",
+        "--run-id", "run-1",
+        "--attempt-id", "attempt-1",
+    ])
+    summary = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert summary["status"] == "BLOCKED"
+    assert summary["verifier_status"] == "PASS"
+    assert summary["technical_qc_status"] == "BLOCKED"
+    sealed_receipt = real_preview_receipt.load_real_preview_receipt(
+        summary["receipt_path"], authorized_output_root=output_root,
+    )
+    assert sealed_receipt.record["status"] == "BLOCKED"
+    assert sealed_receipt.record["technical_qc"]["status"] == "BLOCKED"
