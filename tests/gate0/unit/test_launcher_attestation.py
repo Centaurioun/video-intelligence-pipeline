@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import os
+import shlex
+import stat
+import subprocess
+import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -138,3 +145,219 @@ def test_launch_execs_exact_last_validated_final_argv(monkeypatch):
 
     assert len(validated) >= 2
     assert executed == [validated[-1]]
+
+
+def _write_probe_script(path: Path, body: str, *, executable: bool = True) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    mode = stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR if executable else 0)
+    path.chmod(mode)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_python_probe_script(path: Path, python_code: str) -> str:
+    body = f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c {shlex.quote(python_code)}\n"
+    return _write_probe_script(path, body)
+
+
+def _pid_is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def test_probe_binary_handles_spaces_and_shell_metacharacters_without_shell(tmp_path: Path):
+    marker = tmp_path / "injected.marker"
+    binary = tmp_path / "dir with space" / f"tool;touch {marker.name}"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'bubblewrap 0.9.0'\n")
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "bubblewrap 0.9.0"
+    assert digest == expected_digest
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize(
+    ("emitted", "expected_version"),
+    [
+        ("Python 3.11.9\n", "3.11.9"),
+        ("bubblewrap 0.9.0\n", "bubblewrap 0.9.0"),
+    ],
+)
+def test_probe_binary_valid_version_and_incremental_digest_parity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    emitted: str,
+    expected_version: str,
+):
+    padding = ("# " + ("p" * 78) + "\n") * 2000  # > 150 KiB (multi-chunk)
+    binary = tmp_path / "padded-tool"
+    expected_digest = _write_probe_script(
+        binary,
+        f"#!/bin/sh\n{padding}printf '%s' {shlex.quote(emitted)}\n",
+    )
+
+    def forbid_read_bytes(self: Path) -> bytes:
+        raise AssertionError("probe_binary must hash incrementally without read_bytes")
+
+    monkeypatch.setattr(Path, "read_bytes", forbid_read_bytes)
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == expected_version
+    assert digest == expected_digest
+
+
+def test_probe_binary_returns_not_observed_on_plausible_stdout_with_nonzero_exit(tmp_path: Path):
+    binary = tmp_path / "nonzero-tool"
+    expected_digest = _write_probe_script(
+        binary,
+        "#!/bin/sh\necho 'bubblewrap 0.9.0'\nexit 7\n",
+    )
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
+
+def test_probe_binary_returns_not_observed_on_empty_stdout_and_stderr_only(tmp_path: Path):
+    binary = tmp_path / "silent-tool"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'err only' >&2\nexit 1\n")
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
+
+@pytest.mark.parametrize(
+    "python_code",
+    [
+        "import sys; sys.stdout.write('bubblewrap 0.9.0\\n' + 'x' * (2 * 1024 * 1024)); sys.stdout.flush()",
+        "import sys; sys.stdout.write('bubblewrap 0.9.0 ' + 'x' * (2 * 1024 * 1024) + '\\n'); sys.stdout.flush()",
+    ],
+)
+def test_probe_binary_rejects_oversized_stdout_via_real_subprocess(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, python_code: str
+):
+    binary = tmp_path / "noisy-stdout-tool"
+    expected_digest = _write_python_probe_script(binary, python_code)
+    real_read = os.read
+    bytes_read = 0
+
+    def counting_read(fd: int, size: int) -> bytes:
+        nonlocal bytes_read
+        chunk = real_read(fd, size)
+        bytes_read += len(chunk)
+        return chunk
+
+    monkeypatch.setattr(os, "read", counting_read)
+
+    started = time.monotonic()
+    version, digest = launcher.probe_binary(binary)
+    elapsed = time.monotonic() - started
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+    assert bytes_read == launcher._PROBE_MAX_STDOUT_BYTES + 1
+    assert elapsed < 3.0
+
+
+@pytest.mark.parametrize(
+    ("python_code", "expected_version"),
+    [
+        (
+            "import sys; sys.stderr.write('e' * (2 * 1024 * 1024)); sys.stderr.flush(); "
+            "sys.stdout.write('bubblewrap 0.9.0\\n')",
+            "bubblewrap 0.9.0",
+        ),
+        (
+            "import sys; sys.stderr.write('e' * (2 * 1024 * 1024)); sys.stderr.flush()",
+            "NOT_OBSERVED",
+        ),
+    ],
+)
+def test_probe_binary_bounds_oversized_stderr_via_real_subprocess(
+    tmp_path: Path, python_code: str, expected_version: str
+):
+    binary = tmp_path / "noisy-stderr-tool"
+    expected_digest = _write_python_probe_script(binary, python_code)
+
+    started = time.monotonic()
+    version, digest = launcher.probe_binary(binary)
+    elapsed = time.monotonic() - started
+
+    assert version == expected_version
+    assert digest == expected_digest
+    assert elapsed < 3.0
+
+
+@pytest.mark.parametrize("close_stdout_before_sleep", [False, True])
+def test_probe_binary_timeout_terminates_real_subprocess_without_partial_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    close_stdout_before_sleep: bool,
+):
+    pid_file = tmp_path / "probe.pid"
+    close_stmt = "sys.stdout.close(); " if close_stdout_before_sleep else ""
+    python_code = (
+        f"import os, pathlib, sys, time; "
+        f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()), encoding='utf-8'); "
+        f"sys.stdout.write('bubblewrap 0.9.0\\n'); sys.stdout.flush(); "
+        f"{close_stmt}time.sleep(30)"
+    )
+    binary = tmp_path / "hanging-tool"
+    expected_digest = _write_python_probe_script(binary, python_code)
+    monkeypatch.setattr(launcher, "_PROBE_TIMEOUT_SECONDS", 0.25)
+
+    started = time.monotonic()
+    version, digest = launcher.probe_binary(binary)
+    elapsed = time.monotonic() - started
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+    assert elapsed < 2.5
+    assert pid_file.exists()
+    assert not _pid_is_alive(int(pid_file.read_text(encoding="utf-8")))
+
+
+def test_probe_binary_returns_not_observed_for_non_executable_file(tmp_path: Path):
+    non_exec = tmp_path / "data-file"
+    expected_digest = _write_probe_script(non_exec, "not executable\n", executable=False)
+
+    version, digest = launcher.probe_binary(non_exec)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
+
+def test_probe_binary_raises_oserror_for_missing_file(tmp_path: Path):
+    missing = tmp_path / "does-not-exist"
+    with pytest.raises(OSError):
+        launcher.probe_binary(missing)
+
+
+def test_probe_binary_returns_not_observed_on_popen_oserror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    binary = tmp_path / "broken-exec-tool"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'ok'\n")
+
+    def raising_popen(*args, **kwargs):
+        assert kwargs.get("shell") is not True
+        assert kwargs.get("stdin") == subprocess.DEVNULL
+        assert kwargs.get("stderr") == subprocess.DEVNULL
+        raise OSError("exec format error")
+
+    monkeypatch.setattr(launcher.subprocess, "Popen", raising_popen)
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest

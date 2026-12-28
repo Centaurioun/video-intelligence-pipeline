@@ -223,7 +223,7 @@ def test_receipt_refuses_verification_artifact_lineage_mismatch(tmp_path: Path):
         RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
 
 
-def test_build_real_preview_receipt_preserves_blocked_qc_and_validates_schema(tmp_path: Path):
+def test_real_preview_receipt_preserves_blocked_qc_and_validates_schema(tmp_path: Path):
     from gate3.schema_subset import validate
 
     d = "a" * 64
@@ -250,21 +250,21 @@ def test_build_real_preview_receipt_preserves_blocked_qc_and_validates_schema(tm
         run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
     )
     assert receipt.record["status"] == "BLOCKED"
-    assert receipt.record["verifier"]["status"] == "PASS"
     assert receipt.record["technical_qc"]["status"] == "BLOCKED"
+    assert receipt.record["verifier"]["status"] == "PASS"
     assert receipt.record["production_eligible"] is False
     assert receipt.record["export_eligible"] is False
 
     schema = json.loads(Path("schemas/vip_fvs/real_preview_receipt.v1.json").read_text())
     assert validate(receipt.to_record(), schema) == []
 
-    path = save_real_preview_receipt(receipt, tmp_path / "blocked-receipt.json")
-    loaded = load_real_preview_receipt(path)
+    path = save_real_preview_receipt(receipt, tmp_path / "preview-receipt.json", authorized_output_root=tmp_path)
+    loaded = load_real_preview_receipt(path, authorized_output_root=tmp_path)
     assert loaded.record_digest == receipt.record_digest
     assert loaded.record["status"] == "BLOCKED"
     assert loaded.record["technical_qc"]["status"] == "BLOCKED"
 
-    # Verifier FAIL + TechnicalQC BLOCKED => top-level FAILED, technical_qc stays BLOCKED
+    # verifier FAIL + technical_qc BLOCKED must resolve to FAILED (not BLOCKED)
     failed = build_real_preview_receipt(
         plan_artifacts=artifacts, authorization=authorization, preview=preview,
         verifier={"status": "FAIL", "attempt_id": "attempt:a"},
@@ -274,27 +274,24 @@ def test_build_real_preview_receipt_preserves_blocked_qc_and_validates_schema(tm
     assert failed.record["status"] == "FAILED"
     assert failed.record["technical_qc"]["status"] == "BLOCKED"
 
-    # Unknown status tokens fail closed instead of coercing to FAIL
-    with pytest.raises(ValueError, match="INVALID_TECHNICAL_QC_STATUS"):
+    # Unknown status tokens must fail closed with ValueError instead of coercing to FAIL
+    with pytest.raises(ValueError, match="invalid technical_qc status"):
         build_real_preview_receipt(
             plan_artifacts=artifacts, authorization=authorization, preview=preview,
             verifier={"status": "PASS", "attempt_id": "attempt:a"},
-            technical_qc={"status": "UNKNOWN", "attempt_id": "attempt:a"},
+            technical_qc={"status": "MYSTERY", "attempt_id": "attempt:a"},
             run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
         )
-    with pytest.raises(ValueError, match="INVALID_VERIFIER_STATUS"):
+    with pytest.raises(ValueError, match="invalid verifier status"):
         build_real_preview_receipt(
             plan_artifacts=artifacts, authorization=authorization, preview=preview,
-            verifier={"status": "UNKNOWN", "attempt_id": "attempt:a"},
-            technical_qc={"status": "PASS", "attempt_id": "attempt:a"},
+            verifier={"status": "MYSTERY", "attempt_id": "attempt:a"},
+            technical_qc={"status": "BLOCKED", "attempt_id": "attempt:a"},
             run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
         )
 
-    # BLOCKED technical QC can never produce a SUCCEEDED receipt
-    bad = valid_record()
-    bad["status"] = "SUCCEEDED"
-    bad["technical_qc"]["status"] = "BLOCKED"
+    # BLOCKED technical_qc can never produce a SUCCEEDED receipt
+    forged = dict(receipt.record)
+    forged["status"] = "SUCCEEDED"
     with pytest.raises(ValueError, match="requires verifier and technical QC PASS"):
-        RealPreviewReceipt.create(bad, authorized_output_root=tmp_path)
-
-
+        RealPreviewReceipt.create(forged, authorized_output_root=tmp_path)

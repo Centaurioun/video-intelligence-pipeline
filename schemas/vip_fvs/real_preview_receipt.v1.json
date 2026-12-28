@@ -11,7 +11,7 @@
     "receipt_id": {"type": "string", "minLength": 1},
     "run_id": {"type": "string", "minLength": 1},
     "attempt_id": {"type": "string", "minLength": 1},
-    "status": {"enum": ["SUCCEEDED", "REFUSED", "FAILED", "BLOCKED"]},
+    "status": {"enum": ["SUCCEEDED", "BLOCKED", "REFUSED", "FAILED"]},
     "scope": {"const": "LOCAL_REAL_NON_PRODUCTION_PREVIEW"},
     "source": {
       "type": "object", "additionalProperties": false,

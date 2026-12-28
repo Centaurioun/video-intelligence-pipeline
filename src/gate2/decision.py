@@ -128,6 +128,34 @@ def _valid_heads(heads: Any) -> bool:
     return True
 
 
+def _matches_dependency(row, dependency_heads) -> bool:
+    dependency_id = row.get("dependency_id")
+    if not isinstance(dependency_id, str):
+        return False
+    parts = dependency_id.split("+")
+    if len(set(parts)) != len(parts) or any(part not in dependency_heads for part in parts):
+        return False
+    # Joint measurements bind both dependencies but run against the last one.
+    pinned = dependency_heads[parts[-1]]
+    return row.get("candidate_sha") == pinned["sha"] and row.get("candidate_tree") == pinned["tree"]
+
+
+def _valid_measurement(row, value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return False
+    if row.get("evidence_class") not in _EVIDENCE_CLASSES or row.get("evidence_class") != "MEASURED":
+        return False
+    return _valid_measurement_metadata(row)
+
+
+def _valid_measurement_metadata(row) -> bool:
+    unit = row.get("unit")
+    if not isinstance(unit, str) or not unit.strip() or unit == "n/a":
+        return False
+    path = row.get("carrier_path")
+    return isinstance(path, str) and bool(path.strip()) and _valid_digest(row.get("carrier_sha256"))
+
+
 def _carrier_state(rows: Any, *, metric_id: str, dependency_heads: Mapping[str, Any],
                    freeze_digest: str, workload_digest: str, config_digest: str,
                    fault_schedule_digest: str,
@@ -142,6 +170,8 @@ def _carrier_state(rows: Any, *, metric_id: str, dependency_heads: Mapping[str, 
     if not sequence:
         return [], True, True
 
+    digests = dict(freeze_digest=freeze_digest, workload_digest=workload_digest,
+                   config_digest=config_digest, fault_schedule_digest=fault_schedule_digest)
     values: list[float] = []
     missing = False
     seen: set[int] = set()
@@ -152,43 +182,21 @@ def _carrier_state(rows: Any, *, metric_id: str, dependency_heads: Mapping[str, 
         if isinstance(repetition, bool) or not isinstance(repetition, int) or repetition < 1 or repetition in seen:
             return [], missing, True
         seen.add(repetition)
-        dependency_id = row.get("dependency_id")
-        if not isinstance(dependency_id, str):
+        if not _matches_dependency(row, dependency_heads):
             return [], missing, True
-        dependency_parts = dependency_id.split("+")
-        if (not dependency_parts or len(set(dependency_parts)) != len(dependency_parts) or
-                any(part not in dependency_heads for part in dependency_parts)):
-            return [], missing, True
-        # A joint F01+F02 measurement is executed/materialized against F02,
-        # while its provenance remains bound to both pinned inputs.
-        pinned = dependency_heads[dependency_parts[-1]]
-        if row.get("candidate_sha") != pinned["sha"] or row.get("candidate_tree") != pinned["tree"]:
-            return [], missing, True
-        if (row.get("freeze_digest") != freeze_digest or
-                row.get("workload_digest") != workload_digest or
-                row.get("config_digest") != config_digest or
-                row.get("fault_schedule_digest") != fault_schedule_digest):
+        if any(row.get(key) != expected for key, expected in digests.items()):
             return [], missing, True
         status = row.get("status")
         if status == "NOT_OBSERVED":
-            if row.get("value") is not None or row.get("evidence_class") is not None:
-                return [], missing, True
-            if row.get("carrier_path") is not None or row.get("carrier_sha256") is not None:
+            absent = ("value", "evidence_class", "carrier_path", "carrier_sha256")
+            if any(row.get(key) is not None for key in absent):
                 return [], missing, True
             missing = True
             continue
         if status != "MEASURED":
             return [], missing, True
         value = row.get("value")
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            return [], missing, True
-        if row.get("evidence_class") not in _EVIDENCE_CLASSES or row.get("evidence_class") != "MEASURED":
-            return [], missing, True
-        if not isinstance(row.get("unit"), str) or not row["unit"].strip() or row["unit"] == "n/a":
-            return [], missing, True
-        if not isinstance(row.get("carrier_path"), str) or not row["carrier_path"].strip():
-            return [], missing, True
-        if not _valid_digest(row.get("carrier_sha256")):
+        if not _valid_measurement(row, value):
             return [], missing, True
         values.append(float(value))
     if expected_repetitions is not None:

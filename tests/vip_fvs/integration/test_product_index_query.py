@@ -871,107 +871,170 @@ def test_index_local_loader_uses_pinned_authorization_when_path_is_replaced(
 
 
 def test_product_cli_preserves_structured_refusals_and_sanitizes_details(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import vip_fvs.cli as cli
+    from vip_fvs import cli
 
-    index_root = tmp_path / "private-index-root"
-    source = tmp_path / "private-source.mp4"
-    manifest = tmp_path / "private-manifest.json"
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+    source_path = tmp_path / "source.mp4"
+    source_path.write_bytes(b"synthetic")
 
-    # query-local without --fake-embedder or real model flags
-    assert cli.main(["query-local", "--query", "secret family clip", "--index-root", str(index_root)]) == 1
+    # query-local without --fake-embedder and without real model flags -> exact refusal + sanitized flags
+    rc = cli.main(["query-local", "--query", "private query text", "--index-root", str(index_root)])
     payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
     assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
     assert payload["error"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
     assert payload["error_detail"] == "--model-root,--model-identity,--model-revision,--weights-sha256"
-    assert "secret family clip" not in json.dumps(payload)
+    assert "private query text" not in json.dumps(payload)
     assert str(tmp_path) not in json.dumps(payload)
 
-    # index-local without --fake-embedder or real model flags
-    assert cli.main(["index-local", "--source", str(source), "--index-root", str(index_root)]) == 1
+    # query-multi without --fake-embedder and without real model flags -> exact refusal + sanitized flags
+    rc = cli.main(["query-multi", "--manifest", str(manifest_path), "--query", "secret query", "--index-root", str(index_root)])
     payload = json.loads(capsys.readouterr().out)
-    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
-    assert "--pilot-authorization" in payload["error_detail"]
-    assert "--output-root" in payload["error_detail"]
-    assert str(tmp_path) not in json.dumps(payload)
-
-    # index-multi without synthetic preflight
-    assert cli.main(["index-multi", "--manifest", str(manifest), "--index-root", str(index_root), "--fake-embedder"]) == 1
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["error_code"] == "CORPUS_SEPARATION_DECLARATION_INVALID"
-    assert "error_detail" not in payload
-
-    # query-multi without --fake-embedder or real model flags
-    assert cli.main(["query-multi", "--manifest", str(manifest), "--query", "secret query", "--index-root", str(index_root)]) == 1
-    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
     assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
     assert payload["error_detail"] == "--model-root,--model-identity,--model-revision,--weights-sha256"
     assert "secret query" not in json.dumps(payload)
 
-    # Structured refusal with filesystem path or raw query text strips unsafe detail
-    def _raise_with_path(*_a, **_k):
-        raise ValueError(f"MANIFEST_MISSING:{tmp_path}/secret/manifest.json")
-
-    monkeypatch.setattr(cli, "_handle_product_command", _raise_with_path)
-    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
+    # index-local without --fake-embedder and without real model flags -> exact refusal + sanitized flags
+    rc = cli.main(["index-local", "--source", str(source_path), "--index-root", str(index_root)])
     payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert "--pilot-authorization" in payload["error_detail"]
+    assert "--output-root" in payload["error_detail"]
+
+    # index-multi without synthetic preflight -> exact refusal code preserved
+    rc = cli.main(["index-multi", "--manifest", str(manifest_path), "--index-root", str(index_root), "--fake-embedder"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "CORPUS_SEPARATION_DECLARATION_INVALID"
+    assert "error_detail" not in payload
+
+    # Mismatched model profile on query-local -> MANIFEST_MISSING without leaking path
+    mismatched_profile = _v2_base_profile_payload()
+    mismatched_profile["device_backend"] = "pytorch-cpu"
+    mismatched_profile["frozen_revision"] = "2" * 40
+    mismatched_profile_path = tmp_path / "mismatched-profile.json"
+    mismatched_profile_path.write_text(json.dumps(mismatched_profile), encoding="utf-8")
+    rc = cli.main([
+        "query-local", "--query", "red scene", "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
+    ])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
     assert payload["error_code"] == "MANIFEST_MISSING"
     assert "error_detail" not in payload
-    assert str(tmp_path) not in json.dumps(payload)
+    assert str(index_root) not in json.dumps(payload)
 
-    # Mixed safe flag tokens and unsafe paths/queries keep only safe tokens
-    def _raise_mixed(*_a, **_k):
-        raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:--model-root,/Users/alice/private.mp4,secret query,--weights-sha256")
+    # Privacy sanitization & unstructured exception fallback
+    assert cli._parse_product_cli_error(
+        ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:--model-root,/Users/alice/secret.mp4,raw query")
+    ) == ("REAL_MODE_EXPLICIT_INPUTS_REQUIRED", "--model-root")
+    assert cli._parse_product_cli_error(
+        ValueError("INDEX_LOCAL_AUTHORIZATION_INVALID:/Users/alice/private/auth.json")
+    ) == ("INDEX_LOCAL_AUTHORIZATION_INVALID", None)
+    assert cli._parse_product_cli_error(
+        ValueError("INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    ) == ("INDEX_LOCAL_AUTHORIZATION_INVALID", "PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    assert cli._parse_product_cli_error(
+        RuntimeError("unexpected failure reading /tmp/private/archive.mp4")
+    ) == ("PRODUCT_COMMAND_FAILED", None)
 
-    monkeypatch.setattr(cli, "_handle_product_command", _raise_mixed)
-    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
+    # Unstructured exception through CLI falls back to PRODUCT_COMMAND_FAILED with no path leak
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_k: (_ for _ in ()).throw(
+        RuntimeError(f"boom reading {tmp_path}/secret.mp4")
+    ))
+    rc = cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"])
     payload = json.loads(capsys.readouterr().out)
-    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
-    assert payload["error_detail"] == "--model-root,--weights-sha256"
-
-    # Unstructured exception falls back to PRODUCT_COMMAND_FAILED with no detail leak
-    def _raise_unstructured(*_a, **_k):
-        raise RuntimeError(f"unstructured crash at {tmp_path}/secret.mp4")
-
-    monkeypatch.setattr(cli, "_handle_product_command", _raise_unstructured)
-    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
-    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
     assert payload["error_code"] == "PRODUCT_COMMAND_FAILED"
-    assert payload["error"] == "PRODUCT_COMMAND_FAILED"
     assert "error_detail" not in payload
     assert str(tmp_path) not in json.dumps(payload)
 
 
-def test_query_local_product_aligns_candidate_metadata_and_validates_thumbnail_state(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+def test_query_local_and_query_multi_emit_aligned_parity_metadata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import vip_fvs.cli as cli
-    import vip_fvs.semantic_index as semantic_index
+    import dataclasses as dc
 
-    engine = CountingEngine()
+    from vip_fvs import cli, coordinator, multi_source_retrieval, source_adapter
+
     runtime = _runtime()
-    monkeypatch.setattr(cli, "_product_runtime", lambda args, *, index_operation: (runtime, None))
-    monkeypatch.setattr(semantic_index, "PersistentLocalSemanticIndexEngine", lambda: engine)
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
 
-    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["operation"] == "query-local"
-    assert payload["query_count"] == 1
-    assert payload["runtime"] == {"fake": True, "runtime_identity": "fixture-runtime"}
-    assert payload["runtime_mode"] == "fake"
-    hit = payload["hits"][0]
+    local_hit = {
+        "query": "harbor", "rank": 1, "score": 0.9, "row_id": 0,
+        "source_path": "/fixture/a.mp4", "source_sha256": "a" * 64,
+        "pts": 1000, "timebase_num": 1, "timebase_den": 1000,
+        "timestamp_human": "00:00:01.000", "thumbnail_path": "/fixture/thumb.jpg",
+        "thumbnail_status": "PRESENT", "stream_index": 0,
+    }
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_k: (runtime, None))
+    monkeypatch.setattr(coordinator, "query_local_index", lambda *_a, **_k: {
+        "operation": "query-local",
+        "generation_id": "gen-1",
+        "space_id": "space-1",
+        "query_count": 1,
+        "hits": [local_hit],
+        "runtime": {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity},
+    })
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 0
+    local_payload = json.loads(capsys.readouterr().out)
+
+    candidate = {
+        "query": "harbor", "rank": 1, "score": 0.9, "revision_id": "rev-a",
+        "content_id": "content-a", "source_path": "/fixture/a.mp4", "source_sha256": "a" * 64,
+        "generation_id": "gen-1", "space_id": "space-1",
+        "source_sample_pts": 1000, "source_timebase_num": 1, "source_timebase_den": 1000,
+        "timestamp_human": "00:00:01.000", "thumbnail_path": "/fixture/thumb.jpg",
+        "thumbnail_status": "PRESENT", "candidate_type": "POINT",
+        "evidence_class": "MATCHED", "binding_eligible": False,
+    }
+    cand_cls = dc.make_dataclass("ParityCandidate", [(k, object) for k in candidate])
+    res_cls = dc.make_dataclass("ParityResult", [
+        ("manifest_digest", str), ("generation_id", str), ("space_id", str), ("candidates", tuple),
+    ], frozen=True)
+    monkeypatch.setattr(source_adapter, "load_multi_source_manifest", lambda _p: object())
+    monkeypatch.setattr(multi_source_retrieval, "retrieve_multi_source", lambda *_a, **_k: res_cls(
+        "c" * 64, "gen-1", "space-1", (cand_cls(**candidate),),
+    ))
+    assert cli.main(["query-multi", "--manifest", str(manifest_path), "--query", "harbor",
+                     "--index-root", str(index_root), "--fake-embedder"]) == 0
+    multi_payload = json.loads(capsys.readouterr().out)
+
+    assert multi_payload["query_count"] == local_payload["query_count"] == 1
+    assert multi_payload["runtime"] == local_payload["runtime"] == {
+        "fake": True, "runtime_identity": runtime.runtime_identity,
+    }
+    assert multi_payload["runtime_mode"] == local_payload["runtime_mode"] == "fake"
+    assert multi_payload["manifest_digest"] == "c" * 64
+    assert len(multi_payload["candidates"]) == 1
+
+    hit = local_payload["hits"][0]
     assert hit["location_kind"] == "POINT"
-    assert hit["candidate_type"] == "POINT"
-    assert hit["evidence_class"] == "MATCHED"
-    assert hit["binding_eligible"] is False
-    assert hit["thumbnail_path"] is None
-    assert hit["thumbnail_status"] == "MISSING"
-    assert hit["pts"] == 9000 and hit["timebase_num"] == 1 and hit["timebase_den"] == 90000
+    assert hit["pts"] == 1000
+    for shared_key in ("candidate_type", "evidence_class", "binding_eligible", "thumbnail_path", "thumbnail_status"):
+        assert hit[shared_key] == multi_payload["candidates"][0][shared_key]
 
-    # Fail closed if engine emits PRESENT without thumbnail_path
-    engine.hit = dataclasses.replace(engine.hit, thumbnail_status="PRESENT", thumbnail_path=None)
-    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 1
+    # Fail closed if query-local receives PRESENT without thumbnail_path
+    bad_hit = dict(local_hit, thumbnail_status="PRESENT", thumbnail_path=None)
+    monkeypatch.setattr(coordinator, "query_local_index", lambda *_a, **_k: {
+        "operation": "query-local",
+        "generation_id": "gen-1",
+        "space_id": "space-1",
+        "query_count": 1,
+        "hits": [bad_hit],
+        "runtime": {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity},
+    })
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
     err_payload = json.loads(capsys.readouterr().out)
     assert err_payload["error_code"] == "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"
 
@@ -1017,4 +1080,3 @@ def test_query_local_refuses_mismatched_sibling_generation_space_with_structured
     assert payload["error"] == "SEMANTIC_SPACE_MISMATCH"
     assert "error_detail" not in payload
     assert str(index_root) not in out
-
