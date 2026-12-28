@@ -7,16 +7,25 @@ and refuses ambiguous or malformed timing evidence.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
 import subprocess
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
-from ._streaming_hash import sha256_file
+from ._probe_custody_io import (
+    ProbeCustodyError,
+    create_isolated_probe_root,
+    ensure_private_directory,
+    seal_probe_artifact,
+    stream_hash_regular_nofollow,
+    validate_explicit_run_dir,
+    validate_regular_source,
+)
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 
@@ -74,10 +83,58 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
+def _validate_local_source(path: Path) -> None:
+    try:
+        validate_regular_source(path, reason="LOCAL_SOURCE_REQUIRED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _validate_optional_run_dir(run_dir: str | Path | None, source_parent: Path) -> Path | None:
+    if run_dir is None:
+        return None
+    try:
+        return validate_explicit_run_dir(run_dir, source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _resolve_probe_root(validated_run_dir: Path | None, source_parent: Path) -> Path:
+    if validated_run_dir is not None:
+        return validated_run_dir
+    try:
+        return create_isolated_probe_root(source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _seal_probe_artifact(path: Path, data: bytes) -> None:
+    try:
+        seal_probe_artifact(path, data)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _publish_probe_artifacts(
+    artifact_root: Path,
+    raw_probe: bytes,
+    canonical: bytes,
+) -> tuple[Path, Path]:
+    try:
+        ensure_private_directory(artifact_root, reason="PROBE_ARTIFACT_REFUSED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+    raw_ref = artifact_root / "probe-raw.json"
+    canonical_ref = artifact_root / "probe-canonical.json"
+    _seal_probe_artifact(raw_ref, raw_probe)
+    _seal_probe_artifact(canonical_ref, canonical)
+    return raw_ref, canonical_ref
+
+
 def _read_source(path: Path) -> tuple[int, str]:
     try:
-        return sha256_file(path)
-    except (OSError, ValueError) as exc:
+        return stream_hash_regular_nofollow(path, reason="LOCAL_SOURCE_REQUIRED")
+    except (ProbeCustodyError, OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
 
 
@@ -160,8 +217,7 @@ def probe_real_source(
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
         raise _refusal("LOCAL_SOURCE_REQUIRED")
     path = Path(source_path)
-    if not path.is_file():
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
+    _validate_local_source(path)
     executable_path = Path(executable)
     # A bare executable name delegates resolution to the ambient PATH.  The
     # measured boundary accepts only a caller-provided path (absolute or
@@ -181,7 +237,8 @@ def probe_real_source(
         if not valid_timeout:
             raise _refusal("INVALID_PROBE_TIMEOUT")
 
-    before_bytes, source_digest = _read_source(path)
+    validated_run_dir = _validate_optional_run_dir(run_dir, path.parent)
+    before_size, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
     # preparation can bind its endpoints to observed frame/packet PTS rather
@@ -223,29 +280,25 @@ def probe_real_source(
     stream, stream_index = _select_stream(payload, selected_stream_index)
     num, den = _timebase(stream.get("time_base"))
 
-    after_bytes, after_digest = _read_source(path)
-    if after_bytes != before_bytes or after_digest != source_digest:
+    after_size, after_digest = _read_source(path)
+    if after_size != before_size or after_digest != source_digest:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
 
     canonical = (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
     probe_digest = _sha256(canonical)
-    root = Path(run_dir) if run_dir is not None else path.parent / ".vip-fvs-probes"
+    root = _resolve_probe_root(validated_run_dir, path.parent)
     artifact_root = root / "probe" / probe_digest
-    artifact_root.mkdir(parents=True, exist_ok=True)
-    raw_ref = artifact_root / "probe-raw.json"
-    canonical_ref = artifact_root / "probe-canonical.json"
-    raw_ref.write_bytes(raw_probe)
-    canonical_ref.write_bytes(canonical)
+    raw_ref, canonical_ref = _publish_probe_artifacts(artifact_root, raw_probe, canonical)
     # Publication is part of the measured boundary: a source mutation during
     # artifact creation invalidates the entire observation and fails closed.
-    published_bytes, published_digest = _read_source(path)
-    if published_bytes != before_bytes or published_digest != source_digest:
+    published_size, published_digest = _read_source(path)
+    if published_size != before_size or published_digest != source_digest:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,
         source_sha256=source_digest,
-        source_byte_count=after_bytes,
+        source_byte_count=after_size,
         selected_stream_index=stream_index,
         timebase_num=num,
         timebase_den=den,
@@ -263,8 +316,10 @@ def probe_real_source(
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
     """Re-hash a measured source and refuse if its bytes changed."""
     try:
-        current_bytes, current_digest = sha256_file(binding.source_path)
-    except OSError as exc:
+        current_size, current_digest = stream_hash_regular_nofollow(
+            binding.source_path, reason="SOURCE_DIGEST_MISMATCH",
+        )
+    except (ProbeCustodyError, OSError) as exc:
         raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if current_bytes != binding.source_byte_count or current_digest != binding.source_sha256:
+    if current_size != binding.source_byte_count or current_digest != binding.source_sha256:
         raise _refusal("SOURCE_DIGEST_MISMATCH")

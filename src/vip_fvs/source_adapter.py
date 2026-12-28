@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import sys
 from types import MappingProxyType
 from typing import Any, Sequence
 
@@ -32,6 +34,20 @@ from gate0.inventory import (
 )
 from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
+from ._inventory_boundary import (
+    EXPECTED_PROVIDER_MODEL_BOUNDARY,
+    EXPECTED_RETENTION_CLASS,
+    InventoryDigestInput,
+    precheck_discovery_policy_boundary,
+    verify_inventory_digest_input,
+    verify_inventory_payload_digest,
+)
+from ._sandbox_fs import (
+    SandboxDirectoryChangedError,
+    SandboxDirectorySymlinkError,
+    macos_system_root_parts,
+    open_directory_sandbox_fallback_darwin,
+)
 from .real_source_probe import ProbeFailure, probe_real_source
 from .reels_contracts import (
     MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
@@ -120,23 +136,7 @@ def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
     )
 
 
-def _macos_system_root_parts(abs_path: Path) -> tuple[str, ...]:
-    """Normalize only verified root-owned macOS /var, /tmp, /etc aliases."""
-    parts = abs_path.parts
-    if len(parts) >= 2 and parts[0] == os.sep and parts[1] in {"var", "tmp", "etc"}:
-        alias = Path(os.sep, parts[1])
-        try:
-            info = alias.lstat()
-            if (
-                stat.S_ISLNK(info.st_mode)
-                and info.st_uid == 0
-                and os.readlink(alias) == f"private/{parts[1]}"
-                and Path(os.sep, "private", parts[1]).is_dir()
-            ):
-                return (os.sep, "private", parts[1], *parts[2:])
-        except OSError:
-            pass
-    return parts
+_macos_system_root_parts = macos_system_root_parts
 
 
 def _walk_dir_parts_nofollow(
@@ -176,6 +176,32 @@ def _walk_dir_parts_nofollow(
         os.close(fd)
         raise
     return fd
+
+
+def _open_parent_dir_sandbox_fallback_darwin(
+    parts: tuple[str, ...], abs_parent: Path, *, code_prefix: str
+) -> int:
+    """Open an already-granted leaf parent directory on Darwin when App Sandbox denies O_RDONLY on ancestors."""
+    _ = abs_parent
+    flags = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
+    try:
+        fd, _ = open_directory_sandbox_fallback_darwin(parts, flags=flags)
+        return fd
+    except SandboxDirectoryChangedError as exc:
+        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED") from exc
+    except SandboxDirectorySymlinkError as exc:
+        err_code = (
+            f"{code_prefix}_PARENT_SYMLINK_REFUSED"
+            if exc.is_leaf
+            else f"{code_prefix}_SYMLINK_REFUSED"
+        )
+        raise ValueError(err_code) from exc
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED") from exc
+        if exc.errno == errno.ENOTDIR:
+            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY") from exc
+        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
 
 
 def _open_parent_dir_nofollow(
@@ -245,14 +271,69 @@ def _open_parent_dir_nofollow(
         os.path.normpath((Path.cwd() / target.parent) if not target.is_absolute() else target.parent)
     )
     parts = _macos_system_root_parts(abs_parent)
-    start_fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
-    fd = _walk_dir_parts_nofollow(start_fd, parts[1:], code_prefix=code_prefix)
+    try:
+        start_fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+        fd = _walk_dir_parts_nofollow(start_fd, parts[1:], code_prefix=code_prefix)
+    except OSError as exc:
+        if sys.platform == "darwin" and exc.errno in {errno.EPERM, errno.EACCES}:
+            fd = _open_parent_dir_sandbox_fallback_darwin(parts, abs_parent, code_prefix=code_prefix)
+        else:
+            raise
+    except ValueError as exc:
+        cause = exc.__cause__
+        if (
+            sys.platform == "darwin"
+            and str(exc) == f"{code_prefix}_PARENT_UNREADABLE"
+            and isinstance(cause, OSError)
+            and cause.errno in {errno.EPERM, errno.EACCES}
+        ):
+            fd = _open_parent_dir_sandbox_fallback_darwin(parts, abs_parent, code_prefix=code_prefix)
+        else:
+            raise
     try:
         resolved_parent = abs_parent.resolve(strict=True)
     except BaseException:
         os.close(fd)
         raise
     return fd, target.name, resolved_parent / target.name
+
+
+def _observe_source_availability_nofollow(path: Path) -> str:
+    """Observe whether a trusted source path is readable without hashing its bytes."""
+    try:
+        parent_fd, leaf_name, _ = _open_parent_dir_nofollow(path, code_prefix="SOURCE")
+    except (OSError, ValueError):
+        return "NOT_OBSERVED"
+    try:
+        try:
+            before = os.stat(leaf_name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return "UNAVAILABLE"
+        except OSError:
+            return "NOT_OBSERVED"
+        if (stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode)
+                or before.st_nlink != 1):
+            return "NOT_OBSERVED"
+        try:
+            source_fd = os.open(
+                leaf_name, os.O_RDONLY | os.O_NONBLOCK | _O_NOFOLLOW | _O_CLOEXEC,
+                dir_fd=parent_fd,
+            )
+        except FileNotFoundError:
+            return "UNAVAILABLE"
+        except OSError:
+            return "NOT_OBSERVED"
+        try:
+            after = os.fstat(source_fd)
+            if (not stat.S_ISREG(after.st_mode) or after.st_nlink != 1
+                    or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)
+                    or _stat_identity(before) != _stat_identity(after)):
+                return "NOT_OBSERVED"
+            return "AVAILABLE"
+        finally:
+            os.close(source_fd)
+    finally:
+        os.close(parent_fd)
 
 
 def _read_regular_file_bytes(
@@ -610,7 +691,10 @@ def _canonical_manifest_bytes(document: dict[str, Any]) -> bytes:
 
 
 def build_multi_source_manifest(
-    bindings: Any, *, schema_version: str = _MULTI_SOURCE_SCHEMA
+    bindings: Any,
+    *,
+    schema_version: str = _MULTI_SOURCE_SCHEMA,
+    allow_legacy_unsorted_digest: bool = False,
 ) -> MultiSourceManifest:
     """Build a snapshot from exact Gate-0 SourceBinding values without source I/O."""
     if schema_version not in _VALID_MANIFEST_SCHEMAS:
@@ -637,44 +721,10 @@ def build_multi_source_manifest(
         policy_ref = inventory_payload.policy_decision.policy_decision_id
         if policy_ref != binding.policy_decision_ref:
             raise ValueError("policy decision reference disagrees with inventory")
-        inventory_records = (*inventory_payload.source_records, *inventory_payload.discovery_records)
-        for row in inventory_records:
-            if not isinstance(row, dict):
-                raise ValueError("inventory record has an invalid type")
-            try:
-                expected_record_digest = record_digest(row)
-            except (TypeError, ValueError) as exc:
-                raise ValueError("inventory record envelope is invalid") from exc
-            if row.get("record_digest") != expected_record_digest:
-                raise ValueError("inventory record digest mismatch")
-        inventory_body = {
-            "source_records": list(inventory_payload.source_records),
-            "discovery_records": list(inventory_payload.discovery_records),
-            "policy_decision_id": policy_ref,
-        }
-        expected_inventory_digest = digest_bytes(canonical_bytes(inventory_body))
-        if inventory_payload.inventory_digest != expected_inventory_digest:
-            # Multi-occurrence Gate-0 inventories sort discovery_records by record_id while
-            # hashing discovery rows in source_records order.
-            auth_by_id = {
-                row.get("payload", {}).get("discovery_authorization_id"): row
-                for row in inventory_payload.discovery_records
-                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-            }
-            ordered_auth = [
-                auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
-                for row in inventory_payload.source_records
-                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-            ]
-            alt_digest = digest_bytes(
-                canonical_bytes({
-                    "source_records": list(inventory_payload.source_records),
-                    "discovery_records": ordered_auth,
-                    "policy_decision_id": policy_ref,
-                })
-            )
-            if any(item is None for item in ordered_auth) or inventory_payload.inventory_digest != alt_digest:
-                raise ValueError("inventory digest mismatch")
+        verify_inventory_payload_digest(
+            inventory_payload,
+            allow_legacy_unsorted_digest=allow_legacy_unsorted_digest,
+        )
         records = [
             row.get("payload") for row in inventory_payload.source_records
             if isinstance(row, dict) and isinstance(row.get("payload"), dict)
@@ -912,41 +962,19 @@ def _verify_inventory_records_and_digest(
     discovery_records: Sequence[Any],
     policy_decision_id: str,
     expected_inventory_digest: str,
+    *,
+    allow_legacy_unsorted_digest: bool = False,
 ) -> bool:
-    for row in (*source_records, *discovery_records):
-        if not isinstance(row, dict):
-            return False
-        try:
-            if row.get("record_digest") != record_digest(row):
-                return False
-        except (TypeError, ValueError):
-            return False
-    direct_body = {
-        "source_records": list(source_records),
-        "discovery_records": list(discovery_records),
-        "policy_decision_id": policy_decision_id,
-    }
-    if digest_bytes(canonical_bytes(direct_body)) == expected_inventory_digest:
-        return True
-    auth_by_id = {
-        row.get("payload", {}).get("discovery_authorization_id"): row
-        for row in discovery_records
-        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-    }
-    ordered_auth = [
-        auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
-        for row in source_records
-        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-    ]
-    if ordered_auth and not any(item is None for item in ordered_auth):
-        alt_body = {
-            "source_records": list(source_records),
-            "discovery_records": ordered_auth,
-            "policy_decision_id": policy_decision_id,
-        }
-        if digest_bytes(canonical_bytes(alt_body)) == expected_inventory_digest:
-            return True
-    return False
+    digest_input = InventoryDigestInput(
+        source_records=source_records,
+        discovery_records=discovery_records,
+        policy_decision_id=policy_decision_id,
+        inventory_digest=expected_inventory_digest,
+    )
+    return verify_inventory_digest_input(
+        digest_input,
+        allow_legacy_unsorted_digest=allow_legacy_unsorted_digest,
+    )
 
 
 def _extract_verified_occurrence_id(
@@ -1015,6 +1043,7 @@ def recover_occurrence_id_from_inventory_payload(
         payload.discovery_records,
         entry.policy_decision_ref,
         entry.inventory_digest,
+        allow_legacy_unsorted_digest=True,
     ):
         raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
     if entry.inventory_payload_digest is not None:
@@ -1128,6 +1157,7 @@ def recover_occurrence_id_from_source_manifest(
             discovery_records,
             entry.policy_decision_ref,
             entry.inventory_digest,
+            allow_legacy_unsorted_digest=True,
         ):
             raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
         has_inventory_binding = True
@@ -1264,9 +1294,20 @@ def inventory_source(
 
     The source is opened only for hashing and Gate-0 inventory.  No copy,
     rewrite, canonicalization, or deletion is performed on the source path.
+
+    Callers must explicitly pass a non-empty ``expected_egress_manifest_digest``;
+    omitted or mismatched digests and hostile policy boundaries fail closed with
+    ``PolicyDenied`` before any source bytes are read.
+
+    Open Gate-0 freeze dependency (Finding OT-2026-014): ``src/gate0/inventory.py``,
+    ``src/gate0/stages/inventory.py``, and ``src/gate0/execution.py`` remain
+    frozen under ``EXPECTED_GATE0_TREE_HASH``.  Direct Gate-0 callers are not
+    protected by this ``vip_fvs`` wrapper.
     """
-    if not isinstance(policy, PolicyDecision):
-        raise PolicyDenied("missing discovery policy")
+    pinned_egress = precheck_discovery_policy_boundary(
+        policy,
+        expected_egress_manifest_digest,
+    )
     now = resolve_policy_use_time(now)
     path = Path(source_path)
 
@@ -1283,9 +1324,9 @@ def inventory_source(
         (revision_id,),
         policy,
         now=now,
-        expected_egress_manifest_digest=expected_egress_manifest_digest,
-        provider_model_boundary="local_only",
-        retention_class="SOURCE_REFERENCE",
+        expected_egress_manifest_digest=pinned_egress,
+        provider_model_boundary=EXPECTED_PROVIDER_MODEL_BOUNDARY,
+        retention_class=EXPECTED_RETENTION_CLASS,
     )
 
     source_sha256, pre_identity = _stream_source_sha256_nofollow(path)
@@ -1300,6 +1341,7 @@ def inventory_source(
     content_id = content_id or opaque_id("content", {"path": str(path), "digest": source_sha256})
     occurrence_id = occurrence_id or opaque_id("occurrence", {"revision": revision_id, "path": str(path)})
     occurrence = SourceOccurrence(occurrence_id, revision_id, content_id, path)
+    precheck_discovery_policy_boundary(policy, pinned_egress)
     payload = inventory(
         occurrences=(occurrence,),
         probe_by_revision={revision_id: _synthetic_probe()},
@@ -1307,8 +1349,9 @@ def inventory_source(
         output_root=run_path,
         selected_stream_index=selected_stream_index,
         now=now,
-        expected_egress_manifest_digest=expected_egress_manifest_digest,
+        expected_egress_manifest_digest=pinned_egress,
     ).payload
+    verify_inventory_payload_digest(payload, allow_legacy_unsorted_digest=False)
     post_sha256, post_identity = _stream_source_sha256_nofollow(path)
     if post_sha256 != source_sha256 or post_identity != pre_identity:
         raise ValueError("SOURCE_MUTATED_DURING_INVENTORY")
