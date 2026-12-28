@@ -57,12 +57,24 @@ def _assert_refusal_result(content, is_error: bool, expected_code: str) -> None:
     assert "candidates" not in payload
 
 
+_PERSONAL_UNEXPECTED_ENVELOPES: dict[str, dict[str, object]] = {
+    "library_search": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []},
+    "library_list": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": []},
+    "library_status": {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
+}
+
+
 def _assert_unexpected_error(
-    content, is_error: bool, *, forbidden_tokens: tuple[str, ...] = (),
+    content,
+    is_error: bool,
+    *,
+    tool_name: str | None = None,
+    forbidden_tokens: tuple[str, ...] = (),
 ) -> None:
     assert is_error is True
     raw = content[0].text
-    assert json.loads(raw) == _UNEXPECTED_ENVELOPE
+    expected = _PERSONAL_UNEXPECTED_ENVELOPES.get(tool_name, _UNEXPECTED_ENVELOPE)
+    assert json.loads(raw) == expected
     for token in forbidden_tokens:
         assert token not in raw
 
@@ -151,6 +163,7 @@ def test_unexpected_internal_and_wrong_provenance_exceptions_collapse_to_discove
     _assert_unexpected_error(
         content,
         is_error,
+        tool_name=tool_name,
         forbidden_tokens=("/private", "/etc", "/tmp", "secret", "Bearer", "sk-"),
     )
 

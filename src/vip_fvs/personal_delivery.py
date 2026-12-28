@@ -44,6 +44,15 @@ def _bounded_job_error_code(exc: Exception, default: str) -> str:
     return default
 
 
+def _is_valid_binding_record(expected: object, expected_path: str) -> bool:
+    if type(expected) is not list or len(expected) != 3:
+        return False
+    root_path, st_dev, st_ino = expected
+    if type(root_path) is not str or root_path != expected_path:
+        return False
+    return type(st_dev) is int and type(st_ino) is int
+
+
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
@@ -126,29 +135,44 @@ class DeliveryService(LibraryManagement):
             jobs=self.jobs,
         )
 
-    def restore(self, item):
+    def _read_authorization_binding(self, item) -> list[object] | None:
+        """Return validated persisted [root_path, st_dev, st_ino] binding if authorized."""
         path = Path(item.root_path)
-        # Scope is checked before reading the persisted binding or touching
-        # the root. Startup restoration also visits registry entries.
+        # Scope is checked before reading the persisted binding or touching the root.
+        if not path.is_absolute():
+            return None
         if self.allowed is not None and path != self.allowed:
-            return False
+            return None
+        if path.is_relative_to(self.state) or self.state.is_relative_to(path):
+            return None
         try:
             from .source_adapter import _read_regular_file_bytes
             expected = json.loads(_read_regular_file_bytes(
                 self.state / item.library_id, allowed_root=self.state, max_bytes=4096,
                 code_prefix="LIBRARY_BINDING",
             ))
-            if (type(expected) is not list or len(expected) != 3
-                    or type(expected[0]) is not str or type(expected[1]) is not int
-                    or type(expected[2]) is not int):
-                raise ValueError("LIBRARY_BINDING_INVALID")
-            current = path.lstat()
-            if (expected == [str(path), current.st_dev, current.st_ino] and path.is_dir()
-                    and path.resolve() == path):
-                self._roots[path] = current
-                return True
         except (OSError, ValueError):
-            pass
+            return None
+        if not _is_valid_binding_record(expected, str(path)):
+            return None
+        return expected
+
+    def is_authorized(self, item) -> bool:
+        """Return True iff item is in scope and has a valid persisted binding."""
+        return self._read_authorization_binding(item) is not None
+
+    def restore(self, item):
+        path = Path(item.root_path)
+        expected = self._read_authorization_binding(item)
+        if expected is not None:
+            try:
+                current = path.lstat()
+                if (expected == [str(path), current.st_dev, current.st_ino] and path.is_dir()
+                        and path.resolve() == path):
+                    self._roots[path] = current
+                    return True
+            except OSError:
+                pass
         self._roots.pop(path, None)
         return False
 
@@ -1128,7 +1152,7 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
     store = JobStore(state / "jobs")
     try:
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
+        ids = [item.library_id for item in db.libraries() if view.is_authorized(item)]
         return view.mcp_handlers(ids)[operation](**args)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
@@ -1177,6 +1201,8 @@ def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, ob
     payload: dict[str, object] = {"status": "ERROR", "error_code": code}
     if operation == "library_search":
         payload["hits"] = []
+    elif operation == "library_list":
+        payload["libraries"] = []
     return payload
 
 
