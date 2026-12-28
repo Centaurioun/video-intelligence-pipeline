@@ -1,4 +1,4 @@
-"""Streaming SHA-256 verification, memmap loading, and configurable bounds helpers."""
+"""Streaming SHA-256 verification, memmap loading, and bounded metadata helpers."""
 from __future__ import annotations
 
 import hashlib
@@ -9,8 +9,21 @@ import stat
 from typing import Any
 
 
+# Finite default bounds for JSON metadata reads and publication history scans.
+# Callers working with larger personal libraries must pass explicit finite
+# overrides rather than relying on unbounded reads or full-directory scans.
+DEFAULT_MAX_RECORD_BYTES = 8_000_000
+DEFAULT_MAX_MANIFEST_BYTES = 4_000_000
+DEFAULT_MAX_HISTORY_RECORDS = 256
+
 _STREAM_CHUNK_BYTES = 1024 * 1024
 _FLOAT32_BYTES = 4
+
+
+def validate_positive_bound(value: object, error_code: str) -> int:
+    if type(value) is not int or value <= 0:
+        raise ValueError(error_code)
+    return value
 
 
 def fstat_tuple_from_stat(meta: os.stat_result) -> tuple[int, int, int, int, int]:
@@ -32,13 +45,14 @@ def regular_fstat(fd: int) -> tuple[int, int, int, int, int]:
     return fstat_tuple_from_stat(meta)
 
 
-def read_regular_file(path: Path, limit: int | None = None) -> bytes:
+def read_regular_file(path: Path, limit: int = DEFAULT_MAX_RECORD_BYTES) -> bytes:
+    bound = validate_positive_bound(limit, "PUBLICATION_METADATA")
     fd = open_regular_fd(path)
     with os.fdopen(fd, "rb") as handle:
         size = regular_fstat(fd)[2]
-        if limit is not None and size > limit:
+        if size > bound:
             raise ValueError("PUBLICATION_METADATA")
-        raw = handle.read() if limit is None else handle.read(limit + 1)
+        raw = handle.read(bound + 1)
         if len(raw) != size:
             raise ValueError("PUBLICATION_CHANGED")
         return raw
@@ -119,16 +133,14 @@ def load_verified_matrix(path: Path, expected_sha256: str, rows: int) -> Any:
         return _map_verified_matrix(handle, total, rows, np)
 
 
-def _is_valid_manifest_bound(raw: bytes, max_bytes: int | None) -> bool:
-    if max_bytes is None:
-        return True
-    return type(max_bytes) is int and len(raw) <= max_bytes
-
-
-def validate_manifest_size(raw: object, max_bytes: int | None) -> None:
+def validate_manifest_size(
+    raw: object,
+    max_bytes: int = DEFAULT_MAX_MANIFEST_BYTES,
+) -> None:
     if type(raw) is not bytes or not raw:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
-    if not _is_valid_manifest_bound(raw, max_bytes):
+    bound = validate_positive_bound(max_bytes, "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    if len(raw) > bound:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
 
 
@@ -185,34 +197,53 @@ def _prioritize_current(
     return [current_token, *(item for item in candidates if item != current_token)]
 
 
-def _validate_record_bound(max_records: int | None) -> None:
-    if max_records is None:
-        return
-    if type(max_records) is not int or max_records <= 0:
-        raise ValueError("GENERATION_DIRECTORY_BOUND_INVALID")
+def _is_record_candidate(name: str, digest_re: re.Pattern[str]) -> bool:
+    if name in {"current", ".publisher.lock"}:
+        return False
+    return digest_re.fullmatch(name) is not None
 
 
-def _scan_record_names(directory: Path, digest_re: re.Pattern[str]) -> list[str]:
+def _append_bounded_candidate(
+    candidates: list[str],
+    name: str,
+    max_records: int,
+) -> None:
+    if len(candidates) >= max_records:
+        raise ValueError("GENERATION_DIRECTORY_TOO_LARGE")
+    candidates.append(name)
+
+
+def _collect_bounded_record_names(
+    entries: Any,
+    max_records: int,
+    digest_re: re.Pattern[str],
+) -> list[str]:
+    candidates: list[str] = []
+    for entry in entries:
+        if _is_record_candidate(entry.name, digest_re):
+            _append_bounded_candidate(candidates, entry.name, max_records)
+    candidates.sort()
+    return candidates
+
+
+def _scan_record_names(
+    directory: Path,
+    max_records: int,
+    digest_re: re.Pattern[str],
+) -> list[str]:
     dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         with os.scandir(dir_fd) as entries:
-            return sorted(
-                entry.name
-                for entry in entries
-                if entry.name not in {"current", ".publisher.lock"}
-                and digest_re.fullmatch(entry.name) is not None
-            )
+            return _collect_bounded_record_names(entries, max_records, digest_re)
     finally:
         os.close(dir_fd)
 
 
 def ordered_manifest_candidates(
     directory: Path,
-    max_records: int | None,
+    max_records: int,
     digest_re: re.Pattern[str],
 ) -> list[str]:
-    _validate_record_bound(max_records)
-    candidates = _scan_record_names(directory, digest_re)
-    if max_records is not None and len(candidates) > max_records:
-        raise ValueError("GENERATION_DIRECTORY_TOO_LARGE")
+    bound = validate_positive_bound(max_records, "GENERATION_DIRECTORY_BOUND_INVALID")
+    candidates = _scan_record_names(directory, bound, digest_re)
     return _prioritize_current(candidates, _peek_current_token(directory, digest_re))

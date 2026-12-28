@@ -21,10 +21,14 @@ from persistent_local_index.video_persistence import (
     video_revision_paths,
 )
 from ._personal_library_streaming import (
+    DEFAULT_MAX_HISTORY_RECORDS,
+    DEFAULT_MAX_MANIFEST_BYTES,
+    DEFAULT_MAX_RECORD_BYTES,
     load_verified_matrix,
     ordered_manifest_candidates,
     read_regular_file,
     stream_file_digest,
+    validate_positive_bound,
 )
 from .personal_library_generation import (
     inventory_issue_occurrence_id,
@@ -96,8 +100,14 @@ def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
     return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
 
 
-def _read(path: Path, limit: int | None = None) -> bytes:
+def _read(path: Path, limit: int = DEFAULT_MAX_RECORD_BYTES) -> bytes:
     return read_regular_file(path, limit)
+
+
+def _effective_manifest_bound(max_record_bytes: int) -> int:
+    if max_record_bytes > DEFAULT_MAX_RECORD_BYTES:
+        return max_record_bytes
+    return DEFAULT_MAX_MANIFEST_BYTES
 
 
 def _directory(index: Path, library_id: str) -> Path:
@@ -128,7 +138,7 @@ def _store(path: Path, raw: bytes, *, immutable: bool = False) -> None:
             f.flush()
             os.fsync(f.fileno())
             if immutable and os.path.lexists(path):
-                if _read(path) != raw:
+                if _read(path, max(DEFAULT_MAX_RECORD_BYTES, len(raw))) != raw:
                     raise ValueError("GENERATION_COLLISION")
             else:
                 if path.is_symlink():
@@ -291,7 +301,8 @@ def _verify_snapshot_compatibility(
             raise ValueError("SOURCE_REVISION_DERIVATION_MISMATCH")
 
 
-def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str):
+def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str,
+                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES):
     paths = video_revision_paths(index, generation, revision)
     artifacts = []
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
@@ -336,14 +347,16 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
         artifacts=artifacts,
     ))
     manifest = validate_library_generation_manifest(
-        raw, expected_sha256=hashlib.sha256(raw).hexdigest(), inventory=snapshot
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(), inventory=snapshot, max_bytes=max_manifest_bytes
     )
     verify_generation_artifacts(index, manifest)
     return manifest, identity
 
 
-def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | None = None):
+def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | None = None,
+                                  *, max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES):
     """Readers pin one pointer value and revalidate without touching source media."""
+    record_limit = validate_positive_bound(max_record_bytes, "GENERATION_RECORD_BOUND_INVALID")
     directory = _directory(index, library_id)
     current_stat = None
     if digest is None:
@@ -361,7 +374,8 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
             try:
                 cur_ok = (current_stat is None or cached["current_stat"] is None
                           or current_stat == cached["current_stat"])
-                rec_ok = _fstat_tuple(record_path) == cached["record_stat"]
+                rec_stat = _fstat_tuple(record_path)
+                rec_ok = rec_stat == cached["record_stat"] and rec_stat[2] <= record_limit
                 arts_ok = all(
                     _fstat_tuple(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
                     for a in cached["manifest"].artifacts
@@ -397,7 +411,7 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
             _GENERATION_CACHE.pop(cache_key, None)
 
     record_stat = _fstat_tuple(record_path)
-    raw = _read(record_path)
+    raw = _read(record_path, record_limit)
     if hashlib.sha256(raw).hexdigest() != token:
         raise ValueError("GENERATION_DIGEST_MISMATCH")
     record = _parse_canonical_record_json(raw)
@@ -429,6 +443,7 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
         record["generation"],
         record["revision"],
         record["job_id"],
+        max_manifest_bytes=_effective_manifest_bound(record_limit),
     )
     if (record["manifest_sha256"] != manifest.sha256
             or canonical_bytes(record["manifest"]) != manifest.canonical_bytes):
@@ -456,23 +471,28 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
     return manifest, identity, record["job_id"], snapshot, token
 
 
-def _load_with_snapshot(index: Path, library_id: str, digest: str | None = None):
+def _load_with_snapshot(index: Path, library_id: str, digest: str | None = None,
+                        *, max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES):
     """Readers pin one pointer value and revalidate without touching source media."""
     manifest, identity, job_id, snapshot, _token = _load_with_snapshot_and_token(
-        index, library_id, digest
+        index, library_id, digest, max_record_bytes=max_record_bytes
     )
     return manifest, identity, job_id, snapshot
 
 
-def _load(index: Path, library_id: str, digest: str | None = None):
+def _load(index: Path, library_id: str, digest: str | None = None,
+          *, max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES):
     """Readers pin one pointer value and revalidate without touching source media."""
-    manifest, identity, job_id, _snapshot = _load_with_snapshot(index, library_id, digest)
+    manifest, identity, job_id, _snapshot = _load_with_snapshot(
+        index, library_id, digest, max_record_bytes=max_record_bytes
+    )
     return manifest, identity, job_id
 
 
-def reopen(index: Path, library_id: str, digest: str | None = None):
+def reopen(index: Path, library_id: str, digest: str | None = None,
+           *, max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES):
     """Structural verification only. Never derive job state from the pointer."""
-    return _load(index, library_id, digest)[0]
+    return _load(index, library_id, digest, max_record_bytes=max_record_bytes)[0]
 
 
 def reopen_by_manifest(
@@ -480,9 +500,11 @@ def reopen_by_manifest(
     library_id: str,
     manifest_sha256: str,
     *,
-    max_records: int | None = None,
+    max_records: int = DEFAULT_MAX_HISTORY_RECORDS,
+    max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES,
 ):
-    """Explicit supported manifest-digest lookup with optional fail-closed bound."""
+    """Explicit supported manifest-digest lookup with finite fail-closed bounds."""
+    record_limit = validate_positive_bound(max_record_bytes, "GENERATION_RECORD_BOUND_INVALID")
     manifest_sha256 = _digest(manifest_sha256)
     directory = _directory(index, library_id)
     candidates = ordered_manifest_candidates(directory, max_records, _DIGEST_RE)
@@ -491,7 +513,7 @@ def reopen_by_manifest(
     v2_matches: list[str] = []
     for token in candidates:
         candidate_path = directory / token
-        raw = _read(candidate_path)
+        raw = _read(candidate_path, record_limit)
         if hashlib.sha256(raw).hexdigest() != token:
             raise ValueError("GENERATION_DIGEST_MISMATCH")
         record = _parse_canonical_record_json(raw)
@@ -528,7 +550,9 @@ def reopen_by_manifest(
     if len(v2_matches) > 1:
         raise ValueError("GENERATION_AMBIGUOUS")
     if len(v2_matches) == 1:
-        return _load_with_snapshot(index, library_id, v2_matches[0])[0]
+        return _load_with_snapshot(
+            index, library_id, v2_matches[0], max_record_bytes=record_limit
+        )[0]
     raise FileNotFoundError(str(directory / manifest_sha256))
 
 
@@ -566,7 +590,9 @@ def _completed_generation_for_caller(index: Path, library_id: str, jobs):
         _LOAD_CONTEXT.last = previous
 
 
-def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, identity, *, expected_current):
+def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, identity,
+            *, expected_current, max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES):
+    record_limit = validate_positive_bound(max_record_bytes, "GENERATION_RECORD_BOUND_INVALID")
     directory = _directory(index, root.library_id)
     if directory.parent.is_relative_to(root.path.resolve()):
         raise ValueError("PUBLICATION_INSIDE_SOURCE")
@@ -577,7 +603,10 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
         raise ValueError("PUBLICATION_JOB_MISMATCH")
     _verify_snapshot_compatibility(root.library_id, inventory, SOURCE_REVISION_DERIVATION_ID)
     generation, revision = identity.video_generation_id, identity.video_revision_id
-    manifest, sealed = _generation(directory.parent, inventory, generation, revision, job_id)
+    manifest, sealed = _generation(
+        directory.parent, inventory, generation, revision, job_id,
+        max_manifest_bytes=_effective_manifest_bound(record_limit),
+    )
     if sealed.immutable_manifest_sha256 != identity.immutable_manifest_sha256:
         raise ValueError("PUBLICATION_IDENTITY_MISMATCH")
     if directory.is_symlink():
@@ -594,10 +623,12 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
         job_id=job_id,
         manifest=json.loads(manifest.canonical_bytes),
     ))
+    if len(raw) > record_limit:
+        raise ValueError("GENERATION_RECORD_TOO_LARGE")
     record_sha256 = hashlib.sha256(raw).hexdigest()
     with WriterLock(directory / ".publisher.lock"):
         _store(directory / record_sha256, raw, immutable=True)
-        reopen(index, root.library_id, record_sha256)
+        reopen(index, root.library_id, record_sha256, max_record_bytes=record_limit)
         observed = scan_inventory(root, previous=inventory)
         # Relocation hints describe the previous comparison, not file state.
         if (observed.issues != inventory.issues or observed.entries != tuple(

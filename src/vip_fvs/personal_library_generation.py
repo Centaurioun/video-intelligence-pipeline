@@ -21,6 +21,7 @@ from ._personal_library_manifest_validation import (
     validate_manifest_inventory,
 )
 from ._personal_library_streaming import (
+    DEFAULT_MAX_MANIFEST_BYTES,
     validate_artifact_bound,
     verify_artifact_fd,
 )
@@ -125,7 +126,7 @@ def _build_validated_manifest(
 
 
 def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int | None = None
+                                         max_bytes: int = DEFAULT_MAX_MANIFEST_BYTES
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
     item, actual = parse_manifest_envelope(raw, expected_sha256, max_bytes)

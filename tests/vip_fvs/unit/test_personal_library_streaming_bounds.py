@@ -1,8 +1,9 @@
-"""Synthetic unit tests for streaming artifact verification and configurable bounds."""
+"""Synthetic unit tests for streaming artifact verification and bounded metadata limits."""
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import uuid
@@ -11,8 +12,15 @@ import numpy as np
 import pytest
 
 from gate0.canonical_json import canonical_bytes
+from vip_fvs import _personal_library_manifest_validation as manifest_val
+from vip_fvs import _personal_library_streaming as streaming
 from vip_fvs import personal_library_publication as pub
-from vip_fvs._personal_library_streaming import ordered_manifest_candidates
+from vip_fvs._personal_library_streaming import (
+    DEFAULT_MAX_HISTORY_RECORDS,
+    DEFAULT_MAX_MANIFEST_BYTES,
+    DEFAULT_MAX_RECORD_BYTES,
+    ordered_manifest_candidates,
+)
 from vip_fvs.personal_library_generation import (
     inventory_snapshot_sha256,
     validate_library_generation_manifest,
@@ -155,8 +163,21 @@ def _complete_job(jobs: JobStore, library_id: str, identity: SimpleNamespace) ->
     return job.job_id
 
 
-def test_v2_publish_and_reopen_exceed_8mb_record_with_25000_entries(tmp_path: Path, monkeypatch) -> None:
+def _assert_invalid_record_bounds(index: Path, record_path: Path, manifest_sha: str) -> None:
+    for bad_bound in (None, 0, True):
+        with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
+            pub._read(record_path, bad_bound)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="GENERATION_RECORD_BOUND_INVALID"):
+            pub.reopen(index, _LIB_ID, max_record_bytes=bad_bound)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="GENERATION_RECORD_BOUND_INVALID"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest_sha, max_record_bytes=bad_bound)  # type: ignore[arg-type]
+
+
+def test_v2_record_default_limit_and_explicit_bounded_override_for_25000_entries(
+    tmp_path: Path, monkeypatch
+) -> None:
     _clear_pub_cache()
+    assert DEFAULT_MAX_RECORD_BYTES == 8_000_000
     source_root = tmp_path / "src_large"
     source_root.mkdir()
     root = InventoryRoot.create(source_root, _LIB_ID)
@@ -172,20 +193,41 @@ def test_v2_publish_and_reopen_exceed_8mb_record_with_25000_entries(tmp_path: Pa
     jobs = JobStore(tmp_path / "jobs.sqlite3")
     try:
         job_id = _complete_job(jobs, _LIB_ID, identity)
-        manifest = pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
+        with pytest.raises(ValueError, match="GENERATION_RECORD_TOO_LARGE"):
+            pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
+        with pytest.raises(ValueError, match="GENERATION_RECORD_BOUND_INVALID"):
+            pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None, max_record_bytes=None)  # type: ignore[arg-type]
+
+        override = 16_000_000
+        manifest = pub.publish(
+            index, root, snapshot, jobs, job_id, identity, expected_current=None, max_record_bytes=override
+        )
         token = pub.current_record_token(index, _LIB_ID)
         assert token is not None
-        record_size = (index / _LIB_ID / token).stat().st_size
-        assert record_size > 10_000_000
+        record_path = index / _LIB_ID / token
+        assert record_path.stat().st_size > 10_000_000
+
+        with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
+            pub._read(record_path)
+        with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
+            pub.reopen(index, _LIB_ID)
         _clear_pub_cache()
-        assert pub.reopen(index, _LIB_ID) == manifest
-        assert pub.reopen(index, _LIB_ID, token) == manifest
+        with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
+            pub.reopen(index, _LIB_ID)
+        with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256)
+
+        assert pub.reopen(index, _LIB_ID, max_record_bytes=override) == manifest
+        assert pub.reopen(index, _LIB_ID, token, max_record_bytes=override) == manifest
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_record_bytes=override) == manifest
+        _assert_invalid_record_bounds(index, record_path, manifest.sha256)
     finally:
         jobs.close()
         _clear_pub_cache()
 
 
-def test_validate_manifest_accepts_over_4mb_by_default_and_enforces_explicit_bound() -> None:
+def test_validate_manifest_default_limit_explicit_override_and_pre_parse_digest(monkeypatch) -> None:
+    assert DEFAULT_MAX_MANIFEST_BYTES == 4_000_000
     entries = _synthetic_entries(_LIB_ID, 110_000)
     snapshot = InventorySnapshot(_LIB_ID, entries, ())
     inv_sha = inventory_snapshot_sha256(snapshot)
@@ -212,14 +254,36 @@ def test_validate_manifest_accepts_over_4mb_by_default_and_enforces_explicit_bou
             ],
         }
     )
-    assert len(raw) > 4_000_000
+    assert len(raw) > DEFAULT_MAX_MANIFEST_BYTES
     digest = hashlib.sha256(raw).hexdigest()
-    validated = validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot)
+
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+        validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot)
+    for bad_bound in (None, 0, True):
+        with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+            validate_library_generation_manifest(
+                raw, expected_sha256=digest, inventory=snapshot, max_bytes=bad_bound  # type: ignore[arg-type]
+            )
+
+    validated = validate_library_generation_manifest(
+        raw, expected_sha256=digest, inventory=snapshot, max_bytes=len(raw)
+    )
     assert validated.sha256 == digest
-    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
-        validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot, max_bytes=4_000_000)
-    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
-        validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot, max_bytes=True)
+
+    decode_calls = 0
+    original_decode = manifest_val._decode_manifest_json
+
+    def spy_decode(payload: bytes) -> object:
+        nonlocal decode_calls
+        decode_calls += 1
+        return original_decode(payload)
+
+    monkeypatch.setattr(manifest_val, "_decode_manifest_json", spy_decode)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_DIGEST_MISMATCH"):
+        validate_library_generation_manifest(
+            b"not-json-at-all", expected_sha256="a" * 64, inventory=snapshot
+        )
+    assert decode_calls == 0
 
 
 def _create_sparse_vector_file(path: Path, size_bytes: int) -> str:
@@ -292,8 +356,75 @@ def _write_historical_v2_records(lib_dir: Path, base_record: dict, count: int) -
     return tokens
 
 
-def test_reopen_by_manifest_300_records_current_first_and_explicit_bounds(tmp_path: Path, monkeypatch) -> None:
+class _CountingScandir:
+    def __init__(self, inner, counter: list[int]) -> None:
+        self._inner = inner
+        self._counter = counter
+
+    def __enter__(self) -> _CountingScandir:
+        self._inner.__enter__()
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self._inner.__exit__(*exc_info)
+
+    def __iter__(self) -> _CountingScandir:
+        return self
+
+    def __next__(self):
+        entry = next(self._inner)
+        self._counter[0] += 1
+        return entry
+
+
+def _assert_early_stop_scan(lib_dir: Path, monkeypatch) -> None:
+    yielded = [0]
+    real_scandir = os.scandir
+
+    def spy_scandir(target):
+        return _CountingScandir(real_scandir(target), yielded)
+
+    monkeypatch.setattr(streaming.os, "scandir", spy_scandir)
+    with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+        ordered_manifest_candidates(lib_dir, 3, pub._DIGEST_RE)
+    # 3 allowed records + 1 exceeding record + at most 2 metadata entries (current, .publisher.lock).
+    assert yielded[0] <= 6
+
+
+def _assert_pre_parse_digest_check(
+    index: Path,
+    lib_dir: Path,
+    manifest_sha: str,
+    monkeypatch,
+) -> None:
+    parsed_payloads: list[bytes] = []
+    original_parse = pub._parse_canonical_record_json
+
+    def spy_parse(raw: bytes) -> dict:
+        parsed_payloads.append(raw)
+        return original_parse(raw)
+
+    corrupt_bytes = b"{not-valid-json"
+    corrupt_token = "e" * 64
+    corrupt_path = lib_dir / corrupt_token
+    corrupt_path.write_bytes(corrupt_bytes)
+    monkeypatch.setattr(pub, "_parse_canonical_record_json", spy_parse)
+    try:
+        with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
+            pub.reopen(index, _LIB_ID, corrupt_token)
+        assert parsed_payloads == []
+        with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest_sha, max_records=400)
+        assert corrupt_bytes not in parsed_payloads
+    finally:
+        corrupt_path.unlink(missing_ok=True)
+
+
+def test_reopen_by_manifest_default_history_bound_early_stop_and_override(
+    tmp_path: Path, monkeypatch
+) -> None:
     _clear_pub_cache()
+    assert DEFAULT_MAX_HISTORY_RECORDS == 256
     source_root = tmp_path / "src_hist"
     source_root.mkdir()
     root = InventoryRoot.create(source_root, _LIB_ID)
@@ -320,21 +451,25 @@ def test_reopen_by_manifest_300_records_current_first_and_explicit_bounds(tmp_pa
         base_record = json.loads((lib_dir / current_tok).read_bytes())
         hist_tokens = _write_historical_v2_records(lib_dir, base_record, 300)
 
-        ordered = ordered_manifest_candidates(lib_dir, None, pub._DIGEST_RE)
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256)
+        for bad_bound in (None, 0, True):
+            with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
+                pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=bad_bound)  # type: ignore[arg-type]
+
+        _assert_early_stop_scan(lib_dir, monkeypatch)
+
+        ordered = ordered_manifest_candidates(lib_dir, 305, pub._DIGEST_RE)
         assert len(ordered) == 301
         assert ordered[0] == current_tok
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=305) == manifest
 
-        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
         (lib_dir / "current").write_bytes(hist_tokens[0].encode("ascii"))
-        assert ordered_manifest_candidates(lib_dir, None, pub._DIGEST_RE)[0] == hist_tokens[0]
-        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
+        assert ordered_manifest_candidates(lib_dir, 305, pub._DIGEST_RE)[0] == hist_tokens[0]
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=305) == manifest
         (lib_dir / "current").write_bytes(current_tok.encode("ascii"))
-        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
-            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=1)
-        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
-            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=0)
-        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
-            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=True)
+
+        _assert_pre_parse_digest_check(index, lib_dir, manifest.sha256, monkeypatch)
     finally:
         jobs.close()
         _clear_pub_cache()
