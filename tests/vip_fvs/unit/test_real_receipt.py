@@ -449,3 +449,132 @@ def test_real_receipt_preserves_exact_validation_and_exception_order():
     with pytest.raises(ValueError, match="artifacts.review_bundle_digest must be a SHA-256 digest"):
         RealReceipt.create(bad_artifact_digest)
 
+
+@pytest.mark.parametrize(
+    ("mutator", "expected_message"),
+    [
+        (lambda r: r["source"].pop("probe_digest"), "source keys mismatch"),
+        (lambda r: r["source"].__setitem__("extra", "x"), "source keys mismatch"),
+        (lambda r: r["source"].__setitem__("source_locator", "/tmp/a.bin"), "source keys mismatch"),
+        (lambda r: r["source"]["timebase"].pop("den"), "source.timebase keys mismatch"),
+        (lambda r: r["source"]["timebase"].__setitem__("extra", 1), "source.timebase keys mismatch"),
+        (lambda r: r["source"].__setitem__("timebase", "1/1000"), "source.timebase must be an object"),
+        (lambda r: r["authorization"].pop("scope_digest"), "authorization keys mismatch"),
+        (lambda r: r["authorization"].__setitem__("extra", "x"), "authorization keys mismatch"),
+        (lambda r: r["artifacts"].__setitem__("unknown_artifact", "x"), "artifacts contains unknown fields"),
+        (
+            lambda r: r.__setitem__("decision", {k: v for k, v in _valid_decision().items() if k != "disposition"}),
+            "decision keys mismatch",
+        ),
+        (lambda r: r.__setitem__("decision", {**_valid_decision(), "extra": "x"}), "decision keys mismatch"),
+        (lambda r: r.__setitem__("decision", "not-an-object"), "decision must be an object"),
+        (
+            lambda r: r.__setitem__("plan", {k: v for k, v in _valid_plan().items() if k != "placement_digest"}),
+            "plan keys mismatch",
+        ),
+        (lambda r: r.__setitem__("plan", {**_valid_plan(), "extra": "x"}), "plan keys mismatch"),
+        (lambda r: r.__setitem__("plan", "not-an-object"), "plan must be an object"),
+        (lambda r: r.__setitem__("refusal", {**_valid_refusal(), "extra": "x"}), "refusal keys mismatch"),
+        (lambda r: r.__setitem__("refusal", "not-an-object"), "refusal must be an object"),
+    ],
+)
+def test_real_receipt_closed_fields_reject_missing_extra_and_non_objects(mutator, expected_message: str):
+    record = _valid_v1_record()
+    mutator(record)
+    with pytest.raises(ValueError, match=expected_message):
+        RealReceipt.create(record)
+
+
+def test_real_receipt_v2_closed_source_fields(tmp_path: Path):
+    missing_snapshot = _valid_v2_record(tmp_path / "missing")
+    missing_snapshot["source"].pop("snapshot")
+    with pytest.raises(ValueError, match="source keys mismatch"):
+        RealReceipt.create(missing_snapshot)
+
+    extra_source_field = _valid_v2_record(tmp_path / "extra")
+    extra_source_field["source"]["unexpected"] = "x"
+    with pytest.raises(ValueError, match="source keys mismatch"):
+        RealReceipt.create(extra_source_field)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "drop_key", "expected_message"),
+    [
+        # Top-level closed field check runs before schema lookup (even if schema is unhashable).
+        ({"schema": []}, "refusal", "real receipt fields mismatch"),
+        # Schema check runs before _id checks.
+        ({"schema": "vip_fvs.real_receipt.v99", "receipt_id": ""}, None, "unexpected real receipt schema"),
+        # _id checks run in field order before scope/status policy checks.
+        ({"receipt_id": "", "scope": "SYNTHETIC"}, None, "receipt_id must be a non-empty string"),
+        ({"scope": "   ", "status": "UNKNOWN"}, None, "scope must be a non-empty string"),
+        ({"status": "", "export_eligible": True}, None, "status must be a non-empty string"),
+        # scope policy runs before status policy.
+        ({"scope": "SYNTHETIC", "status": "UNKNOWN"}, None, "real receipt scope required"),
+        # status policy runs before non-production flag checks.
+        ({"status": "UNKNOWN", "export_eligible": True}, None, "invalid real receipt status"),
+        # non-production flag checks run before NOT_OBSERVED check.
+        ({"export_eligible": True, "NOT_OBSERVED": []}, None, "real receipt must remain non-production and local-only"),
+        # NOT_OBSERVED check runs before closed-envelope checks.
+        ({"NOT_OBSERVED": [], "source": "bad"}, None, "NOT_OBSERVED must be explicit"),
+        # Closed envelopes run in order: source -> authorization -> artifacts.
+        ({"source": "bad", "authorization": "bad", "artifacts": "bad"}, None, "source must be an object"),
+        ({"authorization": "bad", "artifacts": "bad"}, None, "authorization must be an object"),
+    ],
+)
+def test_real_receipt_top_level_and_envelope_failure_precedence(
+    overrides: dict, drop_key: str | None, expected_message: str
+):
+    record = _valid_v1_record(**overrides)
+    if drop_key is not None:
+        record.pop(drop_key)
+    with pytest.raises(ValueError, match=expected_message):
+        RealReceipt.create(record)
+
+
+def test_real_receipt_immutable_provenance_and_sealed_tamper_rejection(tmp_path: Path):
+    source_input = _valid_v1_record()
+    receipt = RealReceipt.create(source_input)
+    original_digest = receipt.record_digest
+
+    # RealReceipt dataclass is frozen.
+    with pytest.raises(AttributeError):
+        receipt.record = {}  # type: ignore[misc]
+    with pytest.raises(AttributeError):
+        receipt.record_digest = "0" * 64  # type: ignore[misc]
+
+    # Mutating caller's top-level dict or to_record() output does not alter sealed provenance.
+    source_input["receipt_id"] = "receipt:mutated"
+    exported = receipt.to_record()
+    exported["receipt_id"] = "receipt:exported-mutated"
+    exported["record_digest"] = "0" * 64
+    assert receipt.record["receipt_id"] == "receipt:a"
+    assert receipt.record_digest == original_digest
+
+    # Sealed file resists conflicting overwrite and keeps original bytes intact.
+    target = tmp_path / "immutable.json"
+    save_real_receipt(receipt, target)
+    original_bytes = target.read_bytes()
+    conflicting = RealReceipt.create(_valid_v1_record(receipt_id="receipt:conflict"))
+    with pytest.raises(ValueError, match="sealed real receipt differs"):
+        save_real_receipt(conflicting, target)
+    assert target.read_bytes() == original_bytes
+
+    # Non-canonical framing (missing trailing newline) is rejected.
+    no_newline = tmp_path / "no_newline.json"
+    no_newline.write_bytes(original_bytes[:-1])
+    with pytest.raises(ValueError, match="real receipt is not canonical sealed JSON"):
+        load_real_receipt(no_newline)
+
+    # Non-canonical JSON spacing is rejected even with valid fields.
+    non_canonical = tmp_path / "non_canonical.json"
+    non_canonical.write_bytes(original_bytes.replace(b'":', b'": '))
+    with pytest.raises(ValueError, match="real receipt digest or canonical encoding mismatch"):
+        load_real_receipt(non_canonical)
+
+    # Tampered record_digest is rejected.
+    tampered_digest = tmp_path / "tampered_digest.json"
+    tampered_digest.write_bytes(original_bytes.replace(original_digest.encode("utf-8"), b"0" * 64))
+    with pytest.raises(ValueError, match="real receipt digest or canonical encoding mismatch"):
+        load_real_receipt(tampered_digest)
+
+

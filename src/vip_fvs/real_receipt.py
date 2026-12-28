@@ -108,24 +108,40 @@ def _int_min(value: Any, name: str, *, minimum: int, label: str) -> None:
         raise ValueError(f"{name} must be a {label} integer")
 
 
-def _validate_top_level_and_envelopes(value: Mapping[str, Any]) -> None:
+def _validate_top_level_identity(value: Mapping[str, Any]) -> None:
     if set(value) != _FIELDS:
         raise ValueError("real receipt fields mismatch")
     if value["schema"] not in _SOURCE_FIELDS_BY_SCHEMA:
         raise ValueError("unexpected real receipt schema")
     for key in ("receipt_id", "run_id", "attempt_id", "scope", "status"):
         _id(value[key], key)
+
+
+def _validate_scope_and_status(value: Mapping[str, Any]) -> None:
     if value["scope"] != "REAL_LOCAL_ONLY":
         raise ValueError("real receipt scope required")
     if value["status"] not in _VALID_STATUSES:
         raise ValueError("invalid real receipt status")
+
+
+def _validate_non_production_boundaries(value: Mapping[str, Any]) -> None:
     if any(value[flag] is not False for flag in _NON_PRODUCTION_FLAGS):
         raise ValueError("real receipt must remain non-production and local-only")
     if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
         raise ValueError("NOT_OBSERVED must be explicit")
+
+
+def _validate_closed_envelopes(value: Mapping[str, Any]) -> None:
     _closed_mapping(value["source"], _SOURCE_FIELDS_BY_SCHEMA[value["schema"]], "source")
     _closed_mapping(value["authorization"], _AUTHORIZATION_FIELDS, "authorization")
     _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
+
+
+def _validate_top_level_and_envelopes(value: Mapping[str, Any]) -> None:
+    _validate_top_level_identity(value)
+    _validate_scope_and_status(value)
+    _validate_non_production_boundaries(value)
+    _validate_closed_envelopes(value)
 
 
 def _validate_source_and_snapshot(source: Mapping[str, Any], schema: str) -> None:
