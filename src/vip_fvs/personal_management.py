@@ -1,6 +1,8 @@
 """Opt-in local management. Only server-resolved library and search identities."""
 from contextlib import closing, contextmanager
 import json
+from functools import partial
+from dataclasses import dataclass
 import os
 import re
 from pathlib import Path
@@ -13,7 +15,10 @@ def error(code):
 
 def settings(path):
     try:
-        if path.is_symlink() or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077:
+        info = path.lstat()
+        if path.is_symlink():
+            return {}
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
             return {}
         value = json.loads(path.read_text())
         return value if isinstance(value, dict) else {}
@@ -67,72 +72,138 @@ def _key(hit):
     return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
 
 
-def save(ws, allowed, title, query, hits):
+def existing_collection(store, matches, allowed, hits):
+    if len(matches) != 1:
+        return error("COLLECTION_NAME_IN_USE")
+    prior = _visible(store, matches[0], allowed)
+    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+        return error("COLLECTION_NAME_IN_USE")
+    return dict(status="OK", collection_id=matches[0].collection_id, count=len(hits), created=False)
+
+
+def save(workspace_scope, title, query, hits):
+    ws, allowed = workspace_scope
     if not hits or any(h["library_id"] not in allowed for h in hits):
         return error("LIBRARY_SCOPE_DENIED")
     with ws.store.atomic_batch():
         existing = [c for c in _collections(ws.store) if c.title == title.strip()]
         if existing:
-            prior = _visible(ws.store, existing[0], allowed)
-            if len(existing) != 1 or not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
-                return error("COLLECTION_NAME_IN_USE")
-            return dict(status="OK", collection_id=existing[0].collection_id, count=len(hits), created=False)
+            return existing_collection(ws.store, existing, allowed, hits)
         col = ws.store.create(title)
         for hit in hits:
             ws.add_window_reference(col.collection_id, dict(hit, query=query))
         return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
 
 
-def attach_management(handlers, service, policy, path):
-    def invoke(operation, **args):
-        permission = "collection_write" if operation == "collection_save" else "collection_read"
-        if settings(path).get(permission) is not True:
-            return error("COLLECTION_ACCESS_DENIED")
-        try:
-            if operation == "collection_save":
-                from .personal_shortlist import shortlist
-                title = args.pop("title")
-                result = shortlist(handlers["library_search"], **args)
-                if result["status"] != "OK":
-                    return result
-                if settings(path).get(permission) is not True:
-                    return error("COLLECTION_ACCESS_DENIED")
-            with workspace(service, policy) as (ws, allowed):
-                if operation == "collection_save":
-                    return save(ws, allowed, title, args["english_query"], result["hits"])
-                if operation == "collection_detail":
-                    item = _visible(ws.store, ws.store.get(args["collection_id"]), allowed)
-                    return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
-                items = []
-                for col in _collections(ws.store):
-                    summary = _visible(ws.store, col, allowed)
-                    if summary:
-                        summary.pop("hits")
-                        items.append(summary)
-                offset = args.get("offset", 0)
-                return dict(status="OK", collections=items[offset:offset+50], has_more=len(items)>offset+50)
-        except (ValueError, KeyError, OSError, sqlite3.Error):
-            return error("COLLECTION_NOT_FOUND" if operation == "collection_detail" else "COLLECTION_UNAVAILABLE")
+def collection_page(store, allowed, offset):
+    items = []
+    for col in _collections(store):
+        summary = _visible(store, col, allowed)
+        if summary:
+            summary.pop("hits")
+            items.append(summary)
+        if len(items) > offset + 50:
+            break
+    return dict(status="OK", collections=items[offset:offset+50], has_more=len(items)>offset+50)
 
-    cfg = settings(path)
-    if isinstance(cfg.get("folders"), dict) and cfg["folders"]:
-        def folder_handler(operation):
-            return lambda **kw: folder_operation(service, policy, path, operation, **kw)
+
+@dataclass(frozen=True)
+class Management:
+    service: object
+    policy: object
+    path: Path
+
+    def permitted(self, grant):
+        return settings(self.path).get(grant) is True
+
+    def write(self, search, title, **args):
+        from .personal_shortlist import shortlist
+        if not self.permitted("collection_write"):
+            return error("COLLECTION_ACCESS_DENIED")
+        result = shortlist(search, **args)
+        if result["status"] != "OK":
+            return result
+        if not self.permitted("collection_write"):
+            return error("COLLECTION_ACCESS_DENIED")
+        with workspace(self.service, self.policy) as scope:
+            return save(scope, title, args["english_query"], result["hits"])
+
+    def read(self, collection_id=None, offset=0):
+        if not self.permitted("collection_read"):
+            return error("COLLECTION_ACCESS_DENIED")
+        with workspace(self.service, self.policy) as (ws, allowed):
+            if collection_id is None:
+                return collection_page(ws.store, allowed, offset)
+            item = _visible(ws.store, ws.store.get(collection_id), allowed)
+            return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
+
+    def register(self, db, rule):
+        if rule.get("register") is not True:
+            return error("LIBRARY_SCOPE_DENIED")
+        root = pinned_folder(rule, self.service.state, self.service.allowed)
+        item = next((i for i in db.libraries() if Path(i.root_path) == root), None)
+        if item is not None:
+            if not self.policy.allows_library(item.library_id) or not self.service.restore(item):
+                return error("LIBRARY_SCOPE_DENIED")
+            return dict(status="OK", library_id=item.library_id, created=False)
+        result = desktop_call(self.service.state, "library_create", {"path": str(root)})
+        if result["status"] == "OK":
+            result.update(created=True, requires_session_refresh=True)
+        return result
+
+    def manage(self, db, operation, args):
+        folders = folder_rules(self.path)
+        if operation == "library_folders":
+            return dict(status="OK", folders=sorted(folders))
+        if operation == "library_register":
+            return self.register(db, folders[args["folder"]])
+        key = args["library_id"]
+        if not self.policy.allows_library(key):
+            return error("LIBRARY_SCOPE_DENIED")
+        item = db.get(key)
+        rule = next((r for r in folders.values() if r.get("path") == item.root_path), {})
+        if rule.get("index") is not True or not self.service.is_authorized(item):
+            return error("LIBRARY_SCOPE_DENIED")
+        if operation != "library_cancel":
+            pinned_folder(rule, self.service.state, self.service.allowed)
+            if not self.service.restore(item):
+                return error("LIBRARY_OFFLINE")
+        return dispatch_job(self.service.state, operation, args)
+
+
+def collection_call(handler, **args):
+    try:
+        return handler(**args)
+    except (ValueError, KeyError, OSError, sqlite3.Error):
+        return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
+
+
+def attach_management(handlers, service, policy, path):
+    manager = Management(service, policy, path)
+    if folder_rules(path):
         for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
-            handlers[name] = folder_handler(name)
-    if cfg.get("collection_read") is True:
-        handlers["collection_list"] = lambda **kw: invoke("collection_list", **kw)
-        handlers["collection_detail"] = lambda **kw: invoke("collection_detail", **kw)
-    if cfg.get("collection_write") is True:
-        handlers["collection_save"] = lambda **kw: invoke("collection_save", **kw)
+            handlers[name] = partial(folder_operation, manager, name)
+    if manager.permitted("collection_read"):
+        handlers["collection_list"] = partial(collection_call, manager.read)
+        handlers["collection_detail"] = partial(collection_call, manager.read)
+    if manager.permitted("collection_write"):
+        handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
+
+
+def _check_location(path, state, allowed):
+    if allowed is not None and path != allowed:
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    if path.is_relative_to(state) or state.is_relative_to(path):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
 
 
 def pinned_folder(rule, state, allowed):
     path = Path(rule["path"])
-    if (not path.is_absolute() or path.resolve(strict=True) != path or not path.is_dir()
-            or path.is_relative_to(state) or state.is_relative_to(path)
-            or (allowed is not None and path != allowed)):
+    _check_location(path, state, allowed)
+    if not path.is_absolute() or path.resolve(strict=True) != path:
         raise ValueError("LIBRARY_SCOPE_DENIED")
+    if not path.is_dir():
+        raise ValueError("LIBRARY_OFFLINE")
     info = path.lstat()
     if (info.st_dev, info.st_ino) != (rule["device"], rule["inode"]):
         raise ValueError("LIBRARY_OFFLINE")
@@ -189,62 +260,48 @@ def writer_busy(state):
     return False
 
 
-def folder_operation(service, policy, config, operation, **args):
+def folder_rules(path):
+    folders = settings(path).get("folders", {})
+    if not isinstance(folders, dict):
+        return {}
+    valid = all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", alias) and isinstance(rule, dict)
+                for alias, rule in folders.items())
+    return folders if valid else {}
+
+
+def check_job(latest, operation, args):
+    if operation == "library_index":
+        if latest and latest.state in ("PREPARING", "QUEUED", "RUNNING", "CANCELLING"):
+            return dict(status="OK", state=latest.state, job_id=latest.job_id, existing=True)
+        return None
+    if not latest or latest.job_id != args["job_id"]:
+        return error("STALE_JOB")
+    if operation == "library_retry" and latest.state not in ("CANCELLED", "FAILED"):
+        return error("LIBRARY_RETRY_DENIED")
+    return None
+
+
+def dispatch_job(state, operation, args):
+    from .personal_library_jobs import JobStore
+    with closing(JobStore(state / "jobs")) as jobs:
+        result = check_job(jobs.latest(args["library_id"]), operation, args)
+    if result:
+        return result
+    if operation != "library_cancel" and writer_busy(state):
+        return error("LIBRARY_BUSY")
+    return desktop_call(state, operation, args)
+
+
+def folder_operation(manager, operation, **args):
     import fcntl
     from .personal_library_registry import PersonalLibraryRegistry
-    from .personal_library_jobs import JobStore
 
-    state = service.state
+    state = manager.service.state
     try:
         with (state / "mcp-management.lock").open("a") as lock, closing(
                 PersonalLibraryRegistry(state / "registry")) as db:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            cfg = settings(config)
-            folders = cfg.get("folders", {})
-            if not isinstance(folders, dict) or not folders:
-                return error("LIBRARY_SCOPE_DENIED")
-            if not all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", alias) and isinstance(rule, dict)
-                       for alias, rule in folders.items()):
-                return error("LIBRARY_SCOPE_DENIED")
-            if operation == "library_folders":
-                return dict(status="OK", folders=sorted(folders))
-            if operation == "library_register":
-                rule = folders[args["folder"]]
-                if rule.get("register") is not True:
-                    return error("LIBRARY_SCOPE_DENIED")
-                root = pinned_folder(rule, state, service.allowed)
-                for item in db.libraries():
-                    if Path(item.root_path) == root:
-                        if not policy.allows_library(item.library_id) or not service.restore(item):
-                            return error("LIBRARY_SCOPE_DENIED")
-                        return dict(status="OK", library_id=item.library_id, created=False)
-                result = desktop_call(state, "library_create", {"path": str(root)})
-                if result["status"] == "OK":
-                    result.update(created=True, requires_session_refresh=True)
-                return result
-            key = args["library_id"]
-            if not policy.allows_library(key):
-                return error("LIBRARY_SCOPE_DENIED")
-            item = db.get(key)
-            rule = next((r for r in folders.values() if r.get("path") == item.root_path), None)
-            if not rule or rule.get("index") is not True or not service.is_authorized(item):
-                return error("LIBRARY_SCOPE_DENIED")
-            if operation != "library_cancel":
-                pinned_folder(rule, state, service.allowed)
-                if not service.restore(item):
-                    return error("LIBRARY_OFFLINE")
-            with closing(JobStore(state / "jobs")) as jobs:
-                latest = jobs.latest(key)
-                if operation in ("library_cancel", "library_retry"):
-                    if not latest or latest.job_id != args["job_id"]:
-                        return error("STALE_JOB")
-                    if operation == "library_retry" and latest.state not in ("CANCELLED", "FAILED"):
-                        return error("LIBRARY_RETRY_DENIED")
-                elif latest and latest.state in ("PREPARING", "QUEUED", "RUNNING", "CANCELLING"):
-                    return dict(status="OK", state=latest.state, job_id=latest.job_id, existing=True)
-            if operation != "library_cancel" and writer_busy(state):
-                return error("LIBRARY_BUSY")
-            return desktop_call(state, operation, args)
+            return manager.manage(db, operation, args)
     except BlockingIOError:
         return error("LIBRARY_BUSY")
     except (KeyError, ValueError, TypeError, OSError, sqlite3.Error):
@@ -255,17 +312,18 @@ def discover_registered(state, config, allowed):
     """Private launcher opt-in. Never expand a running MCP session."""
     from .personal_library_registry import PersonalLibraryRegistry
 
-    folders = settings(config).get("folders", {})
-    if not isinstance(folders, dict):
-        return set()
-    roots = set()
-    for rule in folders.values():
-        if isinstance(rule, dict) and rule.get("discover") is True:
-            try:
-                roots.add(pinned_folder(rule, state, allowed))
-            except (KeyError, ValueError, OSError, TypeError):
-                continue
+    roots = {_discovery_root(rule, state, allowed) for rule in folder_rules(config).values()}
+    roots.discard(None)
     if not roots:
         return set()
     with closing(PersonalLibraryRegistry(state / "registry")) as db:
         return {item.library_id for item in db.libraries() if Path(item.root_path) in roots}
+
+
+def _discovery_root(rule, state, allowed):
+    if rule.get("discover") is not True:
+        return None
+    try:
+        return pinned_folder(rule, state, allowed)
+    except (KeyError, ValueError, OSError, TypeError):
+        return None
