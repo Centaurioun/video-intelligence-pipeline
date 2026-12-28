@@ -1426,9 +1426,7 @@ final class DiscoveryModel: ObservableObject {
             }
         }
 
-        do {
-            let response = try await (suppliedClient ?? personalLocalDiscoveryClient)
-                .searchPersonalLocalLibrary(query: submittedQuery, topK: submittedTopK)
+        func searchStillCurrent() -> Bool {
             guard isCurrentPersonalLocalSearch(
                 presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
                 settings: settings, query: submittedQuery, topK: submittedTopK
@@ -1437,8 +1435,15 @@ final class DiscoveryModel: ObservableObject {
                     presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
                     inputGeneration: submittedInputGeneration
                 )
-                return
+                return false
             }
+            return true
+        }
+
+        do {
+            let response = try await (suppliedClient ?? personalLocalDiscoveryClient)
+                .searchPersonalLocalLibrary(query: submittedQuery, topK: submittedTopK)
+            guard searchStillCurrent() else { return }
             var acceptedMediaSnapshot: PersonalLocalSearchAcceptance?
             if response.status == "OK" || response.status == "NO_MATCH" {
                 guard let queryID = response.query_id, !queryID.isEmpty,
@@ -1480,30 +1485,12 @@ final class DiscoveryModel: ObservableObject {
                 if suppliedClient == nil {
                     guard let acceptedMediaSnapshot,
                           await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
-                        guard isCurrentPersonalLocalSearch(
-                            presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                            settings: settings, query: submittedQuery, topK: submittedTopK
-                        ) else {
-                            restorePersonalLocalStatusAfterInvalidatedSearch(
-                                presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                                inputGeneration: submittedInputGeneration
-                            )
-                            return
-                        }
+                        guard searchStillCurrent() else { return }
                         personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
                         return
                     }
                     acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
-                    guard isCurrentPersonalLocalSearch(
-                        presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                        settings: settings, query: submittedQuery, topK: submittedTopK
-                    ) else {
-                        restorePersonalLocalStatusAfterInvalidatedSearch(
-                            presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                            inputGeneration: submittedInputGeneration
-                        )
-                        return
-                    }
+                    guard searchStillCurrent() else { return }
                     livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
                 }
                 selectedPersonalLocalHit = nil
@@ -1518,16 +1505,7 @@ final class DiscoveryModel: ObservableObject {
             } else {
                 // Keep the prior accepted search and its visuals until a complete, valid replacement arrives.
             }
-            guard isCurrentPersonalLocalSearch(
-                presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                settings: settings, query: submittedQuery, topK: submittedTopK
-            ) else {
-                restorePersonalLocalStatusAfterInvalidatedSearch(
-                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                    inputGeneration: submittedInputGeneration
-                )
-                return
-            }
+            guard searchStillCurrent() else { return }
             switch response.status {
             case "OK":
                 personalLocalHits = response.hits
@@ -1553,16 +1531,7 @@ final class DiscoveryModel: ObservableObject {
                 personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
             }
         } catch {
-            guard isCurrentPersonalLocalSearch(
-                presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                settings: settings, query: submittedQuery, topK: submittedTopK
-            ) else {
-                restorePersonalLocalStatusAfterInvalidatedSearch(
-                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                    inputGeneration: submittedInputGeneration
-                )
-                return
-            }
+            guard searchStillCurrent() else { return }
             let message = "Personal Local search failed: \(error.localizedDescription)"
             personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
         }
