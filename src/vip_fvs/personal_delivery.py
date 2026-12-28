@@ -1273,6 +1273,50 @@ def _effective_personal_mcp_policy(service, session_policy):
     return apply_trusted_local_capabilities(session_policy, caps)
 
 
+def _personal_mcp_allows_frame_inspect(
+    policy,
+    frame_policy: FrameDisclosurePolicy | None,
+) -> bool:
+    if not policy.allow_frame_bytes or frame_policy is None:
+        return False
+    return frame_policy.allow_frame_disclosure is True
+
+
+def _personal_mcp_allows_moment_open(policy, moment_opener) -> bool:
+    if not moment_opener:
+        return False
+    return any(policy.allows_library(k) for k in moment_opener.permitted())
+
+
+def _personal_mcp_operations(
+    service,
+    policy,
+    frame_policy: FrameDisclosurePolicy | None,
+    moment_opener,
+) -> tuple[str, ...]:
+    ops = tuple(service.mcp_handlers([]))
+    if _personal_mcp_allows_frame_inspect(policy, frame_policy):
+        ops += ("library_inspect_frame",)
+    if _personal_mcp_allows_moment_open(policy, moment_opener):
+        ops += ("library_open_moment",)
+    return ops
+
+
+def _attach_personal_mcp_search_extensions(handlers, service, policy, session_client) -> None:
+    if "library_search" not in handlers:
+        return
+    if session_client is not None:
+        handlers["library_search"].clear_session_cache = session_client.clear_cache
+    if not policy.has_any_library_access():
+        return
+    from .personal_shortlist import shortlist
+    handlers["library_shortlist"] = lambda **kw: shortlist(
+        handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
+    if policy.has_any_management_capability():
+        from .personal_management import attach_management
+        attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
+
+
 def _build_personal_mcp_server(
     service,
     *,
@@ -1298,21 +1342,9 @@ def _build_personal_mcp_server(
             )
         return invoke
 
-    ops = tuple(service.mcp_handlers([]))
-    if policy.allow_frame_bytes and frame_policy and frame_policy.allow_frame_disclosure is True:
-        ops += ("library_inspect_frame",)
-    if moment_opener and any(policy.allows_library(k) for k in moment_opener.permitted()):
-        ops += ("library_open_moment",)
+    ops = _personal_mcp_operations(service, policy, frame_policy, moment_opener)
     handlers = {op: dynamic(op) for op in ops}
-    if session_client is not None and "library_search" in handlers:
-        handlers["library_search"].clear_session_cache = session_client.clear_cache
-    if "library_search" in handlers and policy.has_any_library_access():
-        from .personal_shortlist import shortlist
-        handlers["library_shortlist"] = lambda **kw: shortlist(
-            handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
-        if policy.has_any_management_capability():
-            from .personal_management import attach_management
-            attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
+    _attach_personal_mcp_search_extensions(handlers, service, policy, session_client)
     return _make_server(handlers, session_policy=policy), session_client
 
 

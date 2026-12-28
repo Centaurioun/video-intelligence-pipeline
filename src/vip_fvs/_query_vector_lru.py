@@ -167,11 +167,15 @@ class QueryVectorLRU:
             self.hits += 1
             return list(entry.vector)
 
+    def _needs_eviction(self, incoming_bytes: int) -> bool:
+        if not self._entries:
+            return False
+        if len(self._entries) >= self._max_entries:
+            return True
+        return self._current_bytes + incoming_bytes > self._max_bytes
+
     def _evict_for_insert(self, incoming_bytes: int) -> None:
-        while self._entries and (
-            len(self._entries) >= self._max_entries
-            or self._current_bytes + incoming_bytes > self._max_bytes
-        ):
+        while self._needs_eviction(incoming_bytes):
             _, evicted = self._entries.popitem(last=False)
             self._current_bytes -= evicted.size_bytes
             self.evictions += 1
