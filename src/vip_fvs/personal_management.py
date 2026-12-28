@@ -121,11 +121,29 @@ class Management:
             item = _visible(ws.store, ws.store.get(collection_id), allowed)
             return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
 
+_COLLECTION_SAVE_DOMAIN_ERRORS = frozenset({
+    "LIBRARY_OFFLINE",
+    "STALE_GENERATION",
+    "WINDOW_TIMING_MISMATCH",
+})
+
+
+def _domain_save_error(exc):
+    if type(exc) is not ValueError or len(exc.args) != 1:
+        return None
+    code = exc.args[0]
+    if type(code) is not str:
+        return None
+    return code if code in _COLLECTION_SAVE_DOMAIN_ERRORS else None
+
+
 def collection_call(handler, **args):
     try:
         return handler(**args)
-    except (ValueError, KeyError, OSError, sqlite3.Error):
-        return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
+    except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
+        if "collection_id" in args:
+            return error("COLLECTION_NOT_FOUND")
+        return error(_domain_save_error(exc) or "COLLECTION_UNAVAILABLE")
 
 
 def attach_management(handlers, service, policy, path):

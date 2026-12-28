@@ -179,26 +179,34 @@ def _serialized_frame_envelope_bytes(
     return len(encoded.encode("utf-8"))
 
 
+def _is_within_allowed_root(view: Any, item: Any) -> bool:
+    return view.allowed is None or Path(item.root_path) == view.allowed
+
+
+def _lookup_authorized_frame_item(view: Any, library_id: str) -> Any | None:
+    try:
+        item = view.registry.get(library_id)
+    except KeyError:
+        return None
+    if not _is_within_allowed_root(view, item):
+        return None
+    return item if view.is_authorized(item) else None
+
+
 def _authorize_frame_library(
     view: Any,
     authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
     library_id: str,
-) -> bool:
+) -> Any | None:
     from .personal_library_registry import LibraryId
 
     try:
         LibraryId(library_id)
     except ValueError:
-        return False
+        return None
     if library_id not in frozenset(authorized_ids):
-        return False
-    try:
-        item = view.registry.get(library_id)
-    except KeyError:
-        return False
-    if view.allowed is not None and Path(item.root_path) != view.allowed:
-        return False
-    return bool(view.restore(item))
+        return None
+    return _lookup_authorized_frame_item(view, library_id)
 
 
 def _load_verified_generation(
@@ -455,6 +463,19 @@ def _build_frame_evidence_response(
     return {"status": "OK", "bundle": bundle, "images": images}
 
 
+def _authorize_frame_access(
+    view: Any,
+    authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
+    library_id: str,
+) -> dict[str, object] | None:
+    item = _authorize_frame_library(view, authorized_ids, library_id)
+    if item is None:
+        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
+    if not view.restore(item):
+        return {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
+    return None
+
+
 def _authorize_and_validate_frame_request(
     view: Any,
     authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
@@ -468,8 +489,9 @@ def _authorize_and_validate_frame_request(
     if type(budget) is not int or budget <= 0:
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     library_id = str(validated["library_id"])
-    if not _authorize_frame_library(view, authorized_ids, library_id):
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
+    denied = _authorize_frame_access(view, authorized_ids, library_id)
+    if denied is not None:
+        return denied
     return library_id, validated
 
 
