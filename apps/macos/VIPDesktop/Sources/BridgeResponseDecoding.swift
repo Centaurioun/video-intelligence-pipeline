@@ -27,8 +27,11 @@ struct BridgeJSONSpanScanner {
 
     private var peek: UInt8? { index < bytes.count ? bytes[index] : nil }
 
+    private static let whitespace: [UInt8] = [0x20, 0x09, 0x0a, 0x0d]
+    private static let scalarDelimiters = whitespace + [0x2c, 0x5d, 0x7d]
+
     private mutating func skipWhitespace() {
-        while let byte = peek, byte == 0x20 || byte == 0x09 || byte == 0x0a || byte == 0x0d { index += 1 }
+        while let byte = peek, Self.whitespace.contains(byte) { index += 1 }
     }
 
     private mutating func object(capturingResult: Bool = false, depth: Int) throws -> (end: Int, result: Range<Int>?) {
@@ -77,9 +80,7 @@ struct BridgeJSONSpanScanner {
         case nil: throw BridgeJSONValidationError.malformed
         default:
             let start = index
-            while let byte = peek,
-                  byte != 0x20 && byte != 0x09 && byte != 0x0a && byte != 0x0d
-                    && byte != 0x2c && byte != 0x5d && byte != 0x7d { index += 1 }
+            while let byte = peek, !Self.scalarDelimiters.contains(byte) { index += 1 }
             guard index > start,
                   (try? JSONDecoder().decode(PersonalLocalJSONValue.self, from: Data(bytes[start..<index]))) != nil else {
                 throw BridgeJSONValidationError.malformed
@@ -175,9 +176,23 @@ func decodePersonalLocalSearchResponse(
     return response
 }
 
-private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
+private func searchHits(in resultData: Data) throws -> [[String: Any]] {
     guard let object = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
-          let rawHits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
+          let hits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
+    return hits
+}
+
+private func requireIntegerFields(_ fields: [String], in hit: [String: Any]) throws {
+    for field in fields {
+        guard let number = hit[field] as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID(),
+              !["f", "d"].contains(String(cString: number.objCType)) else {
+            throw BridgeError.invalidPayload
+        }
+    }
+}
+
+private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
     let exactHitFields: Set<String> = [
         "rank", "score", "generation_id", "revision_id", "row_id", "expected_ordinal",
         "window_fingerprint", "occurrence_id", "source_revision_id", "source_sha256",
@@ -186,15 +201,9 @@ private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
     ]
     let integerFields = ["rank", "row_id", "expected_ordinal", "stream_index", "start_pts",
                          "end_pts_exclusive", "timebase_num", "timebase_den"]
-    for hit in rawHits {
+    for hit in try searchHits(in: resultData) {
         guard Set(hit.keys) == exactHitFields else { throw BridgeError.invalidPayload }
-        for field in integerFields {
-            guard let number = hit[field] as? NSNumber,
-                  CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  !["f", "d"].contains(String(cString: number.objCType)) else {
-                throw BridgeError.invalidPayload
-            }
-        }
+        try requireIntegerFields(integerFields, in: hit)
     }
 }
 
@@ -241,27 +250,12 @@ func decodeActualPilotVideoSearchResponse(
 }
 
 private func validateActualPilotVideoIntegerFields(in resultData: Data) throws {
-    guard let object = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
-          let rawHits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
     let requiredIntegerFields = [
         "rank", "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
     ]
     let optionalIntegerFields = ["vector_row_id", "row_id", "expected_ordinal"]
-    for hit in rawHits {
-        for field in requiredIntegerFields {
-            guard let number = hit[field] as? NSNumber,
-                  CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  !["f", "d"].contains(String(cString: number.objCType)) else {
-                throw BridgeError.invalidPayload
-            }
-        }
-        for field in optionalIntegerFields where hit[field] != nil {
-            guard let number = hit[field] as? NSNumber,
-                  CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  !["f", "d"].contains(String(cString: number.objCType)) else {
-                throw BridgeError.invalidPayload
-            }
-        }
+    for hit in try searchHits(in: resultData) {
+        try requireIntegerFields(requiredIntegerFields + optionalIntegerFields.filter { hit[$0] != nil }, in: hit)
     }
 }
 
