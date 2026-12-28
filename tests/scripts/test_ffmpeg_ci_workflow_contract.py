@@ -374,7 +374,18 @@ def test_python_synthetic_smoke_uses_ensure_ffmpeg_without_inline_apt() -> None:
     )
     assert "  synthetic-smoke:\n" in text
     job_section = text.split("  synthetic-smoke:\n", 1)[1]
-    assert job_section.index("VIP_REQUIRE_FFMPEG: '1'") < job_section.index("    steps:\n")
+    pre_steps = job_section.split("    steps:\n", 1)[0]
+    assert "VIP_REQUIRE_FFMPEG" not in pre_steps, (
+        "VIP_REQUIRE_FFMPEG must be scoped to the FFmpeg-backed smoke step so "
+        "Darwin-only platform skips in the deterministic contract step are preserved on Linux"
+    )
+    core_step_marker = "- name: Run core analyze-local and trusted fixture synthetic smoke tests\n"
+    assert core_step_marker in job_section
+    core_step_section = job_section.split(core_step_marker, 1)[1].split("      - name:", 1)[0]
+    assert "VIP_REQUIRE_FFMPEG: '1'" in core_step_section
+    assert core_step_section.index("VIP_REQUIRE_FFMPEG: '1'") < core_step_section.index(
+        "tests/vip_fvs/integration/test_core_analyze_local_cli.py"
+    )
 
 
 def test_reassigned_ffmpeg_modules_live_in_linux_synthetic_media_shard() -> None:
