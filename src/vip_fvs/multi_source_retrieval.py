@@ -1,14 +1,14 @@
 """Read-only multi-source query with exact manifest provenance binding."""
 from __future__ import annotations
 
-from collections.abc import Sequence as AbcSequence
+from collections.abc import Mapping, Sequence as AbcSequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 import math
 from pathlib import Path
 import re
 import stat
-from typing import Literal, Sequence
+from typing import Any, Literal, Sequence
 
 from gate0.inventory import InventoryPayload
 from . import local_semantic
@@ -16,8 +16,10 @@ from ._attestation_dispatch import (
     EngineQueryRequest,
     invoke_engine_query,
     invoke_multi_location_query,
+    supports_expected_attestation_kwarg,
     validate_expected_attestation_sha256,
 )
+from ._manifest_binding import CallScopedOccurrenceCache, resolve_manifest_lookup
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -27,16 +29,28 @@ from .reels_contracts import (
 )
 from .semantic_index import SemanticIndexEngine, SemanticSpace
 from .source_adapter import (
+    IndexedMultiSourceManifest,
     MultiSourceManifest,
     SourceManifestEntry,
-    _entry_matches_inventory_payload,
-    _entry_matches_source_manifest,
-    _validate_occurrence_id,
-    recover_occurrence_id_from_inventory_payload,
-    recover_occurrence_id_from_source_manifest,
 )
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
+_VALID_THUMBNAIL_STATUSES = frozenset({"PRESENT", "MISSING", "NOT_OBSERVED", "NOT_REQUESTED"})
+
+
+def _validate_hit_thumbnail(hit: object) -> tuple[str | None, str]:
+    """Validate hit thumbnail_status vocabulary and consistency with thumbnail_path."""
+    raw_status = getattr(hit, "thumbnail_status", "NOT_OBSERVED")
+    if not isinstance(raw_status, str) or raw_status not in _VALID_THUMBNAIL_STATUSES:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID")
+    raw_path = getattr(hit, "thumbnail_path", None)
+    if raw_status == "PRESENT":
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED")
+        return raw_path, raw_status
+    if raw_path is not None:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT")
+    return None, raw_status
 
 
 @dataclass(frozen=True)
@@ -71,6 +85,83 @@ class MultiSourceRetrievalCandidate:
     selected_stream_index: int | None = None
     stream_attribution_state: Literal["VERIFIED", "UNESTABLISHED"] = "UNESTABLISHED"
     inventory_digest: str | None = None
+    interval_availability: str = "UNAVAILABLE"
+    interval_start_pts: int | None = None
+    interval_end_pts_exclusive: int | None = None
+    interval_timebase_num: int | None = None
+    interval_timebase_den: int | None = None
+    interval_provenance: str | None = None
+
+
+@dataclass(frozen=True)
+class NativeTemporalEvidence:
+    """Source-bound native interval evidence supplied by a retrieval backend."""
+
+    start_pts: int
+    end_pts_exclusive: int
+    timebase_num: int
+    timebase_den: int
+    source_revision_id: str
+    source_sha256: str
+    occurrence_id: str
+    stream_index: int
+    generation_id: str
+    space_id: str
+    provenance: Literal["RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"]
+
+
+def _qualified_interval(
+    hit: object,
+    entry: SourceManifestEntry,
+    *,
+    generation_id: str,
+    space_id: str,
+    occurrence_id: str | None,
+    occurrence_state: str,
+    stream_index: int | None,
+    stream_state: str,
+) -> NativeTemporalEvidence | None:
+    evidence = getattr(hit, "temporal_interval_evidence", None)
+    if type(evidence) is not NativeTemporalEvidence:
+        return None
+    integer_fields = (
+        evidence.start_pts,
+        evidence.end_pts_exclusive,
+        evidence.timebase_num,
+        evidence.timebase_den,
+        evidence.stream_index,
+    )
+    if any(type(value) is not int for value in integer_fields):
+        return None
+    if any(
+        type(value) is not str
+        for value in (
+            evidence.source_revision_id,
+            evidence.source_sha256,
+            evidence.occurrence_id,
+            evidence.generation_id,
+            evidence.space_id,
+            evidence.provenance,
+        )
+    ):
+        return None
+    if (
+        evidence.start_pts >= evidence.end_pts_exclusive
+        or evidence.timebase_num <= 0
+        or evidence.timebase_den <= 0
+        or evidence.source_revision_id != entry.revision_id
+        or evidence.source_sha256 != entry.source_sha256
+        or evidence.occurrence_id != occurrence_id
+        or occurrence_state != "VERIFIED"
+        or not occurrence_id
+        or evidence.stream_index != stream_index
+        or stream_state != "VERIFIED"
+        or evidence.generation_id != generation_id
+        or evidence.space_id != space_id
+        or evidence.provenance not in {"RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"}
+    ):
+        return None
+    return evidence
 
 
 @dataclass(frozen=True)
@@ -81,9 +172,14 @@ class MultiSourceRetrievalResult:
     generation_id: str
     space_id: str
     candidates: tuple[MultiSourceRetrievalCandidate, ...]
+    metadata_filter_state: str = "NOT_APPLICABLE"
+    metadata_unknown_rows: int = 0
 
 
-def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry:
+def _bind_hit(
+    hit: object,
+    entries_by_locator_and_sha256: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]],
+) -> SourceManifestEntry:
     locator = getattr(hit, "source_path", None)
     digest = getattr(hit, "source_sha256", None)
     if not isinstance(locator, (str, Path)) or not isinstance(digest, str):
@@ -91,10 +187,21 @@ def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry
 
     # Keep the locator spelling exact: resolving paths would collapse distinct
     # occurrence identities and could bind a hit to a different manifest row.
-    matches = tuple(
-        entry for entry in manifest.entries
-        if str(entry.source_path) == str(locator) and entry.source_sha256 == digest
-    )
+    matches = entries_by_locator_and_sha256.get((str(locator), digest), ())
+    if len(matches) != 1:
+        raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
+    return matches[0]
+
+
+def _bind_hit_at_location(
+    hit: object,
+    entries_by_locator_and_sha256: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]],
+    locator: str,
+) -> SourceManifestEntry:
+    digest = getattr(hit, "source_sha256", None)
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ValueError("MULTI_SOURCE_HIT_PROVENANCE_REQUIRED")
+    matches = entries_by_locator_and_sha256.get((locator, digest), ())
     if len(matches) != 1:
         raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
     return matches[0]
@@ -140,40 +247,6 @@ def _extract_hit_locations(hit: object) -> tuple[str, ...]:
     return (str(locator),)
 
 
-def _resolve_entry_occurrence(
-    entry: SourceManifestEntry,
-    *,
-    inventory_payloads: Sequence[InventoryPayload],
-    source_manifest_paths: Sequence[str | Path],
-    allowed_inventory_root: str | Path | None,
-) -> tuple[str | None, Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]]:
-    if entry.occurrence_id is not None:
-        occ_id = _validate_occurrence_id(
-            entry.occurrence_id,
-            revision_id=entry.revision_id,
-            source_sha256=entry.source_sha256,
-        )
-        return occ_id, "VERIFIED"
-
-    recovered: list[str] = []
-    for payload in inventory_payloads:
-        if type(payload) is InventoryPayload and _entry_matches_inventory_payload(entry, payload):
-            recovered.append(recover_occurrence_id_from_inventory_payload(entry, payload))
-    for sm_path in source_manifest_paths:
-        if _entry_matches_source_manifest(entry, sm_path, allowed_root=allowed_inventory_root):
-            recovered.append(
-                recover_occurrence_id_from_source_manifest(
-                    entry, sm_path, allowed_root=allowed_inventory_root
-                )
-            )
-    if not recovered:
-        return None, "NOT_RECORDED_IN_V1_MANIFEST"
-    unique = set(recovered)
-    if len(unique) != 1:
-        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
-    return next(iter(unique)), "VERIFIED"
-
-
 def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     return (
         -cand.score,
@@ -187,7 +260,7 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
 
 def retrieve_multi_source(
     index_root: str | Path,
-    manifest: MultiSourceManifest,
+    manifest: MultiSourceManifest | IndexedMultiSourceManifest,
     query: str | Sequence[str],
     *,
     runtime: local_semantic.CheckedLocalSemanticRuntime,
@@ -199,8 +272,14 @@ def retrieve_multi_source(
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
+    metadata_filter: object | None = None,
+    generation_spec: object | None = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
+
+    Accepts either a plain ``MultiSourceManifest`` or an immutable
+    ``IndexedMultiSourceManifest`` whose ``manifest_digest`` is verified against
+    the underlying manifest before use.
 
     When ``allow_verified_multi_occurrence_attribution`` is False (default),
     calls ``engine.query`` directly, preserving legacy single-location
@@ -214,8 +293,8 @@ def retrieve_multi_source(
     ``verify_generation_attestation`` before encoding or scoring; an arbitrary
     injected engine that accepts the keyword or ``**kwargs`` may ignore it.
     """
-    if not isinstance(manifest, MultiSourceManifest):
-        raise TypeError("manifest must be MultiSourceManifest")
+    lookup = resolve_manifest_lookup(manifest)
+    resolved_manifest = lookup.manifest
     if not isinstance(allow_verified_multi_occurrence_attribution, bool):
         raise TypeError("allow_verified_multi_occurrence_attribution must be bool")
     if not isinstance(runtime, local_semantic.CheckedLocalSemanticRuntime):
@@ -230,9 +309,7 @@ def retrieve_multi_source(
     texts = [query] if isinstance(query, str) else list(query)
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
-    if not callable(getattr(engine, "build_generation_spec", None)) or not callable(
-        getattr(engine, "query", None)
-    ):
+    if not callable(getattr(engine, "build_generation_spec", None)):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
     root_path = Path(index_root)
@@ -246,7 +323,7 @@ def retrieve_multi_source(
         if not stat.S_ISDIR(root_lstat.st_mode):
             raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
-    spec = engine.build_generation_spec(semantic_space)
+    spec = generation_spec or engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
         raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
     generation_id = getattr(spec, "generation_id", None)
@@ -255,7 +332,12 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
-    _check_manifest_binding(root_path, manifest, generation_id, space_id)
+    schema_version = getattr(spec, "schema_version", 1)
+    if schema_version not in (1, 2):
+        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    if schema_version == 2 and expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    _check_manifest_binding(root_path, resolved_manifest, generation_id, space_id)
     query_request = EngineQueryRequest(
         root_path=root_path,
         spec=spec,
@@ -265,15 +347,52 @@ def retrieve_multi_source(
         expected_attestation_sha256=expected_attestation_sha256,
     )
 
+    filter_coverage: list[Any] = []
+
+    def _invoke_filtered_query_multi() -> dict[str, Sequence[object]]:
+        query_multi = getattr(engine, "query_multi_locations", None)
+        if not callable(query_multi):
+            raise ValueError("FILTERED_QUERY_PATH_REQUIRED")
+        query_options: dict[str, Any] = {
+            "top_k": top_k,
+            "metadata_filter": metadata_filter,
+            "coverage_out": filter_coverage,
+        }
+        if expected_attestation_sha256 is not None:
+            if not supports_expected_attestation_kwarg(query_multi):
+                raise ValueError("ENGINE_ATTESTATION_UNSUPPORTED")
+            query_options["expected_attestation_sha256"] = expected_attestation_sha256
+        return query_multi(
+            root_path,
+            spec,
+            texts,
+            runtime.text_embedder,
+            **query_options,
+        )
+
     if not allow_verified_multi_occurrence_attribution:
-        by_query = invoke_engine_query(engine.query, query_request)
+        if metadata_filter is not None:
+            by_query = _invoke_filtered_query_multi()
+        else:
+            query_fn = getattr(engine, "query", None)
+            if not callable(query_fn):
+                raise ValueError("ENGINE_QUERY_REQUIRED")
+            by_query = invoke_engine_query(query_fn, query_request)
         candidates: list[MultiSourceRetrievalCandidate] = []
         for text in texts:
             if text not in by_query:
                 raise ValueError("ENGINE_QUERY_RESULT_MISSING")
             hits = tuple(by_query[text])
             for hit in hits:
-                entry = _bind_hit(hit, manifest)
+                if getattr(hit, "registered_locations", None) is not None:
+                    locations = _extract_hit_locations(hit)
+                    if len(locations) != 1:
+                        raise ValueError("SOURCE_OCCURRENCE_AMBIGUOUS")
+                    entry = _bind_hit_at_location(
+                        hit, lookup.entries_by_locator_and_sha256, locations[0]
+                    )
+                else:
+                    entry = _bind_hit(hit, lookup.entries_by_locator_and_sha256)
                 rank = getattr(hit, "rank", None)
                 score = getattr(hit, "score", None)
                 pts = getattr(hit, "pts", None)
@@ -297,6 +416,17 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
+                interval = _qualified_interval(
+                    hit,
+                    entry,
+                    generation_id=generation_id,
+                    space_id=space_id,
+                    occurrence_id=entry.occurrence_id,
+                    occurrence_state=occ_state,
+                    stream_index=sel_stream,
+                    stream_state=stream_state,
+                )
+                thumbnail_path, thumbnail_status = _validate_hit_thumbnail(hit)
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -311,24 +441,45 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumbnail_path,
+                    thumbnail_status=thumbnail_status,
+                    candidate_type="INTERVAL" if interval else "POINT",
                     occurrence_id=entry.occurrence_id,
                     occurrence_identity_state=occ_state,
                     row_id=hit_row_id,
                     selected_stream_index=sel_stream,
                     stream_attribution_state=stream_state,
                     inventory_digest=entry.inventory_digest,
+                    interval_availability="AVAILABLE" if interval else "UNAVAILABLE",
+                    interval_start_pts=interval.start_pts if interval else None,
+                    interval_end_pts_exclusive=interval.end_pts_exclusive if interval else None,
+                    interval_timebase_num=interval.timebase_num if interval else None,
+                    interval_timebase_den=interval.timebase_den if interval else None,
+                    interval_provenance=interval.provenance if interval else None,
                 ))
         return MultiSourceRetrievalResult(
-            manifest_digest=manifest.manifest_digest,
+            manifest_digest=resolved_manifest.manifest_digest,
             generation_id=generation_id,
             space_id=space_id,
             candidates=tuple(candidates),
+            metadata_filter_state=(filter_coverage[0].state if filter_coverage else "NOT_APPLICABLE"),
+            metadata_unknown_rows=(filter_coverage[0].unknown_rows if filter_coverage else 0),
         )
 
     # Opt-in 6-way provenance-verified attribution
-    by_query = invoke_multi_location_query(engine, query_request)
+    if metadata_filter is not None:
+        by_query = _invoke_filtered_query_multi()
+    else:
+        if not callable(getattr(engine, "query_multi_locations", None)) and not callable(
+            getattr(engine, "query", None)
+        ):
+            raise ValueError("ENGINE_QUERY_REQUIRED")
+        by_query = invoke_multi_location_query(engine, query_request)
+    occurrence_cache = CallScopedOccurrenceCache(
+        inventory_payloads=inventory_payloads,
+        source_manifest_paths=source_manifest_paths,
+        allowed_inventory_root=allowed_inventory_root,
+    )
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
     for text in texts:
@@ -358,9 +509,7 @@ def retrieve_multi_source(
                 raise ValueError("MULTI_SOURCE_HIT_LOCATOR_INVALID")
 
             locations = _extract_hit_locations(hit)
-            matched_entries = tuple(
-                entry for entry in manifest.entries if entry.source_sha256 == digest
-            )
+            matched_entries = lookup.entries_by_sha256.get(digest, ())
             if not matched_entries:
                 raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
             if len(locations) != len(matched_entries) or set(locations) != {
@@ -375,20 +524,25 @@ def retrieve_multi_source(
             sel_stream, stream_state = _resolve_hit_stream_attribution(hit, manifest_stream)
 
             resolved_occurrences = [
-                _resolve_entry_occurrence(
-                    entry,
-                    inventory_payloads=inventory_payloads,
-                    source_manifest_paths=source_manifest_paths,
-                    allowed_inventory_root=allowed_inventory_root,
-                )
-                for entry in matched_entries
+                occurrence_cache.resolve_entry(entry) for entry in matched_entries
             ]
             if len(matched_entries) > 1:
                 occ_ids = [occ_id for occ_id, state in resolved_occurrences if state == "VERIFIED" and occ_id is not None]
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
+            thumbnail_path, thumbnail_status = _validate_hit_thumbnail(hit)
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
+                interval = _qualified_interval(
+                    hit,
+                    entry,
+                    generation_id=generation_id,
+                    space_id=space_id,
+                    occurrence_id=occ_id,
+                    occurrence_state=occ_state,
+                    stream_index=sel_stream,
+                    stream_state=stream_state,
+                )
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -403,9 +557,9 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
-                    candidate_type="POINT",
+                    thumbnail_path=thumbnail_path,
+                    thumbnail_status=thumbnail_status,
+                    candidate_type="INTERVAL" if interval else "POINT",
                     evidence_class="MATCHED",
                     binding_eligible=False,
                     occurrence_id=occ_id,
@@ -414,6 +568,12 @@ def retrieve_multi_source(
                     selected_stream_index=sel_stream,
                     stream_attribution_state=stream_state,
                     inventory_digest=entry.inventory_digest,
+                    interval_availability="AVAILABLE" if interval else "UNAVAILABLE",
+                    interval_start_pts=interval.start_pts if interval else None,
+                    interval_end_pts_exclusive=interval.end_pts_exclusive if interval else None,
+                    interval_timebase_num=interval.timebase_num if interval else None,
+                    interval_timebase_den=interval.timebase_den if interval else None,
+                    interval_provenance=interval.provenance if interval else None,
                 ))
 
         query_candidates.sort(key=_candidate_sort_key)
@@ -421,15 +581,18 @@ def retrieve_multi_source(
             all_candidates.append(replace(cand, rank=new_rank))
 
     return MultiSourceRetrievalResult(
-        manifest_digest=manifest.manifest_digest,
+        manifest_digest=resolved_manifest.manifest_digest,
         generation_id=generation_id,
         space_id=space_id,
         candidates=tuple(all_candidates),
+        metadata_filter_state=(filter_coverage[0].state if filter_coverage else "NOT_APPLICABLE"),
+        metadata_unknown_rows=(filter_coverage[0].unknown_rows if filter_coverage else 0),
     )
 
 
 __all__ = [
     "MultiSourceRetrievalCandidate",
     "MultiSourceRetrievalResult",
+    "NativeTemporalEvidence",
     "retrieve_multi_source",
 ]

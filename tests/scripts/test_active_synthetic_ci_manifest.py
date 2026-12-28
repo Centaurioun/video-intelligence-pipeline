@@ -105,21 +105,56 @@ def test_parked_gate3_modules_are_excluded_from_active_discovery() -> None:
     assert not any(path.startswith("tests/gate3/") for path in discovered)
 
 
-def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -> None:
+def test_persistent_local_index_modules_are_discovered_and_sharded() -> None:
+    discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
+    discovered_pli = [path for path in discovered if path.startswith("experiments/persistent_local_index/tests/")]
+    assert len(discovered_pli) >= 21
+    assert discovered_pli == sorted(discovered_pli)
+
+    errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
+    assert errors == []
+    assert shard_paths == discovered_pli
+
+
+@pytest.mark.parametrize(
+    ("extra_test_files", "expected_in_stderr", "forbidden_in_stderr"),
+    [
+        (
+            [
+                "tests/vip_fvs/adversarial/test_new_unclassified.py",
+                "tests/gate3/test_parked_ignored.py",
+            ],
+            "tests/vip_fvs/adversarial/test_new_unclassified.py",
+            "tests/gate3/test_parked_ignored.py",
+        ),
+        (
+            ["experiments/persistent_local_index/tests/test_new_unlisted.py"],
+            "experiments/persistent_local_index/tests/test_new_unlisted.py",
+            None,
+        ),
+    ],
+    ids=["tests_root", "persistent_local_index_root"],
+)
+def test_unlisted_active_test_file_causes_audit_to_fail_closed(
+    tmp_path: Path,
+    extra_test_files: list[str],
+    expected_in_stderr: str,
+    forbidden_in_stderr: str | None,
+) -> None:
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
         test_files=[
             "tests/vip_fvs/unit/test_alpha.py",
             "tests/vip_fvs/integration/test_media.py",
-            "tests/vip_fvs/adversarial/test_new_unclassified.py",
-            "tests/gate3/test_parked_ignored.py",
+            *extra_test_files,
         ],
         modules=_base_valid_modules(),
     )
     proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
     assert proc.returncode == 1
-    assert "tests/vip_fvs/adversarial/test_new_unclassified.py" in proc.stderr
-    assert "tests/gate3/test_parked_ignored.py" not in proc.stderr
+    assert expected_in_stderr in proc.stderr
+    if forbidden_in_stderr is not None:
+        assert forbidden_in_stderr not in proc.stderr
 
 
 @pytest.mark.parametrize(
@@ -376,6 +411,11 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
         "--output-file",
         "ffmpeg -version",
         "ffprobe -version",
+        "linux-persistent-local-index:",
+        "uses: ./.github/actions/ensure-ffmpeg",
+        "VIP_REQUIRE_FFMPEG: '1'",
+        "--shard persistent-local-index",
+        'python -m pytest -q -rs "${shard_tests[@]}"',
     ):
         assert required in text, f"Missing required workflow directive: {required}"
 

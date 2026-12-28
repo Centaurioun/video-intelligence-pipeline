@@ -1054,3 +1054,21 @@ def test_read_only_search_session_located_refuses_symlinks_and_hardlinks(tmp_pat
     with pytest.raises(ValueError, match="INDEX_SYMLINK_REFUSED"):
         search.ReadOnlySearchSession(index_root, spec, located=True)
 
+
+@pytest.mark.parametrize("field,value,reason", [
+    ("row_id", True, "SAMPLE_ROW_OUTSIDE_SOURCE_OBJECT_RANGE"),
+    ("source_stream_index", False, "SAMPLE_SOURCE_STREAM_MISMATCH"),
+    ("source_timebase_den", 0, "ZERO_TIMEBASE_DENOMINATOR"),
+    ("timebase_num", True, "SAMPLE_SOURCE_TIMEBASE_MISMATCH"),
+    ("source_timebase_num", 2, "SAMPLE_SOURCE_TIMEBASE_MISMATCH"),
+])
+def test_located_row_rejects_invalid_provenance_before_thumbnail(field, value, reason):
+    from persistent_local_index.search import _located_sample_meta_from_row
+
+    row = dict(sample_active=1, source_active=1, obj_source_sha256="a"*64,
+               source_state="COMPLETE", row_id=0, source_row_start=0, source_row_end=1,
+               stream_index=0, source_stream_index=0, timebase_num=1, timebase_den=30,
+               source_timebase_num=1, source_timebase_den=30)
+    row[field] = value
+    with pytest.raises(ValueError, match=f"^{reason}$"):
+        _located_sample_meta_from_row(None, row, 1, {})
