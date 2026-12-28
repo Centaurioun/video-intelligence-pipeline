@@ -1,6 +1,8 @@
 """Unit tests for validated hybrid dense + FTS5 RRF fusion (B21/B22)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from vip_fvs.hybrid_retrieval import (
@@ -11,11 +13,16 @@ from vip_fvs.hybrid_retrieval import (
     fuse_hybrid,
 )
 from vip_fvs.lexical_sidecar import (
+    _MAX_FTS_TOTAL_TOKENS,
     LexicalHit,
     LexicalScope,
     LexicalSearchResult,
+    LexicalSidecar,
+    LexicalSourceRecord,
     PointIdentity,
     SidecarState,
+    _exact_term_matches,
+    _safe_fts_query,
     stable_point_key,
 )
 
@@ -223,3 +230,107 @@ def test_fuse_hybrid_refuses_scope_snapshot_and_unavailable_sidecar() -> None:
             expected_scope=scope,
             expected_metadata_snapshot_id=_SNAPSHOT_A,
         )
+
+
+def _build_sidecar_with_text(tmp_path: Path, text: str) -> LexicalSidecar:
+    scope = _scope()
+    identity = _identity(100)
+    record = LexicalSourceRecord(
+        point_key=stable_point_key(identity),
+        identity=identity,
+        text=text,
+        provenance_ref="prov-1",
+        source_digest="c" * 64,
+    )
+    sidecar = LexicalSidecar(tmp_path / "lexical.sqlite3", scope, _SNAPSHOT_A, storage_root=tmp_path)
+    sidecar.rebuild((record,))
+    return sidecar
+
+
+@pytest.mark.parametrize(
+    ("query", "exact_terms", "expected"),
+    [
+        ("pliye", ("plié",), '"pliye" OR "plié"'),
+        ("plié", ("plié",), '"plié"'),
+        ("atitüd", ("attitude derrière",), '"atitüd" OR "attitude derrière"'),
+        ("pliye pliye", ("plié", "plié"), '"pliye" OR "plié"'),
+        ('plié "NOT" NEAR* (tendu:1)', ('"dégagé":*', "NOT ()"), '"plié" OR "NOT" OR "NEAR" OR "tendu" OR "1" OR "dégagé"'),
+    ],
+)
+def test_safe_fts_query_quotes_deduplicates_and_neutralizes_operators(
+    query: str,
+    exact_terms: tuple[str, ...],
+    expected: str,
+) -> None:
+    assert _safe_fts_query(query, exact_terms=exact_terms) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "terms", "expected"),
+    [
+        (
+            "Act I rehearsal: plié, tendu, and arabesque.",
+            ("plié", "tendu", "arabesque"),
+            ("plié", "tendu", "arabesque"),
+        ),
+        (
+            "Act II: attitude derrière, then grand jeté!",
+            ("attitude derrière", "grand jeté"),
+            ("attitude derrière", "grand jeté"),
+        ),
+        (
+            "Act II: attitude and then derrière.",
+            ("attitude derrière",),
+            (),
+        ),
+    ],
+)
+def test_exact_term_matches_handles_punctuation_and_contiguous_phrases(
+    text: str,
+    terms: tuple[str, ...],
+    expected: tuple[str, ...],
+) -> None:
+    assert _exact_term_matches(text, terms) == expected
+
+
+@pytest.mark.parametrize(
+    ("query", "exact_terms", "expected_state"),
+    [
+        ('pliye NOT "barre" NEAR/2 (text:*)', ("plié",), SidecarState.AVAILABLE),
+        ("pliye", ('"plié" OR NOT *', "text:arabesque()"), SidecarState.EMPTY),
+        ("pliye", ("!!!", "plié"), SidecarState.AVAILABLE),
+    ],
+)
+def test_lexical_sidecar_search_neutralizes_fts5_operators_and_punctuation(
+    tmp_path: Path,
+    query: str,
+    exact_terms: tuple[str, ...],
+    expected_state: SidecarState,
+) -> None:
+    sidecar = _build_sidecar_with_text(tmp_path, "Act I rehearsal: plié, tendu, and arabesque.")
+
+    result = sidecar.search(
+        query,
+        limit=5,
+        exact_terms=exact_terms,
+        exact_term_provenance="terminology:ALIAS:pliye",
+    )
+
+    assert result.state is expected_state
+    assert result.error_code is None
+
+
+def test_safe_fts_query_and_sidecar_search_fail_closed_on_token_cap_overflow(tmp_path: Path) -> None:
+    oversized_term = " ".join(f"tok{index}" for index in range(_MAX_FTS_TOTAL_TOKENS))
+    with pytest.raises(ValueError, match="INVALID_LEXICAL_QUERY"):
+        _safe_fts_query("pliye", exact_terms=(oversized_term,))
+
+    sidecar = _build_sidecar_with_text(tmp_path, "Act I rehearsal: plié, tendu, and arabesque.")
+    result = sidecar.search(
+        "pliye",
+        limit=5,
+        exact_terms=(oversized_term,),
+        exact_term_provenance="terminology:ALIAS:pliye",
+    )
+    assert result.state is SidecarState.UNAVAILABLE
+    assert result.hits == ()
