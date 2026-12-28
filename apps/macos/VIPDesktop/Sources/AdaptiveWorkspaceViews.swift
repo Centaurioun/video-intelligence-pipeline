@@ -403,28 +403,38 @@ struct CandidatePresentation: View {
     let isWorking: Bool
     let onSelect: () -> Void
 
+    private var cardStyle: VIPCandidateResultCardStyle {
+        VIPCandidateResultCardStyle.resolve(isSelected: isSelected)
+    }
+
     var body: some View {
         Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CGFloat(cardStyle.verticalSpacing)) {
                 Text(candidate.rank.map { "#\($0) · \(candidate.candidate_type ?? "POINT")" } ?? "POINT · rank not observed")
-                    .font(.headline)
+                    .font(cardStyle.titleTypography.font)
+                    .foregroundStyle(cardStyle.titleColor.color)
                 CandidateRow(candidate: candidate)
                 if display == .cards {
                     Label("Preview \(candidate.preview_availability ?? "NOT_OBSERVED") · not loaded", systemImage: "photo")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(cardStyle.metadataTypography.font)
+                        .foregroundStyle(cardStyle.metadataColor.color)
                         .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        .background(VIPThemeColors.surfacePanel.color, in: RoundedRectangle(cornerRadius: CGFloat(VIPSpacingTokens.componentGap)))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
+            .padding(.vertical, CGFloat(cardStyle.verticalPadding))
+            .padding(.horizontal, CGFloat(cardStyle.horizontalPadding))
+            .background(
+                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
+                    .fill(cardStyle.background.color)
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
+                    .stroke(isSelected ? VIPThemeColors.accentForeground.color : Color.clear, lineWidth: 1.5)
                     .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
         .disabled(isWorking)
@@ -439,9 +449,13 @@ struct VideoHitPresentation: View {
     var preview: NSImage? = nil
     let onSelect: () -> Void
 
+    private var cardStyle: VIPCandidateResultCardStyle {
+        VIPCandidateResultCardStyle.resolve(isSelected: isSelected)
+    }
+
     var body: some View {
         Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CGFloat(cardStyle.verticalSpacing)) {
                 VideoHitRow(hit: hit)
                 if let preview {
                     Image(nsImage: preview)
@@ -451,20 +465,25 @@ struct VideoHitPresentation: View {
                         .accessibilityLabel("Cached visual preview for VIDEO_WINDOW; requested visual offsets are not native media timing")
                 } else {
                     Label("VIDEO_WINDOW preview unavailable", systemImage: "lock.slash")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(cardStyle.metadataTypography.font)
+                        .foregroundStyle(cardStyle.metadataColor.color)
                         .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        .background(VIPThemeColors.surfacePanel.color, in: RoundedRectangle(cornerRadius: CGFloat(VIPSpacingTokens.componentGap)))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
+            .padding(.vertical, CGFloat(cardStyle.verticalPadding))
+            .padding(.horizontal, CGFloat(cardStyle.horizontalPadding))
+            .background(
+                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
+                    .fill(cardStyle.background.color)
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
+                    .stroke(isSelected ? VIPThemeColors.accentForeground.color : Color.clear, lineWidth: 1.5)
                     .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
         .disabled(isWorking)
