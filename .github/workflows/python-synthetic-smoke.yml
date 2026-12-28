@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      VIP_REQUIRE_FFMPEG: '1'
+      VIP_FORBID_FFMPEG_SKIPS: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -92,6 +92,7 @@ jobs:
       - name: Run core analyze-local and trusted fixture synthetic smoke tests
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
         run: |
           python -m pytest -q \
             tests/vip_fvs/unit/test_core_report.py \

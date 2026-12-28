@@ -318,9 +318,12 @@ def _is_which_ffmpeg_call(node: ast.Call) -> str | None:
     if _call_target_name(node.func) != "which" or not node.args:
         return None
     first = node.args[0]
-    if isinstance(first, ast.Constant) and isinstance(first.value, str):
-        if first.value.lower() in _FFMPEG_MEDIA_TOOLS:
-            return f"L{node.lineno}: which({first.value!r})"
+    if (
+        isinstance(first, ast.Constant)
+        and isinstance(first.value, str)
+        and first.value.lower() in _FFMPEG_MEDIA_TOOLS
+    ):
+        return f"L{node.lineno}: which({first.value!r})"
     return None
 
 
@@ -336,26 +339,83 @@ def _is_ffmpeg_skip_call(node: ast.Call) -> str | None:
     return None
 
 
+_HELPER_NODE_SPECS: tuple[tuple[type[ast.AST], str, str], ...] = (
+    (ast.Name, "id", "name "),
+    (ast.Attribute, "attr", "attr ."),
+    (ast.alias, "name", "import "),
+)
+
+
+def _call_ffmpeg_violations(node: ast.Call) -> list[str]:
+    hits = (_is_which_ffmpeg_call(node), _is_ffmpeg_skip_call(node))
+    return [hit for hit in hits if hit is not None]
+
+
+def _env_var_violation(node: ast.AST) -> str | None:
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value in _FFMPEG_ENV_VARS
+    ):
+        return f"L{node.lineno}: env {node.value!r}"
+    return None
+
+
+def _helper_symbol_violation(node: ast.AST) -> str | None:
+    for node_type, attr, prefix in _HELPER_NODE_SPECS:
+        if isinstance(node, node_type):
+            symbol = getattr(node, attr)
+            if symbol in _FFMPEG_HELPER_NAMES:
+                return f"L{node.lineno}: {prefix}{symbol}"
+    return None
+
+
+def _node_ffmpeg_violations(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Call):
+        return _call_ffmpeg_violations(node)
+    hit = _env_var_violation(node) or _helper_symbol_violation(node)
+    return [hit] if hit else []
+
+
 def find_ffmpeg_ast_violations(source: str, filename: str = "<string>") -> list[str]:
     """Return static AST findings indicating FFmpeg/FFprobe usage or skips."""
     tree = ast.parse(source, filename=filename)
     findings: list[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            if hit := _is_which_ffmpeg_call(node):
-                findings.append(hit)
-            if hit := _is_ffmpeg_skip_call(node):
-                findings.append(hit)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if node.value in _FFMPEG_ENV_VARS:
-                findings.append(f"L{node.lineno}: env {node.value!r}")
-        elif isinstance(node, ast.Name) and node.id in _FFMPEG_HELPER_NAMES:
-            findings.append(f"L{node.lineno}: name {node.id}")
-        elif isinstance(node, ast.Attribute) and node.attr in _FFMPEG_HELPER_NAMES:
-            findings.append(f"L{node.lineno}: attr .{node.attr}")
-        elif isinstance(node, ast.alias) and node.name in _FFMPEG_HELPER_NAMES:
-            findings.append(f"L{node.lineno}: import {node.name}")
+        findings.extend(_node_ffmpeg_violations(node))
     return findings
+
+
+def _fast_shard_audit_target(repo_root: Path, entry: Any) -> tuple[str, Path] | None:
+    if not isinstance(entry, dict) or entry.get("tier") != "linux-synthetic-fast":
+        return None
+    test_path = entry.get("test_path")
+    if not isinstance(test_path, str) or test_path in FAST_SHARD_FFMPEG_AST_ALLOWLIST:
+        return None
+    file_path = repo_root / test_path
+    return (test_path, file_path) if file_path.is_file() else None
+
+
+def _format_ffmpeg_findings(findings: list[str], limit: int = 5) -> str:
+    detail = ", ".join(findings[:limit])
+    if len(findings) > limit:
+        return f"{detail}, ... (+{len(findings) - limit} more)"
+    return detail
+
+
+def _audit_fast_shard_file(test_path: str, file_path: Path, errors: list[str]) -> None:
+    try:
+        source = file_path.read_text(encoding="utf-8")
+        findings = find_ffmpeg_ast_violations(source, filename=test_path)
+    except (OSError, SyntaxError) as exc:
+        errors.append(f"{test_path}: failed AST parse during FFmpeg fast-shard audit: {exc}")
+        return
+    if findings:
+        detail = _format_ffmpeg_findings(findings)
+        errors.append(
+            f"{test_path}: linux-synthetic-fast module references FFmpeg/FFprobe ({detail}); "
+            "assign it to tier 'linux-synthetic-media' or explicitly allowlist mock-only unit tests"
+        )
 
 
 def check_fast_shard_ffmpeg_references(
@@ -365,25 +425,6 @@ def check_fast_shard_ffmpeg_references(
 ) -> None:
     """Reject linux-synthetic-fast modules that statically reference FFmpeg/FFprobe."""
     for entry in modules_raw:
-        if not isinstance(entry, dict) or entry.get("tier") != "linux-synthetic-fast":
-            continue
-        test_path = entry.get("test_path")
-        if not isinstance(test_path, str) or test_path in FAST_SHARD_FFMPEG_AST_ALLOWLIST:
-            continue
-        file_path = repo_root / test_path
-        if not file_path.is_file():
-            continue
-        try:
-            source = file_path.read_text(encoding="utf-8")
-            findings = find_ffmpeg_ast_violations(source, filename=test_path)
-        except (OSError, SyntaxError) as exc:
-            errors.append(f"{test_path}: failed AST parse during FFmpeg fast-shard audit: {exc}")
-            continue
-        if findings:
-            detail = ", ".join(findings[:5])
-            if len(findings) > 5:
-                detail += f", ... (+{len(findings) - 5} more)"
-            errors.append(
-                f"{test_path}: linux-synthetic-fast module references FFmpeg/FFprobe ({detail}); "
-                "assign it to tier 'linux-synthetic-media' or explicitly allowlist mock-only unit tests"
-            )
+        target = _fast_shard_audit_target(repo_root, entry)
+        if target is not None:
+            _audit_fast_shard_file(*target, errors)

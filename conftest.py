@@ -30,14 +30,17 @@ _TRUTHY_VALUES = frozenset({"1", "true", "yes"})
 _REQUIRED_MEDIA_TOOLS = ("ffmpeg", "ffprobe")
 
 
-def _require_ffmpeg_enabled() -> bool:
-    raw = os.environ.get("VIP_REQUIRE_FFMPEG", "")
+def _env_flag_enabled(var_name: str) -> bool:
+    raw = os.environ.get(var_name, "")
     return raw.strip().lower() in _TRUTHY_VALUES
+
+
+def _require_ffmpeg_enabled() -> bool:
+    return _env_flag_enabled("VIP_REQUIRE_FFMPEG")
 
 
 def _forbid_ffmpeg_skips_enabled() -> bool:
-    raw = os.environ.get("VIP_FORBID_FFMPEG_SKIPS", "")
-    return raw.strip().lower() in _TRUTHY_VALUES
+    return _env_flag_enabled("VIP_FORBID_FFMPEG_SKIPS")
 
 
 def _missing_media_tools() -> list[str]:
@@ -57,19 +60,25 @@ def _is_ffmpeg_skip_reason(reason: str) -> bool:
 
 
 class _FfmpegSkipGuardPlugin:
-    """Fail closed when VIP_REQUIRE_FFMPEG=1 and media tools or items skip."""
+    """Fail closed on unexpected skips under VIP_REQUIRE_FFMPEG or VIP_FORBID_FFMPEG_SKIPS."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, require_tools: bool) -> None:
+        self._require_tools = require_tools
         self.skipped: list[tuple[str, str]] = []
 
-    def _record_if_unexpected_skip(
+    def _record_if_blocked_skip(
         self,
         report: pytest.TestReport | pytest.CollectReport,
     ) -> None:
-        if report.skipped and not getattr(report, "wasxfail", None):
-            self.skipped.append((report.nodeid, _skip_reason(report)))
+        if not report.skipped or getattr(report, "wasxfail", None):
+            return
+        reason = _skip_reason(report)
+        if self._require_tools or _is_ffmpeg_skip_reason(reason):
+            self.skipped.append((report.nodeid, reason))
 
     def pytest_sessionstart(self, session: pytest.Session) -> None:
+        if not self._require_tools:
+            return
         missing = _missing_media_tools()
         if missing:
             tools = ", ".join(missing)
@@ -79,10 +88,10 @@ class _FfmpegSkipGuardPlugin:
             )
 
     def pytest_collectreport(self, report: pytest.CollectReport) -> None:
-        self._record_if_unexpected_skip(report)
+        self._record_if_blocked_skip(report)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        self._record_if_unexpected_skip(report)
+        self._record_if_blocked_skip(report)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         if self.skipped and session.exitstatus == 0:
@@ -96,50 +105,11 @@ class _FfmpegSkipGuardPlugin:
     ) -> None:
         if not self.skipped:
             return
-        terminalreporter.section("VIP_REQUIRE_FFMPEG skip guard")
+        env_var = "VIP_REQUIRE_FFMPEG" if self._require_tools else "VIP_FORBID_FFMPEG_SKIPS"
+        item_label = "unexpected" if self._require_tools else "FFmpeg/FFprobe"
+        terminalreporter.section(f"{env_var} skip guard")
         terminalreporter.write_line(
-            f"Failing closed: {len(self.skipped)} unexpected skipped item(s) while VIP_REQUIRE_FFMPEG=1."
-        )
-        for nodeid, reason in self.skipped:
-            terminalreporter.write_line(f"  SKIPPED {nodeid}: {reason}")
-
-
-class _ForbidFfmpegSkipsPlugin:
-    """Fail closed when VIP_FORBID_FFMPEG_SKIPS=1 and a test skips due to FFmpeg/FFprobe."""
-
-    def __init__(self) -> None:
-        self.skipped: list[tuple[str, str]] = []
-
-    def _record_if_ffmpeg_skip(
-        self,
-        report: pytest.TestReport | pytest.CollectReport,
-    ) -> None:
-        if report.skipped and not getattr(report, "wasxfail", None):
-            reason = _skip_reason(report)
-            if _is_ffmpeg_skip_reason(reason):
-                self.skipped.append((report.nodeid, reason))
-
-    def pytest_collectreport(self, report: pytest.CollectReport) -> None:
-        self._record_if_ffmpeg_skip(report)
-
-    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        self._record_if_ffmpeg_skip(report)
-
-    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
-        if self.skipped and session.exitstatus == 0:
-            session.exitstatus = int(pytest.ExitCode.TESTS_FAILED)
-
-    def pytest_terminal_summary(
-        self,
-        terminalreporter: pytest.TerminalReporter,
-        exitstatus: int,
-        config: pytest.Config,
-    ) -> None:
-        if not self.skipped:
-            return
-        terminalreporter.section("VIP_FORBID_FFMPEG_SKIPS skip guard")
-        terminalreporter.write_line(
-            f"Failing closed: {len(self.skipped)} FFmpeg/FFprobe skipped item(s) while VIP_FORBID_FFMPEG_SKIPS=1."
+            f"Failing closed: {len(self.skipped)} {item_label} skipped item(s) while {env_var}=1."
         )
         for nodeid, reason in self.skipped:
             terminalreporter.write_line(f"  SKIPPED {nodeid}: {reason}")
@@ -147,9 +117,12 @@ class _ForbidFfmpegSkipsPlugin:
 
 def pytest_configure(config: pytest.Config) -> None:
     if _require_ffmpeg_enabled():
-        config.pluginmanager.register(_FfmpegSkipGuardPlugin(), name="vip_ffmpeg_skip_guard")
+        config.pluginmanager.register(
+            _FfmpegSkipGuardPlugin(require_tools=True),
+            name="vip_ffmpeg_skip_guard",
+        )
     elif _forbid_ffmpeg_skips_enabled():
         config.pluginmanager.register(
-            _ForbidFfmpegSkipsPlugin(),
+            _FfmpegSkipGuardPlugin(require_tools=False),
             name="vip_forbid_ffmpeg_skips_guard",
         )
