@@ -139,6 +139,15 @@ def test_frame_reader_enforces_deadline_for_stalled_peer():
         right.close()
 
 
+def _wire_text_request(client_id):
+    return Request(
+        request_id=str(uuid.uuid4()), client_id=client_id, release=_release(),
+        operation=Operation.EMBED_TEXTS,
+        deadline_monotonic_ns=time.monotonic_ns() + 1_000_000_000,
+        texts=("query",), cancellation_capability="b" * 64,
+    ).to_wire()
+
+
 @pytest.mark.parametrize("mutator", [
     lambda d: d.update(request_id="not-a-uuid"),
     lambda d: d.update(client_id=""),
@@ -148,11 +157,7 @@ def test_frame_reader_enforces_deadline_for_stalled_peer():
     lambda d: d.update(texts=["x"] * 4097),
 ])
 def test_request_rejects_malformed_identity_or_unbounded_command(mutator):
-    request = Request(
-        request_id=str(uuid.uuid4()), client_id="mcp", release=_release(),
-        operation=Operation.EMBED_TEXTS, deadline_monotonic_ns=time.monotonic_ns() + 1_000_000_000,
-        texts=("query",), cancellation_capability="b" * 64,
-    ).to_wire()
+    request = _wire_text_request("mcp")
     mutator(request)
     with pytest.raises(ValueError):
         Request.from_wire(request)
@@ -175,12 +180,7 @@ def test_request_requires_well_formed_cancellation_capability(capability):
 
 
 def test_legacy_protocol_version_cannot_submit_without_cancellation_authority():
-    request = Request(
-        request_id=str(uuid.uuid4()), client_id="desktop", release=_release(),
-        operation=Operation.EMBED_TEXTS,
-        deadline_monotonic_ns=time.monotonic_ns() + 1_000_000_000,
-        texts=("query",), cancellation_capability="b" * 64,
-    ).to_wire()
+    request = _wire_text_request("desktop")
     request["protocol_version"] = 1
     with pytest.raises(ValueError, match="unsupported"):
         Request.from_wire(request)

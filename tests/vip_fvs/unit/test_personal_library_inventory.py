@@ -150,13 +150,16 @@ def test_selected_root_symlink_is_rejected(tmp_path):
         InventoryRoot.create(root_link, "lib_" + "9" * 32)
 
 
-def test_copy_of_content_is_not_misreported_as_relocation(tmp_path):
+def _inventory_before_copy(tmp_path, content, library_digit):
     root = tmp_path / "library"
     root.mkdir()
-    old = root / "old.mp4"
-    old.write_bytes(b"same bytes")
-    capability = InventoryRoot.create(root, "lib_" + "8" * 32)
-    previous = scan_inventory(capability)
+    (root / "old.mp4").write_bytes(content)
+    capability = InventoryRoot.create(root, "lib_" + library_digit * 32)
+    return root, capability, scan_inventory(capability)
+
+
+def test_copy_of_content_is_not_misreported_as_relocation(tmp_path):
+    root, capability, previous = _inventory_before_copy(tmp_path, b"same bytes", "8")
     (root / "copy.mp4").write_bytes(b"same bytes")
 
     copied = next(entry for entry in scan_inventory(capability, previous=previous).entries
@@ -166,13 +169,8 @@ def test_copy_of_content_is_not_misreported_as_relocation(tmp_path):
 
 
 def test_copy_is_not_relocation_when_old_path_now_has_different_content(tmp_path):
-    root = tmp_path / "library"
-    root.mkdir()
-    old = root / "old.mp4"
-    old.write_bytes(b"original")
-    capability = InventoryRoot.create(root, "lib_" + "7" * 32)
-    previous = scan_inventory(capability)
-    old.write_bytes(b"replacement")
+    root, capability, previous = _inventory_before_copy(tmp_path, b"original", "7")
+    (root / "old.mp4").write_bytes(b"replacement")
     (root / "copy.mp4").write_bytes(b"original")
 
     copied = next(entry for entry in scan_inventory(capability, previous=previous).entries

@@ -164,8 +164,8 @@ def test_preview_constructor_ceiling_cannot_exceed_one():
             raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
         )
 
-def test_startup_consent_and_completion_are_separate_closed_schemas():
-    startup_payload = {
+def _startup_schema_example():
+    return {
         "schema_id": "vip.personal-local.startup.v1",
         "workload_manifest_sha256": "b" * 64,
         "application_identity": "vip-local",
@@ -178,6 +178,10 @@ def test_startup_consent_and_completion_are_separate_closed_schemas():
         "resource_ceilings": _preview_payload()["resource_ceilings"],
         "retention_policy": _preview_payload()["retention_policy"],
     }
+
+
+def test_startup_consent_and_completion_are_separate_closed_schemas():
+    startup_payload = _startup_schema_example()
     startup = _pinned(PersonalLocalStartupConfig, startup_payload)
     assert startup.workload_manifest_sha256 == "b" * 64
 
@@ -257,18 +261,21 @@ def test_consent_is_bound_to_complete_preview_commitment():
         consent.require_preview(changed_preview)
 
 
-def test_personal_local_session_reuses_one_runtime_and_reconciles_query_accounting(tmp_path):
-    from types import MappingProxyType
-    import numpy as np
-    from test_video_retrieval import _profile, _snapshot
-    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch
-    from vip_fvs.local_semantic import resolve_synthetic_eg2_runtime
-    from vip_fvs.personal_local_video import (
-        PersonalLocalExecutionAccounting, PersonalLocalSession, open_personal_local_construction_gate,
-    )
+def _window_receipts(windows):
+    from vip_fvs.eg2_runtime import ProcessorReceipt, ordered_video_window_fingerprint
 
-    profile = _profile()
-    calls = []
+    return tuple(ProcessorReceipt(
+        ordered_video_window_fingerprint(window),
+        tuple(frame.frame_id for frame in window.frames),
+        tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames), None,
+        "preflight", None, None,
+    ) for window in windows)
+
+
+def _recording_runtime(profile, calls):
+    import numpy as np
+    from vip_fvs.eg2_runtime import VideoEmbeddingBatch
+    from vip_fvs.local_semantic import resolve_synthetic_eg2_runtime
 
     def text_encoder(texts):
         calls.append(("query", tuple(texts)))
@@ -276,16 +283,25 @@ def test_personal_local_session_reuses_one_runtime_and_reconciles_query_accounti
 
     def video_encoder(windows):
         calls.append(("build", len(windows)))
-        receipts = tuple(ProcessorReceipt(
-            __import__("vip_fvs.eg2_runtime", fromlist=["ordered_video_window_fingerprint"]).ordered_video_window_fingerprint(window),
-            tuple(frame.frame_id for frame in window.frames),
-            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames), None,
-            "preflight", None, None,
-        ) for window in windows)
-        return VideoEmbeddingBatch(np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(windows), 1)), receipts)
+        vectors = np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(windows), 1))
+        return VideoEmbeddingBatch(vectors, _window_receipts(windows))
 
-    runtime = resolve_synthetic_eg2_runtime(profile=profile, text_encoder=text_encoder,
+    return resolve_synthetic_eg2_runtime(profile=profile, text_encoder=text_encoder,
                                              video_encoder=video_encoder)
+
+
+def test_personal_local_session_reuses_one_runtime_and_reconciles_query_accounting(tmp_path):
+    from types import MappingProxyType
+    from test_video_retrieval import _profile, _snapshot
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+    from vip_fvs.personal_local_video import (
+        PersonalLocalExecutionAccounting, PersonalLocalSession, open_personal_local_construction_gate,
+    )
+
+    profile = _profile()
+    calls = []
+
+    runtime = _recording_runtime(profile, calls)
     preview_payload = _preview_payload()
     preview_payload["technical_commitments"]["modality_profile"]["video_fingerprint"] = profile.profile_fingerprint
     preview_payload["output_root"] = str(tmp_path / "personal-local")
@@ -417,7 +433,7 @@ def test_personal_local_deadline_starts_before_session_open(tmp_path, monkeypatc
     import numpy as np
     import vip_fvs.personal_local_video as personal_local_video
     from test_video_retrieval import _profile, _snapshot
-    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, VideoEmbeddingBatch
     from vip_fvs.local_semantic import resolve_synthetic_eg2_runtime
     from vip_fvs.personal_local_video import (
         PersonalLocalExecutionAccounting, PersonalLocalSession, open_personal_local_construction_gate,
@@ -430,13 +446,7 @@ def test_personal_local_deadline_starts_before_session_open(tmp_path, monkeypatc
 
     def video_encoder(windows):
         calls.append("build")
-        return VideoEmbeddingBatch(np.asarray([[1.0, 0.0]], dtype=np.float32), tuple(ProcessorReceipt(
-            __import__("vip_fvs.eg2_runtime", fromlist=["ordered_video_window_fingerprint"])
-                .ordered_video_window_fingerprint(window),
-            tuple(frame.frame_id for frame in window.frames),
-            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames), None,
-            "preflight", None, None,
-        ) for window in windows))
+        return VideoEmbeddingBatch(np.asarray([[1.0, 0.0]], dtype=np.float32), _window_receipts(windows))
 
     def text_encoder(texts):
         calls.append("query")

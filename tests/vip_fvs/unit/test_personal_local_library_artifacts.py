@@ -129,19 +129,16 @@ def test_verified_member_snapshot_publication_is_write_once_and_reopenable(monke
     assert reopened.members == (member,)
 
 
-def test_verify_member_rejects_alternate_state_root_before_opening_member_files(monkeypatch, tmp_path):
+def _assert_root_rejected_before_access(monkeypatch, inputs, state_root, error):
     from vip_fvs import personal_local_library_artifacts as artifacts
     from vip_fvs.personal_local_library_artifacts import verify_library_member
     from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
 
-    inputs = _persistent_reader_inputs(monkeypatch, tmp_path)
-    other_root = tmp_path / "other-state"
-    other_root.mkdir()
     opened = []
     monkeypatch.setattr(artifacts, "_member_file_sizes", lambda *args: opened.append(True))
-    with pytest.raises(ValueError, match="STATE_ROOT_MISMATCH"):
+    with pytest.raises(ValueError, match=error):
         verify_library_member(
-            state_root=other_root, generation_id=inputs["generation_id"], revision_id=inputs["revision_id"],
+            state_root=state_root, generation_id=inputs["generation_id"], revision_id=inputs["revision_id"],
             startup_raw=inputs["startup_raw"], expected_startup_sha256=inputs["expected_startup_sha256"],
             completion_raw=inputs["completion_raw"], expected_completion_sha256=inputs["expected_completion_sha256"],
             attempt_id=inputs["attempt_id"], expected_reservation_sha256=inputs["expected_reservation_sha256"],
@@ -150,27 +147,20 @@ def test_verify_member_rejects_alternate_state_root_before_opening_member_files(
     assert opened == []
 
 
-def test_verify_member_rejects_symlinked_state_root_ancestor_before_member_access(monkeypatch, tmp_path):
-    from vip_fvs import personal_local_library_artifacts as artifacts
-    from vip_fvs.personal_local_library_artifacts import verify_library_member
-    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+def test_verify_member_rejects_alternate_state_root_before_opening_member_files(monkeypatch, tmp_path):
+    inputs = _persistent_reader_inputs(monkeypatch, tmp_path)
+    other_root = tmp_path / "other-state"
+    other_root.mkdir()
+    _assert_root_rejected_before_access(monkeypatch, inputs, other_root, "STATE_ROOT_MISMATCH")
 
+
+def test_verify_member_rejects_symlinked_state_root_ancestor_before_member_access(monkeypatch, tmp_path):
     inputs = _persistent_reader_inputs(monkeypatch, tmp_path)
     alias_parent = tmp_path / "root-alias"
     alias_parent.mkdir()
     alias_root = alias_parent / "state"
     alias_root.symlink_to(inputs["_context"]["state_root"], target_is_directory=True)
-    opened = []
-    monkeypatch.setattr(artifacts, "_member_file_sizes", lambda *args: opened.append(True))
-    with pytest.raises(ValueError, match="LIBRARY_MEMBER_DIRECTORY_UNSAFE"):
-        verify_library_member(
-            state_root=alias_root, generation_id=inputs["generation_id"], revision_id=inputs["revision_id"],
-            startup_raw=inputs["startup_raw"], expected_startup_sha256=inputs["expected_startup_sha256"],
-            completion_raw=inputs["completion_raw"], expected_completion_sha256=inputs["expected_completion_sha256"],
-            attempt_id=inputs["attempt_id"], expected_reservation_sha256=inputs["expected_reservation_sha256"],
-            preparation_bounds=PersonalLocalLibraryPreparationBounds(2, 100_000, 2_000_000, 4_000_000, 5, 5, 2_000_000),
-        )
-    assert opened == []
+    _assert_root_rejected_before_access(monkeypatch, inputs, alias_root, "LIBRARY_MEMBER_DIRECTORY_UNSAFE")
 
 
 @pytest.mark.parametrize("ancestor", ["attempt-namespace", "revision"])

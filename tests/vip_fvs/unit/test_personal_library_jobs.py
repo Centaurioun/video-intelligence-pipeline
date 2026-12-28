@@ -136,33 +136,24 @@ def test_checkpoint_rejects_undeclared_unit_id(tmp_path):
     store.close()
 
 
-def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints(tmp_path):
-    store = JobStore(tmp_path / "jobs.sqlite3")
-    lib_id = "lib_" + "7" * 32
-    job = store.create_job(lib_id, unit_ids=("unit-1", "unit-2"))
-    store.transition(job.job_id, "RUNNING", execution_id="exec-recon-1")
-    store.checkpoint(job.job_id, "unit-1", artifact_ref="artifact-1")
-    interrupted = reconcile_interrupted_job(store, job.job_id, owner=None)
-    assert interrupted.state == "INTERRUPTED_UNCERTAIN"
-    assert interrupted.execution_id == "exec-recon-1"
-    assert interrupted.error_code == "LIVE_OWNERSHIP_UNCONFIRMED"
+class StoppedOwner:
+    def __init__(self, lifetime="ctrl-1", running=False, auth=True, exec_id=None):
+        self.lifetime = lifetime
+        self.running = running
+        self.auth = auth
+        self.exec_id = exec_id
 
-    class StoppedOwner:
-        def __init__(self, lifetime="ctrl-1", running=False, auth=True, exec_id=None):
-            self.lifetime = lifetime
-            self.running = running
-            self.auth = auth
-            self.exec_id = exec_id
+    def inspect(self, job_id, execution_id):
+        return ExecutionObservation(
+            self.auth,
+            job_id,
+            self.exec_id if self.exec_id is not None else execution_id,
+            running=self.running,
+            controller_lifetime=self.lifetime,
+        )
 
-        def inspect(self, job_id, execution_id):
-            return ExecutionObservation(
-                self.auth,
-                job_id,
-                self.exec_id if self.exec_id is not None else execution_id,
-                running=self.running,
-                controller_lifetime=self.lifetime,
-            )
 
+def _assert_reconciliation_refusals(store, job, lib_id):
     # Missing identity fields fail closed
     with pytest.raises(JobError, match="RECONCILIATION_IDENTITY_REQUIRED"):
         store.reconcile_interrupted(
@@ -218,6 +209,20 @@ def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints
             library_id="lib_" + "8" * 32, execution_id="exec-recon-1", controller_lifetime="ctrl-1",
             lock_free_confirmed=True,
         )
+
+
+def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints(tmp_path):
+    store = JobStore(tmp_path / "jobs.sqlite3")
+    lib_id = "lib_" + "7" * 32
+    job = store.create_job(lib_id, unit_ids=("unit-1", "unit-2"))
+    store.transition(job.job_id, "RUNNING", execution_id="exec-recon-1")
+    store.checkpoint(job.job_id, "unit-1", artifact_ref="artifact-1")
+    interrupted = reconcile_interrupted_job(store, job.job_id, owner=None)
+    assert interrupted.state == "INTERRUPTED_UNCERTAIN"
+    assert interrupted.execution_id == "exec-recon-1"
+    assert interrupted.error_code == "LIVE_OWNERSHIP_UNCONFIRMED"
+
+    _assert_reconciliation_refusals(store, job, lib_id)
     assert store.get(job.job_id).state == "INTERRUPTED_UNCERTAIN"
 
     # Exact authenticated identity transitions to FAILED and preserves checkpoints

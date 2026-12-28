@@ -233,15 +233,10 @@ def test_mcp_main_opens_only_pinned_existing_session_and_passes_it_to_server(
         initialized_session.close()
 
 
-def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_identity(tmp_path):
+def _library_tool_session(tmp_path):
     import hashlib
-
     from gate0.canonical_json import canonical_bytes
     from test_personal_local_library_session import _authorization
-    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
-    from vip_fvs.personal_local_library_search import (
-        PersonalLocalLibrarySearchHit, PersonalLocalLibrarySearchResult,
-    )
     from vip_fvs.personal_local_library_session import (
         PersonalLocalLibrarySearchSession,
         PersonalLocalLibrarySearchSessionAuthorization,
@@ -262,6 +257,18 @@ def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_ide
         directory=tmp_path / "sessions" / "library",
         initialize=True,
     )
+    return session, authorization_value
+
+
+def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_identity(tmp_path):
+    import hashlib
+
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchHit, PersonalLocalLibrarySearchResult,
+    )
+
+    session, authorization_value = _library_tool_session(tmp_path)
 
     class SyntheticExecutor:
         def execute(self, lease):

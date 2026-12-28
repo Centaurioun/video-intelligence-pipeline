@@ -182,12 +182,43 @@ def test_library_reconcile_fails_closed_without_authenticated_reconcile_callback
     assert enqueued == []
 
 
+def _authenticated_reconciler(jobs, state_dir):
+    from persistent_local_index.storage import WriterLock
+    from vip_fvs.personal_library_jobs import ExecutionObservation
+
+    def authenticated_reconcile(library_id: str, job_id: str, execution_id: str):
+        with WriterLock(state_dir / "preparation.lock"):
+            lifetime = f"reconcile:{execution_id}"
+
+            class _AuthenticatedOwner:
+                def inspect(self, jid: str, eid: str) -> ExecutionObservation:
+                    matched = (jid == job_id and eid == execution_id)
+                    return ExecutionObservation(
+                        authority_confirmed=matched,
+                        job_id=jid,
+                        execution_id=eid,
+                        running=False,
+                        controller_lifetime=lifetime if matched else None,
+                    )
+
+            return jobs.reconcile_interrupted(
+                job_id,
+                _AuthenticatedOwner(),
+                library_id=library_id,
+                execution_id=execution_id,
+                controller_lifetime=lifetime,
+                lock_free_confirmed=True,
+                preparation_lock_free=True,
+            )
+
+    return authenticated_reconcile
+
+
 def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblocks_retry(
     tmp_path,
 ):
-    from persistent_local_index.storage import WriterLock
     from vip_fvs.personal_library_jobs import (
-        ExecutionObservation, JobError, reconcile_interrupted_job,
+        JobError, reconcile_interrupted_job,
     )
     from vip_fvs.personal_library_management import LibraryManagement
 
@@ -200,37 +231,12 @@ def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblo
     try:
         enqueued = []
 
-        def authenticated_reconcile(library_id: str, job_id: str, execution_id: str):
-            with WriterLock(state_dir / "preparation.lock"):
-                lifetime = f"reconcile:{execution_id}"
-
-                class _AuthenticatedOwner:
-                    def inspect(self, jid: str, eid: str) -> ExecutionObservation:
-                        matched = (jid == job_id and eid == execution_id)
-                        return ExecutionObservation(
-                            authority_confirmed=matched,
-                            job_id=jid,
-                            execution_id=eid,
-                            running=False,
-                            controller_lifetime=lifetime if matched else None,
-                        )
-
-                return jobs.reconcile_interrupted(
-                    job_id,
-                    _AuthenticatedOwner(),
-                    library_id=library_id,
-                    execution_id=execution_id,
-                    controller_lifetime=lifetime,
-                    lock_free_confirmed=True,
-                    preparation_lock_free=True,
-                )
-
         service = LibraryManagement(
             registry, jobs, tmp_path / "index", (folder,),
             enqueue=lambda lib: enqueued.append(lib.library_id) or jobs.create_job(
                 lib.library_id, unit_ids=("u-retry",)
             ),
-            reconcile=authenticated_reconcile,
+            reconcile=_authenticated_reconciler(jobs, state_dir),
         )
         key = service.desktop("library_create", {"path": str(folder)})["library_id"]
         job = jobs.create_job(key, unit_ids=("u-1", "u-2"))

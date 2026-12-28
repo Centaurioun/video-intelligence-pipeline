@@ -126,41 +126,53 @@ def test_malformed_or_unsupported_registry_rejected_without_reset(tmp_path, sche
     assert sqlite3.connect(db).execute("SELECT schema_version FROM registry_meta").fetchone()[0] == version
 
 
-def test_column_complete_but_constraint_incomplete_schema_rejected(tmp_path):
+def _registry_with_schema(tmp_path, *statements):
     db = tmp_path / "registry.sqlite"
     conn = sqlite3.connect(db)
-    conn.execute("CREATE TABLE registry_meta (schema_version INTEGER NOT NULL)")
-    conn.execute("INSERT INTO registry_meta VALUES (1)")
-    conn.execute("CREATE TABLE libraries (library_id TEXT, name TEXT, root_path TEXT, created_at TEXT, updated_at TEXT)")
-    conn.commit(); conn.close()
+    try:
+        for statement in statements:
+            conn.execute(statement)
+        conn.commit()
+    finally:
+        conn.close()
     os.chmod(db, 0o600)
+    return db
+
+
+def _assert_corrupt_schema_untouched(db):
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_CORRUPT"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT count(*) FROM libraries").fetchone()[0] == 0
+
+
+def test_column_complete_but_constraint_incomplete_schema_rejected(tmp_path):
+    db = _registry_with_schema(
+        tmp_path,
+        'CREATE TABLE registry_meta (schema_version INTEGER NOT NULL)',
+        'INSERT INTO registry_meta VALUES (1)',
+        'CREATE TABLE libraries (library_id TEXT, name TEXT, root_path TEXT, created_at TEXT, updated_at TEXT)',
+    )
+    _assert_corrupt_schema_untouched(db)
 
 
 def test_unique_name_index_with_wrong_collation_rejected(tmp_path):
-    db = tmp_path / "registry.sqlite"
-    conn = sqlite3.connect(db)
-    conn.execute("CREATE TABLE registry_meta (schema_version INTEGER NOT NULL)")
-    conn.execute("INSERT INTO registry_meta VALUES (1)")
-    conn.execute("CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
-    conn.execute("CREATE UNIQUE INDEX wrong_name ON libraries(name COLLATE BINARY DESC)")
-    conn.commit(); conn.close()
-    os.chmod(db, 0o600)
-    with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_CORRUPT"):
-        PersonalLibraryRegistry(db)
-    assert sqlite3.connect(db).execute("SELECT count(*) FROM libraries").fetchone()[0] == 0
+    db = _registry_with_schema(
+        tmp_path,
+        'CREATE TABLE registry_meta (schema_version INTEGER NOT NULL)',
+        'INSERT INTO registry_meta VALUES (1)',
+        'CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+        'CREATE UNIQUE INDEX wrong_name ON libraries(name COLLATE BINARY DESC)',
+    )
+    _assert_corrupt_schema_untouched(db)
 
 
 def test_real_schema_version_one_rejected_without_reset(tmp_path):
-    db = tmp_path / "registry.sqlite"
-    conn = sqlite3.connect(db)
-    conn.execute("CREATE TABLE registry_meta (schema_version REAL NOT NULL)")
-    conn.execute("INSERT INTO registry_meta VALUES (1.0)")
-    conn.execute("CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
-    conn.commit(); conn.close()
-    os.chmod(db, 0o600)
+    db = _registry_with_schema(
+        tmp_path,
+        'CREATE TABLE registry_meta (schema_version REAL NOT NULL)',
+        'INSERT INTO registry_meta VALUES (1.0)',
+        'CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+    )
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_VERSION_UNSUPPORTED"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT schema_version FROM registry_meta").fetchone()[0] == 1.0
