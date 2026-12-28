@@ -628,4 +628,3 @@ def test_probe_accepts_identical_sealed_files_idempotently(tmp_path, monkeypatch
     assert first.raw_probe_artifact_ref == second.raw_probe_artifact_ref
     assert first.canonical_probe_artifact_ref == second.canonical_probe_artifact_ref
     assert Path(second.raw_probe_artifact_ref).read_bytes() == payload.encode("utf-8")
-
