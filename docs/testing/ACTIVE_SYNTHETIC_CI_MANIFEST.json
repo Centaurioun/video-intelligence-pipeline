@@ -120,6 +120,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_producer_provenance_allowlist.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_producer_source_tree_provenance.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
