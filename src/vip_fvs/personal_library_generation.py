@@ -238,15 +238,19 @@ def _check_coverage_state_consistency(state: str, excluded: list[tuple[str, str]
         raise ValueError("LIBRARY_GENERATION_PARTIAL_EXCLUSIONS_REQUIRED")
 
 
+def _check_no_coverage_overlap(included: tuple[str, ...], excluded: list[tuple[str, str]]) -> None:
+    excluded_ids = [occurrence for occurrence, _ in excluded]
+    if len(set(excluded_ids)) != len(excluded_ids) or set(included).intersection(excluded_ids):
+        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+
+
 def _parse_coverage_lists(item: dict[str, Any], state: str) -> tuple[tuple[str, ...], list[tuple[str, str]]]:
     included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
     if type(included_raw) is not list or type(excluded_raw) is not list:
         raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
     included = _parse_included_occurrences(included_raw)
     excluded = _parse_excluded_occurrences(excluded_raw)
-    excluded_ids = [occurrence for occurrence, _ in excluded]
-    if len(set(excluded_ids)) != len(excluded_ids) or set(included).intersection(excluded_ids):
-        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+    _check_no_coverage_overlap(included, excluded)
     _check_coverage_state_consistency(state, excluded)
     return included, excluded
 
@@ -263,20 +267,39 @@ def _check_excluded_issue_reasons(excluded: list[tuple[str, str]], issue_reason:
             raise ValueError("LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
 
 
+def _inventory_occurrence_ids(inventory: Any) -> set[str]:
+    return {entry.occurrence_id for entry in inventory.entries}
+
+
+def _excluded_occurrence_ids(excluded: list[tuple[str, str]]) -> set[str]:
+    return {occurrence for occurrence, _ in excluded}
+
+
+def _check_coverage_sets(
+    included_ids: set[str],
+    excluded_ids: set[str],
+    inventory_ids: set[str],
+    issue_ids: set[str],
+) -> None:
+    if included_ids.union(excluded_ids) != inventory_ids.union(issue_ids):
+        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
+    if not included_ids.isdisjoint(issue_ids):
+        raise ValueError("LIBRARY_GENERATION_ISSUE_MUST_BE_EXCLUDED")
+
+
 def _verify_coverage_against_inventory(
     inventory: Any,
     state: str,
     included: tuple[str, ...],
     excluded: list[tuple[str, str]],
 ) -> None:
-    excluded_ids = {occurrence for occurrence, _ in excluded}
-    inventory_ids = {entry.occurrence_id for entry in inventory.entries}
     issue_reason = _build_issue_reason_map(inventory)
-    issue_ids = set(issue_reason)
-    if set(included) | excluded_ids != (inventory_ids | issue_ids):
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
-    if set(included) & issue_ids:
-        raise ValueError("LIBRARY_GENERATION_ISSUE_MUST_BE_EXCLUDED")
+    _check_coverage_sets(
+        set(included),
+        _excluded_occurrence_ids(excluded),
+        _inventory_occurrence_ids(inventory),
+        set(issue_reason),
+    )
     _check_excluded_issue_reasons(excluded, issue_reason)
     if state == "COMPLETE" and inventory.issues:
         raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
@@ -289,12 +312,16 @@ def _has_invalid_path_part(path: str) -> bool:
     return False
 
 
+def _is_relative_posix_path(path: str) -> bool:
+    if "\\" in path or PurePosixPath(path).is_absolute():
+        return False
+    return not _has_invalid_path_part(path)
+
+
 def _validate_artifact_relative_path(path: object) -> str:
     if type(path) is not str or not path:
         raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-    if "\\" in path or PurePosixPath(path).is_absolute():
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-    if _has_invalid_path_part(path):
+    if not _is_relative_posix_path(path):
         raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
     return path
 
