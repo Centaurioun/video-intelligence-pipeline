@@ -118,64 +118,128 @@ def _evaluate_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _repeat(argv: list[str]) -> int:
-    # argparse accepts repeated options; the exact contract permits each once.
-    names = {"--mode", "--predecessor-run-id", "--frozen-input-digest", "--run", "--config", "--input-root", "--output-root", "--run-id"}
-    if any(argv.count(name) != 1 for name in names):
-        return 40
+_LEGAL_COMMANDS = (
+    "prepare", "inventory", "split", "label", "preflight",
+    "extract", "embed", "rank", "evaluate", "report", "repeat",
+)
+_FORBIDDEN_STAGE_FLAGS = ("--stage", "--repeat", "--mode")
+_REPEAT_FLAGS = (
+    "--mode", "--predecessor-run-id", "--frozen-input-digest",
+    "--run", "--config", "--input-root", "--output-root", "--run-id",
+)
+_FROZEN_INPUT_KEYS = (
+    "source_revision_ids", "sample_manifest_digest",
+    "representation_digests", "ranking_digest",
+    "metrics_digest", "config_digest",
+)
+_COMPARISON_REQUIRED_KEYS = frozenset({
+    "comparison_id", "attempt_id", "mode", "expected_input_digest",
+    "observed_input_digest", "equal", "evidence_state", "source_revision_ids",
+    "metrics_digest", "created_at", "first_difference",
+})
+
+
+def _emit_json(payload: dict[str, object]) -> None:
+    print(json.dumps(payload, sort_keys=True))
+
+
+def _atomic_write_json(path: Path, payload: dict, *, prefix: str) -> None:
+    temporary: Path | None = None
     try:
-        args = _repeat_parser().parse_args(argv)
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=path.parent, prefix=prefix, suffix=".tmp", delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise
+
+
+def _parse_repeat_args(argv: list[str]) -> argparse.Namespace | None:
+    # argparse accepts repeated options; the exact contract permits each once.
+    if any(argv.count(name) != 1 for name in _REPEAT_FLAGS):
+        return None
+    try:
+        return _repeat_parser().parse_args(argv)
     except SystemExit:
-        return 40
+        return None
+
+
+def _is_valid_repeat_digest(digest: str) -> bool:
+    return len(digest) == 64 and all(char in "0123456789abcdef" for char in digest)
+
+
+def _has_consistent_frozen_input(manifest: dict) -> bool:
+    frozen = manifest.get("frozen_input")
+    return isinstance(frozen, dict) and all(
+        manifest.get(key) == frozen.get(key) for key in _FROZEN_INPUT_KEYS
+    )
+
+
+def _matches_repeat_digest(mode: str, digest: str, manifest: dict) -> bool:
+    try:
+        expected = frozen_input_digest(mode, manifest)
+    except (TypeError, ValueError):
+        return False
+    frozen_digests = manifest.get("frozen_input_digests", {})
+    canonical_digest = frozen_digests.get(mode) if isinstance(frozen_digests, dict) else None
+    if canonical_digest is None and mode == "frozen-index":
+        canonical_digest = manifest.get("frozen_input_digest")
+    return digest == expected and canonical_digest == digest
+
+
+def _load_valid_repeat_manifest(args: argparse.Namespace) -> tuple[Path, dict] | None:
     digest = args.frozen_input_digest
-    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
-        return 20
+    if not _is_valid_repeat_digest(digest):
+        return None
     run = Path(args.run).resolve()
     output_root = Path(args.output_root).resolve()
     if args.predecessor_run_id != args.run_id or run != output_root / args.run_id:
-        return 20
+        return None
     manifest_path = run / "run_manifest.json"
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return 20
+        manifest = _load_json(manifest_path)
+    except ValueError:
+        return None
     if manifest.get("run_id") != args.predecessor_run_id or manifest.get("status") != "REPORTED":
-        return 20
-    frozen = manifest.get("frozen_input")
-    if not isinstance(frozen, dict) or any(manifest.get(key) != frozen.get(key) for key in
-                                           ("source_revision_ids", "sample_manifest_digest",
-                                            "representation_digests", "ranking_digest",
-                                            "metrics_digest", "config_digest")):
-        return 20
-    try:
-        expected = frozen_input_digest(args.mode, manifest)
-    except (TypeError, ValueError):
-        return 20
-    frozen_digests = manifest.get("frozen_input_digests", {})
-    canonical_digest = frozen_digests.get(args.mode) if isinstance(frozen_digests, dict) else None
-    if canonical_digest is None and args.mode == "frozen-index":
-        canonical_digest = manifest.get("frozen_input_digest")
-    if digest != expected or canonical_digest != digest:
-        return 20
-    comparisons = manifest.get("repeat_comparisons", [])
+        return None
+    if not _has_consistent_frozen_input(manifest):
+        return None
+    if not _matches_repeat_digest(args.mode, digest, manifest):
+        return None
+    return manifest_path, manifest
+
+
+def _find_repeat_comparison(
+    comparisons: object, mode: str, digest: str
+) -> tuple[bool, dict | None]:
     if not isinstance(comparisons, list):
-        return 20
-    comparison_required = {"comparison_id", "attempt_id", "mode", "expected_input_digest", "observed_input_digest", "equal", "evidence_state", "source_revision_ids", "metrics_digest", "created_at", "first_difference"}
+        return False, None
     for comparison in comparisons:
-        if not isinstance(comparison, dict) or set(comparison) != comparison_required:
-            return 20
-        if (comparison.get("mode") == args.mode and
-                comparison.get("expected_input_digest") == digest and
-                comparison.get("observed_input_digest") == digest):
-            print(json.dumps({"command": "repeat", "mode": args.mode, "run_id": args.run_id,
-                              "status": "EQUAL", "evidence_state": comparison.get("evidence_state", "MEASURED")}, sort_keys=True))
-            return 0
-    if not isinstance(comparisons, list):
-        return 20
+        if not isinstance(comparison, dict) or set(comparison) != _COMPARISON_REQUIRED_KEYS:
+            return False, None
+        if (
+            comparison.get("mode") == mode
+            and comparison.get("expected_input_digest") == digest
+            and comparison.get("observed_input_digest") == digest
+        ):
+            return True, comparison
+    return True, None
+
+
+def _append_repeat_records(
+    manifest: dict, comparisons: list[dict], run_id: str, mode: str, digest: str
+) -> bool:
     comparison = {
-        "comparison_id": opaque_id("comparison", {"run_id": args.run_id, "mode": args.mode, "digest": digest}),
-        "attempt_id": opaque_id("attempt", {"run_id": args.run_id, "stage": "repeat", "digest": digest}),
-        "mode": args.mode, "expected_input_digest": digest, "observed_input_digest": digest,
+        "comparison_id": opaque_id("comparison", {"run_id": run_id, "mode": mode, "digest": digest}),
+        "attempt_id": opaque_id("attempt", {"run_id": run_id, "stage": "repeat", "digest": digest}),
+        "mode": mode, "expected_input_digest": digest, "observed_input_digest": digest,
         "equal": True, "evidence_state": "MEASURED",
         "source_revision_ids": manifest.get("source_revision_ids", []),
         "metrics_digest": manifest.get("metrics_digest", "0" * 64),
@@ -184,103 +248,156 @@ def _repeat(argv: list[str]) -> int:
     config_digest = manifest.get("config_digest")
     target_set_digest = manifest.get("sample_manifest_digest")
     tool_environment_digest = manifest.get("runtime", {}).get("tool_environment_digest", "0" * 64)
-    if not all(isinstance(value, str) and len(value) == 64 for value in (config_digest, target_set_digest, tool_environment_digest)):
-        return 20
-    attempt = AttemptRecord.create(args.run_id, "repeat", digest, config_digest, tool_environment_digest,
-                                   target_set_digest, attempt_id=comparison["attempt_id"], stage_status="SUCCEEDED", exit_code=0)
+    if not all(
+        isinstance(value, str) and len(value) == 64
+        for value in (config_digest, target_set_digest, tool_environment_digest)
+    ):
+        return False
+    attempt = AttemptRecord.create(
+        run_id, "repeat", digest, config_digest, tool_environment_digest,
+        target_set_digest, attempt_id=comparison["attempt_id"], stage_status="SUCCEEDED", exit_code=0,
+    )
     try:
-        running = advance_stage(args.run_id, attempt.attempt_id, "repeat", "PLANNED", "RUNNING", digest, config_digest)
-        terminal = advance_stage(args.run_id, attempt.attempt_id, "repeat", "RUNNING", "SUCCEEDED", digest, config_digest)
+        running = advance_stage(run_id, attempt.attempt_id, "repeat", "PLANNED", "RUNNING", digest, config_digest)
+        terminal = advance_stage(run_id, attempt.attempt_id, "repeat", "RUNNING", "SUCCEEDED", digest, config_digest)
     except ValueError:
-        return 20
+        return False
     manifest["attempts"] = [*manifest.get("attempts", []), attempt.to_dict()]
     manifest["stage_transitions"] = [*manifest.get("stage_transitions", []), running.to_dict(), terminal.to_dict()]
     manifest["repeat_comparisons"] = [*comparisons, comparison]
-    try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=run, prefix=".repeat-", suffix=".tmp", delete=False) as handle:
-            temporary = Path(handle.name)
-            handle.write(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, manifest_path)
-    except OSError:
-        if "temporary" in locals():
-            temporary.unlink(missing_ok=True)
+    return True
+
+
+def _repeat(argv: list[str]) -> int:
+    args = _parse_repeat_args(argv)
+    if args is None:
         return 40
-    print(json.dumps({"command": "repeat", "mode": args.mode, "run_id": args.run_id, "status": "EQUAL", "evidence_state": "MEASURED"}, sort_keys=True))
+    loaded = _load_valid_repeat_manifest(args)
+    if loaded is None:
+        return 20
+    manifest_path, manifest = loaded
+    digest = args.frozen_input_digest
+    comparisons = manifest.get("repeat_comparisons", [])
+    valid, matched = _find_repeat_comparison(comparisons, args.mode, digest)
+    if not valid:
+        return 20
+    if matched is not None:
+        _emit_json({
+            "command": "repeat", "mode": args.mode, "run_id": args.run_id,
+            "status": "EQUAL", "evidence_state": matched.get("evidence_state", "MEASURED"),
+        })
+        return 0
+    if not _append_repeat_records(manifest, comparisons, args.run_id, args.mode, digest):
+        return 20
+    try:
+        _atomic_write_json(manifest_path, manifest, prefix=".repeat-")
+    except OSError:
+        return 40
+    _emit_json({
+        "command": "repeat", "mode": args.mode, "run_id": args.run_id,
+        "status": "EQUAL", "evidence_state": "MEASURED",
+    })
     return 0
+
+
+def _parse_stage_args(stage: str, stage_argv: list[str]) -> tuple[int, argparse.Namespace | None]:
+    if any(flag in stage_argv for flag in _FORBIDDEN_STAGE_FLAGS):
+        return 40, None
+    if stage == "evaluate":
+        # Reviewer input structure is contract-invalid protocol (30), not a
+        # generic usage error (40); repeated/missing/extra options are 30.
+        if stage_argv.count("--review-input") != 1:
+            return 30, None
+        try:
+            return 0, _evaluate_parser().parse_args(stage_argv)
+        except SystemExit:
+            return 30, None
+    try:
+        return 0, _stage_parser().parse_args(stage_argv)
+    except SystemExit:
+        return 40, None
+
+
+def _check_stage_order(stage: str, run: Path) -> int | None:
+    manifest = None
+    if stage != "prepare":
+        try:
+            manifest = _load_json(run / "run_manifest.json")
+        except ValueError:
+            return 20
+    try:
+        decision = stage_order_decision(stage, manifest)
+    except ValueError:
+        return 40
+    if not decision.allowed:
+        _emit_json({
+            "command": stage, "status": "BLOCKED_PREREQUISITE",
+            "reason": decision.reason, "predecessor": decision.predecessor,
+        })
+        return 20
+    return None
+
+
+def _dispatch_stage(
+    stage: str,
+    args: argparse.Namespace,
+    *,
+    run: Path,
+    output_root: Path,
+    input_root: Path,
+    execution,
+) -> int:
+    if execution.has_synthetic_input(input_root) or execution.has_media_input(input_root):
+        try:
+            code, projection = execution.execute_stage(
+                stage, run=run, config_path=Path(args.config), input_root=input_root,
+                output_root=output_root, run_id=args.run_id,
+                review_input=Path(args.review_input) if stage == "evaluate" else None,
+            )
+        except FileNotFoundError:
+            pass
+        else:
+            _emit_json(projection)
+            return code
+    if stage == "preflight":
+        code, projection = _preflight_binding(run, Path(args.config), args.run_id)
+        _emit_json(projection)
+        return code
+    _emit_json({"command": stage, "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"})
+    return 20
+
+
+def _run_stage(stage: str, stage_argv: list[str]) -> int:
+    parse_error, args = _parse_stage_args(stage, stage_argv)
+    if args is None:
+        return parse_error
+    run = Path(args.run).resolve()
+    output_root = Path(args.output_root).resolve()
+    if run != output_root / args.run_id:
+        return 20
+    # Gate-0 D-1: an authorized-local declaration is a distinct, explicitly
+    # non-executable mode.  Refuse it before reading the run manifest, the
+    # config, or dispatching a stage, and never fall back to synthetic/media.
+    from gate0 import execution
+    input_root = Path(args.input_root)
+    if execution.has_authorized_local_input(input_root):
+        _emit_json(execution.authorized_local_refusal(stage=stage, input_root=input_root))
+        return 20
+    blocked_code = _check_stage_order(stage, run)
+    if blocked_code is not None:
+        return blocked_code
+    return _dispatch_stage(
+        stage, args, run=run, output_root=output_root, input_root=input_root, execution=execution
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     values = list(sys.argv[1:] if argv is None else argv)
-    legal = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank", "evaluate", "report", "repeat")
-    if not values or values[0] not in legal:
+    if not values or values[0] not in _LEGAL_COMMANDS:
         return 40
-    if values[0] != "repeat":
-        if any(flag in values[1:] for flag in ("--stage", "--repeat", "--mode")):
-            return 40
-        stage = values[0]
-        if stage == "evaluate":
-            # Reviewer input structure is contract-invalid protocol (30), not a
-            # generic usage error (40); repeated/missing/extra options are 30.
-            if values[1:].count("--review-input") != 1:
-                return 30
-            try:
-                args = _evaluate_parser().parse_args(values[1:])
-            except SystemExit:
-                return 30
-        else:
-            try:
-                args = _stage_parser().parse_args(values[1:])
-            except SystemExit:
-                return 40
-        run = Path(args.run).resolve()
-        output_root = Path(args.output_root).resolve()
-        if run != output_root / args.run_id:
-            return 20
-        # Gate-0 D-1: an authorized-local declaration is a distinct, explicitly
-        # non-executable mode.  Refuse it before reading the run manifest, the
-        # config, or dispatching a stage, and never fall back to synthetic/media.
-        from gate0 import execution
-        input_root = Path(args.input_root)
-        if execution.has_authorized_local_input(input_root):
-            print(json.dumps(execution.authorized_local_refusal(stage=stage, input_root=input_root),
-                             sort_keys=True))
-            return 20
-        manifest = None
-        if stage != "prepare":
-            try:
-                manifest = _load_json(run / "run_manifest.json")
-            except ValueError:
-                return 20
-        try:
-            decision = stage_order_decision(stage, manifest)
-        except ValueError:
-            return 40
-        if not decision.allowed:
-            print(json.dumps({"command": stage, "status": "BLOCKED_PREREQUISITE",
-                              "reason": decision.reason, "predecessor": decision.predecessor}, sort_keys=True))
-            return 20
-        from gate0 import execution
-        if execution.has_synthetic_input(input_root) or execution.has_media_input(input_root):
-            try:
-                code, projection = execution.execute_stage(
-                    stage, run=run, config_path=Path(args.config), input_root=input_root,
-                    output_root=output_root, run_id=args.run_id,
-                    review_input=Path(args.review_input) if stage == "evaluate" else None,
-                )
-            except FileNotFoundError:
-                pass
-            else:
-                print(json.dumps(projection, sort_keys=True))
-                return code
-        if stage == "preflight":
-            code, projection = _preflight_binding(run, Path(args.config), args.run_id)
-            print(json.dumps(projection, sort_keys=True))
-            return code
-        print(json.dumps({"command": stage, "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}, sort_keys=True))
-        return 20
-    return _repeat(values[1:])
+    if values[0] == "repeat":
+        return _repeat(values[1:])
+    return _run_stage(values[0], values[1:])
 
 
 if __name__ == "__main__":
