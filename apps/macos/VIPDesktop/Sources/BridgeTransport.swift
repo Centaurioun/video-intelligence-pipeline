@@ -31,45 +31,135 @@ func writeAllToPipe(
     }
 }
 
+typealias BridgePipePoll = (UnsafeMutablePointer<pollfd>, nfds_t, Int32) -> Int32
+typealias BridgePipeRead = (Int32, UnsafeMutableRawPointer, Int) -> Int
+
+private func makeWakePipeDescriptors() -> (readFd: Int32, writeFd: Int32) {
+    var descriptors: [Int32] = [-1, -1]
+    guard Darwin.pipe(&descriptors) == 0 else { return (-1, -1) }
+    let readFd = descriptors[0]
+    let writeFd = descriptors[1]
+    guard configureWakeDescriptor(readFd, suppressSigPipe: false),
+          configureWakeDescriptor(writeFd, suppressSigPipe: true) else {
+        _ = Darwin.close(readFd)
+        _ = Darwin.close(writeFd)
+        return (-1, -1)
+    }
+    return (readFd, writeFd)
+}
+
+private func configureWakeDescriptor(_ fd: Int32, suppressSigPipe: Bool) -> Bool {
+    let fdFlags = Darwin.fcntl(fd, F_GETFD)
+    guard fdFlags >= 0, Darwin.fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC) == 0 else { return false }
+    let statusFlags = Darwin.fcntl(fd, F_GETFL)
+    guard statusFlags >= 0, Darwin.fcntl(fd, F_SETFL, statusFlags | O_NONBLOCK) == 0 else { return false }
+    if suppressSigPipe {
+        guard Darwin.fcntl(fd, F_SETNOSIGPIPE, 1) == 0 else { return false }
+    }
+    return true
+}
+
+private func signalWakePipeDescriptor(_ fd: Int32) {
+    guard fd >= 0 else { return }
+    var byte: UInt8 = 1
+    while true {
+        let written = Darwin.write(fd, &byte, 1)
+        if written >= 0 { return }
+        if errno == EINTR { continue }
+        // EAGAIN/EWOULDBLOCK (buffer already non-empty) and EPIPE are benign wake outcomes.
+        if errno == EAGAIN || errno == EWOULDBLOCK || errno == EPIPE { return }
+        return
+    }
+}
+
+private func remainingPollTimeoutMilliseconds(
+    until deadline: DispatchTime?,
+    now: UInt64
+) throws -> (timeoutMs: Int32, clamped: Bool) {
+    guard let deadline else { return (-1, false) }
+    let deadlineNs = deadline.uptimeNanoseconds
+    guard now < deadlineNs else {
+        throw BridgeError.transportUncertain("pipe_read_timeout")
+    }
+    let remainingNs = deadlineNs - now
+    let remainingMs = (remainingNs / 1_000_000) + (remainingNs % 1_000_000 == 0 ? 0 : 1)
+    if remainingMs > UInt64(Int32.max) {
+        return (Int32.max, true)
+    }
+    return (Int32(remainingMs), false)
+}
+
 /// Reads a single available pipe chunk. `FileHandle.read(upToCount:)` may wait for the
 /// requested count or EOF on Darwin, so process pipes use poll + one POSIX read instead.
-private func readIncrementalPipeChunk(fd: Int32, maxBytes: Int) throws -> Data {
+func readIncrementalPipeChunk(
+    fd: Int32,
+    maxBytes: Int,
+    wakeFd: Int32 = -1,
+    deadline: DispatchTime? = nil,
+    poll: BridgePipePoll = { Darwin.poll($0, $1, $2) },
+    read: BridgePipeRead = { Darwin.read($0, $1, $2) },
+    lastError: () -> Int32 = { errno },
+    nowUptimeNanoseconds: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }
+) throws -> Data {
     guard fd >= 0, maxBytes > 0 else {
         throw BridgeError.transportUncertain("pipe_invalid_descriptor_or_size")
     }
 
     while true {
-        var descriptor = pollfd(
-            fd: fd,
-            events: Int16(POLLIN | POLLHUP | POLLERR),
-            revents: 0
+        let (timeoutMs, clamped) = try remainingPollTimeoutMilliseconds(
+            until: deadline,
+            now: nowUptimeNanoseconds()
         )
-        let pollResult = Darwin.poll(&descriptor, 1, -1)
-        if pollResult < 0 {
-            if errno == EINTR { continue }
-            throw BridgeError.transportUncertain("pipe_poll_errno_\(errno)")
+        var descriptors: [pollfd] = [
+            pollfd(fd: fd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0),
+        ]
+        if wakeFd >= 0 {
+            descriptors.append(
+                pollfd(fd: wakeFd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
+            )
         }
-        guard pollResult > 0 else { continue }
-        if descriptor.revents & Int16(POLLNVAL) != 0 {
+        let pollResult = descriptors.withUnsafeMutableBufferPointer { buffer -> Int32 in
+            guard let baseAddress = buffer.baseAddress else { return -1 }
+            return poll(baseAddress, nfds_t(buffer.count), timeoutMs)
+        }
+        if pollResult < 0 {
+            if lastError() == EINTR { continue }
+            throw BridgeError.transportUncertain("pipe_poll_errno_\(lastError())")
+        }
+        if pollResult == 0 {
+            if let deadline, !clamped || nowUptimeNanoseconds() >= deadline.uptimeNanoseconds {
+                throw BridgeError.transportUncertain("pipe_read_timeout")
+            }
+            continue
+        }
+
+        let fdRevents = descriptors[0].revents
+        let wakeRevents = descriptors.count > 1 ? descriptors[1].revents : 0
+        if fdRevents & Int16(POLLNVAL) != 0 {
             throw BridgeError.transportUncertain("pipe_poll_nval")
+        }
+        let wakeSignaled = wakeRevents & Int16(POLLIN | POLLHUP | POLLERR | POLLNVAL) != 0
+        if (fdRevents & Int16(POLLIN) == 0) && wakeSignaled {
+            return Data()
         }
 
         var bytes = [UInt8](repeating: 0, count: maxBytes)
         let bytesRead = bytes.withUnsafeMutableBytes { buffer -> Int in
             guard let baseAddress = buffer.baseAddress else { return 0 }
-            return Darwin.read(fd, baseAddress, buffer.count)
+            return read(fd, baseAddress, buffer.count)
         }
         if bytesRead > 0 { return Data(bytes.prefix(bytesRead)) }
         if bytesRead == 0 { return Data() }
-        if errno == EINTR { continue }
-        if errno == EAGAIN || errno == EWOULDBLOCK {
-            if descriptor.revents & Int16(POLLERR) != 0 {
+        let code = lastError()
+        if code == EINTR { continue }
+        if code == EAGAIN || code == EWOULDBLOCK {
+            if fdRevents & Int16(POLLERR) != 0 {
                 throw BridgeError.transportUncertain("pipe_poll_error_without_data")
             }
-            if descriptor.revents & Int16(POLLHUP) != 0 { return Data() }
+            if fdRevents & Int16(POLLHUP) != 0 || wakeSignaled { return Data() }
             continue
         }
-        throw BridgeError.transportUncertain("pipe_read_errno_\(errno)")
+        throw BridgeError.transportUncertain("pipe_read_errno_\(code)")
     }
 }
 
@@ -194,8 +284,15 @@ protocol BridgeChildController: AnyObject {
     func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID
     func writeRequest(_ request: Data, generation: UUID) throws
     func readChunk(generation: UUID) throws -> Data
+    func readChunk(generation: UUID, deadline: DispatchTime?) throws -> Data
     func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool
     @discardableResult func cleanupAfterExit(generation: UUID?) -> Bool
+}
+
+extension BridgeChildController {
+    func readChunk(generation: UUID, deadline: DispatchTime?) throws -> Data {
+        try readChunk(generation: generation)
+    }
 }
 
 final class BridgeChildSession: @unchecked Sendable {
@@ -208,6 +305,8 @@ final class BridgeChildSession: @unchecked Sendable {
 
     private let condition = NSCondition()
     private let exitLatch = DispatchGroup()
+    private var wakeReadFd: Int32
+    private var wakeWriteFd: Int32
     private var exitObserved = false
     private var ioInFlight = 0
     private var cleanupRequested = false
@@ -224,7 +323,36 @@ final class BridgeChildSession: @unchecked Sendable {
         self.stderr = stderr
         self.configuration = configuration
         self.generation = generation
+        let wakePipe = makeWakePipeDescriptors()
+        self.wakeReadFd = wakePipe.readFd
+        self.wakeWriteFd = wakePipe.writeFd
         exitLatch.enter()
+    }
+
+    deinit {
+        for fd in [wakeReadFd, wakeWriteFd] where fd >= 0 {
+            _ = Darwin.close(fd)
+        }
+    }
+
+    var hasWakePipe: Bool {
+        condition.lock(); defer { condition.unlock() }
+        return wakeReadFd >= 0 && wakeWriteFd >= 0
+    }
+
+    var wakeReadDescriptor: Int32 {
+        condition.lock(); defer { condition.unlock() }
+        return wakeReadFd
+    }
+
+    var wakeWriteDescriptor: Int32 {
+        condition.lock(); defer { condition.unlock() }
+        return wakeWriteFd
+    }
+
+    var isCleanupRequested: Bool {
+        condition.lock(); defer { condition.unlock() }
+        return cleanupRequested
     }
 
     var hasExited: Bool {
@@ -271,6 +399,7 @@ final class BridgeChildSession: @unchecked Sendable {
         condition.lock()
         guard !exitObserved else { condition.unlock(); return }
         exitObserved = true
+        signalWakePipeLocked()
         let shouldRetire = beginRetirementIfReadyLocked()
         condition.broadcast()
         condition.unlock()
@@ -285,6 +414,7 @@ final class BridgeChildSession: @unchecked Sendable {
     func requestCleanup() {
         condition.lock()
         cleanupRequested = true
+        signalWakePipeLocked()
         let shouldRetire = beginRetirementIfReadyLocked()
         condition.broadcast()
         condition.unlock()
@@ -300,10 +430,33 @@ final class BridgeChildSession: @unchecked Sendable {
         return resourcesRetired
     }
 
+    private func signalWakePipeLocked() {
+        guard !retiring, !resourcesRetired, wakeWriteFd >= 0 else { return }
+        signalWakePipeDescriptor(wakeWriteFd)
+    }
+
     private func beginRetirementIfReadyLocked() -> Bool {
         guard cleanupRequested, exitObserved, ioInFlight == 0, !retiring, !resourcesRetired else { return false }
         retiring = true
         return true
+    }
+
+    @discardableResult
+    private func closeWakePipeDescriptors() -> Bool {
+        condition.lock()
+        let readFd = wakeReadFd
+        let writeFd = wakeWriteFd
+        wakeReadFd = -1
+        wakeWriteFd = -1
+        condition.unlock()
+
+        var allClosed = true
+        for fd in [readFd, writeFd] where fd >= 0 {
+            if Darwin.close(fd) != 0 {
+                allClosed = false
+            }
+        }
+        return allClosed
     }
 
     private func retireHandles() {
@@ -311,6 +464,9 @@ final class BridgeChildSession: @unchecked Sendable {
         for handle in [input, output, stderr] {
             do { try handle.close() }
             catch { closeFailed = true }
+        }
+        if !closeWakePipeDescriptors() {
+            closeFailed = true
         }
         condition.lock()
         resourcesRetired = !closeFailed
@@ -321,7 +477,7 @@ final class BridgeChildSession: @unchecked Sendable {
     }
 }
 
-final class ProcessBridgeChildController: BridgeChildController {
+final class ProcessBridgeChildController: BridgeChildController, @unchecked Sendable {
     private let lock = NSLock()
     private var session: BridgeChildSession?
     private var retiredGenerations: Set<UUID> = []
@@ -369,10 +525,23 @@ final class ProcessBridgeChildController: BridgeChildController {
             configuration: configuration,
             generation: generation
         )
+        guard newSession.hasWakePipe else {
+            newSession.observeExit()
+            newSession.requestCleanup()
+            _ = newSession.waitForRetirement(timeout: 1)
+            throw BridgeError.transportUncertain("pipe_wake_creation_failed")
+        }
         try newSession.beginIO(generation: generation)
         child.terminationHandler = { [weak newSession] _ in newSession?.observeExit() }
         lock.lock()
-        guard session == nil else { lock.unlock(); throw BridgeError.lifecycleUnresolved }
+        guard session == nil else {
+            lock.unlock()
+            newSession.endIO()
+            newSession.observeExit()
+            newSession.requestCleanup()
+            _ = newSession.waitForRetirement(timeout: 1)
+            throw BridgeError.lifecycleUnresolved
+        }
         session = newSession
         lock.unlock()
         do {
@@ -386,11 +555,17 @@ final class ProcessBridgeChildController: BridgeChildController {
             throw error
         }
         let stderrFd = stderrPipe.fileHandleForReading.fileDescriptor
+        let wakeReadFd = newSession.wakeReadDescriptor
         DispatchQueue.global(qos: .utility).async {
             defer { newSession.endIO() }
-            while true {
+            while !newSession.isCleanupRequested {
                 do {
-                    let chunk = try readIncrementalPipeChunk(fd: stderrFd, maxBytes: 4_096)
+                    let chunk = try readIncrementalPipeChunk(
+                        fd: stderrFd,
+                        maxBytes: 4_096,
+                        wakeFd: wakeReadFd,
+                        deadline: nil
+                    )
                     guard !chunk.isEmpty else { break }
                     newSession.appendStderr(chunk)
                 } catch { break }
@@ -408,13 +583,23 @@ final class ProcessBridgeChildController: BridgeChildController {
     }
 
     func readChunk(generation: UUID) throws -> Data {
+        try readChunk(generation: generation, deadline: nil)
+    }
+
+    func readChunk(generation: UUID, deadline: DispatchTime?) throws -> Data {
         let session = try sessionFor(generation)
         try session.beginIO(generation: generation)
         defer { session.endIO() }
-        return try readIncrementalPipeChunk(
+        let chunk = try readIncrementalPipeChunk(
             fd: session.output.fileDescriptor,
-            maxBytes: maximumBridgeLineBytes + 1
+            maxBytes: maximumBridgeLineBytes + 1,
+            wakeFd: session.wakeReadDescriptor,
+            deadline: deadline
         )
+        if session.isCleanupRequested {
+            throw BridgeError.staleOperation
+        }
+        return chunk
     }
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
