@@ -2083,6 +2083,38 @@ def test_operational_completion_validation_preserves_accounting_before_resource_
         with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_RESOURCE_OBSERVATION_INVALID"):
             _validate_operational_completion_evidence(over_budget, scope=scope)
 
+    # Helper/operation budget deadlines clip and fail closed on exhaustion or naive timestamps.
+    import time
+    from datetime import datetime, timedelta, timezone
+    from vip_fvs.ordinary_v2_build import (
+        _BuildBudgetTracker, _remaining_build_helper_timeout, _tighten_build_operation_deadline,
+    )
+
+    assert _remaining_build_helper_timeout(None) == 5.0
+    assert 0.0 < _remaining_build_helper_timeout(time.monotonic() + 20.0) <= 5.0
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_VERIFICATION_BUDGET_EXHAUSTED"):
+        _remaining_build_helper_timeout(time.monotonic() - 0.1)
+    now_utc = datetime.now(timezone.utc)
+    tightened = _tighten_build_operation_deadline(
+        operation_started=100.0, current_deadline=160.0, monotonic_now=110.0,
+        max_wall_clock_seconds=60, authority_expiry=now_utc + timedelta(seconds=15), now_utc=now_utc,
+    )
+    assert tightened == pytest.approx(125.0, abs=0.05)
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_DEADLINE_INPUT_INVALID"):
+        _tighten_build_operation_deadline(
+            operation_started=100.0, current_deadline=160.0, monotonic_now=110.0,
+            max_wall_clock_seconds=60, authority_expiry=datetime.now(), now_utc=now_utc,
+        )
+    expired_tracker = _BuildBudgetTracker(
+        started=time.monotonic() - 10.0,
+        expected_scope=SimpleNamespace(
+            max_wall_clock_seconds=1, max_rss_bytes=10**12, max_temp_bytes=10**9, max_mps_driver_bytes=10**9,
+        ),
+        torch_module=None, test_fixture=True, observed={"rss_bytes": 0, "mps_driver_bytes": None, "temp_bytes": 0},
+    )
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_DEADLINE_EXCEEDED"):
+        expired_tracker.sample()
+
 
 def test_staging_state_rollback_and_pending_cleanup_enforce_inode_ownership(tmp_path):
     import os
