@@ -130,6 +130,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_resume_lock.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_search.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
