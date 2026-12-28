@@ -42,14 +42,6 @@ private final class ActiveSecurityScopedLeases: @unchecked Sendable {
     }
 }
 
-struct BridgeEnvelope: Decodable {
-    let protocol_version: Int
-    let request_id: String?
-    let status: String
-    let error_code: String?
-    let result: BridgeResult?
-}
-
 private struct RawMediaEnvelope: Decodable {
     let protocol_version: Int
     let request_id: String?
@@ -102,14 +94,6 @@ private struct MediaImagePayload: Decodable {
     let image_byte_length: Int
 }
 
-struct RawBridgeTransportEnvelope: Decodable {
-    let protocol_version: Int
-    let request_id: String?
-    let status: String
-    let error_code: String?
-    let result: PersonalLocalJSONValue?
-}
-
 private final class BridgeRequestArgumentsBox: @unchecked Sendable {
     let arguments: [String: Any]
     init(_ arguments: [String: Any]) { self.arguments = arguments }
@@ -133,112 +117,6 @@ enum CachedPreviewByteAdmission {
     static func decodedImage(_ encoded: String?) -> NSImage? {
         guard let bytes = admittedData(encoded) else { return nil }
         return NSImage(data: bytes)
-    }
-}
-
-struct BridgeAuthorityReceipt: Decodable, Equatable {
-    let authority_id: String?
-    let authority_sha256: String?
-    let admission_receipt_sha256: String?
-    let query_sha256: String?
-}
-
-struct BridgeMediaAcceptSnapshot: Decodable, Equatable {
-    let query_id: String
-    let query_sha256: String
-    let snapshot_sha256: String
-    let compatibility_sha256: String
-    let accepted_hit_count: Int?
-}
-
-struct BridgeResult: Decodable {
-    let status: String?
-    let index_availability: String?
-    let error_code: String?
-    let candidates: [BridgeCandidate]?
-    let candidate: BridgeCandidate?
-    let availability: String?
-    let source_locator: String?
-    let source_verification_state: String?
-    let playback_identity_continuity: String?
-    let preview_bytes_base64: String?
-    let preview_kind: String?
-    let requested_sample_offsets_seconds: [Double]?
-    let timing_basis: String?
-    let sources: [BridgeSource]?
-    let collections: [BridgeCollection]?
-    let collection: BridgeCollection?
-    let selections: [BridgeSavedSelection]?
-    let references: [BridgeSavedWindowReference]?
-    let reference: BridgeSavedWindowReference?
-    let total: Int?
-    let offset: Int?
-    let scope: BridgeLibraryScope?
-    let index_evidence_state: String?
-    let generation_id: String?
-    let revision_id: String?
-    let source_revision_id: String?
-    let video_space_id: String?
-    let semantic_space_id: String?
-    let source_count: Int?
-    let reconciliation_preview: [[String: String]]?
-    let mutation_capability: String?
-    let activation_state: String?
-    let frame_count: Int?
-    let stream_index: Int?
-    let layout: String?
-    let representation_kind: String?
-    let lexical_state: String?
-    let metadata_snapshot_id: String?
-    let original_query: String?
-    let terminology: BridgeTerminology?
-    let queries: [String]?
-    let hits: [BridgeVideoHit]?
-    let selection: BridgeSavedSelection?
-    let resolution_state: String?
-    let seek_request: BridgeSeekRequest?
-    let query_id: String?
-    let query_sha256: String?
-    let snapshot_sha256: String?
-    let compatibility_sha256: String?
-    let profile_fingerprint: String?
-    let authority_receipt: BridgeAuthorityReceipt?
-    let media_accept_snapshot: BridgeMediaAcceptSnapshot?
-
-    var resolvedMediaAcceptSnapshot: BridgeMediaAcceptSnapshot? {
-        if let nested = media_accept_snapshot,
-           !nested.query_id.isEmpty,
-           isValidSHA256(nested.query_sha256),
-           isValidSHA256(nested.snapshot_sha256),
-           isValidSHA256(nested.compatibility_sha256) {
-            return nested
-        }
-        if let queryID = query_id, !queryID.isEmpty,
-           let querySHA = query_sha256, isValidSHA256(querySHA),
-           let snapshotSHA = snapshot_sha256, isValidSHA256(snapshotSHA),
-           let compatibilitySHA = compatibility_sha256, isValidSHA256(compatibilitySHA) {
-            return BridgeMediaAcceptSnapshot(
-                query_id: queryID,
-                query_sha256: querySHA,
-                snapshot_sha256: snapshotSHA,
-                compatibility_sha256: compatibilitySHA,
-                accepted_hit_count: nil
-            )
-        }
-        if let receipt = authority_receipt,
-           let queryID = receipt.authority_id, !queryID.isEmpty,
-           let querySHA = receipt.query_sha256, isValidSHA256(querySHA),
-           let snapshotSHA = receipt.admission_receipt_sha256, isValidSHA256(snapshotSHA),
-           let compatibilitySHA = profile_fingerprint, isValidSHA256(compatibilitySHA) {
-            return BridgeMediaAcceptSnapshot(
-                query_id: queryID,
-                query_sha256: querySHA,
-                snapshot_sha256: snapshotSHA,
-                compatibility_sha256: compatibilitySHA,
-                accepted_hit_count: nil
-            )
-        }
-        return nil
     }
 }
 
@@ -1387,6 +1265,13 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    private func acceptedRequestID(contextID: UUID, digest: String) -> String? {
+        guard case .operationallyAccepted(_, let requestID, let context, let acceptedDigest) =
+                personalLocalLibrarySearchCapability,
+              context == contextID, acceptedDigest == digest else { return nil }
+        return requestID
+    }
+
     func searchPersonalLocal(using suppliedClient: PersonalLocalDiscoveryClient? = nil) async {
         guard discoverSearchMode == .personalLocal, !isWorking else { return }
         guard personalLocalLibrarySearchStartupConfiguration != nil else {
@@ -1446,35 +1331,19 @@ final class DiscoveryModel: ObservableObject {
             guard searchStillCurrent() else { return }
             var acceptedMediaSnapshot: PersonalLocalSearchAcceptance?
             if response.status == "OK" || response.status == "NO_MATCH" {
-                guard let queryID = response.query_id, !queryID.isEmpty,
-                      let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
-                      let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
-                      (response.query == nil || response.query == submittedQuery),
-                      response.query_sha256 == querySHA256(submittedQuery) else {
+                guard let identity = SearchResponseIdentity(response, query: submittedQuery) else {
                     personalLocalStatus = personalLocalHits.isEmpty
                         ? "Personal Local response did not match the submitted query or snapshot."
                         : "Showing previous accepted results. The new response did not match the submitted query or snapshot."
                     return
                 }
-                let requestID: String?
-                if case .operationallyAccepted(_, let acceptedRequestID, let acceptedContextID, let acceptedDigest) = personalLocalLibrarySearchCapability,
-                   acceptedContextID == contextID, acceptedDigest == response.query_sha256 {
-                    requestID = acceptedRequestID
-                } else {
-                    requestID = nil
-                }
                 if let configuration = personalLocalLibrarySearchStartupConfiguration {
                     acceptedMediaSnapshot = PersonalLocalSearchAcceptance(
-                        query: submittedQuery,
-                        queryID: queryID,
-                        snapshotSHA256: snapshot,
-                        compatibilitySHA256: compatibility,
-                        querySHA256: response.query_sha256 ?? "",
-                        topK: submittedTopK,
-                        hitCount: response.hits.count,
-                        requestID: requestID,
-                        startupContextID: contextID,
-                        configuration: configuration
+                        query: submittedQuery, queryID: identity.id, snapshotSHA256: identity.snapshot,
+                        compatibilitySHA256: identity.compatibility, querySHA256: identity.digest,
+                        topK: submittedTopK, hitCount: response.hits.count,
+                        requestID: acceptedRequestID(contextID: contextID, digest: identity.digest),
+                        startupContextID: contextID, configuration: configuration
                     )
                 }
                 // Acknowledgement establishes the exact hit set used by collection saves. It is

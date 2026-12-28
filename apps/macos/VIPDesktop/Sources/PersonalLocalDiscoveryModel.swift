@@ -233,3 +233,22 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
         }
     }
 }
+
+struct SearchResponseIdentity {
+    let id: String
+    let snapshot: String
+    let compatibility: String
+    let digest: String
+
+    init?(_ response: PersonalLocalSearchResponse, query: String) {
+        guard let id = response.query_id, !id.isEmpty,
+              let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
+              let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
+              let digest = response.query_sha256, digest == querySHA256(query),
+              response.query == nil || response.query == query else { return nil }
+        self.id = id
+        self.snapshot = snapshot
+        self.compatibility = compatibility
+        self.digest = digest
+    }
+}
