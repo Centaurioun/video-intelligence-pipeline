@@ -894,6 +894,11 @@ def plan_index_refresh(index, root, inventory, jobs, pending) -> IndexRefresh:
     expected = current_record_token(index, key)
     if expected is None:
         return IndexRefresh(None)
+    return _refresh_existing(index, root, inventory, jobs, pending, expected)
+
+
+def _refresh_existing(index, root, inventory, jobs, pending, expected: str) -> IndexRefresh:
+    key = root.library_id
     try:
         if reuse_current(index, root, inventory, jobs, pending):
             return IndexRefresh(expected, reused=True)
