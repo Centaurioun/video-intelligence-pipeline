@@ -35,19 +35,30 @@ struct MCPAccess {
         return CFGetTypeID(number) == CFBooleanGetTypeID() && number.boolValue
     }
 
+    private static func decode(_ bytes: Data) throws -> Object {
+        guard let data = try JSONSerialization.jsonObject(with: bytes) as? Object,
+              data["folders"] == nil || data["paused_folders"] == nil else { throw Failure.unsafe }
+        for key in ["folders", "paused_folders"] where data[key] != nil {
+            guard data[key] is [String: Object] else { throw Failure.unsafe }
+        }
+        return data
+    }
+
+    private static func enabled(_ data: Object, _ key: String) -> Bool {
+        guard let raw = data["session_capabilities"] else { return true }
+        return granted((raw as? Object)?[key])
+    }
+
     init(file: URL) throws {
         self.file = file
         original = try Self.bytes(file)
-        guard let data = try JSONSerialization.jsonObject(with: original) as? Object,
-              data["folders"] == nil || data["paused_folders"] == nil else { throw Failure.unsafe }
+        let data = try Self.decode(original)
         document = data
-        let flags = data["session_capabilities"] as? Object
-        let legacy = data["session_capabilities"] == nil
-        let rules = (data["folders"] ?? data["paused_folders"]) as? [String: Object]
+        let rules = (data["folders"] ?? data["paused_folders"]) as? Object
         hasFolders = rules?.isEmpty == false
-        folders = hasFolders && data["folders"] != nil && (legacy || Self.granted(flags?["allow_library_management"]))
-        read = Self.granted(data["collection_read"]) && (legacy || Self.granted(flags?["allow_collection_read"]))
-        write = Self.granted(data["collection_write"]) && (legacy || Self.granted(flags?["allow_collection_write"]))
+        folders = hasFolders && data["folders"] != nil && Self.enabled(data, "allow_library_management")
+        read = Self.granted(data["collection_read"]) && Self.enabled(data, "allow_collection_read")
+        write = Self.granted(data["collection_write"]) && Self.enabled(data, "allow_collection_write")
     }
 
     private func encoded() throws -> Data {
@@ -120,7 +131,7 @@ struct MCPAccessPanel: View {
         do {
             try access?.save()
             reload()
-            if access != nil { message = "Saved. Reconnect MCP." }
+            if access != nil { message = "Saved." }
         } catch {
             message = "Could not save. Reload and check the private settings file."
         }
