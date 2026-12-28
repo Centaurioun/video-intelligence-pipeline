@@ -8,6 +8,14 @@ enum PersonalSelectionBadgeStyle: Equatable, Sendable {
 }
 
 struct PersonalSelectableSurfaceStyle: Equatable, Sendable {
+    struct Input: Equatable, Sendable {
+        let isSelected: Bool
+        let isFocused: Bool
+        let increasedContrast: Bool
+        let reduceTransparency: Bool
+        var badgeStyle: PersonalSelectionBadgeStyle = .topTrailing
+    }
+
     let borderWidth: CGFloat
     let focusRingWidth: CGFloat
     let showsCheckmarkBadge: Bool
@@ -15,23 +23,17 @@ struct PersonalSelectableSurfaceStyle: Equatable, Sendable {
     let addsSelectedTrait: Bool
     let usesOpaqueBackground: Bool
 
-    static func resolve(
-        isSelected: Bool,
-        isFocused: Bool,
-        increasedContrast: Bool,
-        reduceTransparency: Bool,
-        badgeStyle: PersonalSelectionBadgeStyle = .topTrailing
-    ) -> PersonalSelectableSurfaceStyle {
-        let baseBorder: CGFloat = isSelected ? 2 : 1
-        let borderWidth: CGFloat = increasedContrast ? baseBorder + 0.5 : baseBorder
-        let focusRingWidth: CGFloat = isFocused ? (increasedContrast ? 3 : 2.5) : 0
+    static func resolve(_ input: Input) -> PersonalSelectableSurfaceStyle {
+        let baseBorder: CGFloat = input.isSelected ? 2 : 1
+        let borderWidth: CGFloat = input.increasedContrast ? baseBorder + 0.5 : baseBorder
+        let focusRingWidth: CGFloat = input.isFocused ? (input.increasedContrast ? 3 : 2.5) : 0
         return PersonalSelectableSurfaceStyle(
             borderWidth: borderWidth,
             focusRingWidth: focusRingWidth,
-            showsCheckmarkBadge: isSelected && badgeStyle != .none,
+            showsCheckmarkBadge: input.isSelected && input.badgeStyle != .none,
             preservesVisibleBorder: true,
-            addsSelectedTrait: isSelected,
-            usesOpaqueBackground: reduceTransparency
+            addsSelectedTrait: input.isSelected,
+            usesOpaqueBackground: input.reduceTransparency
         )
     }
 }
@@ -59,11 +61,13 @@ struct PersonalSelectableSurfaceModifier<FocusValue: Hashable>: ViewModifier {
 
     private var style: PersonalSelectableSurfaceStyle {
         PersonalSelectableSurfaceStyle.resolve(
-            isSelected: isSelected,
-            isFocused: isFocused,
-            increasedContrast: increasedContrast,
-            reduceTransparency: reduceTransparency,
-            badgeStyle: badgeStyle
+            .init(
+                isSelected: isSelected,
+                isFocused: isFocused,
+                increasedContrast: increasedContrast,
+                reduceTransparency: reduceTransparency,
+                badgeStyle: badgeStyle
+            )
         )
     }
 

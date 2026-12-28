@@ -89,10 +89,12 @@ final class PersonalAccessibilityControlsTests: XCTestCase {
 
     func testSelectableSurfaceStyleProvidesNonColorSelectionAndFocusIndicators() {
         let unselected = PersonalSelectableSurfaceStyle.resolve(
-            isSelected: false,
-            isFocused: false,
-            increasedContrast: false,
-            reduceTransparency: false
+            .init(
+                isSelected: false,
+                isFocused: false,
+                increasedContrast: false,
+                reduceTransparency: false
+            )
         )
         XCTAssertEqual(unselected.borderWidth, 1)
         XCTAssertEqual(unselected.focusRingWidth, 0)
@@ -101,10 +103,12 @@ final class PersonalAccessibilityControlsTests: XCTestCase {
         XCTAssertTrue(unselected.preservesVisibleBorder)
 
         let selectedFocused = PersonalSelectableSurfaceStyle.resolve(
-            isSelected: true,
-            isFocused: true,
-            increasedContrast: false,
-            reduceTransparency: false
+            .init(
+                isSelected: true,
+                isFocused: true,
+                increasedContrast: false,
+                reduceTransparency: false
+            )
         )
         XCTAssertEqual(selectedFocused.borderWidth, 2)
         XCTAssertGreaterThan(selectedFocused.borderWidth, unselected.borderWidth)
@@ -114,10 +118,12 @@ final class PersonalAccessibilityControlsTests: XCTestCase {
         XCTAssertTrue(selectedFocused.preservesVisibleBorder)
 
         let highContrastOpaque = PersonalSelectableSurfaceStyle.resolve(
-            isSelected: true,
-            isFocused: true,
-            increasedContrast: true,
-            reduceTransparency: true
+            .init(
+                isSelected: true,
+                isFocused: true,
+                increasedContrast: true,
+                reduceTransparency: true
+            )
         )
         XCTAssertEqual(highContrastOpaque.borderWidth, 2.5)
         XCTAssertEqual(highContrastOpaque.focusRingWidth, 3)
