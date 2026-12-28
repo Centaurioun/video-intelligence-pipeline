@@ -1044,17 +1044,11 @@ def run_surface(mode, state, config, allowed, *, client_profile=None):
     import time
 
     from .personal_library_registry import PersonalLibraryRegistry
-    from .personal_mcp_profile import (
-        normalize_client_profile,
-        require_startup_authorization,
-    )
+    from .personal_mcp_profile import prepare_surface_client_profile
     from .personal_model_client import PersonalModelExecutionClient
     from .personal_model_ipc import Operation
 
-    mcp_profile = None
-    if mode == "mcp":
-        mcp_profile = normalize_client_profile(client_profile)
-        require_startup_authorization(mcp_profile)
+    mcp_profile = prepare_surface_client_profile(mode, client_profile)
 
     def launch():
         with _open_owner_log(state / "owner.log") as log:

@@ -148,27 +148,43 @@ class VideoReferenceSessionHistory:
         return (type(session_key) is str and secrets.compare_digest(session_key, self._session_key)
                 and not self._poisoned)
 
-    def _upsert_record(self, row: dict[str, object], raw_len: int) -> None:
-        fingerprint = row.get("window_fingerprint")
-        if isinstance(fingerprint, str):
-            if fingerprint in self._ambiguous_fingerprints:
-                return
-            prior_indices = [
-                idx for idx, existing in enumerate(self._records)
-                if existing.get("window_fingerprint") == fingerprint
-            ]
-            if prior_indices:
-                if len(prior_indices) == 1 and _canonical_identity_matches(self._records[prior_indices[0]], row):
-                    idx = prior_indices[0]
-                    self._serialized_bytes += raw_len - self._record_bytes[idx]
-                    self._records[idx] = row
-                    self._record_bytes[idx] = raw_len
-                else:
-                    self._ambiguous_fingerprints.add(fingerprint)
-                return
-        self._serialized_bytes += raw_len + (1 if self._records else 0)
+    def _append_record(self, row: dict[str, object], raw_len: int) -> None:
+        separator = 1 if self._records else 0
+        self._serialized_bytes += raw_len + separator
         self._records.append(row)
         self._record_bytes.append(raw_len)
+
+    def _replace_record(self, idx: int, row: dict[str, object], raw_len: int) -> None:
+        self._serialized_bytes += raw_len - self._record_bytes[idx]
+        self._records[idx] = row
+        self._record_bytes[idx] = raw_len
+
+    def _fingerprint_indices(self, fingerprint: str) -> list[int]:
+        return [
+            idx for idx, existing in enumerate(self._records)
+            if existing.get("window_fingerprint") == fingerprint
+        ]
+
+    def _matches_single_prior(self, prior_indices: list[int], row: dict[str, object]) -> bool:
+        if len(prior_indices) != 1:
+            return False
+        return _canonical_identity_matches(self._records[prior_indices[0]], row)
+
+    def _upsert_record(self, row: dict[str, object], raw_len: int) -> None:
+        fingerprint = row.get("window_fingerprint")
+        if not isinstance(fingerprint, str):
+            self._append_record(row, raw_len)
+            return
+        if fingerprint in self._ambiguous_fingerprints:
+            return
+        prior_indices = self._fingerprint_indices(fingerprint)
+        if not prior_indices:
+            self._append_record(row, raw_len)
+            return
+        if self._matches_single_prior(prior_indices, row):
+            self._replace_record(prior_indices[0], row, raw_len)
+            return
+        self._ambiguous_fingerprints.add(fingerprint)
 
     def record_search(self, session_key: str, modality: str, result: Mapping[str, object]) -> None:
         if not secrets.compare_digest(session_key if type(session_key) is str else "", self._session_key):
