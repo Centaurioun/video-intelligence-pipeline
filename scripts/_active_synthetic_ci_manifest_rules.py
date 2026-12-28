@@ -314,16 +314,20 @@ def _call_target_name(func: ast.expr) -> str | None:
     return None
 
 
+def _string_constant_value(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
 def _is_which_ffmpeg_call(node: ast.Call) -> str | None:
     if _call_target_name(node.func) != "which" or not node.args:
         return None
-    first = node.args[0]
-    if (
-        isinstance(first, ast.Constant)
-        and isinstance(first.value, str)
-        and first.value.lower() in _FFMPEG_MEDIA_TOOLS
-    ):
-        return f"L{node.lineno}: which({first.value!r})"
+    tool = _string_constant_value(node.args[0])
+    if tool is None:
+        return None
+    if tool.lower() in _FFMPEG_MEDIA_TOOLS:
+        return f"L{node.lineno}: which({tool!r})"
     return None
 
 
@@ -332,10 +336,9 @@ def _is_ffmpeg_skip_call(node: ast.Call) -> str | None:
     if target not in _SKIP_CALL_NAMES:
         return None
     for arg in list(node.args) + [kw.value for kw in node.keywords]:
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-            lowered = arg.value.lower()
-            if any(tool in lowered for tool in _FFMPEG_MEDIA_TOOLS):
-                return f"L{node.lineno}: {target}({arg.value!r})"
+        text = _string_constant_value(arg)
+        if text is not None and any(tool in text.lower() for tool in _FFMPEG_MEDIA_TOOLS):
+            return f"L{node.lineno}: {target}({text!r})"
     return None
 
 
@@ -352,12 +355,9 @@ def _call_ffmpeg_violations(node: ast.Call) -> list[str]:
 
 
 def _env_var_violation(node: ast.AST) -> str | None:
-    if (
-        isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and node.value in _FFMPEG_ENV_VARS
-    ):
-        return f"L{node.lineno}: env {node.value!r}"
+    value = _string_constant_value(node)
+    if value in _FFMPEG_ENV_VARS:
+        return f"L{node.lineno}: env {value!r}"
     return None
 
 
