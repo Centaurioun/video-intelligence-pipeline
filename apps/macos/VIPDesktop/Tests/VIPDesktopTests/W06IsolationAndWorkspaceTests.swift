@@ -395,8 +395,7 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
         XCTAssertNotNil(model.videoHitPreviewImage(for: hit))
     }
 
-    @MainActor
-    func testSavePersonalHitPropagatesProvenanceRefreshesReferencesAndEnforces5ClassAllowlist() async throws {
+    func testCandidateAndVideoHitEvidenceAllowlist() throws {
         // 5-class decode allowlist on BridgeVideoHit and BridgeCandidate
         let validClasses = ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"]
         for cls in validClasses {
@@ -417,7 +416,42 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
             let badCand = Data(#"{"rank":1,"score":0.9,"evidence_class":"\#(invalid)"}"#.utf8)
             XCTAssertThrowsError(try JSONDecoder().decode(BridgeCandidate.self, from: badCand))
         }
+    }
 
+    private func savedReference(queryText: String) -> [String: Any] {
+        let queryDigest = SHA256.hash(data: Data(queryText.utf8)).map { String(format: "%02x", $0) }.joined()
+        return [
+            "selection_id": "sel-1",
+            "collection_id": "col-1",
+            "hit_key": [
+                "query_id": "personal:lib-1",
+                "query_sha256": queryDigest,
+                "snapshot_sha256": String(repeating: "1", count: 64),
+                "compatibility_sha256": String(repeating: "2", count: 64),
+                "generation_id": "gen-1",
+                "revision_id": "rev-1",
+                "row_id": 0,
+                "expected_ordinal": 0,
+                "window_fingerprint": String(repeating: "a", count: 64),
+                "occurrence_id": "occ-1",
+                "source_revision_id": "src-rev-1",
+                "source_sha256": String(repeating: "b", count: 64),
+                "stream_index": 0,
+                "start_pts": 10,
+                "end_pts_exclusive": 20,
+                "timebase_num": 1,
+                "timebase_den": 30,
+            ],
+            "original_query": queryText,
+            "original_rank": 2,
+            "score": 0.92,
+            "evidence_class": "MATCHED",
+            "created_at": "2026-12-27T00:00:00Z",
+        ]
+    }
+
+    @MainActor
+    func testSavePersonalHitPropagatesProvenanceRefreshesReferencesAndPreservesActiveCollection() async throws {
         // savePersonalHitToCollection validates & passes real query, rank, evidence_class and refreshes savedWindowReferences
         let child = StubBridgeChild()
         let model = DiscoveryModel(
@@ -447,35 +481,7 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
         XCTAssertTrue(child.recordedRequests.isEmpty)
 
         let queryText = "grand jete"
-        let queryDigest = SHA256.hash(data: Data(queryText.utf8)).map { String(format: "%02x", $0) }.joined()
-        let refDict: [String: Any] = [
-            "selection_id": "sel-1",
-            "collection_id": "col-1",
-            "hit_key": [
-                "query_id": "personal:lib-1",
-                "query_sha256": queryDigest,
-                "snapshot_sha256": String(repeating: "1", count: 64),
-                "compatibility_sha256": String(repeating: "2", count: 64),
-                "generation_id": "gen-1",
-                "revision_id": "rev-1",
-                "row_id": 0,
-                "expected_ordinal": 0,
-                "window_fingerprint": String(repeating: "a", count: 64),
-                "occurrence_id": "occ-1",
-                "source_revision_id": "src-rev-1",
-                "source_sha256": String(repeating: "b", count: 64),
-                "stream_index": 0,
-                "start_pts": 10,
-                "end_pts_exclusive": 20,
-                "timebase_num": 1,
-                "timebase_den": 30,
-            ],
-            "original_query": queryText,
-            "original_rank": 2,
-            "score": 0.92,
-            "evidence_class": "MATCHED",
-            "created_at": "2026-12-27T00:00:00Z",
-        ]
+        let refDict = savedReference(queryText: queryText)
         child.enqueueResponse([
             "status": "OK",
             "collection": [
