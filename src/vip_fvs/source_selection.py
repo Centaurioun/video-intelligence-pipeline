@@ -259,28 +259,58 @@ def _open_validated_output_directory(parent_fd: int, component: str, flags: int)
     return child_fd
 
 
-def _open_output_parent(target: Path) -> int:
-    _require_output_capabilities()
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    parent_fd = os.open("/", flags)
-    try:
-        _validate_output_directory(parent_fd)
-        for component in target.parts[1:-1]:
-            child_fd = _open_validated_output_directory(parent_fd, component, flags)
-            previous_fd, parent_fd = parent_fd, child_fd
-            os.close(previous_fd)
-        return parent_fd
-    except BaseException:
-        os.close(parent_fd)
-        raise
-
-
-def _validate_output_directory(directory_fd: int) -> None:
-    directory = os.fstat(directory_fd)
+def _check_output_directory_stat(directory: os.stat_result) -> None:
     if directory.st_uid not in {os.geteuid(), 0}:
         raise ValueError("output parent must be owned by the current user or root")
     if directory.st_mode & 0o022 and not directory.st_mode & stat.S_ISVTX:
         raise ValueError("output parent must be private or sticky-protected")
+
+
+def _open_output_parent(target: Path) -> int:
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
+    _require_output_capabilities()
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent_fd = -1
+    try:
+        try:
+            parent_fd = os.open("/", flags)
+            _validate_output_directory(parent_fd)
+            for component in target.parts[1:-1]:
+                child_fd = _open_validated_output_directory(parent_fd, component, flags)
+                previous_fd, parent_fd = parent_fd, child_fd
+                os.close(previous_fd)
+        except OSError as exc:
+            if parent_fd >= 0:
+                os.close(parent_fd)
+                parent_fd = -1
+            if sys.platform == "darwin" and exc.errno in {errno.EPERM, errno.EACCES}:
+                try:
+                    parent_fd, remaining = open_directory_sandbox_fallback_darwin(
+                        target.parts[:-1],
+                        flags=flags,
+                        allow_missing_suffix=True,
+                        check_ancestor=_check_output_directory_stat,
+                        verify_opened_fd=_validate_output_directory,
+                    )
+                except OSError as fb_exc:
+                    _raise_unsafe_output_parent(fb_exc)
+                for component in remaining:
+                    child_fd = _open_validated_output_directory(parent_fd, component, flags)
+                    previous_fd, parent_fd = parent_fd, child_fd
+                    os.close(previous_fd)
+            else:
+                raise
+        opened, parent_fd = parent_fd, -1
+        return opened
+    finally:
+        if parent_fd >= 0:
+            os.close(parent_fd)
+
+
+def _validate_output_directory(directory_fd: int) -> None:
+    _check_output_directory_stat(os.fstat(directory_fd))
 
 
 def _proposal_source_pairs(proposal: SelectionProposal) -> tuple[tuple[str, str], ...]:

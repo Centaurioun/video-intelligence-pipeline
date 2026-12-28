@@ -87,6 +87,7 @@ def _build_duplicate_sources(tmp_path: Path) -> tuple[
         revision_id="rev_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b2 = source_adapter.inventory_source(
         p2,
@@ -96,6 +97,7 @@ def _build_duplicate_sources(tmp_path: Path) -> tuple[
         revision_id="rev_2",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     return b1, b2, tmp_path / "inv1" / "source_manifest.json", tmp_path / "inv2" / "source_manifest.json"
 
