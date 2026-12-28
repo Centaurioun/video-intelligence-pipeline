@@ -383,7 +383,7 @@ def test_index_entrypoint_detects_out_of_band_binding_overwrite(tmp_path: Path) 
 
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
         multi_source_index.index_multi_source_manifest(
-            m2,
+            m1,
             index_root=index_root,
             engine=_StubEngine(on_index=rogue_advance),
             semantic_space=object(),
@@ -563,7 +563,7 @@ def test_reconcile_and_resume_refuse_aba_identity_change_and_preserve_interrupte
     def fail_once(_path: Path) -> None:
         raise RuntimeError("simulated interruption")
 
-    with pytest.raises(RuntimeError, match="simulated interruption"):
+    with pytest.raises(ValueError, match="SOURCE_INDEX_NOT_COMPLETE"):
         resume_multi_source_reconciliation(
             j_recover, m1, m2, index_root=index_root,
             engine=_StubEngine(on_index=fail_once, generation_id="gen-2", space_id="space-1"),

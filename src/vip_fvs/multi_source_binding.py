@@ -96,6 +96,16 @@ class _BindingTransitionPlan:
 
 
 @dataclass(frozen=True)
+class _ValidatedRecoveryContext:
+    index_root: Path
+    previous_manifest: Any
+    current_manifest: Any
+    generation_id: str
+    space_id: str
+    allow_unbound_initial_generation: bool = False
+
+
+@dataclass(frozen=True)
 class _ResumeReconciliationContext:
     """Bundled inputs for executing a locked resume reconciliation."""
 
@@ -107,6 +117,8 @@ class _ResumeReconciliationContext:
     semantic_space: Any
     image_embedder: Any
     authorize_source: Any
+    synthetic_attestations: Any = None
+    synthetic_authorizations: Any = None
     cas: BindingCasExpectation = field(default_factory=BindingCasExpectation)
 
 
@@ -148,18 +160,42 @@ def _step_dir_nofollow(parent_fd: int, part: str) -> int | None:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
 
 
+def _check_sandbox_directory(parts: tuple[str, ...], exc: OSError) -> None:
+    import errno
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
+    if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+        try:
+            fb_fd, _ = open_directory_sandbox_fallback_darwin(
+                parts, flags=_DIR_OPEN_FLAGS, allow_missing_suffix=True
+            )
+        except OSError as fb_exc:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from fb_exc
+        os.close(fb_fd)
+    else:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+
+
 def _walk_existing_root_nofollow(abs_root: Path) -> None:
     parts = _macos_system_root_parts(abs_root)
-    fd = os.open(os.sep, _DIR_OPEN_FLAGS)
+    fd = -1
     try:
+        fd = os.open(os.sep, _DIR_OPEN_FLAGS)
         for part in parts[1:]:
             child = _step_dir_nofollow(fd, part)
             if child is None:
                 break
             os.close(fd)
             fd = child
+    except OSError as exc:
+        if fd >= 0:
+            os.close(fd)
+            fd = -1
+        _check_sandbox_directory(parts, exc)
     finally:
-        os.close(fd)
+        if fd >= 0:
+            os.close(fd)
 
 
 def _validate_index_root_nofollow(index_root: str | Path) -> None:
@@ -301,12 +337,58 @@ def _check_missing_binding_generations(index_root: str | Path) -> None:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
 
 
+def _check_missing_recovery_binding(index_root: str | Path, context: _ValidatedRecoveryContext) -> None:
+    generations = Path(index_root) / "generations"
+    has_published_generation = generations.is_dir() and any(
+        (item / "manifest.json").is_file() for item in generations.iterdir()
+    )
+    if not has_published_generation:
+        return
+    if context.allow_unbound_initial_generation:
+        if not context.previous_manifest.entries:
+            return
+        if context.previous_manifest.manifest_digest == context.current_manifest.manifest_digest:
+            return
+    raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
+
+
+def _require_recovery_membership(manifest: MultiSourceManifest, context: _ValidatedRecoveryContext) -> None:
+    for entry in manifest.entries:
+        if entry not in context.current_manifest.entries and entry not in context.previous_manifest.entries:
+            raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+
+
+def _check_recovery_binding(
+    index_root: str | Path,
+    manifest: MultiSourceManifest,
+    identity: tuple[str | None, str | None],
+    context: _ValidatedRecoveryContext,
+) -> None:
+    expected = (context.index_root.absolute(), context.generation_id, context.space_id)
+    if (Path(index_root).absolute(), *identity) != expected:
+        raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+    _require_recovery_membership(manifest, context)
+    existing = _read_manifest_binding(index_root)
+    expected_previous = _manifest_binding(
+        context.previous_manifest, context.generation_id, context.space_id,
+    )
+    if existing is None:
+        _check_missing_recovery_binding(index_root, context)
+        return
+    if not _binding_identity_matches(existing, context.previous_manifest, expected_previous):
+        raise ValueError("MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH")
+
+
 def _check_manifest_binding(
     index_root: str | Path,
     manifest: MultiSourceManifest,
     generation_id: str | None = None,
     space_id: str | None = None,
+    recovery_context: _ValidatedRecoveryContext | None = None,
 ) -> None:
+    if recovery_context is not None:
+        _check_recovery_binding(index_root, manifest, (generation_id, space_id), recovery_context)
+        return
     existing = _read_manifest_binding(index_root)
     if existing is None:
         _check_missing_binding_generations(index_root)
@@ -384,8 +466,15 @@ def _plan_reconciliation_transition(request: ReconciliationBindingRequest) -> _B
     current_binding = _read_manifest_binding(request.index_root)
     _verify_binding_cas(current_binding, request.cas)
     if current_binding is None:
-        if getattr(request.previous, "entries", ()):
-            raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+        prev_digest = getattr(request.previous, "manifest_digest", None)
+        curr_digest = getattr(request.current, "manifest_digest", None)
+        if getattr(request.previous, "entries", ()) and prev_digest != curr_digest:
+            generations = Path(request.index_root) / "generations"
+            has_published_generation = generations.is_dir() and any(
+                (item / "manifest.json").is_file() for item in generations.iterdir()
+            )
+            if has_published_generation:
+                raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
         return _BindingTransitionPlan(BindingCasExpectation(None, None), already_bound=False)
     observed_cas = BindingCasExpectation(current_binding["binding_epoch"], current_binding["manifest_digest"])
     curr_digest = getattr(request.current, "manifest_digest", None)
@@ -494,7 +583,27 @@ def _maybe_bind_completed_manifest(
     _commit_manifest_binding(target, cas)
 
 
-def _make_single_entry_indexer(ctx: _ResumeReconciliationContext) -> Callable[[Any], Any]:
+_COMPLETE_INDEX_DISPOSITIONS = frozenset({"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"})
+
+
+def _validate_single_entry_index_result(result: Any, expected_manifest_digest: str, spec: Any) -> Any:
+    expected_identity = (expected_manifest_digest, spec.generation_id, spec.space_id)
+    actual_identity = (result.manifest_digest, result.generation_id, result.space_id)
+    if actual_identity != expected_identity:
+        raise ValueError("ENGINE_RESULT_IDENTITY_MISMATCH")
+    if len(result.results) != 1:
+        raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+    item = result.results[0]
+    if item.error is not None or item.disposition not in _COMPLETE_INDEX_DISPOSITIONS:
+        raise ValueError("SOURCE_INDEX_NOT_COMPLETE")
+    return item
+
+
+def _make_single_entry_indexer(
+    ctx: _ResumeReconciliationContext,
+    spec: Any,
+    recovery_context: _ValidatedRecoveryContext,
+) -> Callable[[Any], Any]:
     from .multi_source_index import index_multi_source_manifest
 
     def index_entry(entry: Any) -> Any:
@@ -505,10 +614,9 @@ def _make_single_entry_indexer(ctx: _ResumeReconciliationContext) -> Callable[[A
             one, index_root=Path(ctx.index_root), engine=ctx.engine,
             semantic_space=ctx.semantic_space, image_embedder=ctx.image_embedder,
             authorize_source=ctx.authorize_source, _defer_manifest_binding=True,
+            _recovery_context=recovery_context,
         )
-        if len(result.results) != 1:
-            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return result.results[0]
+        return _validate_single_entry_index_result(result, one.manifest_digest, spec)
 
     return index_entry
 
@@ -547,14 +655,41 @@ def _run_locked_resume_reconciliation(ctx: _ResumeReconciliationContext) -> Any:
         journal_path=ctx.journal_path,
         cas=ctx.cas,
     )
-    index_entry = _make_single_entry_indexer(ctx)
+    opted_in = ctx.synthetic_attestations is not None or ctx.synthetic_authorizations is not None
+    prestarted_journal = None
+    if opted_in:
+        prestarted_journal = start_or_resume(
+            ctx.journal_path, ctx.previous_manifest, ctx.current_manifest,
+            generation_id=spec.generation_id, space_id=spec.space_id,
+            synthetic_attestations=ctx.synthetic_attestations,
+            synthetic_authorizations=ctx.synthetic_authorizations,
+            authorize_source=ctx.authorize_source,
+            preflight_output_root=Path(ctx.index_root),
+        )
     with _locked_reconciliation_transaction(request) as transition:
         if transition.already_bound and ctx.previous_manifest.manifest_digest != ctx.current_manifest.manifest_digest:
             return _resolve_already_bound_resume(ctx, spec.generation_id, spec.space_id)
-        journal = start_or_resume(
+        journal = prestarted_journal if prestarted_journal is not None else start_or_resume(
             ctx.journal_path, ctx.previous_manifest, ctx.current_manifest,
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
+        same_digest = journal.previous_manifest_digest == journal.current_manifest_digest
+        recovery_context = _ValidatedRecoveryContext(
+            index_root=Path(ctx.index_root),
+            previous_manifest=ctx.previous_manifest,
+            current_manifest=ctx.current_manifest,
+            generation_id=spec.generation_id,
+            space_id=spec.space_id,
+            allow_unbound_initial_generation=same_digest or not ctx.previous_manifest.entries,
+        )
+        _check_manifest_binding(
+            ctx.index_root,
+            ctx.previous_manifest,
+            spec.generation_id,
+            spec.space_id,
+            recovery_context=recovery_context,
+        )
+        index_entry = _make_single_entry_indexer(ctx, spec, recovery_context)
         journal.run(index_entry, lambda locator: remove_source_location(Path(ctx.index_root), spec, Path(locator)))
         if not transition.already_bound and all(item.state == "COMPLETE" for item in journal.operations):
             _commit_manifest_binding(
