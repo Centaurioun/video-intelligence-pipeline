@@ -22,7 +22,10 @@ def load_selection(root, name):
     path = _selection_path(root, name)
     if path.is_symlink() or path.stat().st_size > 65536:
         raise ValueError("INVALID_SELECTION")
-    args = json.loads(path.read_text())
+    return _validate_selection(json.loads(path.read_text()))
+
+
+def _validate_selection(args):
     if not isinstance(args, dict) or not args.get("reviewed_refs"):
         raise ValueError("INVALID_SELECTION")
     if set(args) - {"english_query", "library_ids", "seconds", "alternatives", "reviewed_refs"}:
