@@ -1557,6 +1557,12 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_auth_and_error_envelopes.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Requires optional packages 'anyio' and 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_model_client.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

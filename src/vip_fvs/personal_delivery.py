@@ -44,6 +44,15 @@ def _bounded_job_error_code(exc: Exception, default: str) -> str:
     return default
 
 
+def _is_valid_binding_record(expected: object, expected_path: str) -> bool:
+    if type(expected) is not list or len(expected) != 3:
+        return False
+    root_path, st_dev, st_ino = expected
+    if type(root_path) is not str or root_path != expected_path:
+        return False
+    return type(st_dev) is int and type(st_ino) is int
+
+
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
@@ -130,7 +139,9 @@ class DeliveryService(LibraryManagement):
         """Return validated persisted [root_path, st_dev, st_ino] binding if authorized."""
         path = Path(item.root_path)
         # Scope is checked before reading the persisted binding or touching the root.
-        if (self.allowed is not None and path != self.allowed) or not path.is_absolute():
+        if not path.is_absolute():
+            return None
+        if self.allowed is not None and path != self.allowed:
             return None
         if path.is_relative_to(self.state) or self.state.is_relative_to(path):
             return None
@@ -142,9 +153,7 @@ class DeliveryService(LibraryManagement):
             ))
         except (OSError, ValueError):
             return None
-        if (type(expected) is not list or len(expected) != 3
-                or type(expected[0]) is not str or expected[0] != str(path)
-                or type(expected[1]) is not int or type(expected[2]) is not int):
+        if not _is_valid_binding_record(expected, str(path)):
             return None
         return expected
 
