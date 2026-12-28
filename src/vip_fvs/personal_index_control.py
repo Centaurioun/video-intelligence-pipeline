@@ -5,9 +5,10 @@ from pathlib import Path
 import sqlite3
 
 from .personal_job_admission import check_job, writer_busy
+from ._personal_folder_visibility import check_folder_request
 from .personal_desktop_request import desktop_call
-from .personal_folder_access import error, folder_rules, pinned_folder
-from .personal_mcp_cursor import cursor_error_code, folder_list_page
+from .personal_folder_access import error, pinned_folder
+from .personal_mcp_cursor import cursor_error_code
 
 
 def _is_offline_pin_error(exc):
@@ -79,9 +80,9 @@ class FolderManager:
         return self._create_library(rule)
 
     def manage(self, db, operation, args):
-        folders = folder_rules(self.path)
-        if operation == "library_folders":
-            return folder_list_page(self, db, folders, args)
+        handled, folders = check_folder_request(self, db, operation, args)
+        if handled is not None:
+            return handled
         if operation == "library_register":
             return self.register(db, folders[args["folder"]])
         return self._index(db, (operation, args), folders)
