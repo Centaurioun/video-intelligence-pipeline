@@ -18,6 +18,7 @@ CURSOR_ERROR_CODES = frozenset({
 })
 _CURSOR_VERSION = 1
 _CURSOR_KEYS = frozenset({"v", "offset", "ctx", "gen"})
+_FOLDER_LIST_KEYS = frozenset({"limit", "cursor"})
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -119,6 +120,56 @@ def paginate_cursor_items(
     has_more = bool(page) and next_offset < total
     next_cursor = encode_cursor(request.context, request.generation, next_offset) if has_more else None
     return page, next_cursor, has_more, total
+
+
+def _policy_cursor_scope(policy: object) -> tuple[str, ...]:
+    if getattr(policy, "allow_all_registered", False):
+        return ("__all__",)
+    return tuple(sorted(getattr(policy, "allowed_library_ids", ())))
+
+
+def _folder_cursor_scope(service: object, policy: object) -> tuple[str, ...]:
+    if policy is not None:
+        return _policy_cursor_scope(policy)
+    allowed = getattr(service, "allowed", None)
+    return (str(allowed),) if allowed is not None else ()
+
+
+def list_folders_page(
+    service: object,
+    policy: object,
+    folders: dict[str, object],
+    args: dict[str, object],
+) -> dict[str, object]:
+    """Return a cursor-paginated response envelope for configured folder aliases."""
+    if set(args) - _FOLDER_LIST_KEYS:
+        return {"status": "ERROR", "error_code": "BRIDGE_ARGUMENTS_INVALID"}
+    names = sorted(folders)
+    context = CursorContext(
+        operation="library_folders",
+        client_id=resolve_client_id(
+            getattr(service, "client", None),
+            getattr(policy, "session_id", None),
+        ),
+        scope=_folder_cursor_scope(service, policy),
+    )
+    request = CursorPageRequest(
+        limit=args.get("limit", DEFAULT_LIST_LIMIT),
+        cursor=args.get("cursor"),
+        context=context,
+        generation=folder_list_generation(names),
+    )
+    try:
+        page, next_cursor, has_more, total = paginate_cursor_items(names, request)
+    except ValueError as exc:
+        return {"status": "ERROR", "error_code": str(exc)}
+    return {
+        "status": "OK",
+        "folders": page,
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+        "total": total,
+    }
 
 
 def encode_cursor(context: CursorContext, generation: str, offset: int) -> str:
