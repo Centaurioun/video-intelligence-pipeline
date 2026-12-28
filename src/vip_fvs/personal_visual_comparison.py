@@ -37,21 +37,45 @@ def _distances(reference, card):
     return distance, combined
 
 
-def _rank_by_card(inspect, hits, target):
+_MAX_CARD_LIMIT = 24
+_MAX_INSPECT_ATTEMPTS = 32
+
+
+def _other_hits(hits, target):
+    target_ref = target["review_ref"]
+    return [hit for hit in hits if hit["review_ref"] != target_ref]
+
+
+def _scored_hit(reference, card, hit):
+    distance, combined = _distances(reference, card)
+    return {
+        **hit,
+        "rgb_layout_distance": round(distance, 6),
+        "visual_distance": round(combined, 6),
+    }
+
+
+def _inspect_candidates(inspect, reference, others, limit):
+    max_attempts = min(len(others), limit * 2, _MAX_INSPECT_ATTEMPTS)
+    ranked, cursor = [], 0
+    while cursor < max_attempts and len(ranked) < limit:
+        card = _visual_card(inspect, others[cursor])
+        if card is not None:
+            ranked.append(_scored_hit(reference, card, others[cursor]))
+        cursor += 1
+    return ranked, cursor
+
+
+def _rank_by_card(inspect, hits, target, limit=8):
     reference = _visual_card(inspect, target)
     if reference is None:
         return None
-    ranked = []
-    pool = [h for h in hits if h["review_ref"] != target["review_ref"]][:8]
-    for hit in pool:
-        card = _visual_card(inspect, hit)
-        if card is None:
-            continue
-        distance, combined = _distances(reference, card)
-        ranked.append(dict(hit, rgb_layout_distance=round(distance, 6),
-                           visual_distance=round(combined, 6)))
+    effective_limit = max(0, min(limit, _MAX_CARD_LIMIT))
+    others = _other_hits(hits, target)
+    ranked, cursor = _inspect_candidates(inspect, reference, others, effective_limit)
     ranked.sort(key=lambda item: item["visual_distance"])
-    return ranked, len(pool) - len(ranked)
+    unavailable = cursor - len(ranked)
+    return ranked + others[cursor:], len(ranked), unavailable
 
 
 def _matches_window(bundle, hit):

@@ -30,12 +30,10 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
     if similar_to:
         if similar_to not in by_ref:
             return dict(status="ERROR", error_code="STALE_REVIEW")
-        comparison = _rank_by_card(inspect, hits, by_ref[similar_to])
-        if comparison is None:
+        ranked = _rank_similar_hits(inspect, hits, by_ref[similar_to], alternatives)
+        if ranked is None:
             return dict(status="ERROR", error_code="FRAME_EVIDENCE_UNAVAILABLE")
-        hits, unavailable_count = comparison
-        visual = dict(visual_unavailable=unavailable_count, reference=similar_to,
-                      comparison_limit=8, comparison="RGB_LAYOUT_HUE_V1")
+        hits, visual = ranked
     if diverse:
         hits, compared = _diversify(inspect, hits, alternatives)
         visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,
@@ -44,6 +42,22 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
     return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
                 shortfall=alternatives - len(groups), requested_seconds=seconds,
                 evidence="UNVERIFIED_CANDIDATES", **visual)
+
+
+def _rank_similar_hits(inspect, hits, target, alternatives):
+    limit = _card_limit(alternatives)
+    comparison = _rank_by_card(inspect, hits, target, limit=limit)
+    if comparison is None:
+        return None
+    ranked_hits, compared, unavailable_count = comparison
+    visual = {
+        "compared": compared,
+        "visual_unavailable": unavailable_count,
+        "reference": target["review_ref"],
+        "comparison_limit": limit,
+        "comparison": "RGB_LAYOUT_HUE_V1",
+    }
+    return ranked_hits, visual
 
 
 def _fetch_pages(search, library_ids, english_query, top_k):
