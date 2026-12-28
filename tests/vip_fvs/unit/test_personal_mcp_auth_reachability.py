@@ -91,13 +91,55 @@ def _assert_no_leak(result: dict[str, object], expected_code: str, tmp_path: Pat
         assert forbidden not in serialized
 
 
-def _make_frame_server(fx, allowed_root, session_policy, frame_policy):
-    return mcp_server._make_server({
+def _folder_ops(lib_id: str) -> tuple[tuple[str, dict[str, str]], ...]:
+    return (
+        ("library_index", {"library_id": lib_id}),
+        ("library_retry", {"library_id": lib_id}),
+        ("library_register", {"folder": "studio_secret"}),
+    )
+
+
+def _disconnect_media(media: Path, tmp_path: Path, mode: str) -> None:
+    if mode == "removed":
+        media.rmdir()
+        return
+    media.rename(tmp_path / "former_mount")
+    media.mkdir()
+
+
+def _assert_folder_ops_error(
+    manager: index_control.FolderManager,
+    lib_id: str,
+    expected_code: str,
+    tmp_path: Path | None = None,
+) -> None:
+    for op, kwargs in _folder_ops(lib_id):
+        result = index_control.folder_operation(manager, op, **kwargs)
+        if tmp_path is not None:
+            _assert_no_leak(result, expected_code, tmp_path)
+        else:
+            assert result == {"status": "ERROR", "error_code": expected_code}
+
+
+def _frame_session_policy(allowed_ids: tuple[str, ...]):
+    return personal_delivery.PersonalMcpSessionPolicy(
+        "fixture", allowed_library_ids=allowed_ids, allow_frame_bytes=True,
+    )
+
+
+def _call_frame_inspect(fx, allowed_ids: tuple[str, ...]):
+    frame_policy = personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=True)
+    session_policy = _frame_session_policy(allowed_ids)
+    server = mcp_server._make_server({
         "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
-            fx.state, None, allowed_root, "library_inspect_frame", args,
+            fx.state, None, fx.media, "library_inspect_frame", args,
             frame_policy=frame_policy, session_policy=session_policy,
         ),
     })
+    return _call_server_tool(
+        server, "library_inspect_frame",
+        {"library_id": fx.lib_id, "source_ref": fx.occ_id},
+    )
 
 
 def _make_collection_hit(fx, *, generation=None, start_pts=0) -> dict[str, object]:
@@ -131,37 +173,38 @@ def _run_collection_save(fx, policy, hit: dict[str, object]) -> dict[str, object
     return personal_management.collection_call(_do_save, title="Practice")
 
 
-def test_offline_authorized_folder_ops_return_library_offline(tmp_path: Path) -> None:
+def _assert_save_fails_and_rolls_back(
+    fx, policy, hit: dict[str, object], expected_code: str,
+) -> None:
+    assert _run_collection_save(fx, policy, hit) == {
+        "status": "ERROR",
+        "error_code": expected_code,
+    }
+    assert _collection_count(fx.state) == 0
+
+
+def _assert_frame_and_save_denied(
+    frame_fx, allowed_ids: tuple[str, ...], tmp_path: Path,
+) -> None:
+    res = _call_frame_inspect(frame_fx, allowed_ids)
+    assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
+    _assert_save_fails_and_rolls_back(
+        frame_fx,
+        _frame_session_policy(allowed_ids),
+        _make_collection_hit(frame_fx),
+        "LIBRARY_SCOPE_DENIED",
+    )
+
+
+@pytest.mark.parametrize("disconnect_mode", ["removed", "inode_replaced"])
+def test_disconnected_authorized_folder_ops_return_library_offline(
+    tmp_path: Path, disconnect_mode: str,
+) -> None:
     fx = _setup_folder_fixture(tmp_path)
     manager = index_control.FolderManager(fx.service, _allow_policy(fx.lib_id), fx.config)
 
-    fx.media.rmdir()
-    assert index_control.folder_operation(
-        manager, "library_index", library_id=fx.lib_id,
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert index_control.folder_operation(
-        manager, "library_retry", library_id=fx.lib_id,
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert index_control.folder_operation(
-        manager, "library_register", folder="studio_secret",
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-
-
-def test_inode_replaced_authorized_folder_ops_return_library_offline(tmp_path: Path) -> None:
-    fx = _setup_folder_fixture(tmp_path)
-    manager = index_control.FolderManager(fx.service, _allow_policy(fx.lib_id), fx.config)
-
-    fx.media.rename(tmp_path / "former_mount")
-    fx.media.mkdir()
-    assert index_control.folder_operation(
-        manager, "library_index", library_id=fx.lib_id,
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert index_control.folder_operation(
-        manager, "library_retry", library_id=fx.lib_id,
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert index_control.folder_operation(
-        manager, "library_register", folder="studio_secret",
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
+    _disconnect_media(fx.media, tmp_path, disconnect_mode)
+    _assert_folder_ops_error(manager, fx.lib_id, "LIBRARY_OFFLINE")
 
 
 def test_pinned_folder_mismatch_and_unregistered_missing_folder(
@@ -174,12 +217,14 @@ def test_pinned_folder_mismatch_and_unregistered_missing_folder(
         index_control, "pinned_folder",
         lambda *_a, **_kw: (_ for _ in ()).throw(ValueError("LIBRARY_OFFLINE")),
     )
-    assert index_control.folder_operation(
-        manager, "library_index", library_id=fx.lib_id,
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert index_control.folder_operation(
-        manager, "library_register", folder="studio_secret",
-    ) == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
+    for op, kwargs in (
+        ("library_index", {"library_id": fx.lib_id}),
+        ("library_register", {"folder": "studio_secret"}),
+    ):
+        assert index_control.folder_operation(manager, op, **kwargs) == {
+            "status": "ERROR",
+            "error_code": "LIBRARY_OFFLINE",
+        }
 
     unregistered = tmp_path / "unregistered_offline"
     unregistered.mkdir()
@@ -220,17 +265,8 @@ def test_offline_authorized_frame_inspection_returns_library_offline(
     tmp_path: Path, monkeypatch,
 ) -> None:
     fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
-    session_policy = personal_delivery.PersonalMcpSessionPolicy(
-        "fixture", allowed_library_ids=(fx.lib_id,), allow_frame_bytes=True,
-    )
-    frame_policy = personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=True)
-    server = _make_frame_server(fx, fx.media, session_policy, frame_policy)
-
     fx.media.rmdir()
-    res = _call_server_tool(
-        server, "library_inspect_frame",
-        {"library_id": fx.lib_id, "source_ref": fx.occ_id},
-    )
+    res = _call_frame_inspect(fx, (fx.lib_id,))
     assert_frame_refusal_no_leak(res, "LIBRARY_OFFLINE", tmp_path)
 
 
@@ -243,65 +279,21 @@ def test_revoked_and_out_of_scope_libraries_fail_closed_without_disclosure(
         fx.media.rmdir()
 
     out_of_scope = index_control.FolderManager(fx.service, _empty_policy(), fx.config)
-    for op, kwargs in (
-        ("library_index", {"library_id": fx.lib_id}),
-        ("library_retry", {"library_id": fx.lib_id}),
-        ("library_register", {"folder": "studio_secret"}),
-    ):
-        _assert_no_leak(
-            index_control.folder_operation(out_of_scope, op, **kwargs),
-            "LIBRARY_SCOPE_DENIED",
-            tmp_path,
-        )
+    _assert_folder_ops_error(out_of_scope, fx.lib_id, "LIBRARY_SCOPE_DENIED", tmp_path)
 
     (fx.state / fx.lib_id).unlink()
     revoked = index_control.FolderManager(fx.service, _allow_policy(fx.lib_id), fx.config)
-    for op, kwargs in (
-        ("library_index", {"library_id": fx.lib_id}),
-        ("library_retry", {"library_id": fx.lib_id}),
-        ("library_register", {"folder": "studio_secret"}),
-    ):
-        _assert_no_leak(
-            index_control.folder_operation(revoked, op, **kwargs),
-            "LIBRARY_SCOPE_DENIED",
-            tmp_path,
-        )
+    _assert_folder_ops_error(revoked, fx.lib_id, "LIBRARY_SCOPE_DENIED", tmp_path)
 
     frame_root = tmp_path / "frame"
     frame_root.mkdir()
     frame_fx = setup_synthetic_frame_library(frame_root, monkeypatch)
     if offline:
         frame_fx.media.rmdir()
-    frame_policy = personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=True)
-    empty_frame_session = personal_delivery.PersonalMcpSessionPolicy(
-        "fixture", allowed_library_ids=(), allow_frame_bytes=True,
-    )
-    out_of_scope_server = _make_frame_server(
-        frame_fx, frame_fx.media, empty_frame_session, frame_policy,
-    )
-    res = _call_server_tool(
-        out_of_scope_server, "library_inspect_frame",
-        {"library_id": frame_fx.lib_id, "source_ref": frame_fx.occ_id},
-    )
-    assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
-    assert _run_collection_save(
-        frame_fx, empty_frame_session, _make_collection_hit(frame_fx),
-    ) == {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+    _assert_frame_and_save_denied(frame_fx, (), tmp_path)
 
     (frame_fx.state / frame_fx.lib_id).unlink()
-    revoked_session = personal_delivery.PersonalMcpSessionPolicy(
-        "fixture", allowed_library_ids=(frame_fx.lib_id,), allow_frame_bytes=True,
-    )
-    server = _make_frame_server(frame_fx, frame_fx.media, revoked_session, frame_policy)
-    res = _call_server_tool(
-        server, "library_inspect_frame",
-        {"library_id": frame_fx.lib_id, "source_ref": frame_fx.occ_id},
-    )
-    assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
-
-    save_res = _run_collection_save(frame_fx, revoked_session, _make_collection_hit(frame_fx))
-    assert save_res == {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
-    assert _collection_count(frame_fx.state) == 0
+    _assert_frame_and_save_denied(frame_fx, (frame_fx.lib_id,), tmp_path)
 
 
 def test_collection_save_preserves_domain_errors_and_rolls_back(
@@ -310,18 +302,16 @@ def test_collection_save_preserves_domain_errors_and_rolls_back(
     fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
     policy = _allow_policy(fx.lib_id)
 
-    stale = _run_collection_save(fx, policy, _make_collection_hit(fx, generation="f" * 64))
-    assert stale == {"status": "ERROR", "error_code": "STALE_GENERATION"}
-    assert _collection_count(fx.state) == 0
-
-    mismatch = _run_collection_save(fx, policy, _make_collection_hit(fx, start_pts=5))
-    assert mismatch == {"status": "ERROR", "error_code": "WINDOW_TIMING_MISMATCH"}
-    assert _collection_count(fx.state) == 0
-
+    _assert_save_fails_and_rolls_back(
+        fx, policy, _make_collection_hit(fx, generation="f" * 64), "STALE_GENERATION",
+    )
+    _assert_save_fails_and_rolls_back(
+        fx, policy, _make_collection_hit(fx, start_pts=5), "WINDOW_TIMING_MISMATCH",
+    )
     fx.media.rmdir()
-    offline = _run_collection_save(fx, policy, _make_collection_hit(fx))
-    assert offline == {"status": "ERROR", "error_code": "LIBRARY_OFFLINE"}
-    assert _collection_count(fx.state) == 0
+    _assert_save_fails_and_rolls_back(
+        fx, policy, _make_collection_hit(fx), "LIBRARY_OFFLINE",
+    )
 
 
 @pytest.mark.parametrize(
