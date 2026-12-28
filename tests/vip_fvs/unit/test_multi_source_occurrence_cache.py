@@ -24,6 +24,9 @@ from vip_fvs.retrieval_adapter import fake_image_embedder, fake_semantic_space, 
 from vip_fvs.semantic_index import LocatedSearchHit
 
 
+_EXPECTED_EGRESS_DIGEST = "a" * 64
+
+
 def _policy(revision_id: str, decision_id: str) -> PolicyDecision:
     return PolicyDecision(
         policy_decision_id=decision_id,
@@ -35,7 +38,7 @@ def _policy(revision_id: str, decision_id: str) -> PolicyDecision:
         retention_class="SOURCE_REFERENCE",
         expires_at="2099-01-01T00:00:00Z",
         revocation_ref=None,
-        egress_manifest_digest="a" * 64,
+        egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
         decision="ALLOW",
         effective_at_use=True,
     )
@@ -87,16 +90,19 @@ def _build_v1_fixture(tmp_path: Path):
         p_a, tmp_path / "inv_a", _policy("rev_a", "pol_a"),
         occurrence_id="occ_a", revision_id="rev_a", content_id="cnt_ab",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
     )
     b_b = source_adapter.inventory_source(
         p_b, tmp_path / "inv_b", _policy("rev_b", "pol_b"),
         occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
     )
     b_c = source_adapter.inventory_source(
         p_c, tmp_path / "inv_c", _policy("rev_c", "pol_c"),
         occurrence_id="occ_c", revision_id="rev_c", content_id="cnt_c",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
     )
     manifest = source_adapter.build_multi_source_manifest((b_a, b_b, b_c))
     sm_paths = (
