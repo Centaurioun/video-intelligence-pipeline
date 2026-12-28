@@ -90,18 +90,17 @@ def peak_samples(samples):
     return [row for row in samples if start <= row[1] < start + 4], pair
 
 
-def motion_samples(service, ctx, anchor, offset_ms, *, peak=False):
-    from .personal_frame_evidence import _format_frame_metadata
-    from .personal_preview_adapter import encode_bounded_preview
+def _verified_samples(service, ctx, anchor, request):
     from .personal_production import _assert_source_stable, _open_pinned_source, _stage_verified_copy
 
     root, _, _, window, _, entry = service._resolve_verified_window(
         ctx.library_id, ctx.generation_sha, anchor.binding["occurrence_id"],
         anchor.window["window_fingerprint"])
     rel = Path(entry.relative_path)
-    if (rel.is_absolute() or ".." in rel.parts or entry.sha256 != anchor.entry.sha256
-            or entry.source_revision_id != anchor.binding["source_revision_id"]):
-        return [], []
+    if rel.is_absolute() or ".." in rel.parts:
+        return []
+    if entry.sha256 != anchor.entry.sha256 or entry.source_revision_id != anchor.binding["source_revision_id"]:
+        return []
     stage = service.state / "stage"
     stage.mkdir(exist_ok=True, mode=0o700)
     with service.cache_for(ctx.library_id)._semaphore:
@@ -111,31 +110,53 @@ def motion_samples(service, ctx, anchor, offset_ms, *, peak=False):
             with folder:
                 info = os.lstat(path)
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                    return [], []
-                samples = _decode(path, window, offset_ms, slots=16 if peak else 4)
+                    return []
+                samples = _decode(path, window, request["motion_offset_ms"],
+                                  slots=16 if request["motion_peak"] else 4)
                 _assert_source_stable(fd, before)
         finally:
             os.close(fd)
-    if peak:
-        last = samples[-1][1] if samples else 0
-        samples, pair = peak_samples(samples)
-        if not samples:
-            return [], []
-        first_peak = next(x[1] for x in samples if x[0] == pair[0])
-        origin = max(0, min(first_peak - 1, last - 3))
+    return samples
+
+
+def _review_span(samples, peak):
+    if not peak:
+        return samples, None, 0
+    if not samples:
+        return [], None, 0
+    last = samples[-1][1]
+    chosen, pair = peak_samples(samples)
+    if not chosen:
+        return [], None, 0
+    first_peak = next(x[1] for x in chosen if x[0] == pair[0])
+    return chosen, pair, max(0, min(first_peak - 1, last - 3))
+
+
+def _encode_sample(ctx, anchor, pts, image):
+    from .personal_frame_evidence import _format_frame_metadata
+    from .personal_preview_adapter import encode_bounded_preview
+
+    window = anchor.window
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    jpeg = encode_bounded_preview(buffer.getvalue(), ctx.profile)
+    digest = hashlib.sha256(jpeg).hexdigest()
+    with Image.open(io.BytesIO(jpeg)) as output:
+        sample = dict(pts=pts, width=output.width, height=output.height, profile=ctx.profile,
+                      timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
+                      derivative_id=f"motion-{pts}-{digest}", artifact_sha256=digest)
+    meta = _format_frame_metadata(ctx, anchor, sample, len(jpeg))
+    return meta, jpeg
+
+
+def motion_samples(service, ctx, anchor, request):
+    decoded = _verified_samples(service, ctx, anchor, request)
+    samples, pair, origin = _review_span(decoded, request["motion_peak"])
     frames, images = [], []
     previous = None
     for pts, slot, image in samples:
-        buffer = io.BytesIO()
-        image.save(buffer, "PNG")
-        jpeg = encode_bounded_preview(buffer.getvalue(), ctx.profile)
-        digest = hashlib.sha256(jpeg).hexdigest()
-        with Image.open(io.BytesIO(jpeg)) as output:
-            sample = dict(pts=pts, width=output.width, height=output.height, profile=ctx.profile,
-                          timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
-                          derivative_id=f"motion-{pts}-{digest}", artifact_sha256=digest)
-        meta = _format_frame_metadata(ctx, anchor, sample, len(jpeg))
-        if peak:
+        meta, jpeg = _encode_sample(ctx, anchor, pts, image)
+        if pair is not None:
             meta["peak_pair_pts"] = pair
             meta["scan_slot"] = slot
             slot -= origin

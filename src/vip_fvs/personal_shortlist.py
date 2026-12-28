@@ -7,9 +7,11 @@ from itertools import zip_longest
 
 def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, reviewed_refs=None,
               similar_to=None, inspect=None, diverse=False):
-    if diverse and (reviewed_refs is not None or similar_to):
+    explicit_order = reviewed_refs is not None or similar_to
+    if diverse and explicit_order:
         return dict(status="ERROR", error_code="MCP_ARGUMENTS_INVALID")
-    if (similar_to or diverse) and inspect is None:
+    needs_cards = similar_to or diverse
+    if needs_cards and inspect is None:
         return dict(status="ERROR", error_code="VISUAL_DISCLOSURE_UNAUTHORIZED")
     pages, unavailable = [], []
     for key in library_ids:

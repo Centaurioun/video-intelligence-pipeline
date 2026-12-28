@@ -116,23 +116,36 @@ def _validate_frame_bounds(args: dict[str, object]) -> tuple[int | None, int, st
     )
 
 
+def _motion_options(args):
+    peak = args.get("motion_peak", False)
+    if type(peak) is not bool:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    if "motion_offset_ms" not in args:
+        if peak:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        return None, False
+    offset = args["motion_offset_ms"]
+    if type(offset) is not int or not 0 <= offset <= 86400000:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    if "context_generation" not in args:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return offset, peak
+
+
 def _validate_personal_frame_args(args: object) -> dict[str, object]:
     if type(args) is not dict or set(args) - _PERSONAL_FRAME_ALLOWED_ARGS:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     library_id = _validate_required_opaque_id(args.get("library_id"))
     selector = _validate_source_selectors(args)
     timestamp_ms, max_frames, profile = _validate_frame_bounds(args)
-    offset = args.get("motion_offset_ms")
-    peak = args.get("motion_peak", False)
-    if type(peak) is not bool or (peak and offset is None):
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    if "motion_offset_ms" in args and (type(offset) is not int or not 0 <= offset <= 86400000
-                                       or "context_generation" not in args):
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    offset, peak = _motion_options(args)
     generation = None
     if "context_generation" in args:
         generation = _validate_required_opaque_id(args["context_generation"])
-        if not selector.source_ref or not selector.window_fingerprint or timestamp_ms is not None or max_frames != (4 if offset is not None else 3):
+        if not selector.source_ref or not selector.window_fingerprint:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        expected_frames = 4 if offset is not None else 3
+        if timestamp_ms is not None or max_frames != expected_frames:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     return {
         "motion_peak": peak,
@@ -501,8 +514,7 @@ def inspect_personal_frame_evidence(
         if len(candidates) != 1:
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
         try:
-            frames, images = motion_samples(preview_service, ctx, candidates[0], validated["motion_offset_ms"],
-                                            peak=validated["motion_peak"])
+            frames, images = motion_samples(preview_service, ctx, candidates[0], validated)
         except (OSError, ValueError, subprocess.SubprocessError):
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
     elif generation:
