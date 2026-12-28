@@ -422,3 +422,96 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+    assert "--basetemp" in text, "active-synthetic-regressions.yml must pass a private --basetemp to pytest"
+
+
+@pytest.mark.parametrize(
+    ("rationale", "expected_pkg"),
+    [
+        (
+            "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed locally.",
+            "mcp",
+        ),
+        (
+            "Requires optional package 'anyio' outside requirements/ci-synthetic.lock; passed locally.",
+            "anyio",
+        ),
+        (
+            "Missing package 'pydantic_core' in Linux CI environment.",
+            "pydantic_core",
+        ),
+    ],
+    ids=["mcp_pinned", "anyio_pinned", "pep503_normalized_pinned"],
+)
+def test_manual_qualification_claiming_pinned_lockfile_package_fails_closed(
+    tmp_path: Path,
+    rationale: str,
+    expected_pkg: str,
+) -> None:
+    lockfile = tmp_path / "requirements/ci-synthetic.lock"
+    lockfile.parent.mkdir(parents=True, exist_ok=True)
+    lockfile.write_text(
+        "# Pinned test lockfile\n"
+        "anyio==4.16.0 \\\n"
+        "    --hash=sha256:0000\n"
+        "mcp==2.3.0 \\\n"
+        "    --hash=sha256:1111\n"
+        "pydantic-core==2.50.5 \\\n"
+        "    --hash=sha256:2222\n",
+        encoding="utf-8",
+    )
+    modules = sorted(
+        _base_valid_modules()
+        + [
+            {
+                "test_path": "tests/vip_fvs/unit/test_stale_exclusion.py",
+                "tier": "manual-qualification",
+                "shard": None,
+                "rationale": rationale,
+            }
+        ],
+        key=lambda item: item["test_path"],
+    )
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+            "tests/vip_fvs/unit/test_stale_exclusion.py",
+        ],
+        modules=modules,
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert any(
+        "tests/vip_fvs/unit/test_stale_exclusion.py" in err and expected_pkg in err and "already pinned" in err
+        for err in errors
+    ), f"Expected stale lockfile rationale rejection for {expected_pkg!r}, got: {errors}"
+
+
+def test_manual_qualification_claiming_unpinned_package_passes(tmp_path: Path) -> None:
+    lockfile = tmp_path / "requirements/ci-synthetic.lock"
+    lockfile.parent.mkdir(parents=True, exist_ok=True)
+    lockfile.write_text("anyio==4.16.0\nmcp==2.3.0\n", encoding="utf-8")
+    modules = sorted(
+        _base_valid_modules()
+        + [
+            {
+                "test_path": "tests/vip_fvs/unit/test_torch_blocked.py",
+                "tier": "manual-qualification",
+                "shard": None,
+                "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed locally.",
+            }
+        ],
+        key=lambda item: item["test_path"],
+    )
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+            "tests/vip_fvs/unit/test_torch_blocked.py",
+        ],
+        modules=modules,
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert errors == [], f"Valid unpinned package rationale should pass, got: {errors}"

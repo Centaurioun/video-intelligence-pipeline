@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 VALID_TIERS = (
@@ -182,15 +183,86 @@ def _validate_dedicated_entry(
         errors.append(f"{test_path}: linux-dedicated-workflow requires a non-empty rationale")
 
 
-def _validate_non_linux_entry(entry: dict[str, Any], errors: list[str]) -> None:
+DEFAULT_LOCKFILE_REL = "requirements/ci-synthetic.lock"
+_LOCKFILE_PIN_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*==")
+_MISSING_PACKAGE_PATTERNS = (
+    re.compile(
+        r"\b(?:requires|missing|lacks|without|needs)\s+"
+        r"(?:optional\s+)?(?:package|module|dependency)?\s*"
+        r"['\"`]([A-Za-z0-9][A-Za-z0-9._-]*)['\"`]",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:package|module|dependency)\s+"
+        r"['\"`]([A-Za-z0-9][A-Za-z0-9._-]*)['\"`]\s+"
+        r"(?:is\s+)?(?:missing|unavailable|absent|not\s+installed|outside\b)",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _normalize_package_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
+def parse_lockfile_packages(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> frozenset[str]:
+    policy = payload.get("dependency_policy")
+    declared = policy.get("python_lockfile") if isinstance(policy, dict) else None
+    lockfile_rel = declared if is_nonempty_str(declared) else DEFAULT_LOCKFILE_REL
+    lockfile_path = repo_root / lockfile_rel
+    if not lockfile_path.is_file():
+        if is_nonempty_str(declared):
+            errors.append(f"declared python_lockfile not found: {lockfile_rel}")
+        return frozenset()
+    packages: set[str] = set()
+    for line in lockfile_path.read_text(encoding="utf-8").splitlines():
+        if not line or line[0].isspace() or line.startswith("#"):
+            continue
+        match = _LOCKFILE_PIN_RE.match(line)
+        if match is not None:
+            packages.add(_normalize_package_name(match.group(1)))
+    return frozenset(packages)
+
+
+def _extract_claimed_missing_packages(rationale: str) -> list[str]:
+    found: list[str] = []
+    seen: set[str] = set()
+    for pattern in _MISSING_PACKAGE_PATTERNS:
+        for match in pattern.finditer(rationale):
+            raw = match.group(1)
+            norm = _normalize_package_name(raw)
+            if norm not in seen:
+                seen.add(norm)
+                found.append(raw)
+    return found
+
+
+def _validate_non_linux_entry(
+    entry: dict[str, Any],
+    errors: list[str],
+    pinned_packages: frozenset[str] = frozenset(),
+) -> None:
     test_path = entry["test_path"]
     tier = entry["tier"]
     if entry.get("shard") is not None:
         errors.append(f"{test_path}: non-Linux tier {tier!r} must have shard=null (got {entry.get('shard')!r})")
     if entry.get("workflow") is not None:
         errors.append(f"{test_path}: non-Linux tier {tier!r} must not declare workflow")
-    if not is_nonempty_str(entry.get("rationale")):
+    rationale = entry.get("rationale")
+    if not is_nonempty_str(rationale):
         errors.append(f"{test_path}: non-Linux tier {tier!r} requires a non-empty rationale")
+        return
+    if tier == "manual-qualification" and pinned_packages:
+        for pkg in _extract_claimed_missing_packages(rationale):
+            if _normalize_package_name(pkg) in pinned_packages:
+                errors.append(
+                    f"{test_path}: manual-qualification rationale claims package {pkg!r} is missing, "
+                    f"but it is already pinned in {DEFAULT_LOCKFILE_REL}"
+                )
 
 
 def _dispatch_tier_validation(
@@ -204,7 +276,7 @@ def _dispatch_tier_validation(
     elif tier == "linux-dedicated-workflow":
         _validate_dedicated_entry(entry, context["valid_workflows"], errors)
     else:
-        _validate_non_linux_entry(entry, errors)
+        _validate_non_linux_entry(entry, errors, context.get("pinned_packages", frozenset()))
 
 
 def _validate_module_entry(
