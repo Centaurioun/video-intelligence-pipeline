@@ -518,6 +518,7 @@ struct PersonalLibraryManagementView: View {
 
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
+    @State private var focusScope: ResearchFocusScope = .sameOccurrence
 
     var body: some View {
         VStack(spacing: 0) {
@@ -590,9 +591,7 @@ struct PersonalLibraryManagementView: View {
                                 cancelPreviewWork()
                                 previewStates = [:]
                                 _ = previewCache.sync(library: libraryModel.selection, generation: nil)
-                                player?.pause(); player = nil
-                                playbackAccessLease?.release(); playbackAccessLease = nil
-                                playbackPermissionDenied = false
+                                stopPlayback()
                                 libraryModel.clearDetail()
                                 if !libraryModel.busy && !libraryModel.selection.isEmpty { request(.library_status) }
                             }
@@ -605,8 +604,7 @@ struct PersonalLibraryManagementView: View {
                             HStack {
                                 TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
-                                        player?.pause(); player = nil
-                                        playbackAccessLease?.release(); playbackAccessLease = nil
+                                        stopPlayback()
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
@@ -620,7 +618,7 @@ struct PersonalLibraryManagementView: View {
                                 display: model.workspacePresentation.display, images: previewCache.images,
                                 states: previewStates, onVisible: enqueuePreviewIfNeeded,
                                 onHidden: previewDidDisappear)
-                                .id(generation + model.workspacePresentation.display.rawValue)
+                                .id(generation)
                         } else if destination == .discover {
                             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                                 if model.workspacePresentation.layout == .research {
@@ -629,28 +627,27 @@ struct PersonalLibraryManagementView: View {
                                         generation: presentationState.generation ?? "",
                                         query: presentationState.query, hits: presentationState.hits,
                                         selected: presentationState.selectedHit,
+                                        pinned: presentationState.pinnedHitID,
                                         previewImages: previewCache.images, previewStates: previewStates,
                                         onPreviewVisible: enqueuePreviewIfNeeded,
                                         onPreviewHidden: previewDidDisappear,
                                         onSelect: selectResearchHit,
+                                        onTogglePin: togglePin,
                                         onPlay: play,
                                         onSave: saveToCollection
                                     )
                                 } else {
                                     PersonalDiscoveryResults(
                                         hits: presentationState.hits, presentation: model.workspacePresentation,
-                                        selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
+                                        selected: presentationState.selectedHit,
+                                        pinned: presentationState.pinnedHitID,
+                                        hasSearched: presentationState.generation != nil,
                                         previewImages: previewCache.images,
                                         previewStates: previewStates,
                                         onPreviewVisible: enqueuePreviewIfNeeded,
                                         onPreviewHidden: previewDidDisappear,
-                                        onSelect: { hitID in
-                                            if hitID != presentationState.selectedHit {
-                                                player?.pause(); player = nil
-                                                playbackAccessLease?.release(); playbackAccessLease = nil
-                                                presentationState.selectHit(hitID)
-                                            }
-                                        },
+                                        onSelect: selectResearchHit,
+                                        onTogglePin: togglePin,
                                         onPlay: { hit in
                                             presentationState.selectHit(hit.id)
                                             play(hit)
@@ -661,21 +658,25 @@ struct PersonalLibraryManagementView: View {
                                         })
                                 }
                             } inspection: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("Inspector").font(.headline)
-                                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                                        Text("Candidate window").font(.subheadline.weight(.medium))
-                                        Button("Focus") { showsFocus = true }
-                                            .disabled(previewCache.images[hit.id] == nil)
-                                        Text("Occurrence \(hit.occurrence_id)")
-                                        Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
-                                        Text(verbatim: hit.windowTiming)
-                                            .font(.caption.monospaced())
-                                    }
-                                }.padding(12)
+                                PersonalDiscoverInspectorView(
+                                    selectedHit: presentationState.selectedHitItem,
+                                    pinnedHit: presentationState.pinnedHitItem,
+                                    generation: presentationState.generation,
+                                    previewImages: previewCache.images,
+                                    previewStates: previewStates,
+                                    onFocus: { showsFocus = true },
+                                    onSelectHit: selectResearchHit,
+                                    onTogglePin: togglePin,
+                                    onClearPin: { presentationState.clearPinnedHit() },
+                                    onPreviewVisible: enqueuePreviewIfNeeded
+                                )
                             }.frame(height: 300).disabled(libraryModel.busy || model.isWorking)
+                            PersonalDiscoverPlayerRegion(
+                                player: player,
+                                selectedHit: presentationState.selectedHitItem,
+                                onPlaySelected: play
+                            )
                         }
-                        if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
                     if destination == .index || destination == .library || destination == .discover {
                         Text(detail.summary).font(.callout)
@@ -789,85 +790,20 @@ struct PersonalLibraryManagementView: View {
                 }
             }
             .sheet(isPresented: $showsFocus) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Focus").font(.title2)
-                        Spacer()
-                        Button("Back to results") { showsFocus = false }.keyboardShortcut(.cancelAction)
-                    }
-                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                        let localSamples = ResearchResultProjection.orderedCandidateLocalSamples(
-                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id,
-                            selectedStreamIndex: hit.stream_index)
-                        let selectedIndex = localSamples.firstIndex(where: { $0.id == hit.id }) ?? 0
-                        if let image = previewCache.images[hit.id] {
-                            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
-                                .accessibilityLabel("Selected cached candidate sample")
-                        } else {
-                            Text(previewStates[hit.id]?.resolved(hasImage: false).accessibilityDescription ?? "Loading selected sample preview…")
-                                .frame(maxWidth: .infinity, minHeight: 180)
-                        }
-                        let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
-                        Text("\(sourceLabel) · candidate-local indexed samples")
-                            .font(.subheadline.weight(.medium))
-                        Text(verbatim: hit.windowTiming).font(.caption.monospaced())
-                        if localSamples.isEmpty {
-                            Text("Chronological sample order unavailable.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        } else {
-                        HStack {
-                            Button("Previous sample") {
-                                if let index = ResearchFocusPresentation.steppedSampleIndex(
-                                    current: selectedIndex, delta: -1, count: localSamples.count) {
-                                    selectResearchHit(localSamples[index].id)
-                                }
-                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
-                                current: selectedIndex, delta: -1, count: localSamples.count) == selectedIndex)
-                            Button("Next sample") {
-                                if let index = ResearchFocusPresentation.steppedSampleIndex(
-                                    current: selectedIndex, delta: 1, count: localSamples.count) {
-                                    selectResearchHit(localSamples[index].id)
-                                }
-                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
-                                current: selectedIndex, delta: 1, count: localSamples.count) == selectedIndex)
-                            Text(hit.stream_index == nil ? "Sample stream identity unavailable" :
-                                "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 10) {
-                                ForEach(localSamples) { sample in
-                                    Button { selectResearchHit(sample.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let preview = previewCache.images[sample.id] {
-                                                Image(nsImage: preview).resizable().scaledToFit()
-                                                    .frame(width: 150, height: 86)
-                                            } else {
-                                                Text(previewStates[sample.id]?.resolved(hasImage: false).accessibilityDescription ?? "Cached sample unavailable")
-                                                    .font(.caption).frame(width: 150, height: 86)
-                                            }
-                                            Text(verbatim: sample.windowTiming)
-                                                .font(.caption2.monospaced()).lineLimit(2)
-                                        }
-                                        .padding(4)
-                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                                                    in: RoundedRectangle(cornerRadius: 7))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
-                                    .onAppear { enqueuePreviewIfNeeded(sample) }
-                                }
-                            }.padding(.vertical, 4)
-                        }.frame(height: 124)
-                        }
-                        Button("Play original") {
-                            showsFocus = false
-                            play(hit)
-                        }
-                    } else {
-                        Text("Cached visual unavailable.").foregroundStyle(.secondary)
-                    }
-                }.padding(24).frame(minWidth: 520, minHeight: 340)
+                PersonalFocusSheetView(
+                    hits: presentationState.hits,
+                    selectedHitID: presentationState.selectedHit,
+                    scope: $focusScope,
+                    previewImages: previewCache.images,
+                    previewStates: previewStates,
+                    onSelectHit: selectResearchHit,
+                    onPreviewVisible: enqueuePreviewIfNeeded,
+                    onPlay: { hit in
+                        showsFocus = false
+                        play(hit)
+                    },
+                    onClose: { showsFocus = false }
+                )
             }
             }
             .padding(.horizontal, 16)
@@ -901,10 +837,7 @@ struct PersonalLibraryManagementView: View {
             guard let detail = libraryModel.detail, let library = detail.library_id,
                   library == libraryModel.selection,
                   presentationState.discardObsoleteResults(library: library, generation: generation) else { return }
-            player?.pause()
-            player = nil
-            playbackAccessLease?.release()
-            playbackAccessLease = nil
+            stopPlayback()
             showsFocus = false
             if !browsingSourceWindows {
                 cancelPreviewWork()
@@ -919,12 +852,7 @@ struct PersonalLibraryManagementView: View {
         }
         .onChange(of: destination) { _, target in
             presentationState.invalidatePlayback()
-            player?.pause()
-            player = nil
-            playbackAccessLease?.release()
-            playbackAccessLease = nil
-            playbackPermissionDenied = false
-            model.clearPlayer()
+            stopPlayback()
             if target == .collections { model.loadCollections() }
         }
         .onAppear {
@@ -944,9 +872,7 @@ struct PersonalLibraryManagementView: View {
             presentationState.invalidatePlayback()
             libraryModel.invalidateStatusObservation()
             cancelPreviewWork()
-            player?.pause(); player = nil
-            playbackAccessLease?.release(); playbackAccessLease = nil
-            model.clearPlayer()
+            stopPlayback()
             previewCache.clear(); previewStates = [:]
         }
     }
@@ -1146,16 +1072,16 @@ struct PersonalLibraryManagementView: View {
         presentationState.invalidatePlayback()
         let context = presentationState.playbackContext
         libraryModel.message = ""
-        playbackPermissionDenied = false
-        player?.pause()
-        player = nil
-        playbackAccessLease?.release()
-        playbackAccessLease = nil
+        stopPlayback()
         guard let generation = presentationState.generation else { return }
         let library = libraryModel.selection
         libraryModel.busy = true
         Task { @MainActor in
-            defer { libraryModel.busy = false }
+            var pendingLease: SecurityScopedAccessLease?
+            defer {
+                pendingLease?.release()
+                libraryModel.busy = false
+            }
             do {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
@@ -1166,7 +1092,7 @@ struct PersonalLibraryManagementView: View {
                       let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
                                                      timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
                 let assetURL = URL(fileURLWithPath: path)
-                let nextLease = model.acquirePlaybackLease(for: assetURL)
+                pendingLease = model.acquirePlaybackLease(for: assetURL)
                 let asset = AVURLAsset(url: assetURL)
                 guard let track = try await asset.loadTracks(withMediaType: .video).first else {
                     throw BridgeError.invalidPayload
@@ -1197,7 +1123,8 @@ struct PersonalLibraryManagementView: View {
                 }
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                playbackAccessLease = nextLease
+                playbackAccessLease = pendingLease
+                pendingLease = nil
                 player = next
                 next.play()
             } catch {
@@ -1211,10 +1138,26 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    private func stopPlayback() {
+        playbackPermissionDenied = false
+        model.clearPlayer()
+        player?.pause()
+        player = nil
+        playbackAccessLease?.release()
+        playbackAccessLease = nil
+    }
+
+    private func togglePin(_ hitID: String) {
+        if presentationState.pinnedHitID == hitID {
+            presentationState.clearPinnedHit()
+        } else {
+            presentationState.pinHit(hitID)
+        }
+    }
+
     private func selectResearchHit(_ hitID: String) {
         guard hitID != presentationState.selectedHit else { return }
-        player?.pause(); player = nil
-        playbackAccessLease?.release(); playbackAccessLease = nil
+        stopPlayback()
         presentationState.selectHit(hitID)
     }
 
@@ -1239,10 +1182,7 @@ struct PersonalLibraryManagementView: View {
     private func submitSearch() {
         guard !libraryModel.busy, !model.isWorking,
               !presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        player?.pause()
-        player = nil
-        playbackAccessLease?.release()
-        playbackAccessLease = nil
+        stopPlayback()
         request(.library_search)
     }
 

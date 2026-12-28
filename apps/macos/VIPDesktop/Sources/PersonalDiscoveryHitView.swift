@@ -24,18 +24,26 @@ enum PersonalPreviewCardState: Equatable, Sendable {
         case .failed(let code): "Preview failed: \(code)"
         }
     }
+
+    static func resolved(hasCachedImage: Bool, recordedState: Self?) -> Self {
+        if hasCachedImage { return .available }
+        if case .available = recordedState { return .unavailable }
+        return recordedState ?? .notRequested
+    }
 }
 
 struct PersonalDiscoveryResults: View {
     let hits: [ManagedLibraryReply.Hit]
     let presentation: WorkspacePresentation
     let selected: String?
+    let pinned: String?
     let hasSearched: Bool
     let previewImages: [String: NSImage]
     let previewStates: [String: PersonalPreviewCardState]
     let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
     let onPreviewHidden: (String) -> Void
     let onSelect: (String) -> Void
+    let onTogglePin: ((String) -> Void)?
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)?
 
@@ -43,39 +51,49 @@ struct PersonalDiscoveryResults: View {
         hits: [ManagedLibraryReply.Hit],
         presentation: WorkspacePresentation,
         selected: String?,
+        pinned: String? = nil,
         hasSearched: Bool,
         previewImages: [String: NSImage] = [:],
         previewStates: [String: PersonalPreviewCardState] = [:],
         onPreviewVisible: @escaping (ManagedLibraryReply.Hit) -> Void = { _ in },
         onPreviewHidden: @escaping (String) -> Void = { _ in },
         onSelect: @escaping (String) -> Void,
+        onTogglePin: ((String) -> Void)? = nil,
         onPlay: @escaping (ManagedLibraryReply.Hit) -> Void,
         onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil
     ) {
         self.hits = hits
         self.presentation = presentation
         self.selected = selected
+        self.pinned = pinned
         self.hasSearched = hasSearched
         self.previewImages = previewImages
         self.previewStates = previewStates
         self.onPreviewVisible = onPreviewVisible
         self.onPreviewHidden = onPreviewHidden
         self.onSelect = onSelect
+        self.onTogglePin = onTogglePin
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
     }
 
     private func item(_ hit: ManagedLibraryReply.Hit, compact: Bool) -> some View {
-        PersonalDiscoveryHitView(
+        let image = previewImages[hit.id]
+        return PersonalDiscoveryHitView(
             hit: hit,
             compact: compact,
             layout: presentation.layout,
             selected: selected == hit.id,
-            previewImage: previewImages[hit.id],
-            previewState: previewStates[hit.id] ?? .notRequested,
+            pinned: pinned == hit.id,
+            previewImage: image,
+            previewState: PersonalPreviewCardState.resolved(
+                hasCachedImage: image != nil,
+                recordedState: previewStates[hit.id]
+            ),
             onPreviewVisible: { onPreviewVisible(hit) },
             onPreviewHidden: { onPreviewHidden(hit.id) },
             onSelect: { onSelect(hit.id) },
+            onTogglePin: onTogglePin.map { handler in { handler(hit.id) } },
             onPlay: { onPlay(hit) },
             onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } }
         )
@@ -105,11 +123,13 @@ struct PersonalDiscoveryHitView: View {
     let compact: Bool
     let layout: WorkspaceLayout
     let selected: Bool
+    let pinned: Bool
     let previewImage: NSImage?
     let previewState: PersonalPreviewCardState
     let onPreviewVisible: () -> Void
     let onPreviewHidden: () -> Void
     let onSelect: () -> Void
+    let onTogglePin: (() -> Void)?
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
 
@@ -118,11 +138,13 @@ struct PersonalDiscoveryHitView: View {
         compact: Bool,
         layout: WorkspaceLayout,
         selected: Bool,
+        pinned: Bool = false,
         previewImage: NSImage? = nil,
         previewState: PersonalPreviewCardState = .notRequested,
         onPreviewVisible: @escaping () -> Void = {},
         onPreviewHidden: @escaping () -> Void = {},
         onSelect: @escaping () -> Void,
+        onTogglePin: (() -> Void)? = nil,
         onPlay: @escaping () -> Void,
         onSaveToCollection: (() -> Void)? = nil
     ) {
@@ -130,11 +152,13 @@ struct PersonalDiscoveryHitView: View {
         self.compact = compact
         self.layout = layout
         self.selected = selected
+        self.pinned = pinned
         self.previewImage = previewImage
         self.previewState = previewState
         self.onPreviewVisible = onPreviewVisible
         self.onPreviewHidden = onPreviewHidden
         self.onSelect = onSelect
+        self.onTogglePin = onTogglePin
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
     }
@@ -194,6 +218,13 @@ struct PersonalDiscoveryHitView: View {
             }.buttonStyle(.plain)
             HStack(spacing: 8) {
                 Button("Play original", systemImage: "play.fill", action: onPlay)
+                if let onTogglePin {
+                    Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin", action: onTogglePin)
+                        .controlSize(.small)
+                        .accessibilityLabel(pinned ? "Unpin moment from comparison" : "Pin moment for comparison")
+                        .accessibilityValue(pinned ? "Pinned" : "Not pinned")
+                        .accessibilityAddTraits(pinned ? .isSelected : [])
+                }
                 if let onSaveToCollection {
                     Button("Save", systemImage: "bookmark", action: onSaveToCollection)
                         .controlSize(.small)
@@ -241,13 +272,49 @@ struct PersonalResearchResults: View {
     let query: String
     let hits: [ManagedLibraryReply.Hit]
     let selected: String?
+    let pinned: String?
     let previewImages: [String: NSImage]
     let previewStates: [String: PersonalPreviewCardState]
     let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
     let onPreviewHidden: (String) -> Void
     let onSelect: (String) -> Void
+    let onTogglePin: ((String) -> Void)?
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSave: (ManagedLibraryReply.Hit) -> Void
+
+    init(
+        model: DiscoveryModel,
+        libraryID: String,
+        generation: String,
+        query: String,
+        hits: [ManagedLibraryReply.Hit],
+        selected: String?,
+        pinned: String? = nil,
+        previewImages: [String: NSImage],
+        previewStates: [String: PersonalPreviewCardState],
+        onPreviewVisible: @escaping (ManagedLibraryReply.Hit) -> Void,
+        onPreviewHidden: @escaping (String) -> Void,
+        onSelect: @escaping (String) -> Void,
+        onTogglePin: ((String) -> Void)? = nil,
+        onPlay: @escaping (ManagedLibraryReply.Hit) -> Void,
+        onSave: @escaping (ManagedLibraryReply.Hit) -> Void
+    ) {
+        self.model = model
+        self.libraryID = libraryID
+        self.generation = generation
+        self.query = query
+        self.hits = hits
+        self.selected = selected
+        self.pinned = pinned
+        self.previewImages = previewImages
+        self.previewStates = previewStates
+        self.onPreviewVisible = onPreviewVisible
+        self.onPreviewHidden = onPreviewHidden
+        self.onSelect = onSelect
+        self.onTogglePin = onTogglePin
+        self.onPlay = onPlay
+        self.onSave = onSave
+    }
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var sourceCatalogStatus = "Loading source catalog…"
@@ -292,13 +359,25 @@ struct PersonalResearchResults: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let selectedHit {
-                        PersonalDiscoveryHitView(hit: selectedHit, compact: false, layout: .research,
-                            selected: true, previewImage: previewImages[selectedHit.id],
-                            previewState: previewStates[selectedHit.id] ?? .notRequested,
+                        let selectedImage = previewImages[selectedHit.id]
+                        PersonalDiscoveryHitView(
+                            hit: selectedHit,
+                            compact: false,
+                            layout: .research,
+                            selected: true,
+                            pinned: pinned == selectedHit.id,
+                            previewImage: selectedImage,
+                            previewState: PersonalPreviewCardState.resolved(
+                                hasCachedImage: selectedImage != nil,
+                                recordedState: previewStates[selectedHit.id]
+                            ),
                             onPreviewVisible: { onPreviewVisible(selectedHit) },
                             onPreviewHidden: { onPreviewHidden(selectedHit.id) },
                             onSelect: { onSelect(selectedHit.id) },
-                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) })
+                            onTogglePin: onTogglePin.map { handler in { handler(selectedHit.id) } },
+                            onPlay: { onPlay(selectedHit) },
+                            onSaveToCollection: { onSave(selectedHit) }
+                        )
 
                         let local = ResearchResultProjection.candidateLocalHits(hits,
                             selectedOccurrenceID: selectedHit.occurrence_id,
@@ -308,18 +387,25 @@ struct PersonalResearchResults: View {
                         ScrollView(.horizontal) {
                             LazyHStack(alignment: .top, spacing: 8) {
                                 ForEach(local) { hit in
+                                    let stripImage = previewImages[hit.id]
+                                    let stripState = PersonalPreviewCardState.resolved(
+                                        hasCachedImage: stripImage != nil,
+                                        recordedState: previewStates[hit.id]
+                                    )
                                     Button { onSelect(hit.id) } label: {
                                         VStack(alignment: .leading, spacing: 4) {
-                                            if let image = previewImages[hit.id] {
+                                            if let image = stripImage {
                                                 Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
                                             } else {
-                                                Text((previewStates[hit.id] ?? .notRequested).resolved(hasImage: false).accessibilityDescription)
+                                                Text(stripState.accessibilityDescription)
                                                     .font(.caption2).frame(width: 112, height: 68)
                                             }
                                             Text(verbatim: SourceTimingFormatting.sampleTiming(pts: hit.start_pts, timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den))
                                                 .font(.caption2.monospaced())
                                         }
                                     }.buttonStyle(.plain)
+                                    .onAppear { onPreviewVisible(hit) }
+                                    .onDisappear { onPreviewHidden(hit.id) }
                                 }
                             }
                         }

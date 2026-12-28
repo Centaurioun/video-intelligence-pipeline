@@ -286,4 +286,90 @@ extension PersonalDiscoveryStateTests {
         XCTAssertTrue(state.accept(next, generation: "new", hits: [row]))
         XCTAssertTrue(state.discardObsoleteResults(library: "library", generation: nil))
     }
+
+    func testPinnedHitPreservesAcrossSelectionAndClearsOnInvalidation() throws {
+        let hitA = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-a", window_fingerprint: "win-a", score: 0.95,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 40,
+            timebase_num: 1, timebase_den: 30, relative_path: "clip-a.mp4"
+        )
+        let hitB = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-b", window_fingerprint: "win-b", score: 0.85,
+            stream_index: 0, start_pts: 50, end_pts_exclusive: 80,
+            timebase_num: 1, timebase_den: 30, relative_path: "clip-b.mp4"
+        )
+
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("lib-1")
+        state.setQuery("dance")
+        let token = state.beginSearch()
+        XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB]))
+        XCTAssertNil(state.pinnedHitID)
+        XCTAssertNil(state.pinnedHitItem)
+
+        // Unknown hit IDs are ignored
+        state.pinHit("nonexistent")
+        XCTAssertNil(state.pinnedHitID)
+
+        // Pin hitA and switch selection to hitB: pinnedHitID persists while playback invalidates
+        state.pinHit(hitA.id)
+        XCTAssertEqual(state.pinnedHitID, hitA.id)
+        XCTAssertEqual(state.pinnedHitItem?.id, hitA.id)
+
+        let playbackBeforeSwitch = state.playbackContext
+        state.selectHit(hitB.id)
+        XCTAssertEqual(state.selectedHit, hitB.id)
+        XCTAssertEqual(state.pinnedHitID, hitA.id)
+        XCTAssertNotEqual(state.playbackContext, playbackBeforeSwitch)
+
+        // Explicit unpin clears only pinnedHitID
+        state.clearPinnedHit()
+        XCTAssertNil(state.pinnedHitID)
+        XCTAssertEqual(state.selectedHit, hitB.id)
+
+        // Generation invalidation clears pinnedHitID
+        state.pinHit(hitB.id)
+        XCTAssertEqual(state.pinnedHitID, hitB.id)
+        XCTAssertTrue(state.discardObsoleteResults(library: "lib-1", generation: "g2"))
+        XCTAssertNil(state.pinnedHitID)
+
+        // Query change clears pinnedHitID
+        let queryToken = state.beginSearch()
+        XCTAssertTrue(state.accept(queryToken, generation: "g2", hits: [hitA, hitB]))
+        state.pinHit(hitA.id)
+        XCTAssertEqual(state.pinnedHitID, hitA.id)
+        state.setQuery("music")
+        XCTAssertNil(state.pinnedHitID)
+
+        // Library change clears pinnedHitID
+        let libraryToken = state.beginSearch()
+        XCTAssertTrue(state.accept(libraryToken, generation: "g2", hits: [hitA, hitB]))
+        state.pinHit(hitA.id)
+        XCTAssertEqual(state.pinnedHitID, hitA.id)
+        state.selectLibrary("lib-2")
+        XCTAssertNil(state.pinnedHitID)
+    }
+
+    func testResolvedPreviewStateNeverReportsEvictedImageAsAvailable() {
+        XCTAssertEqual(
+            PersonalPreviewCardState.resolved(hasCachedImage: true, recordedState: .notRequested),
+            .available
+        )
+        XCTAssertEqual(
+            PersonalPreviewCardState.resolved(hasCachedImage: false, recordedState: .available),
+            .unavailable
+        )
+        XCTAssertEqual(
+            PersonalPreviewCardState.resolved(hasCachedImage: false, recordedState: .loading),
+            .loading
+        )
+        XCTAssertEqual(
+            PersonalPreviewCardState.resolved(hasCachedImage: false, recordedState: .failed("BRIDGE_ERR")),
+            .failed("BRIDGE_ERR")
+        )
+        XCTAssertEqual(
+            PersonalPreviewCardState.resolved(hasCachedImage: false, recordedState: nil),
+            .notRequested
+        )
+    }
 }
