@@ -8,10 +8,7 @@ import tempfile
 from pathlib import Path
 
 
-def parse(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("recall").add_argument("selection")
+def _add_management_commands(sub):
     sub.add_parser("folders")
     sub.add_parser("register").add_argument("folder")
     for name in ("index", "cancel", "retry"):
@@ -24,6 +21,13 @@ def parse(argv=None):
     publish = sub.add_parser("collect", help="Share a saved selection with desktop Collections")
     publish.add_argument("selection")
     publish.add_argument("--title", required=True)
+
+
+def parse(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("recall").add_argument("selection")
+    _add_management_commands(sub)
     listing = sub.add_parser("list")
     listing.add_argument("--page", type=int, default=1)
     sub.add_parser("status").add_argument("library_id")
@@ -58,6 +62,9 @@ def parse(argv=None):
                                  help="Show a muted player only at explicit user request.")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
     action = args.pop("action")
+    return _route(action, args)
+
+def _route(action, args):
     collection_ops = {"collections": "collection_list", "collection": "collection_detail",
                       "collect": "collection_save"}
     if action in collection_ops:
@@ -113,11 +120,7 @@ def save_selection(root, name, args):
                 raise
 
 
-async def request(name, args):
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
-
-    root = Path(os.environ.get("VIP_WORKSPACE", Path.home() / "VIP-Discovery"))
+def _prepare(root, name, args):
     if name == "collection_save":
         saved = load_selection(root, args.pop("selection"))
         args.update({k: saved[k] for k in ("library_ids", "english_query", "reviewed_refs")})
@@ -127,6 +130,15 @@ async def request(name, args):
     save = args.pop("save", None)
     if save and (not args.get("reviewed_refs") or args.get("similar_to")):
         raise ValueError("REVIEWED_SELECTION_REQUIRED")
+    return name, args, save
+
+
+async def request(name, args):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    root = Path(os.environ.get("VIP_WORKSPACE", Path.home() / "VIP-Discovery"))
+    name, args, save = _prepare(root, name, args)
     server = StdioServerParameters(command="/bin/sh", args=[str(root / "codex-mcp/vip.sh")],
                                   env={"VIP_WORKSPACE": str(root)})
     async with stdio_client(server) as streams, ClientSession(*streams) as session:

@@ -75,11 +75,11 @@ def test_registration_revoked_without_calling_bridge(tmp_path, monkeypatch):
         finally:
             db.close()
     monkeypatch.setattr(pm, "desktop_call", create)
-    result = pm.folder_operation(service, None, config, "library_register", folder="studio")
+    result = pm.folder_operation(pm.Management(service, None, config), "library_register", folder="studio")
     assert result["created"] and result["requires_session_refresh"]
     assert calls == [("library_create", {"path":str(media)})]
     config.write_text("{}")
-    assert pm.folder_operation(service, None, config, "library_register", folder="studio")["status"] == "ERROR"
+    assert pm.folder_operation(pm.Management(service, None, config), "library_register", folder="studio")["status"] == "ERROR"
     assert len(calls)==1
 
 
