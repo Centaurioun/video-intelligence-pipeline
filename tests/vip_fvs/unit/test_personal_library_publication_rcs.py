@@ -84,7 +84,7 @@ def test_matrix_returns_read_only_cached_array(tmp_path):
             pub._GENERATION_CACHE.pop(key, None)
 
 
-def test_search_norm_tolerance_atol_1e6(tmp_path):
+def _norm_tolerance_fixture():
     from types import SimpleNamespace
 
     matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
@@ -143,6 +143,11 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
             },
         ),
     )
+    return matrix, manifest, identity
+
+
+def test_search_norm_tolerance_atol_1e6(tmp_path):
+    matrix, manifest, identity = _norm_tolerance_fixture()
 
     class BadNormClient:
         def embed_texts(self, texts, timeout=10):
