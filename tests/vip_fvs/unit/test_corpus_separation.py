@@ -642,3 +642,52 @@ def test_duplicate_and_reordered_relation_rows_have_stable_graph_results() -> No
     relation["edges"] = list(reversed(relation["edges"]))
     second = _verify(evidence, {"source_revision_id": "candidate-c", "source_sha256": "d" * 64})
     assert first["relation_component_intersection"] == second["relation_component_intersection"] == []
+
+
+def test_load_referenced_metadata_handles_sandbox_eperm_and_refuses_symlinks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+    import sys
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    real_parent = tmp_path / "corpus_parent"
+    root = real_parent / "root"
+    root.mkdir(parents=True)
+    protected = tmp_path / "protected"
+    protected.mkdir()
+    evidence = _fixture()
+    metadata = root / "evidence.json"
+    raw = cs.canonical_bytes(evidence)
+    metadata.write_bytes(raw)
+    ref = _ref()
+    ref["canonical_content_sha256"] = hashlib.sha256(raw).hexdigest()
+
+    real_open = cs.os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if cs.os.fspath(path) == cs.os.sep and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(cs.os, "open", sandbox_eperm_open)
+    path, loaded = cs.load_referenced_metadata(
+        ref, {"synthetic-root": root}, "evidence.json", protected_roots=(protected,)
+    )
+    assert path == metadata and loaded == evidence
+
+    alias_root = tmp_path / "alias_root"
+    alias_root.symlink_to(root, target_is_directory=True)
+    with pytest.raises((OSError, cs.CorpusSeparationError)):
+        cs.load_referenced_metadata(
+            ref, {"synthetic-root": alias_root}, "evidence.json", protected_roots=(protected,)
+        )
+
+    alias_parent = tmp_path / "alias_parent"
+    alias_parent.symlink_to(real_parent, target_is_directory=True)
+    with pytest.raises((OSError, cs.CorpusSeparationError)):
+        cs.load_referenced_metadata(
+            ref, {"synthetic-root": alias_parent / "root"}, "evidence.json", protected_roots=(protected,)
+        )

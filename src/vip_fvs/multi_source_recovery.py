@@ -192,7 +192,7 @@ def _apply_folded_transitions(
 ) -> None:
     for op_id, (state, error) in folded.items():
         record = by_id[op_id]
-        if record.state == "PENDING" and record.error is None:
+        if record.state != "COMPLETE":
             record.state = state
             record.error = error
         elif (record.state, record.error) != (state, error):
@@ -452,6 +452,18 @@ class MultiSourceRunJournal:
         elif self.transition_log_path.exists():
             self._compact_and_cleanup()
 
+    @staticmethod
+    def _classify_index_outcome(outcome: Any) -> str | None:
+        disposition = getattr(outcome, "disposition", outcome)
+        successful = disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+        if successful and getattr(outcome, "error", None) is None:
+            return None
+        if disposition in {"FAILED", "REFUSED"}:
+            return str(disposition)
+        if successful:
+            return "INDEX_RESULT_ERROR"
+        return "UNKNOWN_INDEX_DISPOSITION"
+
     def _execute_index_operation(
         self,
         planned: Any,
@@ -464,17 +476,14 @@ class MultiSourceRunJournal:
         # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
         writer.mark(record, "PENDING")
         try:
-            outcome = index_entry(current[planned.locator])
-            disposition = getattr(outcome, "disposition", outcome)
-            if disposition in {"FAILED", "REFUSED"}:
-                detail = getattr(outcome, "error", None)
-                reason = f"{disposition}:{detail}" if detail else str(disposition)
-                writer.mark(record, "FAILED", reason)
-                errors.append(RuntimeError(reason))
-            else:
+            failure_reason = self._classify_index_outcome(index_entry(current[planned.locator]))
+            if failure_reason is None:
                 writer.mark(record, "COMPLETE")
+            else:
+                writer.mark(record, "FAILED", failure_reason)
+                errors.append(RuntimeError(failure_reason))
         except Exception as exc:
-            writer.mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            writer.mark(record, "FAILED", type(exc).__name__)
             errors.append(exc)
 
     def _run_index_operations(
@@ -517,7 +526,7 @@ class MultiSourceRunJournal:
             remove_location(planned.locator)
             writer.mark(record, "COMPLETE")
         except Exception as exc:
-            writer.mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            writer.mark(record, "FAILED", type(exc).__name__)
             errors.append(exc)
 
     def _run_remove_operations(
@@ -567,9 +576,9 @@ class MultiSourceRunJournal:
             writer.mark_unchanged_batch(pending_unchanged)
             self._run_remove_operations(planned_records, remove_location, writer, errors)
 
+        self._compact_and_cleanup()
         if errors:
             raise errors[0]
-        self._compact_and_cleanup()
         return self
 
 
