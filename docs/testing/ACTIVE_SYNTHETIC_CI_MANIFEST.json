@@ -1066,9 +1066,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_cli_acceptance.py",
@@ -1208,9 +1207,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_bridge.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_session' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_library_cli.py",
@@ -1219,22 +1217,14 @@
       "rationale": "Requires optional package 'test_personal_local_library_artifacts' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
     },
     {
-      "test_path": "tests/vip_fvs/integration/test_personal_local_library_search.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_ordinary_v2_output_evidence' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
-    },
-    {
       "test_path": "tests/vip_fvs/integration/test_personal_local_library_snapshot.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_artifacts' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_mcp.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'anyio' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_search.py",
@@ -1246,6 +1236,12 @@
       "test_path": "tests/vip_fvs/integration/test_personal_local_search_transport.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_personal_local_torch_fake_constructor_manual.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Isolates the 11 synthetic tests calling _fixed_fake_runtime_inputs (requires optional package 'torch' outside requirements/ci-synthetic.lock for real torch.Tensor validation); run locally in .venv with torch."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_model_client_routes.py",
@@ -1433,9 +1429,8 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_eg2_candidate_identity.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py",
@@ -1711,9 +1706,8 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_search.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_search_session.py",
@@ -1723,9 +1717,8 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_search_transport.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_video.py",
