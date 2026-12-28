@@ -568,24 +568,34 @@ struct NativePlayerView: NSViewRepresentable {
 struct DesktopSettingsFileControls: View {
     @ObservedObject var model: DiscoveryModel
 
+    @State private var confirmingClear = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(model.hasUnsavedPresentationChanges
+                 ? "Save these changes to use them the next time you open VIP."
+                 : "View preferences are remembered locally. A saved settings file takes priority at launch.")
+                .foregroundStyle(model.hasUnsavedPresentationChanges ? Color.orange : Color.secondary)
+            HStack {
                 Button("Save Settings") { model.saveDesktopSettings() }
-                Button("Open Settings File in Finder") { model.revealDesktopSettings() }
+                    .buttonStyle(.borderedProminent)
                 Button("Reload File") { model.reloadDesktopSettings() }
-                Button("Clear Saved File") { model.clearDesktopSettings() }
+                Button("Show in Finder") { model.revealDesktopSettings() }
+                Spacer()
+                Button("Clear Saved File", role: .destructive) { confirmingClear = true }
+                    .confirmationDialog("Remove settings.json?", isPresented: $confirmingClear) {
+                        Button("Remove File", role: .destructive) { model.clearDesktopSettings() }
+                    } message: {
+                        Text("Current values stay in use. Saved paths will no longer load at startup.")
+                    }
             }
-            .controlSize(.small)
-            .disabled(model.isWorking)
-            if model.hasUnsavedPresentationChanges {
-                Text("Unsaved appearance or layout changes differ from settings.json. Choose Save Settings to persist them, or Reload File to restore the saved file.")
-                    .font(.caption2).foregroundStyle(.orange)
+            Text("Saving includes configured paths. Folder access is managed separately.")
+                .font(.caption).foregroundStyle(.secondary)
+            if !model.settingsFileStatus.isEmpty {
+                Text(model.settingsFileStatus).font(.callout).textSelection(.enabled)
             }
-            Text("Save to keep this appearance and any configured paths in JSON. The saved file takes precedence on restart or Reload. Folder access stays separate.")
-                .font(.caption2).foregroundStyle(.secondary)
-            Text(model.settingsFileStatus)
-                .font(.caption2).foregroundStyle(.secondary)
         }
+        .padding(10)
+        .disabled(model.isWorking)
     }
 }

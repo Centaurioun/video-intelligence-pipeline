@@ -44,7 +44,7 @@ struct PersonalDiscoverInspectorView: View {
             recordedState: previewStates[hit.id]
         )
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Candidate window").font(.subheadline.weight(.medium))
+            Text(hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Selected moment").lineLimit(2).truncationMode(.middle).font(.subheadline.weight(.medium))
             previewFrame(image: image, state: state, label: "Selected moment preview")
                 .onAppear {
                     if image == nil { onPreviewVisible(hit) }
@@ -61,14 +61,16 @@ struct PersonalDiscoverInspectorView: View {
                 .accessibilityValue(isPinned ? "Pinned" : "Not pinned")
                 .accessibilityAddTraits(isPinned ? .isSelected : [])
             }
-            Text("Occurrence \(hit.occurrence_id)")
-                .font(.caption)
-                .lineLimit(1)
-            Text("Generation \(generation ?? "Unavailable")")
+            DisclosureGroup("Source details") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Occurrence \(hit.occurrence_id)")
+                    Text("Generation \(generation ?? "Unavailable")")
+                    Text(verbatim: hit.windowTiming)
+                }
                 .font(.caption.monospaced())
-                .lineLimit(1)
-            Text(verbatim: hit.windowTiming)
-                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -122,7 +124,7 @@ struct PersonalDiscoverInspectorView: View {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 112)
+                .frame(maxWidth: .infinity, maxHeight: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .accessibilityLabel(label)
         } else {
@@ -136,7 +138,7 @@ struct PersonalDiscoverInspectorView: View {
                     .lineLimit(2)
             }
             .padding(6)
-            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 112)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 260)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
             .accessibilityLabel("\(label): \(state.accessibilityDescription)")
         }

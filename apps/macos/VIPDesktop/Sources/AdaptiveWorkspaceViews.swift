@@ -23,34 +23,69 @@ struct PersonalSettingsContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Settings").font(.title2.weight(.semibold))
+            HStack {
+                Text("Settings").font(.largeTitle.bold())
+                Spacer()
+                Button("Reset appearance & layout") { presentation = WorkspacePresentation() }
+            }
+            GroupBox("Start with a workspace") {
+                HStack(spacing: 12) {
+                    preset(.gallery, "Browse", "Full-width gallery", "square.grid.2x2")
+                    preset(.discovery, "Find moments", "Cards and inspector", "magnifyingglass")
+                    preset(.research, "Compare", "Compact filmstrip", "rectangle.split.2x1")
+                }.padding(10)
+            }
             GroupBox("Appearance") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Choose the workspace color scheme.").font(.caption).foregroundStyle(.secondary)
                     Picker("Appearance", selection: $presentation.appearance) {
                         ForEach(WorkspaceAppearance.allCases) { value in Text(value.rawValue).tag(value) }
-                    }.pickerStyle(.segmented).fixedSize()
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             }
             GroupBox("Visual browsing") {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 16) { browsingControls }
                     VStack(alignment: .leading, spacing: 8) { browsingControls }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             }
-            GroupBox("Runtime status") {
+            DisclosureGroup("Library and system details") {
                 VStack(alignment: .leading, spacing: 8) {
                     LabeledContent("Runtime release", value: runtimeRelease)
-                    LabeledContent("Backend surface", value: "Personal Desktop")
                     LabeledContent("Registered libraries", value: "\(registeredLibraryCount)")
                     LabeledContent("Selected library", value: selectedLibraryName ?? "None selected")
                     LabeledContent("Index coverage", value: PersonalSettingsProjection.coverage(coverage,
                         completed: completedWindows, total: totalWindows))
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(16)
             .environment(\.controlSize, presentation.density == .compact ? .small : .regular)
+    }
+
+    private func preset(_ layout: WorkspaceLayout, _ name: String, _ detail: String, _ icon: String) -> some View {
+        var target = presentation
+        target.applyPreset(layout)
+        let active = presentation == target
+        return Button {
+            presentation.applyPreset(layout)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: icon).font(.title2).foregroundStyle(Color.accentColor)
+                    Spacer()
+                    if active { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                }
+                Text(name).font(.headline)
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(active ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -204,28 +239,18 @@ struct WorkspaceBrowseControls: View {
         .fixedSize()
     }
 
-    private var appearancePicker: some View {
-        Picker("Appearance", selection: $presentation.appearance) {
-            ForEach(WorkspaceAppearance.allCases) { appearance in
-                Text(appearance.rawValue).tag(appearance)
-            }
-        }
-        .pickerStyle(.menu)
-        .fixedSize()
-    }
-
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { displayPicker; densityPicker; inspectorToggle; appearancePicker }
-            VStack(alignment: .leading, spacing: 8) {
-                displayPicker
-                HStack(spacing: 12) { densityPicker; inspectorToggle; appearancePicker }
-            }
+        HStack(spacing: 14) {
+            displayPicker
+            Spacer()
+            Picker("Layout", selection: $presentation.layout) {
+                ForEach(WorkspaceLayout.allCases) { layout in Text(layout.rawValue).tag(layout) }
+            }.fixedSize()
+            densityPicker
+            inspectorToggle
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .environment(\.controlSize, presentation.density == .compact ? .small : .regular)
+        .controlSize(.small)
+        .padding(.vertical, 4)
     }
 }
 

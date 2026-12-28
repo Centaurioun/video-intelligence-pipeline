@@ -124,10 +124,12 @@ struct PersonalSourceBrowser: View {
                     Text(selected.relative_path).font(.subheadline.weight(.semibold))
                     Text(PersonalSourceCatalogProjection.inspectorStatus(indexState: selected.index_state))
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("Occurrence \(selected.occurrence_id)")
-                        .font(.caption.monospaced()).textSelection(.enabled)
-                    Text("Source revision \(selected.source_revision_id)")
-                        .font(.caption.monospaced()).textSelection(.enabled)
+                    DisclosureGroup("Source identifiers") {
+                        Text("Occurrence \(selected.occurrence_id)")
+                            .font(.caption.monospaced()).textSelection(.enabled)
+                        Text("Source revision \(selected.source_revision_id)")
+                            .font(.caption.monospaced()).textSelection(.enabled)
+                    }
                     Divider()
                     if PersonalSourceCatalogProjection.canPreview(indexState: selected.index_state) {
                         samples(for: selected, display: .filmstrip, showsHoverPreview: true)

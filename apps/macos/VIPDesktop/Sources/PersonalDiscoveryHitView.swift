@@ -207,14 +207,16 @@ struct PersonalDiscoveryHitView: View {
                             Image(nsImage: previewImage)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(maxWidth: .infinity, maxHeight: 120)
+                                .frame(maxWidth: .infinity, maxHeight: 168)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                         } else {
                             previewPlaceholder
                         }
                     }
                     Text(title).font(.headline)
-                    Text(hit.occurrence_id).font(.caption).lineLimit(1)
+                    if let path = hit.relative_path, !path.isEmpty {
+                        Text(path).font(.caption).lineLimit(1).truncationMode(.middle)
+                    }
                     if layout == .research {
                         Text("Score \(hit.score, specifier: "%.3f")")
                         Text(verbatim: hit.windowTiming)

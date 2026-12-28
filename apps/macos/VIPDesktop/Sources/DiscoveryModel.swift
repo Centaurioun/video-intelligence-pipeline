@@ -779,6 +779,23 @@ final class DiscoveryModel: ObservableObject {
         workspacePresentation = presentation
     }
 
+    private func applyStartupPaths(_ settings: DesktopSettingsDocument) {
+        func preferred<Value: Collection>(_ override: Value?, fallback: Value) -> Value {
+            guard let override, !override.isEmpty else { return fallback }
+            return override
+        }
+        let overrides = coreStartupOverrides
+        manifestPath = preferred(overrides?.manifestPath, fallback: settings.manifestPath)
+        indexRoot = preferred(overrides?.indexRoot, fallback: settings.indexRoot)
+        modelProfilePath = preferred(overrides?.modelProfilePath, fallback: settings.modelProfilePath)
+        sourceManifestPaths = preferred(overrides?.sourceManifestPaths, fallback: settings.sourceManifestPaths)
+        expectedAttestationSHA256 = preferred(overrides?.expectedAttestationSHA256, fallback: settings.expectedAttestationSHA256)
+        allowedInventoryRoot = preferred(overrides?.allowedInventoryRoot, fallback: settings.allowedInventoryRoot)
+        attributeVerifiedOccurrences = overrides?.attributeVerifiedOccurrences ?? settings.attributeVerifiedOccurrences
+        hybridConfigPath = preferred(overrides?.hybridConfigPath, fallback: settings.hybridConfigPath)
+        videoConfigPath = preferred(overrides?.videoConfigPath, fallback: settings.videoConfigPath)
+    }
+
     private func loadDesktopSettings(showStatus: Bool) {
         guard let desktopSettingsStore else {
             if showStatus { settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs." }
@@ -796,16 +813,7 @@ final class DiscoveryModel: ObservableObject {
             } else {
                 savedDesktopPresentation = nil
             }
-            let overrides = coreStartupOverrides
-            manifestPath = overrides.flatMap { $0.manifestPath.isEmpty ? nil : $0.manifestPath } ?? settings.manifestPath
-            indexRoot = overrides.flatMap { $0.indexRoot.isEmpty ? nil : $0.indexRoot } ?? settings.indexRoot
-            modelProfilePath = overrides.flatMap { $0.modelProfilePath.isEmpty ? nil : $0.modelProfilePath } ?? settings.modelProfilePath
-            sourceManifestPaths = overrides.flatMap { $0.sourceManifestPaths.isEmpty ? nil : $0.sourceManifestPaths } ?? settings.sourceManifestPaths
-            expectedAttestationSHA256 = overrides.flatMap { $0.expectedAttestationSHA256.isEmpty ? nil : $0.expectedAttestationSHA256 } ?? settings.expectedAttestationSHA256
-            allowedInventoryRoot = overrides.flatMap { $0.allowedInventoryRoot.isEmpty ? nil : $0.allowedInventoryRoot } ?? settings.allowedInventoryRoot
-            attributeVerifiedOccurrences = overrides?.attributeVerifiedOccurrences ?? settings.attributeVerifiedOccurrences
-            hybridConfigPath = overrides.flatMap { $0.hybridConfigPath.isEmpty ? nil : $0.hybridConfigPath } ?? settings.hybridConfigPath
-            videoConfigPath = overrides.flatMap { $0.videoConfigPath.isEmpty ? nil : $0.videoConfigPath } ?? settings.videoConfigPath
+            applyStartupPaths(settings)
             settingsFileStatus = "Loaded editable settings from the application support file. File paths do not grant access or activate model serving."
         } catch {
             settingsFileStatus = "Saved settings could not be loaded: \(error.localizedDescription)"

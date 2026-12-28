@@ -4,6 +4,21 @@ import AppKit
 
 @MainActor
 final class WorkspacePresentationTests: XCTestCase {
+    func testBrowsingPresetsRetainAppearanceAndCanBeCustomized() {
+        var view = WorkspacePresentation(appearance: .dark)
+        view.applyPreset(.gallery)
+        XCTAssertEqual(view.display, .cards)
+        XCTAssertFalse(view.inspectorOpen)
+        view.applyPreset(.research)
+        XCTAssertEqual(view.display, .filmstrip)
+        XCTAssertTrue(view.inspectorOpen)
+        XCTAssertEqual(view.appearance, .dark)
+        view.display = .list
+        XCTAssertEqual(view.layout, .research)
+        view.applyPreset(.discovery)
+        XCTAssertEqual(view, WorkspacePresentation(appearance: .dark))
+    }
+
     func testLibraryPageFilterMatchesOnlyIdentityAndAvailabilityAndCanClear() {
         let first = BridgeSource(occurrence_id: "Occurrence-A", occurrence_identity_state: "VERIFIED", revision_id: "revision-A", source_sha256: "digest-A", stream_index: 0, source_availability: "AVAILABLE", index_evidence_state: "READY", generation_id: nil, semantic_space_id: nil, preview_availability: "AVAILABLE", playback_state: "NOT_REQUESTED")
         let second = BridgeSource(occurrence_id: "Occurrence-B", occurrence_identity_state: "UNKNOWN", revision_id: "revision-B", source_sha256: "digest-B", stream_index: 1, source_availability: "MISSING", index_evidence_state: "NOT_OBSERVED", generation_id: nil, semantic_space_id: nil, preview_availability: "NOT_OBSERVED", playback_state: "NOT_REQUESTED")

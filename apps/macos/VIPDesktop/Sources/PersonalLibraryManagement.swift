@@ -533,18 +533,11 @@ struct PersonalLibraryManagementView: View {
                     .font(.headline)
                     .foregroundStyle(Color.accentColor)
                     .padding(.trailing, 4)
-                Picker("Browse layout", selection: $model.workspacePresentation.layout) {
-                    ForEach(WorkspaceLayout.allCases) { layout in
-                        Text(layout.rawValue).tag(layout)
-                    }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
                 ForEach(Destination.allCases) { target in
                     destinationTabButton(for: target)
                 }
                 Spacer(minLength: 8)
-                Text("LOCAL · PERSONAL")
+                Label("On this Mac", systemImage: "internaldrive")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -558,29 +551,34 @@ struct PersonalLibraryManagementView: View {
                     WorkspaceBrowseControls(presentation: $model.workspacePresentation)
                 }
                 if destination == .settings {
-                    PersonalSettingsContent(presentation: $model.workspacePresentation,
-                        runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
-                        registeredLibraryCount: libraryModel.libraries.count,
-                        selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
-                        coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
-                        totalWindows: libraryModel.detail?.total)
-                    GroupBox("Settings file") {
-                        DesktopSettingsFileControls(model: model)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .disabled(libraryModel.busy)
+                    VStack(alignment: .leading, spacing: 4) {
+                        PersonalSettingsContent(presentation: $model.workspacePresentation,
+                            runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                            registeredLibraryCount: libraryModel.libraries.count,
+                            selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
+                            coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
+                            totalWindows: libraryModel.detail?.total)
+                        GroupBox("Settings file") {
+                            DesktopSettingsFileControls(model: model)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .disabled(libraryModel.busy)
+                        }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
+                    .frame(maxWidth: 840)
+                    .frame(maxWidth: .infinity)
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
                         if destination == .library {
                             Button("Add folder…") { choose(.library_create) }
                         }
-                        Button("Refresh libraries") { request(.library_list) }
+                        Button("Refresh libraries", systemImage: "arrow.clockwise") { request(.library_list) }
+                            .labelStyle(.iconOnly).help("Refresh libraries")
                         if !libraryModel.libraries.isEmpty {
                             Picker("Library", selection: $libraryModel.selection) {
                                 ForEach(libraryModel.libraries) { Text($0.name).tag($0.id) }
-                            }.onChange(of: libraryModel.selection) { _, _ in
+                            }.frame(maxWidth: 360).onChange(of: libraryModel.selection) { _, _ in
                                 libraryModel.invalidateStatusObservation()
                                 presentationState.selectLibrary(libraryModel.selection)
                                 cancelPreviewWork()
@@ -597,7 +595,8 @@ struct PersonalLibraryManagementView: View {
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         if destination == .discover {
                             HStack {
-                                TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
+                                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                                TextField("Describe a scene, action or subject", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
                                         stopPlayback()
                                         presentationState.setQuery($0)
@@ -605,8 +604,13 @@ struct PersonalLibraryManagementView: View {
                                 })).textFieldStyle(.roundedBorder)
                                 .onSubmit { submitSearch() }
                                 Button("Find moments") { submitSearch() }
+                                    .buttonStyle(.borderedProminent)
                                     .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            }.disabled(libraryModel.busy || model.isWorking)
+                            }
+                            .controlSize(.large)
+                            .padding(12)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                            .disabled(libraryModel.busy || model.isWorking)
                         }
                         if destination == .library, let generation = detail.generation {
                             PersonalSourceBrowser(model: model, libraryID: libraryModel.selection, generation: generation,

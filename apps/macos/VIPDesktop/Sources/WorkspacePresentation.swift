@@ -279,6 +279,14 @@ struct WorkspacePresentation: Equatable {
     var appearance: WorkspaceAppearance = .system
     var density: WorkspaceDensity = .comfortable
 
+    mutating func applyPreset(_ layout: WorkspaceLayout) {
+        self = WorkspacePresentation(
+            layout: layout, display: layout == .research ? .filmstrip : .cards,
+            inspectorOpen: layout != .gallery, appearance: appearance,
+            density: layout == .research ? .compact : .comfortable
+        )
+    }
+
     func leadingPaneWidth(availableWidth: Double) -> Double {
         guard availableWidth.isFinite, availableWidth > 0 else { return 0 }
         guard inspectorOpen else { return availableWidth }
