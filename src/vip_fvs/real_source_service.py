@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import hashlib
 import re
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 import gate3.authority as _gate3_authority
 
@@ -85,6 +85,141 @@ class RealSourcePreparationResult:
     snapshot: VerifiedSourceSnapshot
 
 
+_COMPLETE_INDEX_DISPOSITIONS = frozenset(
+    {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+)
+
+
+@dataclass(frozen=True)
+class _RecoveryManifestPair:
+    previous: Any
+    current: Any
+
+
+@dataclass(frozen=True)
+class _RecoveryIndexConfig:
+    index_root: Path
+    engine: Any
+    semantic_space: Any
+    image_embedder: Any
+    authorize_source: Any
+
+
+def _is_completed_recovery_bound(
+    index_root: Path,
+    manifests: _RecoveryManifestPair,
+    spec: Any,
+    journal: Any,
+) -> bool:
+    from .multi_source_index import _manifest_binding, _read_manifest_binding
+
+    if not all(item.state == "COMPLETE" for item in journal.operations):
+        return False
+    expected_current = _manifest_binding(manifests.current, spec.generation_id, spec.space_id)
+    return _read_manifest_binding(index_root) == expected_current
+
+
+def _validate_recovery_manifest_binding(
+    index_root: Path,
+    manifests: _RecoveryManifestPair,
+    spec: Any,
+    journal: Any,
+) -> Any:
+    from .multi_source_index import (
+        _check_manifest_binding,
+        _ValidatedRecoveryContext,
+    )
+
+    same_digest = journal.previous_manifest_digest == journal.current_manifest_digest
+    recovery_context = _ValidatedRecoveryContext(
+        index_root=Path(index_root),
+        previous_manifest=manifests.previous,
+        current_manifest=manifests.current,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        allow_unbound_initial_generation=same_digest or not manifests.previous.entries,
+    )
+    _check_manifest_binding(
+        index_root,
+        manifests.previous,
+        spec.generation_id,
+        spec.space_id,
+        recovery_context=recovery_context,
+    )
+    return recovery_context
+
+
+def _validate_single_entry_index_result(
+    result: Any,
+    expected_manifest_digest: str,
+    spec: Any,
+) -> Any:
+    expected_identity = (
+        expected_manifest_digest,
+        spec.generation_id,
+        spec.space_id,
+    )
+    actual_identity = (
+        result.manifest_digest,
+        result.generation_id,
+        result.space_id,
+    )
+    if actual_identity != expected_identity:
+        raise ValueError("ENGINE_RESULT_IDENTITY_MISMATCH")
+    if len(result.results) != 1:
+        raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+    item = result.results[0]
+    if item.error is not None or item.disposition not in _COMPLETE_INDEX_DISPOSITIONS:
+        raise ValueError("SOURCE_INDEX_NOT_COMPLETE")
+    return item
+
+
+def _index_single_recovery_entry(
+    entry: Any,
+    config: _RecoveryIndexConfig,
+    spec: Any,
+    recovery_context: Any,
+) -> Any:
+    import json
+
+    from .multi_source_index import index_multi_source_manifest
+    from .source_adapter import MultiSourceManifest
+
+    # Delegate each indexed entry through the same accepted one-entry manifest
+    # operation used by C03. It performs writer-tail reconciliation itself.
+    body = {
+        "locator": str(entry.source_path),
+        "revision_id": entry.revision_id,
+        "source_sha256": entry.source_sha256,
+    }
+    digest = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    one = MultiSourceManifest((entry,), digest)
+    result = index_multi_source_manifest(
+        one,
+        index_root=Path(config.index_root),
+        engine=config.engine,
+        semantic_space=config.semantic_space,
+        image_embedder=config.image_embedder,
+        authorize_source=config.authorize_source,
+        _defer_manifest_binding=True,
+        _recovery_context=recovery_context,
+    )
+    return _validate_single_entry_index_result(result, one.manifest_digest, spec)
+
+
+def _build_recovery_index_entry_callback(
+    config: _RecoveryIndexConfig,
+    spec: Any,
+    recovery_context: Any,
+) -> Any:
+    def _index_entry(entry: Any) -> Any:
+        return _index_single_recovery_entry(entry, config, spec, recovery_context)
+
+    return _index_entry
+
+
 def resume_multi_source_reconciliation(
     journal_path: str | Path,
     previous_manifest: Any,
@@ -95,6 +230,8 @@ def resume_multi_source_reconciliation(
     semantic_space: Any,
     image_embedder: Any,
     authorize_source: Any,
+    synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
+    synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
 ) -> Any:
     """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
 
@@ -102,30 +239,36 @@ def resume_multi_source_reconciliation(
     function invokes the established multi-source index and exact-removal path.
     Those writers retain responsibility for reconciling uncommitted vector tails.
     """
+    from .multi_source_index import _bind_completed_manifest, _index_root_write_lock
     from .multi_source_recovery import start_or_resume
-    from .multi_source_index import _bind_completed_manifest, _index_root_write_lock, index_multi_source_manifest
-    from .source_adapter import MultiSourceManifest
     from persistent_local_index.indexer import remove_source_location
-    import json
+
     spec = engine.build_generation_spec(semantic_space)
 
-    def index_entry(entry: Any) -> Any:
-        body = {"locator": str(entry.source_path), "revision_id": entry.revision_id, "source_sha256": entry.source_sha256}
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        result = index_multi_source_manifest(
-            MultiSourceManifest((entry,), digest), index_root=Path(index_root), engine=engine,
-            semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source, _defer_manifest_binding=True,
-        )
-        if len(result.results) != 1:
-            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return result.results[0]
-
-    with _index_root_write_lock(index_root):
-        journal = start_or_resume(
+    def _open_journal() -> Any:
+        return start_or_resume(
             journal_path, previous_manifest, current_manifest,
             generation_id=spec.generation_id, space_id=spec.space_id,
+            synthetic_attestations=synthetic_attestations,
+            synthetic_authorizations=synthetic_authorizations,
+            authorize_source=authorize_source,
+            preflight_output_root=Path(index_root),
         )
+
+    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
+    journal = _open_journal() if opted_in else None
+    with _index_root_write_lock(index_root):
+        if journal is None:
+            journal = _open_journal()
+        manifests = _RecoveryManifestPair(previous=previous_manifest, current=current_manifest)
+        if _is_completed_recovery_bound(index_root, manifests, spec, journal):
+            return journal
+        recovery_context = _validate_recovery_manifest_binding(index_root, manifests, spec, journal)
+        config = _RecoveryIndexConfig(
+            index_root=index_root, engine=engine, semantic_space=semantic_space,
+            image_embedder=image_embedder, authorize_source=authorize_source,
+        )
+        index_entry = _build_recovery_index_entry_callback(config, spec, recovery_context)
         journal.run(index_entry, lambda loc: remove_source_location(Path(index_root), spec, Path(loc)))
         if all(item.state == "COMPLETE" for item in journal.operations):
             _bind_completed_manifest(current_manifest, index_root, spec.generation_id, spec.space_id)

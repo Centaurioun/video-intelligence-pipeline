@@ -37,7 +37,7 @@ def _authorization(artifacts, source: Path, output_root: Path) -> PreviewAuthori
     probe = {"sha256": hashlib.sha256(FFPROBE.read_bytes()).hexdigest()}
     ffmpeg = {"sha256": hashlib.sha256(FFMPEG.read_bytes()).hexdigest()}
     refinement = artifacts.plan.pinned_refinements[artifacts.mapping.source_refinement_id]
-    return PreviewAuthorization(
+    return PreviewAuthorization.create(
         authorization_id="generated-adapter-real-tools-v1",
         policy_identity="local-generated-integration",
         scope="NON_PRODUCTION_PREVIEW",
@@ -81,7 +81,7 @@ def _multi_authorization(artifacts, selections, source_paths, output_root: Path)
     domain = {"domain_id": placements[0].timeline_domain.domain_id,
               "time_base": {"num": placements[0].timeline_domain.time_base.num,
                             "den": placements[0].timeline_domain.time_base.den}}
-    return PreviewAuthorization(
+    return PreviewAuthorization.create(
         authorization_id="generated-adapter-real-tools-v2", policy_identity="local-generated-integration",
         scope="NON_PRODUCTION_PREVIEW", plan_digest=artifacts.plan.digest, source_revision_id="",
         source_sha256="", placement_digest="", mapping_digest="", output_root=output_root,
@@ -224,8 +224,12 @@ def test_multi_preview_rejects_alternate_bundle_record_with_same_dependency_proj
 
 def test_multi_preview_rejects_authorization_record_pin_mismatch(tmp_path: Path):
     artifacts, selections, source_paths, authorization = _multi_plan_fixture(tmp_path)
-    changed = replace(authorization, review_bundle_record_digests=("0" * 64, *authorization.review_bundle_record_digests[1:]),
-                      record_digest="")
+    changed = PreviewAuthorization.create(
+        **{
+            **{k: v for k, v in authorization.__dict__.items() if k != "record_digest"},
+            "review_bundle_record_digests": ("0" * 64, *authorization.review_bundle_record_digests[1:]),
+        }
+    )
     with pytest.raises(PreviewRefusal, match="SEALED_RECORD_PIN_MISMATCH"):
         LocalPreviewAdapter().render_plan_preview(artifacts, authorization=changed,
             source_paths=source_paths, selections=selections, output_root=changed.output_root,

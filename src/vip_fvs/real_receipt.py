@@ -6,13 +6,14 @@ but never claims rendering, export, Gate-3 verification, or production QC.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
 import tempfile
-from typing import Any, Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 SCHEMA_V1 = "vip_fvs.real_receipt.v1"
 SCHEMA_V2 = "vip_fvs.real_receipt.v2"
@@ -43,6 +44,35 @@ _ARTIFACT_FIELDS = {"review_bundle_ref", "review_bundle_digest",
 _DECISION_FIELDS = {"decision_ref", "decision_digest", "decision_class", "disposition"}
 _PLAN_FIELDS = {"plan_ref", "plan_digest", "mapping_digest", "placement_digest"}
 _REFUSAL_FIELDS = {"reason_code", "message"}
+_VALID_STATUSES = frozenset({
+    "PREPARED",
+    "AWAITING_EDITORIAL_DECISION",
+    "DECISION_RECORDED",
+    "PLAN_BUILT",
+    "REJECTED",
+    "MODIFICATION_REQUESTED",
+    "REFUSED",
+})
+_VALID_DECISION_CLASSES = frozenset({"ACCEPT", "REJECT", "MODIFY"})
+_NON_PRODUCTION_FLAGS = ("export_eligible", "network_allowed", "model_download_allowed")
+_SOURCE_FIELDS_BY_SCHEMA = {
+    SCHEMA_V1: _SOURCE_FIELDS,
+    SCHEMA_V2: _SOURCE_V2_FIELDS,
+}
+# Gate-3 and synthetic orchestration claims have no place in this
+# lifecycle receipt, even when nested under an otherwise known object.
+_FORBIDDEN_CLAIMS = frozenset({
+    "gate3_receipt",
+    "synthetic",
+    "synthetic_receipt",
+    "render",
+    "rendered_output",
+    "verification",
+    "technical_qc",
+    "qc",
+    "export",
+    "production_eligible",
+})
 
 
 def _canonical(value: Any) -> bytes:
@@ -73,95 +103,131 @@ def _closed_mapping(value: Any, allowed: set[str], name: str, *, allow_empty: bo
         raise ValueError(f"{name} contains unknown fields")
 
 
+def _int_min(value: Any, name: str, *, minimum: int, label: str) -> None:
+    if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+        raise ValueError(f"{name} must be a {label} integer")
+
+
+def _validate_top_level_identity(value: Mapping[str, Any]) -> None:
+    if set(value) != _FIELDS:
+        raise ValueError("real receipt fields mismatch")
+    if value["schema"] not in _SOURCE_FIELDS_BY_SCHEMA:
+        raise ValueError("unexpected real receipt schema")
+    for key in ("receipt_id", "run_id", "attempt_id", "scope", "status"):
+        _id(value[key], key)
+
+
+def _validate_scope_and_status(value: Mapping[str, Any]) -> None:
+    if value["scope"] != "REAL_LOCAL_ONLY":
+        raise ValueError("real receipt scope required")
+    if value["status"] not in _VALID_STATUSES:
+        raise ValueError("invalid real receipt status")
+
+
+def _validate_non_production_boundaries(value: Mapping[str, Any]) -> None:
+    if any(value[flag] is not False for flag in _NON_PRODUCTION_FLAGS):
+        raise ValueError("real receipt must remain non-production and local-only")
+    if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
+        raise ValueError("NOT_OBSERVED must be explicit")
+
+
+def _validate_closed_envelopes(value: Mapping[str, Any]) -> None:
+    _closed_mapping(value["source"], _SOURCE_FIELDS_BY_SCHEMA[value["schema"]], "source")
+    _closed_mapping(value["authorization"], _AUTHORIZATION_FIELDS, "authorization")
+    _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
+
+
+def _validate_top_level_and_envelopes(value: Mapping[str, Any]) -> None:
+    _validate_top_level_identity(value)
+    _validate_scope_and_status(value)
+    _validate_non_production_boundaries(value)
+    _validate_closed_envelopes(value)
+
+
+def _validate_source_and_snapshot(source: Mapping[str, Any], schema: str) -> None:
+    _int_min(source["source_byte_count"], "source.source_byte_count", minimum=0, label="non-negative")
+    _int_min(source["selected_stream_index"], "source.selected_stream_index", minimum=0, label="non-negative")
+    _closed_mapping(source["timebase"], {"num", "den"}, "source.timebase")
+    for key in ("num", "den"):
+        _int_min(source["timebase"][key], f"source.timebase.{key}", minimum=1, label="positive")
+    _id(source["probe_artifact_ref"], "source.probe_artifact_ref")
+    if "source_sha256" in source:
+        _digest(source["source_sha256"], "source.source_sha256")
+    if schema == SCHEMA_V2:
+        _id(source["source_locator"], "source.source_locator")
+        from .source_snapshot import verify_snapshot_evidence
+
+        verify_snapshot_evidence(source["snapshot"])
+        snapshot = source["snapshot"]
+        if (
+            snapshot.get("source_locator") != source["source_locator"]
+            or snapshot.get("snapshot_sha256") != source["source_sha256"]
+            or snapshot.get("source_byte_count") != source["source_byte_count"]
+        ):
+            raise ValueError("receipt snapshot identity does not match source")
+
+
+def _validate_authorization_and_artifacts(
+    auth: Mapping[str, Any],
+    source: Mapping[str, Any],
+    artifacts: Mapping[str, Any],
+) -> None:
+    _digest(auth["policy_digest"], "authorization.policy_digest")
+    _digest(auth["scope_digest"], "authorization.scope_digest")
+    for key in ("discovery_policy_ref", "refinement_policy_ref"):
+        _id(auth[key], f"authorization.{key}")
+    _digest(source["probe_digest"], "source.probe_digest")
+    for key in ("review_bundle_ref", "probe_ref"):
+        if key in artifacts:
+            _id(artifacts[key], f"artifacts.{key}")
+    for key in ("review_bundle_digest", "review_bundle_dependency_digest"):
+        if key in artifacts and artifacts[key] is not None:
+            _digest(artifacts[key], f"artifacts.{key}")
+
+
+def _validate_optional_sections(value: Mapping[str, Any]) -> None:
+    decision = value["decision"]
+    if decision is not None:
+        _closed_mapping(decision, _DECISION_FIELDS, "decision")
+        _id(decision["decision_ref"], "decision.decision_ref")
+        _digest(decision["decision_digest"], "decision.decision_digest")
+        if decision["decision_class"] not in _VALID_DECISION_CLASSES:
+            raise ValueError("decision.decision_class is invalid")
+        _id(decision["disposition"], "decision.disposition")
+    plan = value["plan"]
+    if plan is not None:
+        _closed_mapping(plan, _PLAN_FIELDS, "plan")
+        _id(plan["plan_ref"], "plan.plan_ref")
+        for key in ("plan_digest", "mapping_digest", "placement_digest"):
+            _digest(plan[key], f"plan.{key}")
+    if value["refusal"] is not None:
+        _closed_mapping(value["refusal"], _REFUSAL_FIELDS, "refusal")
+
+
+def _reject_forbidden_claims(item: Any, path: str = "receipt") -> None:
+    if isinstance(item, Mapping):
+        if _FORBIDDEN_CLAIMS.intersection(item):
+            raise ValueError(f"{path} contains non-REAL claim")
+        for key, nested in item.items():
+            _reject_forbidden_claims(nested, f"{path}.{key}")
+    elif isinstance(item, list):
+        for index, nested in enumerate(item):
+            _reject_forbidden_claims(nested, f"{path}[{index}]")
+
+
 @dataclass(frozen=True)
 class RealReceipt:
     record: dict[str, Any]
     record_digest: str
 
     @classmethod
-    def create(cls, record: Mapping[str, Any]) -> "RealReceipt":
+    def create(cls, record: Mapping[str, Any]) -> RealReceipt:
         value = dict(record)
-        if set(value) != _FIELDS:
-            raise ValueError("real receipt fields mismatch")
-        if value["schema"] not in {SCHEMA_V1, SCHEMA_V2}:
-            raise ValueError("unexpected real receipt schema")
-        for key in ("receipt_id", "run_id", "attempt_id", "scope", "status"):
-            _id(value[key], key)
-        if value["scope"] != "REAL_LOCAL_ONLY":
-            raise ValueError("real receipt scope required")
-        if value["status"] not in {"PREPARED", "AWAITING_EDITORIAL_DECISION", "DECISION_RECORDED", "PLAN_BUILT", "REJECTED", "MODIFICATION_REQUESTED", "REFUSED"}:
-            raise ValueError("invalid real receipt status")
-        if value["export_eligible"] is not False or value["network_allowed"] is not False or value["model_download_allowed"] is not False:
-            raise ValueError("real receipt must remain non-production and local-only")
-        if not isinstance(value["NOT_OBSERVED"], list) or not value["NOT_OBSERVED"]:
-            raise ValueError("NOT_OBSERVED must be explicit")
-        source_fields = _SOURCE_V2_FIELDS if value["schema"] == SCHEMA_V2 else _SOURCE_FIELDS
-        _closed_mapping(value["source"], source_fields, "source")
-        auth = value["authorization"]
-        _closed_mapping(auth, _AUTHORIZATION_FIELDS, "authorization")
-        _closed_mapping(value["artifacts"], _ARTIFACT_FIELDS, "artifacts", allow_empty=True)
-        source = value["source"]
-        if not isinstance(source["source_byte_count"], int) or isinstance(source["source_byte_count"], bool) or source["source_byte_count"] < 0:
-            raise ValueError("source.source_byte_count must be a non-negative integer")
-        if not isinstance(source["selected_stream_index"], int) or isinstance(source["selected_stream_index"], bool) or source["selected_stream_index"] < 0:
-            raise ValueError("source.selected_stream_index must be a non-negative integer")
-        _closed_mapping(source["timebase"], {"num", "den"}, "source.timebase")
-        for key in ("num", "den"):
-            if not isinstance(source["timebase"][key], int) or isinstance(source["timebase"][key], bool) or source["timebase"][key] < 1:
-                raise ValueError(f"source.timebase.{key} must be a positive integer")
-        for key in ("probe_artifact_ref",):
-            _id(source[key], f"source.{key}")
-        if "source_sha256" in source:
-            _digest(source["source_sha256"], "source.source_sha256")
-        if value["schema"] == SCHEMA_V2:
-            _id(source["source_locator"], "source.source_locator")
-            from .source_snapshot import verify_snapshot_evidence
-            verify_snapshot_evidence(source["snapshot"])
-            if (source["snapshot"].get("source_locator") != source["source_locator"]
-                    or source["snapshot"].get("snapshot_sha256") != source["source_sha256"]
-                    or source["snapshot"].get("source_byte_count") != source["source_byte_count"]):
-                raise ValueError("receipt snapshot identity does not match source")
-        _digest(auth["policy_digest"], "authorization.policy_digest")
-        _digest(auth["scope_digest"], "authorization.scope_digest")
-        for key in ("discovery_policy_ref", "refinement_policy_ref"):
-            _id(auth[key], f"authorization.{key}")
-        for key in ("probe_digest",):
-            _digest(source[key], f"source.{key}")
-        for key in ("review_bundle_ref", "probe_ref"):
-            if key in value["artifacts"]:
-                _id(value["artifacts"][key], f"artifacts.{key}")
-        for key in ("review_bundle_digest", "review_bundle_dependency_digest"):
-            if key in value["artifacts"] and value["artifacts"][key] is not None:
-                _digest(value["artifacts"][key], f"artifacts.{key}")
-        if value["decision"] is not None:
-            _closed_mapping(value["decision"], _DECISION_FIELDS, "decision")
-            _id(value["decision"]["decision_ref"], "decision.decision_ref")
-            _digest(value["decision"]["decision_digest"], "decision.decision_digest")
-            if value["decision"]["decision_class"] not in {"ACCEPT", "REJECT", "MODIFY"}:
-                raise ValueError("decision.decision_class is invalid")
-            _id(value["decision"]["disposition"], "decision.disposition")
-        if value["plan"] is not None:
-            _closed_mapping(value["plan"], _PLAN_FIELDS, "plan")
-            _id(value["plan"]["plan_ref"], "plan.plan_ref")
-            for key in ("plan_digest", "mapping_digest", "placement_digest"):
-                _digest(value["plan"][key], f"plan.{key}")
-        if value["refusal"] is not None:
-            _closed_mapping(value["refusal"], _REFUSAL_FIELDS, "refusal")
-        # Gate-3 and synthetic orchestration claims have no place in this
-        # lifecycle receipt, even when nested under an otherwise known object.
-        forbidden = {"gate3_receipt", "synthetic", "synthetic_receipt",
-                     "render", "rendered_output", "verification", "technical_qc",
-                     "qc", "export", "production_eligible"}
-        def reject_claims(item: Any, path: str = "receipt") -> None:
-            if isinstance(item, Mapping):
-                if forbidden.intersection(item):
-                    raise ValueError(f"{path} contains non-REAL claim")
-                for key, nested in item.items():
-                    reject_claims(nested, f"{path}.{key}")
-            elif isinstance(item, list):
-                for index, nested in enumerate(item):
-                    reject_claims(nested, f"{path}[{index}]")
-        reject_claims(value)
+        _validate_top_level_and_envelopes(value)
+        _validate_source_and_snapshot(value["source"], value["schema"])
+        _validate_authorization_and_artifacts(value["authorization"], value["source"], value["artifacts"])
+        _validate_optional_sections(value)
+        _reject_forbidden_claims(value)
         return cls(value, receipt_digest(value))
 
     def to_record(self) -> dict[str, Any]:
