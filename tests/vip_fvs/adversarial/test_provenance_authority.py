@@ -69,7 +69,9 @@ def _hit(path, digest):
 def test_replaced_path_cannot_reuse_an_old_inventory_digest(tmp_path, monkeypatch):
     source = tmp_path / "source.mp4"
     source.write_bytes(b"original revision")
-    binding = inventory_source(source, tmp_path / "run", _policy())
+    binding = inventory_source(
+        source, tmp_path / "run", _policy(), expected_egress_manifest_digest="a" * 64
+    )
     source.write_bytes(b"replacement revision")
     _fake_gate3(monkeypatch, source)
 
@@ -107,7 +109,9 @@ def test_source_mutation_during_measurement_is_refused(tmp_path, monkeypatch):
 def test_logical_revision_and_content_digest_are_distinct_authority_fields(tmp_path):
     source = tmp_path / "source.mp4"
     source.write_bytes(b"same bytes")
-    binding = inventory_source(source, tmp_path / "run", _policy())
+    binding = inventory_source(
+        source, tmp_path / "run", _policy(), expected_egress_manifest_digest="a" * 64
+    )
     record = binding.inventory.source_records[0]["payload"]
 
     assert binding.revision_id != binding.source_sha256
@@ -124,4 +128,10 @@ def test_digest_shaped_revision_id_is_rejected_instead_of_becoming_logical_ident
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
 
     with pytest.raises(ValueError, match="revision"):
-        inventory_source(source, tmp_path / "run", _policy(digest), revision_id=digest)
+        inventory_source(
+            source,
+            tmp_path / "run",
+            _policy(digest),
+            revision_id=digest,
+            expected_egress_manifest_digest="a" * 64,
+        )
