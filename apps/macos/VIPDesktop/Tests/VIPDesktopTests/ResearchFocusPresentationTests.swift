@@ -125,4 +125,93 @@ final class ResearchFocusPresentationTests: XCTestCase {
         XCTAssertFalse(ResearchResultProjection.shouldLoadNextSamplePage(
             selectedWindowFingerprint: nil, loadedWindowFingerprints: [], loadedCount: 0, totalCount: 34))
     }
+
+    func testFocusScopeSteppingAcrossSameOccurrenceAndAllRankedHits() {
+        let clipALate = hit("a-late", occurrenceID: "source-a", startPTS: 90, stream: 0)
+        let clipB = hit("b-only", occurrenceID: "source-b", startPTS: 20, stream: 0)
+        let clipAEarly = hit("a-early", occurrenceID: "source-a", startPTS: 10, stream: 0)
+        let rankedHits = [clipALate, clipB, clipAEarly]
+
+        // Same-occurrence scope restricts to chronological samples of selected source
+        let sameOccurrence = ResearchResultProjection.focusItems(
+            hits: rankedHits,
+            selectedHit: clipALate,
+            scope: .sameOccurrence
+        )
+        XCTAssertEqual(sameOccurrence.map(\.window_fingerprint), ["a-early", "a-late"])
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: sameOccurrence, currentHitID: clipAEarly.id, delta: 1)?.id,
+            clipALate.id
+        )
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: sameOccurrence, currentHitID: clipAEarly.id, delta: -1)?.id,
+            clipAEarly.id
+        )
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: sameOccurrence, currentHitID: clipALate.id, delta: 1)?.id,
+            clipALate.id
+        )
+
+        // All-ranked scope preserves rank order across different source occurrences
+        let allRanked = ResearchResultProjection.focusItems(
+            hits: rankedHits,
+            selectedHit: clipALate,
+            scope: .allRankedHits
+        )
+        XCTAssertEqual(allRanked.map(\.window_fingerprint), ["a-late", "b-only", "a-early"])
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: allRanked, currentHitID: clipALate.id, delta: 1)?.id,
+            clipB.id
+        )
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: allRanked, currentHitID: clipB.id, delta: 1)?.id,
+            clipAEarly.id
+        )
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: allRanked, currentHitID: clipAEarly.id, delta: 1)?.id,
+            clipAEarly.id
+        )
+        XCTAssertEqual(
+            ResearchResultProjection.steppedHit(in: allRanked, currentHitID: clipALate.id, delta: -1)?.id,
+            clipALate.id
+        )
+    }
+
+    func testFocusScopeHandlesEmptyListsUnknownSelectionAndInvalidDelta() {
+        let sample = hit("only", occurrenceID: "source-a", startPTS: 10, stream: 0)
+        XCTAssertTrue(ResearchResultProjection.focusItems(hits: [], selectedHit: nil, scope: .sameOccurrence).isEmpty)
+        XCTAssertTrue(ResearchResultProjection.focusItems(hits: [], selectedHit: nil, scope: .allRankedHits).isEmpty)
+        XCTAssertTrue(ResearchResultProjection.focusItems(hits: [sample], selectedHit: nil, scope: .sameOccurrence).isEmpty)
+        XCTAssertNil(ResearchResultProjection.steppedHit(in: [], currentHitID: sample.id, delta: 1))
+        XCTAssertNil(ResearchResultProjection.steppedHit(in: [sample], currentHitID: nil, delta: 1))
+        XCTAssertNil(ResearchResultProjection.steppedHit(in: [sample], currentHitID: "unknown", delta: 1))
+        XCTAssertNil(ResearchResultProjection.steppedHit(in: [sample], currentHitID: sample.id, delta: 0))
+    }
+
+    func testFocusAnnouncementIncludesSourceTimingAndIndexForBothScopes() {
+        let named = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-1", window_fingerprint: "win-1", score: 0.9,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, relative_path: "folder/clip.mp4"
+        )
+        let rankedAnnouncement = ResearchResultProjection.focusAnnouncement(
+            for: named, index: 1, count: 4, scope: .allRankedHits
+        )
+        XCTAssertTrue(rankedAnnouncement.contains("folder/clip.mp4"))
+        XCTAssertTrue(rankedAnnouncement.contains(named.windowTiming))
+        XCTAssertTrue(rankedAnnouncement.contains("2 of 4"))
+        XCTAssertTrue(rankedAnnouncement.contains("all ranked results"))
+
+        let unnamed = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-fallback", window_fingerprint: "win-2", score: 0.8,
+            stream_index: 0, start_pts: 30, end_pts_exclusive: 40,
+            timebase_num: 1, timebase_den: 30, relative_path: nil
+        )
+        let localAnnouncement = ResearchResultProjection.focusAnnouncement(
+            for: unnamed, index: 0, count: 2, scope: .sameOccurrence
+        )
+        XCTAssertTrue(localAnnouncement.contains("occ-fallback"))
+        XCTAssertTrue(localAnnouncement.contains("1 of 2"))
+        XCTAssertTrue(localAnnouncement.contains("same source"))
+    }
 }

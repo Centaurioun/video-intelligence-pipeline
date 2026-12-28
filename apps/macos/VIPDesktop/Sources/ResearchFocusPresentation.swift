@@ -21,7 +21,61 @@ struct ResearchFocusPresentation: Equatable {
     }
 }
 
+enum ResearchFocusScope: String, CaseIterable, Identifiable, Equatable, Sendable {
+    case sameOccurrence = "Same source"
+    case allRankedHits = "All ranked results"
+
+    var id: Self { self }
+}
+
 enum ResearchResultProjection {
+    static func focusItems(
+        hits: [ManagedLibraryReply.Hit],
+        selectedHit: ManagedLibraryReply.Hit?,
+        scope: ResearchFocusScope
+    ) -> [ManagedLibraryReply.Hit] {
+        switch scope {
+        case .sameOccurrence:
+            guard let selectedHit else { return [] }
+            return orderedCandidateLocalSamples(
+                hits,
+                selectedOccurrenceID: selectedHit.occurrence_id,
+                selectedStreamIndex: selectedHit.stream_index
+            )
+        case .allRankedHits:
+            return hits
+        }
+    }
+
+    static func steppedHit(
+        in items: [ManagedLibraryReply.Hit],
+        currentHitID: String?,
+        delta: Int
+    ) -> ManagedLibraryReply.Hit? {
+        guard !items.isEmpty,
+              let currentHitID,
+              let currentIndex = items.firstIndex(where: { $0.id == currentHitID }),
+              let nextIndex = ResearchFocusPresentation.steppedSampleIndex(
+                  current: currentIndex,
+                  delta: delta,
+                  count: items.count
+              ) else {
+            return nil
+        }
+        return items[nextIndex]
+    }
+
+    static func focusAnnouncement(
+        for hit: ManagedLibraryReply.Hit,
+        index: Int,
+        count: Int,
+        scope: ResearchFocusScope
+    ) -> String {
+        let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? hit.occurrence_id
+        let scopeLabel = scope == .sameOccurrence ? "same source" : "all ranked results"
+        return "\(sourceLabel), \(hit.windowTiming), \(index + 1) of \(count) in \(scopeLabel)"
+    }
+
     static func orderedCandidateLocalSamples(_ hits: [ManagedLibraryReply.Hit], selectedOccurrenceID: String,
                                              selectedStreamIndex: Int?) -> [ManagedLibraryReply.Hit] {
         guard let selectedStreamIndex else { return [] }

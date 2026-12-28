@@ -13,6 +13,17 @@ struct PersonalDiscoveryState {
     private(set) var hits: [ManagedLibraryReply.Hit] = []
     private var revision = 0
     private(set) var selectedHit: String?
+    private(set) var pinnedHitID: String?
+
+    var selectedHitItem: ManagedLibraryReply.Hit? {
+        guard let selectedHit else { return nil }
+        return hits.first { $0.id == selectedHit }
+    }
+
+    var pinnedHitItem: ManagedLibraryReply.Hit? {
+        guard let pinnedHitID else { return nil }
+        return hits.first { $0.id == pinnedHitID }
+    }
 
     mutating func selectLibrary(_ id: String) {
         guard id != library else { return }
@@ -38,6 +49,7 @@ struct PersonalDiscoveryState {
         generation = nil
         hits = []
         selectedHit = nil
+        pinnedHitID = nil
     }
 
     mutating func discardObsoleteResults(library: String, generation: String?) -> Bool {
@@ -59,6 +71,7 @@ struct PersonalDiscoveryState {
         self.generation = generation
         self.hits = hits
         selectedHit = hits.first?.id
+        pinnedHitID = nil
         return true
     }
 
@@ -71,6 +84,15 @@ struct PersonalDiscoveryState {
         guard hits.contains(where: { $0.id == id }) else { return }
         if selectedHit != id { invalidatePlayback() }
         selectedHit = id
+    }
+
+    mutating func pinHit(_ id: String) {
+        guard hits.contains(where: { $0.id == id }) else { return }
+        pinnedHitID = id
+    }
+
+    mutating func clearPinnedHit() {
+        pinnedHitID = nil
     }
 }
 
