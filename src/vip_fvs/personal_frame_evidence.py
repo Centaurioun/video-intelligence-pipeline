@@ -16,6 +16,7 @@ _PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
     "source_ref",
     "source_sha256",
     "window_fingerprint",
+    "context_generation",
     "timestamp_ms",
     "max_frames",
     "profile",
@@ -118,7 +119,13 @@ def _validate_personal_frame_args(args: object) -> dict[str, object]:
     library_id = _validate_required_opaque_id(args.get("library_id"))
     selector = _validate_source_selectors(args)
     timestamp_ms, max_frames, profile = _validate_frame_bounds(args)
+    generation = None
+    if "context_generation" in args:
+        generation = _validate_required_opaque_id(args["context_generation"])
+        if not selector.source_ref or not selector.window_fingerprint or timestamp_ms is not None or max_frames != 3:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     return {
+        "context_generation": generation,
         "library_id": library_id,
         "selector": selector,
         "timestamp_ms": timestamp_ms,
@@ -361,6 +368,34 @@ def _collect_frame_samples(
     return frames, images
 
 
+def _context_samples(service, ctx, anchor, candidates):
+    # Only non-overlapping windows on the identical revision and stream.
+    peers = [c for c in candidates if
+             c.binding["source_revision_id"] == anchor.binding["source_revision_id"]
+             and c.binding["occurrence_id"] == anchor.binding["occurrence_id"]
+             and c.window["stream_index"] == anchor.window["stream_index"]]
+    before = max((c for c in peers if c.end_ms <= anchor.start_ms),
+                 key=lambda c: c.end_ms, default=None)
+    after = min((c for c in peers if c.start_ms >= anchor.end_ms),
+                key=lambda c: c.start_ms, default=None)
+    frames, images = [], []
+    for position, candidate in (("before", before), ("hit", anchor), ("after", after)):
+        if candidate is None:
+            continue
+        sample = _load_window_frame_sample(service, ctx, candidate)
+        if sample is None:
+            continue
+        meta, image = sample
+        stamp = Fraction(meta["pts"] * meta["timebase_num"] * 1000, meta["timebase_den"])
+        if not candidate.start_ms <= stamp < candidate.end_ms:
+            continue
+        frames.append(dict(meta, position=position))
+        images.append(image)
+    if not any(frame["position"] == "hit" for frame in frames):
+        return [], []
+    return frames, images
+
+
 def _build_frame_evidence_response(
     ctx: _FrameLookupContext,
     frames: list[dict[str, object]],
@@ -381,6 +416,9 @@ def _build_frame_evidence_response(
             "max_serialized_response_bytes": max_serialized_response_bytes,
         },
     }
+    if frames and "position" in frames[0]:
+        present = {frame["position"] for frame in frames}
+        bundle["missing_positions"] = [p for p in ("before", "after") if p not in present]
     if _serialized_frame_envelope_bytes(bundle, images) > max_serialized_response_bytes:
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     return {"status": "OK", "bundle": bundle, "images": images}
@@ -432,7 +470,11 @@ def inspect_personal_frame_evidence(
         return loaded
     manifest, identity, snapshot = loaded
 
-    candidates = _collect_matching_windows(identity, snapshot, validated["selector"])
+    generation = validated["context_generation"]
+    if generation and generation != manifest.sha256:
+        return {"status": "ERROR", "error_code": "STALE_FRAME_GENERATION"}
+    selector = validated["selector"]
+    candidates = _collect_matching_windows(identity, snapshot, selector)
     if not candidates:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
 
@@ -440,7 +482,14 @@ def inspect_personal_frame_evidence(
     selected = ordered[:int(validated["max_frames"])]
     preview_service = view.preview_service or PersonalPreviewService(view.state, service=view)
     ctx = _FrameLookupContext(library_id, manifest.sha256, str(validated["profile"]))
-    frames, images = _collect_frame_samples(preview_service, ctx, selected)
+    if generation:
+        if len(candidates) != 1:
+            return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
+        peers = _collect_matching_windows(identity, snapshot, _SourceSelector(
+            selector.source_ref, selector.source_sha256, None))
+        frames, images = _context_samples(preview_service, ctx, candidates[0], peers)
+    else:
+        frames, images = _collect_frame_samples(preview_service, ctx, selected)
     if not frames:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
 

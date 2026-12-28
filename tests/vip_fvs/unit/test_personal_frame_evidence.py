@@ -215,3 +215,23 @@ def test_release_playback_requires_packaged_helper_and_permission(tmp_path):
     settings.write_text("{}")
     assert not opener.permitted()
     assert _release_moment_opener(tmp_path, tmp_path) is None
+
+
+def test_context_is_chronological_bound_and_explicit_about_missing_side(tmp_path, monkeypatch):
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    server = _make_frame_server(fx, fx.media, personal_delivery.FrameDisclosurePolicy(True))
+    args = dict(library_id=fx.lib_id, source_ref=fx.occ_id, context_generation=fx.gen_sha,
+                window_fingerprint=fx.wf_late, max_frames=3)
+
+    def inspect(**changes):
+        reply = _call_server_tool(server, "library_inspect_frame", args | changes)
+        return json.loads(reply.content[0].text)
+
+    result = inspect()
+    assert result["status"] == "OK"
+    assert [f["position"] for f in result["frames"]] == ["before", "hit"]
+    assert result["missing_positions"] == ["after"]
+    assert inspect(window_fingerprint=fx.wf_early)["missing_positions"] == ["before"]
+    assert inspect(context_generation="0"*64)["error_code"] == "STALE_FRAME_GENERATION"
+    for change in (dict(max_frames=1), dict(timestamp_ms=0), dict(source_ref="unknown")):
+        assert inspect(**change)["status"] == "ERROR"

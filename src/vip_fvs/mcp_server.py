@@ -49,7 +49,7 @@ DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
 _CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
 _ID_ARGUMENT_KEYS = frozenset({
     "library_id", "candidate_ref", "reference_id",
-    "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id",
+    "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id", "context_generation",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
     "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment",
@@ -105,7 +105,9 @@ _TOOLS = (
         "type": "object", "properties": {"library_id": {"type": "string"}},
         "required": ["library_id"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="library_search", description=(
-        "Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
+        "Translate the visual intent from any language into concise English before searching. "
+        "Preserve names and visual constraints. Reply in the user language. "
+        "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
         "for ranked time windows. Matches are candidates, not verified frames."), inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K,
@@ -130,13 +132,16 @@ _TOOLS = (
     types.Tool(name="library_inspect_frame", description=(
         "Inspect bounded JPEG frame evidence (<= 40,960 B per frame) for an authorized "
         "personal library using opaque source references. Requires explicit session visual "
-        "disclosure authorization."), inputSchema={
+        "disclosure authorization. For before/hit/after, pass context_generation from search generation, "
+        "source_ref, window_fingerprint and max_frames=3 without timestamp_ms. These are indexed "
+        "window samples. Check missing_positions and PTS gaps before inferring motion."), inputSchema={
         "type": "object",
         "properties": {
             "library_id": {"type": "string"},
             "source_ref": {"type": "string"},
             "source_sha256": {"type": "string"},
             "window_fingerprint": {"type": "string"},
+            "context_generation": {"type": "string", "minLength": 1},
             "timestamp_ms": {"type": "integer", "minimum": 0},
             "max_frames": {"type": "integer", "minimum": 1, "maximum": 4, "default": 1},
             "profile": {"type": "string", "enum": ["CARD", "SELECTED"], "default": "CARD"},
