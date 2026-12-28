@@ -51,6 +51,7 @@ class SourceDecodeRequest:
     source_sha256: str
     stream: StreamInfo
     profile: ArchiveConcurrencyProfile
+    expected_stream_index: int | None = None
 
 
 def _embedder_accepts_pil_images(image_embedder: object) -> bool:
@@ -118,8 +119,17 @@ def _decode_legacy_monkeypatched_window(
 ) -> tuple[DecodedChunk, int | None]:
     import persistent_local_index.indexer as indexer_mod
 
-    sampled = indexer_mod.sample_one_pass(
-        req.snapshot, req.spec.sampling_interval_seconds, req.staging / "frames"
+    sampled = (
+        indexer_mod._sample_expected_stream(
+            req.snapshot,
+            req.spec.sampling_interval_seconds,
+            req.staging / "frames",
+            req.stream.stream_index,
+        )
+        if req.expected_stream_index is not None
+        else indexer_mod.sample_one_pass(
+            req.snapshot, req.spec.sampling_interval_seconds, req.staging / "frames"
+        )
     )
     thumb_dir = req.staging / f"chunk_{window.chunk_index:06d}_thumbs"
     frame_paths: list[Path] = []

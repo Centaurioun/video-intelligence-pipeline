@@ -54,6 +54,8 @@ def is_deferred_encoder(value: object) -> bool:
 #: `padding="max_length"` is SigLIP's trained text contract, not a preference.
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
 TEXT_PADDING = "max_length"
+TEXT_MAX_LENGTH = 64
+TEXT_TRUNCATION = True
 
 
 @dataclass
@@ -318,6 +320,17 @@ def _check_image_paths(items: Sequence[Any]) -> None:
             raise ValueError(f"IMAGE_MISSING:{Path(item)}")
 
 
+def _embed_image_batch(session, chunk):
+    from PIL import Image
+
+    images = [_to_rgb_image(item, Image) for item in chunk]
+    inputs = session.adapter.processor(images=images, return_tensors="pt")
+    output = session.adapter.model.get_image_features(
+        **_to_device(inputs, session.device)
+    )
+    return _pooled_rows(output)
+
+
 def embed_images(
     session: Any, image_paths: Sequence[Path | str | Any], *, batch_size: int | None = None
 ) -> np.ndarray:
@@ -333,18 +346,12 @@ def embed_images(
     _check_image_paths(materialized)
 
     import torch
-    from PIL import Image
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
         for start in range(0, len(materialized), effective_batch_size):
             chunk = materialized[start:start + effective_batch_size]
-            images = [_to_rgb_image(item, Image) for item in chunk]
-            inputs = session.adapter.processor(images=images, return_tensors="pt")
-            output = session.adapter.model.get_image_features(
-                **_to_device(inputs, session.device)
-            )
-            rows.append(_pooled_rows(output))
+            rows.append(_embed_image_batch(session, chunk))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
     if stacked.shape[0] != len(materialized):
         raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(materialized)}")
@@ -368,7 +375,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
     with torch.inference_mode():
         inputs = session.adapter.processor(
-            text=values, padding=TEXT_PADDING, return_tensors="pt"
+            text=values,
+            padding=TEXT_PADDING,
+            max_length=TEXT_MAX_LENGTH,
+            truncation=TEXT_TRUNCATION,
+            return_tensors="pt",
         )
         output = session.adapter.model.get_text_features(
             **_to_device(inputs, session.device)
