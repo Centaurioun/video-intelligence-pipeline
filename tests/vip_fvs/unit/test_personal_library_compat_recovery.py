@@ -306,6 +306,22 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
         _clear_pub_cache()
 
 
+def _write_canonical_record(lib_dir: Path, payload: dict) -> tuple[str, Path]:
+    raw = canonical_bytes(payload)
+    tok = hashlib.sha256(raw).hexdigest()
+    path = lib_dir / tok
+    path.write_bytes(raw)
+    return tok, path
+
+
+def _write_v3_with_inventory_blob(lib_dir: Path, orig_record: dict, inv_obj: dict) -> str:
+    inv_raw = canonical_bytes(inv_obj)
+    inv_sha = hashlib.sha256(inv_raw).hexdigest()
+    (lib_dir / "blobs" / inv_sha).write_bytes(inv_raw)
+    tok, _ = _write_canonical_record(lib_dir, dict(orig_record, inventory_blob=f"blobs/{inv_sha}"))
+    return tok
+
+
 def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monkeypatch):
     _clear_pub_cache()
     fx = _make_generation_fixture(tmp_path)
@@ -315,8 +331,7 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
             {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["paths"]},
             {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["identity"]},
         )
-        index = fx["index"]
-        lib_id = fx["library_id"]
+        index, lib_id = fx["index"], fx["library_id"]
         pub.publish(
             index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], fx["identity"], expected_current=None
         )
@@ -335,33 +350,18 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
                 pub.reopen(index, lib_id)
         assert (str(index.resolve()), lib_id, token) not in pub._GENERATION_CACHE
 
-        # 2. Non-canonical JSON with matching hash
-        non_canon = b"{\n  \"schema_id\": \"vip.personal-local.library-publication-record.v2\"}"
-        non_canon_tok = hashlib.sha256(non_canon).hexdigest()
-        (lib_dir / non_canon_tok).write_bytes(non_canon)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, non_canon_tok)
+        # 2. Non-canonical JSON & 3. Duplicate key JSON with matching hash
+        for raw in (b'{\n  "schema_id": "vip.personal-local.library-publication-record.v2"}', b'{"schema_id":"a","schema_id":"b"}'):
+            tok = hashlib.sha256(raw).hexdigest()
+            (lib_dir / tok).write_bytes(raw)
+            with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
+                pub.reopen(index, lib_id, tok)
 
-        # 3. Duplicate key JSON with matching hash
-        dup_raw = b'{"schema_id":"a","schema_id":"b"}'
-        dup_tok = hashlib.sha256(dup_raw).hexdigest()
-        (lib_dir / dup_tok).write_bytes(dup_raw)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, dup_tok)
-
-        # 4. Unsupported schema_id
-        bad_schema = dict(orig_record, schema_id="vip.personal-local.library-publication-record.v99")
-        bad_schema_raw = canonical_bytes(bad_schema)
-        bad_schema_tok = hashlib.sha256(bad_schema_raw).hexdigest()
-        (lib_dir / bad_schema_tok).write_bytes(bad_schema_raw)
+        # 4. Unsupported schema_id & 5. Unsupported source_revision_derivation_id
+        bad_schema_tok, _ = _write_canonical_record(lib_dir, dict(orig_record, schema_id="vip.personal-local.library-publication-record.v99"))
         with pytest.raises(ValueError, match="GENERATION_SCHEMA_UNSUPPORTED"):
             pub.reopen(index, lib_id, bad_schema_tok)
-
-        # 5. Unsupported source_revision_derivation_id
-        bad_deriv = dict(orig_record, source_revision_derivation_id="vip.legacy.digest-only.v0")
-        bad_deriv_raw = canonical_bytes(bad_deriv)
-        bad_deriv_tok = hashlib.sha256(bad_deriv_raw).hexdigest()
-        (lib_dir / bad_deriv_tok).write_bytes(bad_deriv_raw)
+        bad_deriv_tok, _ = _write_canonical_record(lib_dir, dict(orig_record, source_revision_derivation_id="vip.legacy.digest-only.v0"))
         with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_UNSUPPORTED"):
             pub.reopen(index, lib_id, bad_deriv_tok)
 
@@ -371,58 +371,45 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
         ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
         e0 = bad_inv["entries"][0]
         e0["source_revision_id"] = "rev_" + uuid.uuid5(ns, f"{e0['sha256']}:{e0['size_bytes']}:{e0['modified_ns']}").hex
-        bad_inv_raw = canonical_bytes(bad_inv)
-        bad_inv_sha = hashlib.sha256(bad_inv_raw).hexdigest()
-        (lib_dir / "blobs" / bad_inv_sha).write_bytes(bad_inv_raw)
-        bad_rev_rec = dict(orig_record, inventory_blob=f"blobs/{bad_inv_sha}")
-        bad_rev_raw = canonical_bytes(bad_rev_rec)
-        bad_rev_tok = hashlib.sha256(bad_rev_raw).hexdigest()
-        (lib_dir / bad_rev_tok).write_bytes(bad_rev_raw)
         with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_MISMATCH"):
-            pub.reopen(index, lib_id, bad_rev_tok)
+            pub.reopen(index, lib_id, _write_v3_with_inventory_blob(lib_dir, orig_record, bad_inv))
 
         # 7. Malformed entry (bool size_bytes) inside V3 inventory sidecar blob
         bad_entry_inv = json.loads(json.dumps(orig_inv_obj))
         bad_entry_inv["entries"][0]["size_bytes"] = True
-        bad_entry_inv_raw = canonical_bytes(bad_entry_inv)
-        bad_entry_inv_sha = hashlib.sha256(bad_entry_inv_raw).hexdigest()
-        (lib_dir / "blobs" / bad_entry_inv_sha).write_bytes(bad_entry_inv_raw)
-        bad_entry_rec = dict(orig_record, inventory_blob=f"blobs/{bad_entry_inv_sha}")
-        bad_entry_raw = canonical_bytes(bad_entry_rec)
-        bad_entry_tok = hashlib.sha256(bad_entry_raw).hexdigest()
-        (lib_dir / bad_entry_tok).write_bytes(bad_entry_raw)
         with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, bad_entry_tok)
+            pub.reopen(index, lib_id, _write_v3_with_inventory_blob(lib_dir, orig_record, bad_entry_inv))
     finally:
         fx["jobs"].close()
         _clear_pub_cache()
 
 
-def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch):
-    _clear_pub_cache()
+def _publish_two_generations(tmp_path: Path, monkeypatch):
     fx1 = _make_generation_fixture(tmp_path, suffix="a")
     fx2 = _make_generation_fixture(tmp_path, library_id=fx1["library_id"], suffix="b")
+    _install_publication_stubs(
+        monkeypatch,
+        {
+            (fx1["identity"].video_generation_id, fx1["identity"].video_revision_id): fx1["paths"],
+            (fx2["identity"].video_generation_id, fx2["identity"].video_revision_id): fx2["paths"],
+        },
+        {
+            (fx1["identity"].video_generation_id, fx1["identity"].video_revision_id): fx1["identity"],
+            (fx2["identity"].video_generation_id, fx2["identity"].video_revision_id): fx2["identity"],
+        },
+    )
+    index, lib_id = fx1["index"], fx1["library_id"]
+    m1 = pub.publish(index, fx1["root"], fx1["inventory"], fx1["jobs"], fx1["job_id"], fx1["identity"], expected_current=None)
+    tok1 = pub.current_record_token(index, lib_id)
+    m2 = pub.publish(index, fx2["root"], fx2["inventory"], fx2["jobs"], fx2["job_id"], fx2["identity"], expected_current=tok1)
+    return fx1, fx2, m1, m2, tok1
+
+
+def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch):
+    _clear_pub_cache()
+    fx1, fx2, m1, m2, tok1 = _publish_two_generations(tmp_path, monkeypatch)
     try:
-        _install_publication_stubs(
-            monkeypatch,
-            {
-                (fx1["identity"].video_generation_id, fx1["identity"].video_revision_id): fx1["paths"],
-                (fx2["identity"].video_generation_id, fx2["identity"].video_revision_id): fx2["paths"],
-            },
-            {
-                (fx1["identity"].video_generation_id, fx1["identity"].video_revision_id): fx1["identity"],
-                (fx2["identity"].video_generation_id, fx2["identity"].video_revision_id): fx2["identity"],
-            },
-        )
-        index = fx1["index"]
-        lib_id = fx1["library_id"]
-        m1 = pub.publish(
-            index, fx1["root"], fx1["inventory"], fx1["jobs"], fx1["job_id"], fx1["identity"], expected_current=None
-        )
-        tok1 = pub.current_record_token(index, lib_id)
-        m2 = pub.publish(
-            index, fx2["root"], fx2["inventory"], fx2["jobs"], fx2["job_id"], fx2["identity"], expected_current=tok1
-        )
+        index, lib_id = fx1["index"], fx1["library_id"]
         assert pub.reopen_by_manifest(index, lib_id, m1.sha256) == m1
         assert pub.reopen_by_manifest(index, lib_id, m2.sha256) == m2
 
@@ -437,17 +424,10 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
 
         lib_dir = index / lib_id
         # Valid non-matching v1 sibling does NOT block valid v2 lookup for m2
-        v1_other = canonical_bytes(
-            {
-                "inventory": {"library_id": lib_id, "entries": [], "issues": []},
-                "generation": "0" * 64,
-                "revision": str(uuid.uuid4()),
-                "job_id": "job-old",
-                "manifest": {"other": 1},
-            }
-        )
-        v1_other_path = lib_dir / hashlib.sha256(v1_other).hexdigest()
-        v1_other_path.write_bytes(v1_other)
+        _, v1_other_path = _write_canonical_record(lib_dir, {
+            "inventory": {"library_id": lib_id, "entries": [], "issues": []},
+            "generation": "0" * 64, "revision": str(uuid.uuid4()), "job_id": "job-old", "manifest": {"other": 1},
+        })
         assert pub.reopen_by_manifest(index, lib_id, m2.sha256) == m2
         v1_other_path.unlink()
 
@@ -457,22 +437,18 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
 
         # Ambiguous envelopes sharing manifest_sha256
         rec1 = json.loads((lib_dir / tok1).read_bytes())
-        rec_dup = dict(rec1, job_id="job_other")
-        rec_dup_raw = canonical_bytes(rec_dup)
-        rec_dup_path = lib_dir / hashlib.sha256(rec_dup_raw).hexdigest()
-        rec_dup_path.write_bytes(rec_dup_raw)
+        _, rec_dup_path = _write_canonical_record(lib_dir, dict(rec1, job_id="job_other"))
         with pytest.raises(ValueError, match="GENERATION_AMBIGUOUS"):
             pub.reopen_by_manifest(index, lib_id, m1.sha256)
         rec_dup_path.unlink()
 
-        # Corrupt sibling 64-hex entry fails closed (never silently skipped)
+        # Corrupt & symlink sibling 64-hex entries fail closed
         corrupt_sibling = lib_dir / ("c" * 64)
         corrupt_sibling.write_bytes(b"corrupt")
         with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
             pub.reopen_by_manifest(index, lib_id, m1.sha256)
         corrupt_sibling.unlink()
 
-        # Symlink sibling 64-hex entry fails closed
         sym_sibling = lib_dir / ("d" * 64)
         sym_sibling.symlink_to(lib_dir / tok1)
         with pytest.raises(ValueError, match="PUBLICATION_LINK"):
@@ -980,61 +956,44 @@ def test_v3_sidecar_blob_and_manifest_index_tamper_and_symlink_rejection(tmp_pat
         _clear_pub_cache()
 
 
+def _build_large_inventory_and_identity(fx: dict, entry_count: int = 25_000, issue_count: int = 35_000):
+    lib_id = fx["library_id"]
+    ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
+    base_sha = "a" * 64
+    content_id = f"cnt_{uuid.uuid5(ns, 'sha256:' + base_sha).hex}"
+    entries, declared_inventory, occurrence_bindings = [], [], []
+    for i in range(entry_count):
+        rel = f"archive/year_{i // 5000:02d}/dir_{i // 100:04d}/clip_{i:06d}.mp4"
+        occ_id = f"occ_{uuid.uuid5(ns, 'path:' + rel).hex}"
+        rev_id = derive_source_revision_id(lib_id, occ_id, base_sha, 1024 + i, 1_700_000_000 + i)
+        entries.append(inv.InventoryEntry(rel, occ_id, content_id, rev_id, 1024 + i, 1_700_000_000 + i, base_sha, None))
+        declared_inventory.append({"occurrence_id": occ_id, "source_revision_id": rev_id, "source_sha256": base_sha, "relative_path": rel})
+        occurrence_bindings.append({"occurrence_id": occ_id, "source_revision_id": rev_id})
+    issues = tuple(
+        inv.InventoryIssue(path=f"ignored/file_{i:06d}.txt", code="UNSUPPORTED_FORMAT_LONG_REASON_CODE")
+        for i in range(issue_count)
+    )
+    big_inventory = InventorySnapshot(lib_id, tuple(entries), issues)
+    ident = fx["identity"]
+    big_identity = SimpleNamespace(
+        video_generation_id=ident.video_generation_id,
+        video_revision_id=ident.video_revision_id,
+        video_space_id=ident.video_space_id,
+        video_policy_id=ident.video_policy_id,
+        runtime_identity=ident.runtime_identity,
+        immutable_manifest_sha256=ident.immutable_manifest_sha256,
+        declared_inventory=tuple(declared_inventory),
+        expected_coverage=(dict(ident.expected_coverage[0], occurrence_bindings=tuple(occurrence_bindings)),),
+        generation=ident.generation,
+    )
+    return big_inventory, big_identity
+
+
 def test_v3_publish_and_reopen_25000_entries_and_over_4mb_manifest(tmp_path, monkeypatch):
     _clear_pub_cache()
     fx = _make_generation_fixture(tmp_path, suffix="large25k")
     try:
-        lib_id = fx["library_id"]
-        ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
-        entries = []
-        declared_inventory = []
-        occurrence_bindings = []
-        base_sha = "a" * 64
-        content_id = f"cnt_{uuid.uuid5(ns, 'sha256:' + base_sha).hex}"
-        for i in range(25_000):
-            rel = f"archive/year_{i // 5000:02d}/dir_{i // 100:04d}/clip_{i:06d}.mp4"
-            occ_id = f"occ_{uuid.uuid5(ns, 'path:' + rel).hex}"
-            rev_id = derive_source_revision_id(lib_id, occ_id, base_sha, 1024 + i, 1_700_000_000 + i)
-            entries.append(
-                inv.InventoryEntry(
-                    relative_path=rel,
-                    occurrence_id=occ_id,
-                    content_id=content_id,
-                    source_revision_id=rev_id,
-                    size_bytes=1024 + i,
-                    modified_ns=1_700_000_000 + i,
-                    sha256=base_sha,
-                    relocation_candidate_for=None,
-                )
-            )
-            declared_inventory.append(
-                {
-                    "occurrence_id": occ_id,
-                    "source_revision_id": rev_id,
-                    "source_sha256": base_sha,
-                    "relative_path": rel,
-                }
-            )
-            occurrence_bindings.append({"occurrence_id": occ_id, "source_revision_id": rev_id})
-
-        issues = tuple(
-            inv.InventoryIssue(path=f"ignored/file_{i:06d}.txt", code="UNSUPPORTED_FORMAT_LONG_REASON_CODE")
-            for i in range(35_000)
-        )
-        big_inventory = InventorySnapshot(lib_id, tuple(entries), issues)
-        big_identity = SimpleNamespace(
-            video_generation_id=fx["identity"].video_generation_id,
-            video_revision_id=fx["identity"].video_revision_id,
-            video_space_id=fx["identity"].video_space_id,
-            video_policy_id=fx["identity"].video_policy_id,
-            runtime_identity=fx["identity"].runtime_identity,
-            immutable_manifest_sha256=fx["identity"].immutable_manifest_sha256,
-            declared_inventory=tuple(declared_inventory),
-            expected_coverage=(
-                dict(fx["identity"].expected_coverage[0], occurrence_bindings=tuple(occurrence_bindings)),
-            ),
-            generation=fx["identity"].generation,
-        )
+        big_inventory, big_identity = _build_large_inventory_and_identity(fx)
         _install_publication_stubs(
             monkeypatch,
             {(big_identity.video_generation_id, big_identity.video_revision_id): fx["paths"]},
@@ -1042,7 +1001,7 @@ def test_v3_publish_and_reopen_25000_entries_and_over_4mb_manifest(tmp_path, mon
         )
         monkeypatch.setattr(pub, "scan_inventory", lambda *_a, **_k: big_inventory)
 
-        index = fx["index"]
+        index, lib_id = fx["index"], fx["library_id"]
         manifest = pub.publish(
             index, fx["root"], big_inventory, fx["jobs"], fx["job_id"], big_identity, expected_current=None
         )

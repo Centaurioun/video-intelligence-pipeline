@@ -214,15 +214,19 @@ def _is_nonempty_str(value: object) -> bool:
     return type(value) is str and bool(value)
 
 
+_V3_DIGEST_FIELDS = ("manifest_sha256", "inventory_sha256", "generation")
+_V3_STRING_FIELDS = ("revision", "job_id")
+
+
+def _require_fields(record: dict[str, Any], fields: tuple[str, ...], predicate) -> None:
+    for field in fields:
+        if not predicate(record[field]):
+            raise ValueError("GENERATION_RECORD_INVALID")
+
+
 def _check_v3_scalars(record: dict[str, Any]) -> None:
-    digests_ok = (
-        _is_digest(record["manifest_sha256"])
-        and _is_digest(record["inventory_sha256"])
-        and _is_digest(record["generation"])
-    )
-    strings_ok = _is_nonempty_str(record["revision"]) and _is_nonempty_str(record["job_id"])
-    if not (digests_ok and strings_ok):
-        raise ValueError("GENERATION_RECORD_INVALID")
+    _require_fields(record, _V3_DIGEST_FIELDS, _is_digest)
+    _require_fields(record, _V3_STRING_FIELDS, _is_nonempty_str)
 
 
 def validate_v3_record_fields(record: dict[str, Any], expected_derivation_id: str) -> tuple[str, str]:
@@ -283,16 +287,20 @@ def _match_v1_manifest(record: dict[str, Any], token: str, manifest_sha256: str)
     return hashlib.sha256(canonical_bytes(manifest_obj)).hexdigest() == manifest_sha256
 
 
+def _matches_schema(record: dict[str, Any], schema_id: str, fields: frozenset[str]) -> bool:
+    return record["schema_id"] == schema_id and frozenset(record) == fields
+
+
 def _validate_supported_candidate_schema(
     record: dict[str, Any],
     v2_schema: str,
     v2_fields: frozenset[str],
 ) -> None:
-    schema_id = record["schema_id"]
-    is_v2 = schema_id == v2_schema and frozenset(record) == v2_fields
-    is_v3 = schema_id == PUBLICATION_RECORD_V3_SCHEMA and frozenset(record) == PUBLICATION_RECORD_V3_FIELDS
-    if not (is_v2 or is_v3):
-        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    if _matches_schema(record, v2_schema, v2_fields):
+        return
+    if _matches_schema(record, PUBLICATION_RECORD_V3_SCHEMA, PUBLICATION_RECORD_V3_FIELDS):
+        return
+    raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
 
 
 def _classify_supported_candidate(
@@ -327,6 +335,52 @@ def classify_legacy_record(
     return _classify_supported_candidate(record, manifest_sha256, (v2_schema, v2_fields, expected_derivation))
 
 
+def _current_stat_matches(cached: dict[str, Any], current_stat: Any) -> bool:
+    if current_stat is None or cached["current_stat"] is None:
+        return True
+    return current_stat == cached["current_stat"]
+
+
+def _artifact_stats_match(directory: Path, cached: dict[str, Any], fstat_fn) -> bool:
+    artifact_stats = cached["artifact_stats"]
+    for artifact in cached["manifest"].artifacts:
+        if fstat_fn(directory.parent / artifact.relative_path) != artifact_stats[artifact.kind]:
+            return False
+    return True
+
+
+def _blob_stats_match(directory: Path, cached: dict[str, Any], fstat_fn) -> bool:
+    for blob_ref, blob_stat in cached.get("blob_stats", {}).items():
+        if fstat_fn(directory / blob_ref) != blob_stat:
+            return False
+    return True
+
+
+def _cache_meta_matches(
+    cached: dict[str, Any],
+    token: str,
+    supported_schemas: frozenset[str],
+) -> bool:
+    if cached.get("schema_id") not in supported_schemas:
+        return False
+    if cached.get("record_token") != token:
+        return False
+    return cached.get("manifest_sha256") == cached["manifest"].sha256
+
+
+def _cache_files_match(
+    directory: Path,
+    cached: dict[str, Any],
+    token: str,
+    fstat_fn,
+) -> bool:
+    if fstat_fn(directory / token) != cached["record_stat"]:
+        return False
+    if not _artifact_stats_match(directory, cached, fstat_fn):
+        return False
+    return _blob_stats_match(directory, cached, fstat_fn)
+
+
 def cache_entry_valid(
     directory: Path,
     cached: dict[str, Any],
@@ -336,23 +390,11 @@ def cache_entry_valid(
     """Validate warm cache entry stats (current, record, artifacts, sidecar blobs, metadata)."""
     token, current_stat, supported_schemas = checks
     try:
-        cur_ok = (current_stat is None or cached["current_stat"] is None
-                  or current_stat == cached["current_stat"])
-        rec_ok = fstat_fn(directory / token) == cached["record_stat"]
-        arts_ok = all(
-            fstat_fn(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
-            for a in cached["manifest"].artifacts
-        )
-        blobs_ok = all(
-            fstat_fn(directory / blob_ref) == blob_stat
-            for blob_ref, blob_stat in cached.get("blob_stats", {}).items()
-        )
-        meta_ok = (
-            cached.get("schema_id") in supported_schemas
-            and cached.get("record_token") == token
-            and cached.get("manifest_sha256") == cached["manifest"].sha256
-        )
-        return bool(cur_ok and rec_ok and arts_ok and blobs_ok and meta_ok)
+        if not _current_stat_matches(cached, current_stat):
+            return False
+        if not _cache_meta_matches(cached, token, supported_schemas):
+            return False
+        return _cache_files_match(directory, cached, token, fstat_fn)
     except (OSError, ValueError, KeyError):
         return False
 
