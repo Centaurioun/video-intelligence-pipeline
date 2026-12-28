@@ -19,6 +19,7 @@ def parse(argv=None):
     query.add_argument("--page", type=int, default=1)
     pools = sub.add_parser("shortlist")
     pools.add_argument("library_ids", nargs="+")
+    pools.add_argument("--reviewed-refs", nargs="+", help="Keep only these review_ref values in order")
     pools.add_argument("--seconds", type=int, choices=[30, 45], default=30)
     pools.add_argument("--alternatives", type=int, default=1)
     for command in (query, pools):

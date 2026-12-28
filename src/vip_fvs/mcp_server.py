@@ -122,10 +122,12 @@ _TOOLS = (
         "Translate any brief into concise visual English. Search 1-8 authorized library IDs by local "
         "rank for distinct source pools. Selections contain zero-based hits indices, not edits. "
         "Up to 100 candidates. Inspect context_generation for each candidate before recommending. "
-        "Available seconds are indexed coverage, not verified action duration."
+        "Available seconds are indexed coverage, not verified action duration. After visual inspection, "
+        "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
     ), inputSchema={"type": "object", "properties": {
         "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
         "english_query": {"type": "string"},
+        "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100},
         "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
         "seconds": {"type": "integer", "enum": [30, 45], "default": 30}},
         "required": ["library_ids", "english_query"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -315,6 +317,9 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "query": _valid_query_argument,
     "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
     "alternatives": _valid_int_range(1, 15),
+    "reviewed_refs": lambda v: (type(v) is list and 1 <= len(v) <= 100
+                                and all(type(x) is str and len(x) == 32 for x in v)
+                                and len(set(v)) == len(v)),
     "seconds": lambda v: type(v) is int and v in (30, 45),
     "library_ids": lambda v: (type(v) is list and 1 <= len(v) <= 8
                               and all(_valid_id_argument(x) for x in v) and len(set(v)) == len(v)),
