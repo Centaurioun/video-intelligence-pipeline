@@ -6,8 +6,10 @@ from itertools import zip_longest
 
 
 def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, reviewed_refs=None,
-              similar_to=None, inspect=None):
-    if similar_to and inspect is None:
+              similar_to=None, inspect=None, diverse=False):
+    if diverse and (reviewed_refs is not None or similar_to):
+        return dict(status="ERROR", error_code="MCP_ARGUMENTS_INVALID")
+    if (similar_to or diverse) and inspect is None:
         return dict(status="ERROR", error_code="VISUAL_DISCLOSURE_UNAUTHORIZED")
     pages, unavailable = [], []
     for key in library_ids:
@@ -53,6 +55,10 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         hits, unavailable_count = comparison
         visual = dict(visual_unavailable=unavailable_count, reference=similar_to,
                       comparison_limit=8, comparison="RGB_LAYOUT_HUE_V1")
+    if diverse:
+        hits, compared = _diversify(inspect, hits)
+        visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,
+                      visual_unavailable=min(8, len(hits)) - compared)
     for index, hit in enumerate(hits):
         indices.append(index)
         duration += Fraction((hit["end_pts_exclusive"] - hit["start_pts"]) * hit["timebase_num"],
@@ -99,9 +105,41 @@ def _visual_card(inspect, hit):
         return layout, [x / max(mass, 1) for x in hue], mass / 4096
 
 
-def _rank_by_card(inspect, hits, target):
+def _distances(reference, card):
     from PIL import ImageChops, ImageStat
 
+    delta = ImageStat.Stat(ImageChops.difference(reference[0], card[0])).mean
+    distance = sum(delta) / (3 * 255)
+    color = sum(abs(a - b) for a, b in zip(reference[1], card[1])) / 2
+    weight = min(0.45, 12 * min(reference[2], card[2]))
+    combined = (1 - weight) * distance + weight * color
+    return distance, combined
+
+
+def _diversify(inspect, hits):
+    # Preserve every source and the leading semantic match. Unavailable cards
+    # retain their positions. Limit the effect of outliers and rank displacement.
+    cards = {i: card for i, h in enumerate(hits[:8])
+             if (card := _visual_card(inspect, h)) is not None}
+    order = list(cards)
+    if len(order) < 3:
+        return hits, len(order)
+    selected = [order[0]]
+    remaining = order[1:]
+    while remaining:
+        def priority(i):
+            nearest = min(_distances(cards[i], cards[j])[1] for j in selected)
+            return min(nearest, 0.30) - 0.025 * i
+        chosen = max(remaining, key=priority)
+        selected.append(chosen)
+        remaining.remove(chosen)
+    result = hits.copy()
+    for slot, original in zip(order, selected, strict=True):
+        result[slot] = hits[original]
+    return result, len(order)
+
+
+def _rank_by_card(inspect, hits, target):
     reference = _visual_card(inspect, target)
     if reference is None:
         return None
@@ -111,11 +149,7 @@ def _rank_by_card(inspect, hits, target):
         card = _visual_card(inspect, hit)
         if card is None:
             continue
-        delta = ImageStat.Stat(ImageChops.difference(reference[0], card[0])).mean
-        distance = sum(delta) / (3 * 255)
-        color = sum(abs(a - b) for a, b in zip(reference[1], card[1])) / 2
-        weight = min(0.45, 12 * min(reference[2], card[2]))
-        combined = (1 - weight) * distance + weight * color
+        distance, combined = _distances(reference, card)
         ranked.append(dict(hit, rgb_layout_distance=round(distance, 6),
                            visual_distance=round(combined, 6)))
     ranked.sort(key=lambda item: item["visual_distance"])

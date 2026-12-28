@@ -17,6 +17,7 @@ _PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
     "source_ref",
     "source_sha256",
     "window_fingerprint",
+    "motion_peak",
     "motion_offset_ms",
     "context_generation",
     "timestamp_ms",
@@ -122,6 +123,9 @@ def _validate_personal_frame_args(args: object) -> dict[str, object]:
     selector = _validate_source_selectors(args)
     timestamp_ms, max_frames, profile = _validate_frame_bounds(args)
     offset = args.get("motion_offset_ms")
+    peak = args.get("motion_peak", False)
+    if type(peak) is not bool or (peak and offset is None):
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     if "motion_offset_ms" in args and (type(offset) is not int or not 0 <= offset <= 86400000
                                        or "context_generation" not in args):
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -131,6 +135,7 @@ def _validate_personal_frame_args(args: object) -> dict[str, object]:
         if not selector.source_ref or not selector.window_fingerprint or timestamp_ms is not None or max_frames != (4 if offset is not None else 3):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     return {
+        "motion_peak": peak,
         "motion_offset_ms": offset,
         "context_generation": generation,
         "library_id": library_id,
@@ -496,7 +501,8 @@ def inspect_personal_frame_evidence(
         if len(candidates) != 1:
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
         try:
-            frames, images = motion_samples(preview_service, ctx, candidates[0], validated["motion_offset_ms"])
+            frames, images = motion_samples(preview_service, ctx, candidates[0], validated["motion_offset_ms"],
+                                            peak=validated["motion_peak"])
         except (OSError, ValueError, subprocess.SubprocessError):
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
     elif generation:

@@ -13,13 +13,13 @@ import subprocess
 from PIL import Image, ImageChops, ImageStat
 
 
-def _decode(path, window, offset_ms):
+def _decode(path, window, offset_ms, *, slots=4):
     from persistent_local_index.media import SHOWINFO_CONFIG_TIMEBASE, SHOWINFO_FRAME_TIMING
 
     tb = Fraction(window["timebase_num"], window["timebase_den"])
     start = window["start_pts"] + math.ceil(Fraction(offset_ms, 1000) / tb)
     step = max(1, round(Fraction(1, 2) / tb))
-    end = min(window["end_pts_exclusive"], start + 4 * step)
+    end = min(window["end_pts_exclusive"], start + slots * step)
     if end <= start:
         return []
     # Pick only the first actual frame in each half-second bin, including VFR.
@@ -36,7 +36,7 @@ def _decode(path, window, offset_ms):
     if start > 0:
         cmd += ["-seek_timestamp", "1", "-noaccurate_seek", "-ss", f"{float(start * tb):.6f}"]
     cmd += ["-i", str(path), "-map", f"0:{window['stream_index']}",
-            "-vf", vf, "-fps_mode", "passthrough", "-frames:v", "4", "-threads", "1",
+            "-vf", vf, "-fps_mode", "passthrough", "-frames:v", str(slots), "-threads", "1",
             "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
     result = subprocess.run(cmd, capture_output=True, timeout=18, check=True)
     lines = "\n".join(line for line in result.stderr.decode(errors="replace").splitlines()
@@ -47,7 +47,7 @@ def _decode(path, window, offset_ms):
     stamps = [int(m["pts"]) for m in SHOWINFO_FRAME_TIMING.finditer(lines) if m["pts"]]
     size = 320 * 320 * 3
     bins = [(p - start) // step for p in stamps]
-    if (len(stamps) > 4 or len(result.stdout) != size * len(stamps)
+    if (len(stamps) > slots or len(result.stdout) != size * len(stamps)
             or bins != sorted(set(bins)) or any(not start <= p < end for p in stamps)):
         return []
     return [(p, slot, Image.frombytes("RGB", (320, 320), result.stdout[i*size:(i+1)*size]))
@@ -74,7 +74,23 @@ def alignment(previous, current):
             "unaligned_luma": round(initial, 3)}
 
 
-def motion_samples(service, ctx, anchor, offset_ms):
+def peak_samples(samples):
+    """Bracket the strongest residual change between adjacent observed bins."""
+    best, pair, start = 0, None, 0
+    for index, (a, b) in enumerate(zip(samples, samples[1:])):
+        if b[1] != a[1] + 1:
+            continue
+        residual = alignment(a[2], b[2])["residual_luma"]
+        if residual > best:
+            best = residual
+            pair = [a[0], b[0]]
+            start = max(0, min(a[1] - 1, samples[-1][1] - 3))
+    if pair is None:
+        return [], None
+    return [row for row in samples if start <= row[1] < start + 4], pair
+
+
+def motion_samples(service, ctx, anchor, offset_ms, *, peak=False):
     from .personal_frame_evidence import _format_frame_metadata
     from .personal_preview_adapter import encode_bounded_preview
     from .personal_production import _assert_source_stable, _open_pinned_source, _stage_verified_copy
@@ -96,10 +112,17 @@ def motion_samples(service, ctx, anchor, offset_ms):
                 info = os.lstat(path)
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                     return [], []
-                samples = _decode(path, window, offset_ms)
+                samples = _decode(path, window, offset_ms, slots=16 if peak else 4)
                 _assert_source_stable(fd, before)
         finally:
             os.close(fd)
+    if peak:
+        last = samples[-1][1] if samples else 0
+        samples, pair = peak_samples(samples)
+        if not samples:
+            return [], []
+        first_peak = next(x[1] for x in samples if x[0] == pair[0])
+        origin = max(0, min(first_peak - 1, last - 3))
     frames, images = [], []
     previous = None
     for pts, slot, image in samples:
@@ -112,6 +135,10 @@ def motion_samples(service, ctx, anchor, offset_ms):
                           timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
                           derivative_id=f"motion-{pts}-{digest}", artifact_sha256=digest)
         meta = _format_frame_metadata(ctx, anchor, sample, len(jpeg))
+        if peak:
+            meta["peak_pair_pts"] = pair
+            meta["scan_slot"] = slot
+            slot -= origin
         meta["slot"] = slot
         if previous is not None:
             meta.update(alignment(previous, image))

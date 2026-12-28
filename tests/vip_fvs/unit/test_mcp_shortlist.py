@@ -84,3 +84,25 @@ def test_visual_reference_is_scoped_and_excluded():
     assert [h["occurrence_id"] for h in ranked["hits"]] == ["2", "1"]
     assert ranked["visual_unavailable"] == 1
     assert shortlist(*args, similar_to="x"*32, inspect=inspect)["error_code"] == "STALE_REVIEW"
+
+
+def test_diverse_preserves_sources_and_postpones_lookalikes(monkeypatch):
+    from PIL import Image
+    from vip_fvs import personal_shortlist as pools
+
+    def search(**kw):
+        return dict(status="OK", generation="g", hits=[
+            dict(source_sha256=str(i), occurrence_id=str(i), window_fingerprint=str(i),
+                 start_pts=0, end_pts_exclusive=8, timebase_num=1, timebase_den=1)
+            for i in range(4)])
+
+    def card(_, hit):
+        value = [30, 31, 200, 100][int(hit["occurrence_id"])]
+        return Image.new("RGB", (16, 16), (value,)*3), [0]*12, 0
+
+    monkeypatch.setattr(pools, "_visual_card", card)
+    assert pools.shortlist(search, ["a"], "dance", diverse=True)["status"] == "ERROR"
+    result = pools.shortlist(search, ["a"], "dance", diverse=True, inspect=object())
+    ids = [h["occurrence_id"] for h in result["hits"]]
+    assert ids[:2] == ["0","2"]
+    assert sorted(ids) == ["0","1","2","3"]

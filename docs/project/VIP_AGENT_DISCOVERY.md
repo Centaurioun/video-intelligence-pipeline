@@ -57,6 +57,14 @@ within bounds. The server samples up to four half-second slots from a verified
 staged source and returns actual decoded PTS. Check missing_slots. A short or
 variable-rate source can have fewer samples. Do not interpolate missing frames.
 
+For an automatic review point pass motion_peak=true with the same arguments,
+or use `vip-discovery motion "$LIB" "$GEN" "$OCC" "$WINDOW" --peak`.
+Up to 16 half-second bins are inspected inside the indexed window, beginning at
+motion_offset_ms. The returned peak_pair_pts brackets the largest residual change
+between adjacent sampled bins. scan_slot is relative to the scan, slot is relative
+to the four-bin result. With no changing consecutive samples the tool reports
+unavailable. Review the images for camera effects before classifying an action.
+
 For adjacent samples, mean_rgb_delta measures pixel change. shift_64px is
 the estimated horizontal and vertical translation on a padded 64x64 grid
 within +/-4 pixels. Compare unaligned_luma and residual_luma on the same
@@ -79,6 +87,11 @@ vip-discovery shortlist "$LIB" --english-query "$QUERY" --reviewed-refs "$A" "$B
 vip-discovery recall trial
 ```
 
+For variety use library_shortlist with diverse=true or CLI shortlist --diverse.
+This reorders up to eight thumbnails using appearance distance with a penalty
+for lower original rank. It keeps the first match and every candidate. It
+cannot be combined with an explicit review order or reference ranking.
+
 CLI saves reviewed query arguments locally in the private workspace selections
 directory. No frame bytes are persisted by this command. Recall repeats the
 authorized search, so changed generations can invalidate references. Existing
@@ -90,9 +103,8 @@ collections or grant any MCP write authority.
 - Evaluate fine timing and action relevance on independently labelled clips,
   including camera pans, zooms and occlusion. Compare visual rankings on held-out
   examples and measure near-duplicate precision before automatic suppression.
-- Persistent selection and folder management. Give write operations separate
-  capabilities. Qualify idempotent collection saves, index cancellation and
-  retry, offline recovery, and revocation without modifying originals.
+- Expand collection management to mixed legacy selections. Exercise new
+  folder creation and offline recovery against an isolated installation.
 - Desktop parity. Reuse shared contracts for comparison and shortlist review.
   Retain the original UI query and make any English rewrite visible and editable.
 - Scale. Measure cold and warm latency, memory, incremental indexing and storage

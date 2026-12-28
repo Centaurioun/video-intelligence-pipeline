@@ -35,6 +35,7 @@ def parse(argv=None):
     pools = sub.add_parser("shortlist")
     pools.add_argument("library_ids", nargs="+")
     pools.add_argument("--save", help="Save only explicitly reviewed candidates locally")
+    pools.add_argument("--diverse", action="store_true", default=None, help="Space out visually similar results")
     pools.add_argument("--similar-to", help="Rank by color and layout of this review_ref")
     pools.add_argument("--reviewed-refs", nargs="+", help="Keep only these review_ref values in order")
     pools.add_argument("--seconds", type=int, choices=[30, 45], default=30)
@@ -50,6 +51,7 @@ def parse(argv=None):
         command.add_argument("occurrence_id")
         command.add_argument("window_fingerprint")
         if name == "motion":
+            command.add_argument("--peak", dest="motion_peak", action="store_true", default=None)
             command.add_argument("--motion-offset-ms", type=int, default=0)
         if name == "open":
             command.add_argument("--show", action="store_true", required=True,

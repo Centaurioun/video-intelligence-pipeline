@@ -35,3 +35,15 @@ def test_global_shift_estimate_separates_translation_from_local_change():
     moved.paste(255, (110, 110, 210, 210))
     assert alignment(source, moved)["residual_luma"] > 5
     assert alignment(source, source)["shift_64px"] == [0, 0]
+
+
+def test_peak_review_brackets_change_and_skips_gaps():
+    from PIL import Image
+    from vip_fvs.personal_motion import peak_samples
+    frames = [(i*5, i, Image.new("RGB", (16, 16), (level,)*3))
+              for i, level in enumerate([0,0,0,0,0,60,60,60,60,60,60,60,60,60,60,60])]
+    chosen, pair = peak_samples(frames)
+    assert [row[1] for row in chosen] == [3,4,5,6]
+    assert pair == [20,25]
+    assert peak_samples([frames[0], frames[5]]) == ([], None)
+    assert peak_samples(frames[:4]) == ([], None)

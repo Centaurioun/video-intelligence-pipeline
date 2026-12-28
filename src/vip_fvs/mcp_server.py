@@ -150,13 +150,15 @@ _TOOLS = (
         "Translate any brief into concise visual English. Search 1-8 authorized library IDs by local "
         "rank for distinct source pools. Selections contain zero-based hits indices, not edits. "
         "Up to 100 candidates. Inspect context_generation for each candidate before recommending. "
-        "Available seconds are indexed coverage, not verified action duration. After visual inspection, "
-        "Use similar_to with one review_ref to rank up to eight other hits by thumbnail color and "
+        "Available seconds are indexed coverage, not verified action duration. "
+        "For variety set diverse=true to space out lookalikes among the first eight sources. "
+        "Do not combine with reviewed_refs or similar_to. Use similar_to with one review_ref to rank up to eight other hits by thumbnail color and "
         "layout distance (lower is closer). This does not identify people or actions. To curate, "
         "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
     ), inputSchema={"type": "object", "properties": {
         "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
         "english_query": {"type": "string"},
+        "diverse": {"type": "boolean", "default": False},
         "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
         "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100},
         "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
@@ -178,14 +180,16 @@ _TOOLS = (
         "personal library using opaque source references. Requires explicit session visual "
         "disclosure authorization. For before/hit/after, pass context_generation from search generation, "
         "source_ref, window_fingerprint and max_frames=3 without timestamp_ms. These are indexed "
-        "window samples. For fine motion use the same IDs, max_frames=4 and motion_offset_ms "
-        "relative to the window start. Four 500ms slots. Pixel change includes camera movement. Check missing_positions and PTS gaps before inferring motion."), inputSchema={
+        "window samples. For fine motion use the same IDs, max_frames=4 and motion_offset_ms. "
+        "Optionally set motion_peak=true to scan up to 8 seconds and bracket the largest residual "
+        "pixel change, not a confirmed action. Offset is relative to the window start. Four 500ms slots. Pixel change includes camera movement. Check missing_positions and PTS gaps before inferring motion."), inputSchema={
         "type": "object",
         "properties": {
             "library_id": {"type": "string"},
             "source_ref": {"type": "string"},
             "source_sha256": {"type": "string"},
             "window_fingerprint": {"type": "string"},
+            "motion_peak": {"type": "boolean", "default": False},
             "motion_offset_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
             "context_generation": {"type": "string", "minLength": 1},
             "timestamp_ms": {"type": "integer", "minimum": 0},
@@ -345,6 +349,7 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "compact": lambda value: type(value) is bool,
     "request_source_context_preview": lambda value: type(value) is str,
     "timestamp_ms": lambda value: type(value) is int and value >= 0,
+    "motion_peak": lambda v: type(v) is bool,
     "motion_offset_ms": _valid_int_range(0, 86400000),
     "max_frames": _valid_int_range(1, 4),
     "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
@@ -356,6 +361,7 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "job_id": _valid_id_argument,
     "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
     "alternatives": _valid_int_range(1, 15),
+    "diverse": lambda v: type(v) is bool,
     "similar_to": lambda v: type(v) is str and len(v) == 32 and v.isalnum(),
     "reviewed_refs": lambda v: (type(v) is list and 1 <= len(v) <= 100
                                 and all(type(x) is str and len(x) == 32 for x in v)
