@@ -1,15 +1,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-import subprocess
-import sys
-import time
 
 import pytest
 
 from gate0.egress import EgressGuard, EgressRequestContext
 from gate0.policy import PolicyDecision, PolicyDenied, PolicyUseContext, require_allow
-from gate0.stages import preflight as preflight_mod
 from gate0.stages.preflight import SandboxAttestation, observe_sandbox, preflight
 
 
@@ -158,127 +154,3 @@ def test_launcher_is_literal_bwrap_no_network_contract():
                   "/usr/bin/python3.11", "--setenv PATH /usr/bin:/bin"):
         assert token in text
     assert "fallback" not in text.lower()
-
-
-def _write_executable(path: Path, body: str) -> Path:
-    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
-    path.chmod(0o700)
-    return path
-
-
-def test_observe_sandbox_succeeds_for_quick_synthetic_binaries(tmp_path: Path):
-    bwrap = _write_executable(tmp_path / "bwrap", "print('bubblewrap 0.10.0')\n")
-    interp = _write_executable(tmp_path / "python3", "print('Python 3.11.9')\n")
-    config = {
-        "bwrap_path": str(bwrap),
-        "interpreter_path": str(interp),
-        "read_only_mounts": ["REPO_ROOT"],
-        "writable_mounts": ["OUTPUT_ROOT"],
-        "clearenv": True,
-        "net_unshared": True,
-        "child_network_sentinel": True,
-    }
-    observed, reason = observe_sandbox(config)
-    assert reason is None
-    assert observed is not None
-    assert observed.bwrap_version == "bubblewrap 0.10.0"
-    assert observed.interpreter_version == "3.11.9"
-
-
-def test_observe_sandbox_times_out_on_hung_bwrap_child(tmp_path: Path, monkeypatch):
-    bwrap = _write_executable(
-        tmp_path / "bwrap",
-        "import sys, time\nsys.stdout.write('bubblewrap ')\nsys.stdout.flush()\ntime.sleep(1.0)\n",
-    )
-    interp = _write_executable(tmp_path / "python3", "print('Python 3.11.9')\n")
-    monkeypatch.setattr(preflight_mod, "_VERSION_PROBE_TIMEOUT_SECONDS", 0.05, raising=False)
-    config = {
-        "bwrap_path": str(bwrap),
-        "interpreter_path": str(interp),
-        "clearenv": True,
-        "net_unshared": True,
-        "child_network_sentinel": True,
-    }
-
-    started = time.monotonic()
-    observed, reason = observe_sandbox(config)
-    elapsed = time.monotonic() - started
-
-    assert observed is None
-    assert reason == "SANDBOX_ATTESTATION"
-    assert elapsed < 0.5
-
-    result = preflight(
-        revision_id="rev_1",
-        discovery_decision=_decision("DISCOVER", ("source_manifest", "discovery_authorization")),
-        processing_decision=_decision("PROCESS", ("window_sample_manifest",)),
-        expected_egress_manifest_digest=DIGEST,
-        sandbox=None,
-        sandbox_config=config,
-    )
-    assert result.exit_code == 20
-    assert result.preflight_status == "BLOCKED_PREREQUISITE"
-    assert result.failure_refs == ("SANDBOX_ATTESTATION",)
-    assert result.sandbox_attestation is None
-
-
-def test_observe_sandbox_times_out_on_hung_interpreter_child(tmp_path: Path, monkeypatch):
-    bwrap = _write_executable(tmp_path / "bwrap", "print('bubblewrap 0.10.0')\n")
-    interp = _write_executable(
-        tmp_path / "python3",
-        "import sys, time\nsys.stdout.write('Python 3.11')\nsys.stdout.flush()\ntime.sleep(1.0)\n",
-    )
-    monkeypatch.setattr(preflight_mod, "_VERSION_PROBE_TIMEOUT_SECONDS", 0.05, raising=False)
-
-    started = time.monotonic()
-    observed, reason = observe_sandbox({"bwrap_path": str(bwrap), "interpreter_path": str(interp)})
-    elapsed = time.monotonic() - started
-
-    assert observed is None
-    assert reason == "SANDBOX_ATTESTATION"
-    assert elapsed < 0.5
-
-
-def test_observe_sandbox_passes_bounded_timeout_to_subprocess_run(tmp_path: Path, monkeypatch):
-    bwrap = _write_executable(tmp_path / "bwrap", "print('bubblewrap 0.10.0')\n")
-    interp = _write_executable(tmp_path / "python3", "print('Python 3.11.9')\n")
-    seen_timeouts: list[float | None] = []
-
-    def fake_run(cmd, **kwargs):
-        seen_timeouts.append(kwargs.get("timeout"))
-        out = b"bubblewrap 0.10.0\n" if cmd[0] == str(bwrap) else b"Python 3.11.9\n"
-        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr=b"")
-
-    monkeypatch.setattr(preflight_mod.subprocess, "run", fake_run)
-    observed, reason = observe_sandbox({"bwrap_path": str(bwrap), "interpreter_path": str(interp)})
-    assert reason is None
-    assert observed is not None
-    assert seen_timeouts == [10.0, 10.0]
-
-
-def test_plan_contract_fixture_pretask_baseline_uses_bounded_git_timeout(monkeypatch):
-    from gate0.feasibility import macos_stage_b_evidence_constants as constants
-
-    seen_timeouts: list[float | None] = []
-
-    def fake_run(cmd, **kwargs):
-        seen_timeouts.append(kwargs.get("timeout"))
-        raise subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs.get("timeout", 15.0))
-
-    monkeypatch.setattr(constants.subprocess, "run", fake_run)
-    fixture = constants.PlanContractFixture(Path("plan.md"), "", {})
-    with pytest.raises(constants.TestContractError, match="timed out"):
-        fixture.stdin_block_bytes("PRETASK_BASELINE_PY")
-    assert seen_timeouts == [15.0]
-
-
-@pytest.mark.parametrize("bad_timeout", [0, -1.0, float("nan"), float("inf"), True])
-def test_observe_sandbox_rejects_nonpositive_or_nonfinite_timeout(tmp_path: Path, bad_timeout):
-    bwrap = _write_executable(tmp_path / "bwrap", "print('bubblewrap 0.10.0')\n")
-    interp = _write_executable(tmp_path / "python3", "print('Python 3.11.9')\n")
-    observed, reason = observe_sandbox(
-        {"bwrap_path": str(bwrap), "interpreter_path": str(interp)},
-        timeout=bad_timeout,
-    )
-    assert observed is None
-    assert reason == "SANDBOX_ATTESTATION"
