@@ -1085,19 +1085,19 @@ def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) ->
     return relpath, THUMBNAIL_PRESENT
 
 
-def _active_source_digest(row: sqlite3.Row) -> str:
-    sample_active = row["sample_active"]
-    if type(sample_active) is not int or sample_active != 1:
-        raise ValueError("SAMPLE_NOT_ACTIVE")
+def _require_active(value: object, reason: str) -> None:
+    if type(value) is not int or value != 1:
+        raise ValueError(reason)
 
+
+def _active_source_digest(row: sqlite3.Row) -> str:
+    _require_active(row["sample_active"], "SAMPLE_NOT_ACTIVE")
     obj_sha = row["obj_source_sha256"]
     source_state = row["source_state"]
     if not isinstance(obj_sha, str) or source_state != "COMPLETE":
         raise ValueError("SOURCE_OBJECT_NOT_COMPLETE")
 
-    source_active = row["source_active"]
-    if type(source_active) is not int or source_active != 1:
-        raise ValueError("SOURCE_OBJECT_NOT_ACTIVE")
+    _require_active(row["source_active"], "SOURCE_OBJECT_NOT_ACTIVE")
     return obj_sha
 
 
@@ -1133,14 +1133,22 @@ def _source_timebase(row: sqlite3.Row) -> tuple[int, int]:
     tb_den = row["timebase_den"]
     src_tb_num = row["source_timebase_num"]
     src_tb_den = row["source_timebase_den"]
-    values = (tb_num, tb_den, src_tb_num, src_tb_den)
+    sample = (tb_num, tb_den)
+    source = (src_tb_num, src_tb_den)
+    _validate_timebase_components(sample, source)
+    if sample != source:
+        raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+    return sample
+
+
+def _validate_timebase_components(sample, source):
+    values = sample + source
     if any(type(value) is not int for value in values):
         raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
-    if tb_den == 0 or src_tb_den == 0:
+    if 0 in (sample[1], source[1]):
         raise ValueError("ZERO_TIMEBASE_DENOMINATOR")
-    if min(values) <= 0 or (tb_num, tb_den) != (src_tb_num, src_tb_den):
+    if min(values) <= 0:
         raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
-    return tb_num, tb_den
 
 
 def _located_sample_meta_from_row(
