@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 import CryptoKit
 import Combine
 @testable import VIPDesktop
@@ -1766,7 +1767,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             model.openCollection(collectionA)
             await waitForModelIdle(model)
             XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-            XCTAssertEqual(model.collectionTitle, "Collection A")
+            XCTAssertEqual(model.renameCollectionTitle, "Collection A")
 
             let detailCollectionID = index == 0 ? "collection-a" : "collection-b"
             child.setResponseSequence([
@@ -1777,7 +1778,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             await waitForModelIdle(model)
 
             XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-            XCTAssertEqual(model.collectionTitle, "Collection A")
+            XCTAssertEqual(model.renameCollectionTitle, "Collection A")
             XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
             XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
         }
@@ -1809,7 +1810,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         model.openCollection(collectionB)
         await barrier.waitUntilBlocked()
         XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-        XCTAssertEqual(model.collectionTitle, "Collection A")
+        XCTAssertEqual(model.renameCollectionTitle, "Collection A")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
         XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
 
@@ -1817,7 +1818,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         await barrier.release()
         await waitForModelIdle(model)
         XCTAssertEqual(model.selectedCollection?.collection_id, "collection-b")
-        XCTAssertEqual(model.collectionTitle, "Collection B")
+        XCTAssertEqual(model.renameCollectionTitle, "Collection B")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-b"])
         XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-b"])
     }
@@ -2136,13 +2137,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionMutationFrame(collectionID: "created", title: "New collection")],
             [try collectionListFrame([collectionRecord(collectionID: "created", title: "New collection")])],
         ])
-        model.collectionTitle = "New collection"
+        model.newCollectionTitle = "New collection"
 
         model.createCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "created")
-        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "New collection")
         XCTAssertTrue(model.savedSelections.isEmpty)
         XCTAssertTrue(model.savedWindowReferences.isEmpty)
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
@@ -2160,7 +2162,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
             stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
             semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
 
         model.renameCollection()
         await waitForModelIdle(model)
@@ -2168,7 +2170,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
         XCTAssertEqual(model.selectedCollection?.title, "Current")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
-        XCTAssertEqual(model.collectionTitle, "Renamed")
+        XCTAssertEqual(model.renameCollectionTitle, "Renamed")
         XCTAssertNotEqual(model.status, "Collection renamed.")
     }
 
@@ -2186,13 +2188,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
             stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
             semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
 
         model.renameCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
         XCTAssertEqual(model.selectedCollection?.title, "Renamed")
+        XCTAssertEqual(model.renameCollectionTitle, "Renamed")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename", "collection_list"])
         XCTAssertTrue(model.status.contains("collection list refreshed"))
@@ -2268,7 +2271,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "stale", title: "Stale")])
         child.blockNextExchange()
         let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
-        model.collectionTitle = "Stale"
+        model.newCollectionTitle = "Stale"
         model.status = "Before"
 
         model.createCollection()
@@ -2296,7 +2299,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
                                                      created_at: "now", updated_at: "now")
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
         model.renameCollection()
         let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
         XCTAssertTrue(entered)
@@ -2306,13 +2309,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         let current = BridgeCollection(collection_id: "current", title: "Current",
                                        created_at: "now", updated_at: "now")
         model.selectedCollection = current
-        model.collectionTitle = "Current"
+        model.renameCollectionTitle = "Current"
         model.status = "Current context status"
         child.releaseBlockedExchange()
         for _ in 0..<10_000 { await Task.yield() }
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
-        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.renameCollectionTitle, "Current")
         XCTAssertEqual(model.status, "Current context status")
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename"])
     }
@@ -2371,13 +2374,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         model.projectRoot = ""
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
-        model.collectionTitle = "Current"
+        model.renameCollectionTitle = "Current"
         model.status = "Current context status"
         child.releaseBlockedExchange()
         for _ in 0..<10_000 { await Task.yield() }
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
-        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.renameCollectionTitle, "Current")
         XCTAssertEqual(model.status, "Current context status")
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_add_candidate"])
     }
@@ -2390,16 +2393,84 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try wireFrame(["status": "OK", "collections": "malformed"])],
         ])
         let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
-        model.collectionTitle = "New collection"
+        model.newCollectionTitle = "New collection"
 
         model.createCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "created")
-        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "New collection")
         XCTAssertTrue(model.savedSelections.isEmpty)
         XCTAssertTrue(model.savedWindowReferences.isEmpty)
         XCTAssertTrue(model.status.contains("mutation accepted, refresh unsuccessful"))
+    }
+
+    @MainActor
+    func testCollectionCreateAndRenameTitleFieldsAreIsolated() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "existing", title: "Existing Collection")],
+            [try collectionReferencesFrame([])],
+        ])
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+        model.openCollection(BridgeCollection(collection_id: "existing", title: "Existing Collection",
+                                               created_at: "now", updated_at: "now"))
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.renameCollectionTitle, "Existing Collection")
+        XCTAssertEqual(model.newCollectionTitle, "")
+
+        model.newCollectionTitle = "Draft New Collection"
+        XCTAssertEqual(model.renameCollectionTitle, "Existing Collection",
+                       "Typing a new collection name must leave renameCollectionTitle intact.")
+
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "created", title: "Draft New Collection")],
+            [try collectionListFrame([collectionRecord(collectionID: "created", title: "Draft New Collection")])],
+        ])
+        model.createCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "Draft New Collection")
+        let createRequest = try XCTUnwrap(child.requests.first { ($0["operation"] as? String) == "collection_create" })
+        let createArguments = try XCTUnwrap(createRequest["arguments"] as? [String: Any])
+        XCTAssertEqual(createArguments["title"] as? String, "Draft New Collection")
+
+        model.newCollectionTitle = "Unsaved Draft"
+        model.projectRoot = "/replacement-context"
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "")
+    }
+
+    @MainActor
+    func testNavigateToDifferentSectionClearsPlayerAndPresentationOwner() async throws {
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+        model.section = .collections
+        let owner = PlaybackPresentationOwner.candidate("collection:c-1:w-1")
+        model.bindPlayerForTesting(AVPlayer(), to: owner)
+
+        XCTAssertNotNil(model.player)
+        XCTAssertEqual(model.playerPresentationOwner, owner)
+        XCTAssertTrue(model.ownsPlayer(for: owner))
+
+        model.navigate(to: .collections)
+        XCTAssertNotNil(model.player, "Navigating to the active section must not clear playback.")
+        XCTAssertEqual(model.playerPresentationOwner, owner)
+
+        model.navigate(to: .discover)
+        XCTAssertEqual(model.section, .discover)
+        XCTAssertNil(model.player, "Navigating to a different section must clear model.player.")
+        XCTAssertNil(model.playerPresentationOwner, "Navigating to a different section must clear playerPresentationOwner.")
+        XCTAssertFalse(model.ownsPlayer(for: owner))
+
+        model.bindPlayerForTesting(AVPlayer(), to: owner)
+        XCTAssertNotNil(model.player)
+        model.clearPlayer()
+        XCTAssertNil(model.player)
+        XCTAssertNil(model.playerPresentationOwner)
     }
 
     @MainActor

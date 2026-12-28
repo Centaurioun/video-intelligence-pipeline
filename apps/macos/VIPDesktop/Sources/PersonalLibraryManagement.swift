@@ -889,6 +889,7 @@ struct PersonalLibraryManagementView: View {
             playbackAccessLease?.release()
             playbackAccessLease = nil
             playbackPermissionDenied = false
+            model.clearPlayer()
             if target == .collections { model.loadCollections() }
         }
         .onAppear {
@@ -899,6 +900,9 @@ struct PersonalLibraryManagementView: View {
                 environment: ProcessInfo.processInfo.environment
             ) {
                 request(.library_list)
+                if model.collections.isEmpty && !model.isWorking {
+                    model.loadCollections()
+                }
             }
         }
         .onDisappear {
@@ -907,6 +911,7 @@ struct PersonalLibraryManagementView: View {
             cancelPreviewWork()
             player?.pause(); player = nil
             playbackAccessLease?.release(); playbackAccessLease = nil
+            model.clearPlayer()
             previewCache.clear(); previewStates = [:]
         }
     }
