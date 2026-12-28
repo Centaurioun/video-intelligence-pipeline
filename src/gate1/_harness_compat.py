@@ -91,36 +91,38 @@ class PairEvaluationContext:
     evaluate_fn: Callable[..., Any]
 
 
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise CompatibilityError(message)
+
+
 def _is_sequence(value: Any) -> bool:
     return isinstance(value, Sequence) and not isinstance(value, (str, bytes))
 
 
 def _require_sequence(value: Any, message: str) -> Sequence[Any]:
-    if not _is_sequence(value):
-        raise CompatibilityError(message)
+    _require(_is_sequence(value), message)
     return value
 
 
 def _require_mapping(value: Any, message: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise CompatibilityError(message)
+    _require(isinstance(value, Mapping), message)
     return value
 
 
 def _require_mapping_fields(value: Any, fields: set[str], message: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or set(value) != fields:
-        raise CompatibilityError(message)
-    return value
+    mapping = _require_mapping(value, message)
+    _require(set(mapping) == fields, message)
+    return mapping
 
 
 def _require_mappings(rows: Sequence[Any], message: str) -> None:
-    if any(not isinstance(row, Mapping) for row in rows):
-        raise CompatibilityError(message)
+    _require(all(isinstance(row, Mapping) for row in rows), message)
 
 
 def _require_non_empty_str(value: Any, message: str) -> str:
-    if not isinstance(value, str) or not value:
-        raise CompatibilityError(message)
+    _require(isinstance(value, str), message)
+    _require(bool(value), message)
     return value
 
 
@@ -134,19 +136,20 @@ def _validate_arm_derivation_row(index: int, row: Any) -> dict[str, Any]:
         _ARM_DERIVATION_FIELDS,
         "arm derivation records must have exactly the frozen fields",
     )
-    if mapping.get("arm_id") != CHARTER_ARMS[index]:
-        raise CompatibilityError("arm derivation order must match the frozen charter order")
+    _require(
+        mapping.get("arm_id") == CHARTER_ARMS[index],
+        "arm derivation order must match the frozen charter order",
+    )
     derived_from = _require_non_empty_str(
         mapping.get("derived_from_arm_id"),
         "arm derived_from_arm_id must be a non-empty string",
     )
     projection = mapping.get("synthetic_projection")
-    if not isinstance(projection, bool):
-        raise CompatibilityError("synthetic_projection must be a boolean")
-    if projection is not (index == len(CHARTER_ARMS) - 1):
-        raise CompatibilityError(
-            "only the third charter arm is a synthetic projection of its source arm"
-        )
+    _require(isinstance(projection, bool), "synthetic_projection must be a boolean")
+    _require(
+        projection is (index == len(CHARTER_ARMS) - 1),
+        "only the third charter arm is a synthetic projection of its source arm",
+    )
     return {
         "arm_id": mapping["arm_id"],
         "derived_from_arm_id": derived_from,
@@ -157,16 +160,11 @@ def _validate_arm_derivation_row(index: int, row: Any) -> dict[str, Any]:
 def validated_arm_derivations(arm_derivations: Any) -> list[dict[str, Any]]:
     """Validate the per-arm synthetic-derivation record (S-06)."""
     rows = _require_sequence(arm_derivations, "arm_derivations must be a sequence")
-    if len(rows) != len(CHARTER_ARMS):
-        raise CompatibilityError("arm_derivations must cover exactly the three charter arms")
+    _require(
+        len(rows) == len(CHARTER_ARMS),
+        "arm_derivations must cover exactly the three charter arms",
+    )
     return [_validate_arm_derivation_row(index, row) for index, row in enumerate(rows)]
-
-
-def _validate_metric_status_and_reason(metric_id: str, state: Mapping[str, Any]) -> None:
-    if state.get("status") != "NOT_COMPUTABLE":
-        raise CompatibilityError("B07 metric states must be NOT_COMPUTABLE")
-    if state.get("reason") != _B07_EXPECTED_REASONS[metric_id]:
-        raise CompatibilityError(f"B07 reason for {metric_id} must name the real gap")
 
 
 def _validate_metric_state_row(state: Any, seen: set[str]) -> dict[str, Any]:
@@ -176,9 +174,22 @@ def _validate_metric_state_row(state: Any, seen: set[str]) -> dict[str, Any]:
         "B07 metric states must preserve explicit NOT_COMPUTABLE markers",
     )
     metric_id = mapping.get("metric_id")
-    if metric_id not in _B07_EXPECTED_REASONS or metric_id in seen:
-        raise CompatibilityError("B07 metric_id must be a unique implemented-gap metric id")
-    _validate_metric_status_and_reason(metric_id, mapping)
+    _require(
+        metric_id in _B07_EXPECTED_REASONS,
+        "B07 metric_id must be a unique implemented-gap metric id",
+    )
+    _require(
+        metric_id not in seen,
+        "B07 metric_id must be a unique implemented-gap metric id",
+    )
+    _require(
+        mapping.get("status") == "NOT_COMPUTABLE",
+        "B07 metric states must be NOT_COMPUTABLE",
+    )
+    _require(
+        mapping.get("reason") == _B07_EXPECTED_REASONS[metric_id],
+        f"B07 reason for {metric_id} must name the real gap",
+    )
     seen.add(metric_id)
     return {
         "metric_id": metric_id,
@@ -193,8 +204,10 @@ def validated_metric_states(contract: Mapping[str, Any]) -> list[dict[str, Any]]
         contract.get("b07_metric_states"),
         "b07_metric_states must be a required sequence",
     )
-    if len(metric_states) != len(_B07_EXPECTED_REASONS):
-        raise CompatibilityError("b07_metric_states must cover every B07 metric exactly once")
+    _require(
+        len(metric_states) == len(_B07_EXPECTED_REASONS),
+        "b07_metric_states must cover every B07 metric exactly once",
+    )
     seen: set[str] = set()
     return [_validate_metric_state_row(state, seen) for state in metric_states]
 
@@ -205,8 +218,7 @@ def _report_payload(report: Any) -> dict[str, Any]:
     if rule is None:
         raise CompatibilityError(f"unknown v1 validity state: {report.validity}")
     allowed_statuses, fixed_outcome, error_message = rule
-    if report.benchmark_status not in allowed_statuses:
-        raise CompatibilityError(error_message)
+    _require(report.benchmark_status in allowed_statuses, error_message)
     return {
         "comparison_id": report.comparison_id,
         "validity": report.validity,
@@ -221,18 +233,13 @@ def _report_payload(report: Any) -> dict[str, Any]:
     }
 
 
-def _is_charter_arm_order(value: Any) -> bool:
-    return _is_sequence(value) and tuple(value) == CHARTER_ARMS
-
-
 def _validate_compat_contract_header(contract: Any) -> None:
     mapping = _require_mapping(contract, "contract must be an object")
-    if mapping.get("schema_version") != 2:
-        raise CompatibilityError("compatibility schema_version must be 2")
-    if mapping.get("execution_mode") != "SYNTHETIC":
-        raise CompatibilityError("three-arm compatibility is synthetic-only")
-    if not _is_charter_arm_order(mapping.get("arm_ids")):
-        raise CompatibilityError("arm_ids must match the frozen B00 charter order")
+    _require(mapping.get("schema_version") == 2, "compatibility schema_version must be 2")
+    _require(mapping.get("execution_mode") == "SYNTHETIC", "three-arm compatibility is synthetic-only")
+    arm_ids = mapping.get("arm_ids")
+    _require(_is_sequence(arm_ids), "arm_ids must match the frozen B00 charter order")
+    _require(tuple(arm_ids) == CHARTER_ARMS, "arm_ids must match the frozen B00 charter order")
 
 
 def validate_compat_envelope(envelope: CompatEnvelopeInputs) -> list[dict[str, Any]]:
@@ -242,21 +249,23 @@ def validate_compat_envelope(envelope: CompatEnvelopeInputs) -> list[dict[str, A
         envelope.fixture_id,
         "fixture_id must be a non-empty generated case id",
     )
-    if not isinstance(envelope.code_sha, str) or not _CODE_SHA_PATTERN.match(envelope.code_sha):
-        raise CompatibilityError("code_sha must be a deterministic lowercase sha256 digest")
-    if envelope.protocol_validity not in {"VALID", "INVALID_PROTOCOL"}:
-        raise CompatibilityError("protocol_validity must be VALID or INVALID_PROTOCOL")
+    _require(
+        isinstance(envelope.code_sha, str),
+        "code_sha must be a deterministic lowercase sha256 digest",
+    )
+    _require(
+        bool(_CODE_SHA_PATTERN.match(envelope.code_sha)),
+        "code_sha must be a deterministic lowercase sha256 digest",
+    )
+    _require(
+        envelope.protocol_validity in {"VALID", "INVALID_PROTOCOL"},
+        "protocol_validity must be VALID or INVALID_PROTOCOL",
+    )
     return validated_arm_derivations(envelope.arm_derivations)
 
 
-def _require_synthetic_judgment_evidence(judgments: Sequence[Judgment]) -> None:
-    if any(
-        not judgment.synthetic or judgment.evidence_class != JUDGMENT_EVIDENCE_CLASS
-        for judgment in judgments
-    ):
-        raise CompatibilityError(
-            "synthetic judgments must declare synthetic NOT_APPLICABLE_SYNTHETIC evidence"
-        )
+def _is_valid_synthetic_judgment(judgment: Judgment) -> bool:
+    return judgment.synthetic and judgment.evidence_class == JUDGMENT_EVIDENCE_CLASS
 
 
 def validate_compat_collections(
@@ -274,14 +283,18 @@ def validate_compat_collections(
     failures = _require_sequence(collections.failures, "failures must be a sequence")
     judgments = _require_sequence(collections.judgments, "judgments must be a sequence")
     query_ids = _require_sequence(collections.query_ids, "query_ids must be a sequence")
-    if len(descriptors) != len(CHARTER_ARMS):
-        raise CompatibilityError("exactly three arm descriptors are required")
+    _require(len(descriptors) == len(CHARTER_ARMS), "exactly three arm descriptors are required")
     _require_mappings(descriptors, "arm descriptors must be objects")
     _require_mappings(policies, "policy declarations must be objects")
     _require_mappings(failures, "failure declarations must be objects")
-    if any(not isinstance(judgment, Judgment) for judgment in judgments):
-        raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
-    _require_synthetic_judgment_evidence(judgments)
+    _require(
+        all(isinstance(judgment, Judgment) for judgment in judgments),
+        "judgments must use existing Gate-1 Judgment records",
+    )
+    _require(
+        all(_is_valid_synthetic_judgment(judgment) for judgment in judgments),
+        "synthetic judgments must declare synthetic NOT_APPLICABLE_SYNTHETIC evidence",
+    )
     return descriptors, policies, failures, judgments, query_ids
 
 
@@ -290,8 +303,10 @@ def _validate_distinct_spaces(descriptor_by_arm: Mapping[str, Mapping[str, Any]]
         [descriptor_by_arm[arm].get("space_id") for arm in CHARTER_ARMS],
         "each arm requires a non-empty semantic space",
     )
-    if len(set(spaces)) != len(CHARTER_ARMS):
-        raise CompatibilityError("the three arms must use distinct semantic spaces")
+    _require(
+        len(set(spaces)) == len(CHARTER_ARMS),
+        "the three arms must use distinct semantic spaces",
+    )
 
 
 def index_charter_descriptors(
@@ -303,17 +318,22 @@ def index_charter_descriptors(
         "descriptor arm_id values must be non-empty strings",
     )
     descriptor_by_arm = dict(zip(arm_ids, descriptors))
-    if len(descriptor_by_arm) != len(CHARTER_ARMS) or set(descriptor_by_arm) != set(CHARTER_ARMS):
-        raise CompatibilityError("descriptors must uniquely match the three charter arms")
+    _require(
+        len(descriptor_by_arm) == len(CHARTER_ARMS),
+        "descriptors must uniquely match the three charter arms",
+    )
+    _require(
+        set(descriptor_by_arm) == set(CHARTER_ARMS),
+        "descriptors must uniquely match the three charter arms",
+    )
     _validate_distinct_spaces(descriptor_by_arm)
     return descriptor_by_arm
 
 
 def _validate_ranking_row(arm: str, row: Any, expected_space_id: Any) -> str:
-    if not isinstance(row, RankedCandidate):
-        raise CompatibilityError("rankings must use existing RankedCandidate records")
-    if row.arm_id != arm or row.space_id != expected_space_id:
-        raise CompatibilityError(f"ranking row identity/space mismatch for {arm}")
+    _require(isinstance(row, RankedCandidate), "rankings must use existing RankedCandidate records")
+    _require(row.arm_id == arm, f"ranking row identity/space mismatch for {arm}")
+    _require(row.space_id == expected_space_id, f"ranking row identity/space mismatch for {arm}")
     return _require_non_empty_str(
         row.query_id,
         "ranking query_id values must be non-empty strings",
@@ -328,18 +348,18 @@ def _validate_arm_ranking_rows(
 ) -> None:
     rows = _require_sequence(raw_rows, f"rankings_by_arm[{arm}] must be a sequence")
     observed = {_validate_ranking_row(arm, row, expected_space_id) for row in rows}
-    if observed != expected_queries:
-        raise CompatibilityError(f"ranked query coverage does not match frozen queries for {arm}")
+    _require(
+        observed == expected_queries,
+        f"ranked query coverage does not match frozen queries for {arm}",
+    )
 
 
 def _validate_frozen_queries(query_ids: Sequence[Any]) -> tuple[str, ...]:
     frozen_queries = tuple(
         _require_non_empty_strs(query_ids, "query_ids must contain non-empty frozen query IDs")
     )
-    if not frozen_queries:
-        raise CompatibilityError("query_ids must contain non-empty frozen query IDs")
-    if len(set(frozen_queries)) != len(frozen_queries):
-        raise CompatibilityError("query_ids must be unique")
+    _require(bool(frozen_queries), "query_ids must contain non-empty frozen query IDs")
+    _require(len(set(frozen_queries)) == len(frozen_queries), "query_ids must be unique")
     return frozen_queries
 
 
@@ -349,8 +369,14 @@ def validate_compat_rankings(
     descriptor_by_arm: Mapping[str, Mapping[str, Any]],
 ) -> tuple[str, ...]:
     """Validate charter arm ranking coverage and frozen query IDs."""
-    if not isinstance(rankings_by_arm, Mapping) or set(rankings_by_arm) != set(CHARTER_ARMS):
-        raise CompatibilityError("rankings must be present for exactly the three charter arms")
+    _require(
+        isinstance(rankings_by_arm, Mapping),
+        "rankings must be present for exactly the three charter arms",
+    )
+    _require(
+        set(rankings_by_arm) == set(CHARTER_ARMS),
+        "rankings must be present for exactly the three charter arms",
+    )
     frozen_queries = _validate_frozen_queries(query_ids)
     expected_queries = set(frozen_queries)
     for arm in CHARTER_ARMS:
@@ -401,8 +427,10 @@ def _build_pair_contract(
     pair_contract["policy_eligibility"] = {
         arm: ctx.eligibility[arm] for arm in pair if arm in ctx.eligibility
     }
-    if set(pair_contract["policy_eligibility"]) != set(pair):
-        raise CompatibilityError(f"pair policy eligibility is missing an arm for {pair}")
+    _require(
+        set(pair_contract["policy_eligibility"]) == set(pair),
+        f"pair policy eligibility is missing an arm for {pair}",
+    )
     return pair_contract
 
 
