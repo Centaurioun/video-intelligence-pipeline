@@ -228,16 +228,17 @@ def _validate_sampling_interval(every_seconds: float) -> None:
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
 
 
+def _has_valid_stream_fields(stream_info: StreamInfo) -> bool:
+    has_index = _is_plain_int(stream_info.stream_index) and stream_info.stream_index >= 0
+    has_timebase = stream_info.timebase_num > 0 and stream_info.timebase_den > 0
+    return has_index and has_timebase
+
+
 def _validate_stream_info(stream_info: StreamInfo, stream_index: int | None) -> None:
-    if not isinstance(stream_info, StreamInfo):
+    if not isinstance(stream_info, StreamInfo) or not _has_valid_stream_fields(stream_info):
         raise ValueError("INVALID_STREAM_INFO")
-    idx = stream_info.stream_index
-    if not _is_plain_int(idx) or idx < 0:
-        raise ValueError("INVALID_STREAM_INFO")
-    if stream_info.timebase_num <= 0 or stream_info.timebase_den <= 0:
-        raise ValueError("INVALID_STREAM_INFO")
-    if stream_index is not None and idx != stream_index:
-        raise ValueError(f"STREAM_INFO_INDEX_MISMATCH:{idx}!={stream_index}")
+    if stream_index is not None and stream_info.stream_index != stream_index:
+        raise ValueError(f"STREAM_INFO_INDEX_MISMATCH:{stream_info.stream_index}!={stream_index}")
 
 
 def _resolve_stream_info(

@@ -100,6 +100,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_indexer_sync_quick_wins.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_local_model.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
