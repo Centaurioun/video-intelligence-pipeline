@@ -1,6 +1,8 @@
 """Independent, fail-closed verification for the local-only Gate-1 artifact set."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from datetime import datetime
 import ast
 import hashlib
@@ -216,9 +218,7 @@ def _verify_digests(c: Mapping[str, Any]) -> None:
           "run_id does not derive from frozen protocol digest")
 
 
-def _verify_records(c: Mapping[str, Any]) -> None:
-    contract, manifest = c["comparison_contract.json"], c["run_manifest.json"]
-    descriptors, policies = c["capability_descriptors.jsonl"], c["policy_decisions.jsonl"]
+def _verify_execution_protocol(contract, manifest, descriptors, policies) -> None:
     _need(contract.get("execution_mode") == manifest.get("execution_mode") == "SYNTHETIC", REAL_REFUSAL)
     protocol_invalid = False
     try:
@@ -247,6 +247,48 @@ def _verify_records(c: Mapping[str, Any]) -> None:
               "INVALID_PROTOCOL status requires a recomputed D01 protocol failure")
     _need(contract["execution_mode"] == "SYNTHETIC" and manifest["execution_mode"] == "SYNTHETIC",
           REAL_REFUSAL)
+
+
+@dataclass(frozen=True)
+class _RetainedInputs:
+    queries: set[str]
+    candidates: set[str]
+    representations: dict[str, set[str]]
+
+
+def _verify_declared_inputs(manifest, retained: _RetainedInputs) -> None:
+    declared_inputs = manifest["candidate_production_inputs"]
+    observed_inputs = set()
+    observed_inputs.update(("query", key) for key in retained.queries)
+    observed_inputs.update(("candidate", key) for key in retained.candidates)
+    for arm, keys in retained.representations.items():
+        observed_inputs.update(("representation", arm, key) for key in keys)
+    declared_keys = set()
+    for item in declared_inputs:
+        if item["kind"] == "representation":
+            declared_keys.add(("representation", item["arm_id"], item["input_id"]))
+        else:
+            declared_keys.add((item["kind"], item["input_id"]))
+    _need(declared_keys == observed_inputs,
+          "candidate_production_inputs do not exactly match retained embedding inputs")
+
+
+def _verify_result_references(c, arms, retained: _RetainedInputs, desc_by_arm) -> None:
+    for row in c["ranked_candidates.jsonl"]:
+        _need(row["arm_id"] in arms and row["query_id"] in retained.queries and row["candidate_id"] in retained.candidates,
+              "ranking has unresolved arm/query/candidate reference")
+        _need(row["representation_id"] in retained.representations[row["arm_id"]] and
+              row["space_id"] == desc_by_arm[row["arm_id"]]["space_id"], "ranking representation/space does not resolve")
+    for j in c["judgments.jsonl"]:
+        _need(j["query_id"] in retained.queries and j["candidate_id"] in retained.candidates,
+              "judgment query/candidate reference does not resolve")
+        _need(j["synthetic"] is True, "non-synthetic judgment is outside this evidence boundary")
+
+
+def _verify_records(c: Mapping[str, Any]) -> None:
+    contract, manifest = c["comparison_contract.json"], c["run_manifest.json"]
+    descriptors, policies = c["capability_descriptors.jsonl"], c["policy_decisions.jsonl"]
+    _verify_execution_protocol(contract, manifest, descriptors, policies)
     arms = set(contract["arm_ids"])
     desc_by_arm = {d["arm_id"]: d for d in descriptors}
     declared_representation = {
@@ -315,31 +357,10 @@ def _verify_records(c: Mapping[str, Any]) -> None:
           "query identities differ across arms")
     _need(set(c_by_arm[contract["arm_ids"][0]]) == set(c_by_arm[contract["arm_ids"][1]]),
           "candidate identities differ across arms")
-    declared_inputs = manifest["candidate_production_inputs"]
-    observed_inputs = set()
-    observed_inputs.update(("query", key) for key in q_by_arm[contract["arm_ids"][0]])
-    observed_inputs.update(("candidate", key) for key in c_by_arm[contract["arm_ids"][0]])
-    for arm, keys in reprs.items():
-        observed_inputs.update(("representation", arm, key) for key in keys)
-    declared_keys = set()
-    for item in declared_inputs:
-        if item["kind"] == "representation":
-            declared_keys.add(("representation", item["arm_id"], item["input_id"]))
-        else:
-            declared_keys.add((item["kind"], item["input_id"]))
-    _need(declared_keys == observed_inputs,
-          "candidate_production_inputs do not exactly match retained embedding inputs")
-    query_ids = set(q_by_arm[contract["arm_ids"][0]])
-    candidate_ids = set(c_by_arm[contract["arm_ids"][0]])
-    for row in c["ranked_candidates.jsonl"]:
-        _need(row["arm_id"] in arms and row["query_id"] in query_ids and row["candidate_id"] in candidate_ids,
-              "ranking has unresolved arm/query/candidate reference")
-        _need(row["representation_id"] in reprs[row["arm_id"]] and
-              row["space_id"] == desc_by_arm[row["arm_id"]]["space_id"], "ranking representation/space does not resolve")
-    for j in c["judgments.jsonl"]:
-        _need(j["query_id"] in query_ids and j["candidate_id"] in candidate_ids,
-              "judgment query/candidate reference does not resolve")
-        _need(j["synthetic"] is True, "non-synthetic judgment is outside this evidence boundary")
+    first_arm = contract["arm_ids"][0]
+    retained = _RetainedInputs(set(q_by_arm[first_arm]), set(c_by_arm[first_arm]), reprs)
+    _verify_declared_inputs(manifest, retained)
+    _verify_result_references(c, arms, retained, desc_by_arm)
     _need(c["benchmark_report.json"]["comparison_id"] == contract["comparison_id"], "report comparison does not resolve")
     _need(manifest["provenance"]["run_id"] == manifest["run_id"], "provenance run_id mismatch")
 
