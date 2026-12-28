@@ -224,9 +224,13 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     }
 
     func readChunk(generation: UUID) throws -> Data {
+        try readChunk(generation: generation, deadline: nil)
+    }
+
+    func readChunk(generation: UUID, deadline: DispatchTime?) throws -> Data {
         record(.readEntered(generation), evidenceKind: "read_entered")
         do {
-            let chunk = try physical.readChunk(generation: generation)
+            let chunk = try physical.readChunk(generation: generation, deadline: deadline)
             record(.readReturned(generation), evidenceKind: "read_returned", result: chunk.isEmpty ? "empty" : "data")
             return chunk
         } catch {
@@ -750,4 +754,137 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(generation, true)))
         XCTAssertFalse(controller.isRunning)
     }
+
+    func testStalledChildStdoutTimesOutQuarantinesAndAllowsRecovery() throws {
+        guard acquireFixtureLease() else { return }
+        defer { Self.fixtureLease.signal() }
+
+        let stalledScript = #"""
+        import signal, sys, time
+        signal.alarm(10)
+        for _ in sys.stdin:
+            while True:
+                time.sleep(1)
+        """#
+        let healthyScript = #"""
+        import json, signal, sys
+        signal.alarm(10)
+        for line in sys.stdin:
+            request = json.loads(line)
+            response = {
+                "protocol_version": 1,
+                "request_id": request["request_id"],
+                "status": "OK",
+                "result": {"status": "OK", "operation": request["operation"], "candidates": []},
+            }
+            sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+        """#
+
+        let controller = ProcessBridgeChildController()
+        let operationTimeout: TimeInterval = 0.25
+        let bridge = PythonBridge(controller: controller, operationTimeout: operationTimeout, childExitTimeout: 3)
+        defer { _ = bridge.stop() }
+
+        let stalledConfig = BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", stalledScript],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+        try bridge.start(configuration: stalledConfig)
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        XCTAssertThrowsError(try bridge.search(query: "stalled", topK: 1)) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout transportUncertain error, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+        let elapsedSeconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+        XCTAssertLessThan(elapsedSeconds, operationTimeout + 1.0)
+        XCTAssertFalse(controller.isRunning, "Quarantine recovery must terminate and retire the stalled child.")
+
+        let healthyConfig = BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", healthyScript],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+        try bridge.start(configuration: healthyConfig)
+        let recovered = try bridge.search(query: "recovered", topK: 1)
+        XCTAssertFalse(recovered.isEmpty)
+        XCTAssertEqual(bridge.stop(), .stopped)
+    }
+
+    func testInheritedPipeGrandchildDoesNotBlockInterruptAndWaitRetirement() throws {
+        guard acquireFixtureLease() else { return }
+        defer { Self.fixtureLease.signal() }
+
+        let grandchildScript = #"""
+        import signal, subprocess, sys, time
+        signal.alarm(6)
+        subprocess.Popen(
+            ["/bin/sleep", "3"],
+            stdout=sys.stdout,
+            stderr=sys.stderr,
+            start_new_session=True,
+        )
+        sys.stdout.write("READY\n")
+        sys.stdout.flush()
+        while True:
+            time.sleep(1)
+        """#
+
+        let controller = ProcessBridgeChildController()
+        let generation = UUID()
+        let config = BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", grandchildScript],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+        let started = try controller.start(configuration: config, generation: generation)
+        defer { _ = controller.interruptAndWait(timeout: 2, generation: started) }
+
+        let ready = try controller.readChunk(generation: started, deadline: .now() + 2)
+        XCTAssertEqual(String(data: ready, encoding: .utf8), "READY\n")
+
+        let readFinished = expectation(description: "blocked stdout read wakes when interruptAndWait cleans up")
+        let readOutcome = LockedQualificationReadOutcome()
+        DispatchQueue.global().async {
+            defer { readFinished.fulfill() }
+            do {
+                let chunk = try controller.readChunk(generation: started, deadline: .now() + 5)
+                readOutcome.record(.success(chunk))
+            } catch {
+                readOutcome.record(.failure(error))
+            }
+        }
+
+        Thread.sleep(forTimeInterval: 0.05)
+        let interruptStarted = DispatchTime.now().uptimeNanoseconds
+        let retired = controller.interruptAndWait(timeout: 1.5, generation: started)
+        let interruptElapsedSeconds = Double(DispatchTime.now().uptimeNanoseconds - interruptStarted) / 1_000_000_000
+
+        XCTAssertTrue(retired, "interruptAndWait must retire session handles even while a grandchild holds pipes open.")
+        XCTAssertLessThan(interruptElapsedSeconds, 1.5)
+        XCTAssertFalse(controller.isRunning)
+
+        wait(for: [readFinished], timeout: 1.0)
+        switch readOutcome.value {
+        case .success(let chunk):
+            XCTAssertTrue(chunk.isEmpty, "Wakeup after child exit must return empty data rather than blocking on grandchild.")
+        case .failure(BridgeError.staleOperation):
+            break
+        case .failure(let error):
+            XCTFail("Expected empty wakeup or BridgeError.staleOperation, got \(error)")
+        case .none:
+            XCTFail("Expected blocked stdout read to record an outcome")
+        }
+    }
+}
+
+private final class LockedQualificationReadOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: Result<Data, Error>?
+    var value: Result<Data, Error>? { lock.lock(); defer { lock.unlock() }; return storage }
+    func record(_ result: Result<Data, Error>) { lock.lock(); storage = result; lock.unlock() }
 }

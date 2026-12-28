@@ -332,6 +332,168 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(first.range(of: #"^vip-[0-9a-f]{32}-[0-9a-f]{26}$"#, options: .regularExpression) != nil)
         XCTAssertNotEqual(first, second)
     }
+
+    func testChildSessionWakePipeFlagsSignalingAndRetirementClosure() throws {
+        let child = session()
+        XCTAssertTrue(child.hasWakePipe)
+        let readFd = child.wakeReadDescriptor
+        let writeFd = child.wakeWriteDescriptor
+        XCTAssertGreaterThanOrEqual(readFd, 0)
+        XCTAssertGreaterThanOrEqual(writeFd, 0)
+
+        XCTAssertNotEqual(Darwin.fcntl(readFd, F_GETFD) & FD_CLOEXEC, 0)
+        XCTAssertNotEqual(Darwin.fcntl(writeFd, F_GETFD) & FD_CLOEXEC, 0)
+        XCTAssertNotEqual(Darwin.fcntl(readFd, F_GETFL) & O_NONBLOCK, 0)
+        XCTAssertNotEqual(Darwin.fcntl(writeFd, F_GETFL) & O_NONBLOCK, 0)
+
+        try child.beginIO(generation: child.generation)
+        child.requestCleanup()
+        XCTAssertTrue(child.isCleanupRequested)
+        XCTAssertFalse(child.isRetired, "Wake descriptors must remain open while ioInFlight > 0.")
+
+        var pollDescriptor = pollfd(fd: readFd, events: Int16(POLLIN), revents: 0)
+        XCTAssertEqual(Darwin.poll(&pollDescriptor, 1, 0), 1)
+        XCTAssertNotEqual(pollDescriptor.revents & Int16(POLLIN), 0)
+
+        child.observeExit()
+        child.endIO()
+        XCTAssertTrue(child.waitForRetirement(timeout: 0.2))
+        XCTAssertTrue(child.isRetired)
+        XCTAssertEqual(child.wakeReadDescriptor, -1)
+        XCTAssertEqual(child.wakeWriteDescriptor, -1)
+        XCTAssertEqual(Darwin.fcntl(readFd, F_GETFD), -1)
+        XCTAssertEqual(errno, EBADF)
+        XCTAssertEqual(Darwin.fcntl(writeFd, F_GETFD), -1)
+        XCTAssertEqual(errno, EBADF)
+    }
+
+    func testReadIncrementalPipeChunkTimesOutAtMonotonicDeadline() throws {
+        let dataPipe = Pipe()
+        let wakePipe = Pipe()
+        defer {
+            try? dataPipe.fileHandleForReading.close()
+            try? dataPipe.fileHandleForWriting.close()
+            try? wakePipe.fileHandleForReading.close()
+            try? wakePipe.fileHandleForWriting.close()
+        }
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        XCTAssertThrowsError(try readIncrementalPipeChunk(
+            fd: dataPipe.fileHandleForReading.fileDescriptor,
+            maxBytes: 64,
+            wakeFd: wakePipe.fileHandleForReading.fileDescriptor,
+            deadline: .now() + 0.05
+        )) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout error, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        XCTAssertLessThan(elapsedMs, 1_000)
+    }
+
+    func testReadIncrementalPipeChunkEINTRDoesNotExtendDeadline() {
+        let deadline = DispatchTime(uptimeNanoseconds: 1_000_000_000)
+        var clockReadings: [UInt64] = [900_000_000, 960_000_000, 1_000_000_000]
+        var observedTimeouts: [Int32] = []
+
+        XCTAssertThrowsError(try readIncrementalPipeChunk(
+            fd: 10,
+            maxBytes: 64,
+            wakeFd: 11,
+            deadline: deadline,
+            poll: { _, count, timeout in
+                XCTAssertEqual(count, 2)
+                observedTimeouts.append(timeout)
+                return -1
+            },
+            read: { _, _, _ in
+                XCTFail("read should not be invoked when poll fails with EINTR")
+                return 0
+            },
+            lastError: { EINTR },
+            nowUptimeNanoseconds: {
+                clockReadings.isEmpty ? 1_000_000_000 : clockReadings.removeFirst()
+            }
+        )) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout error, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+
+        XCTAssertEqual(observedTimeouts, [100, 40])
+    }
+
+    func testReadIncrementalPipeChunkUnblocksImmediatelyOnWakePipeSignal() throws {
+        let dataPipe = Pipe()
+        let child = session()
+        defer {
+            try? dataPipe.fileHandleForReading.close()
+            try? dataPipe.fileHandleForWriting.close()
+            child.observeExit()
+            child.requestCleanup()
+            _ = child.waitForRetirement(timeout: 0.2)
+        }
+
+        let readFd = dataPipe.fileHandleForReading.fileDescriptor
+        let wakeReadFd = child.wakeReadDescriptor
+        let finished = expectation(description: "blocked pipe read wakes immediately on session cleanup")
+        let outcome = LockedReadOutcome()
+        let started = DispatchTime.now().uptimeNanoseconds
+
+        DispatchQueue.global().async {
+            defer { finished.fulfill() }
+            do {
+                let chunk = try readIncrementalPipeChunk(
+                    fd: readFd,
+                    maxBytes: 64,
+                    wakeFd: wakeReadFd,
+                    deadline: .now() + 5
+                )
+                outcome.record(.success(chunk))
+            } catch {
+                outcome.record(.failure(error))
+            }
+        }
+
+        Thread.sleep(forTimeInterval: 0.02)
+        child.requestCleanup()
+        wait(for: [finished], timeout: 1.0)
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        XCTAssertLessThan(elapsedMs, 1_000)
+        switch outcome.value {
+        case .success(let data):
+            XCTAssertTrue(data.isEmpty)
+        case .failure(let error):
+            XCTFail("Expected empty data wake return, got error \(error)")
+        case .none:
+            XCTFail("Expected read outcome")
+        }
+    }
+
+    func testReadIncrementalPipeChunkReturnsImmediatelyOnWakePollHupOrPollErr() throws {
+        for wakeEvent in [Int16(POLLHUP), Int16(POLLERR)] {
+            let chunk = try readIncrementalPipeChunk(
+                fd: 10,
+                maxBytes: 64,
+                wakeFd: 11,
+                deadline: .now() + 5,
+                poll: { descriptors, count, _ in
+                    XCTAssertEqual(count, 2)
+                    descriptors[0].revents = 0
+                    descriptors[1].revents = wakeEvent
+                    return 1
+                },
+                read: { _, _, _ in
+                    XCTFail("read should not be called when wakeFd signals without data on fd")
+                    return 0
+                }
+            )
+            XCTAssertTrue(chunk.isEmpty)
+        }
+    }
 }
 
 private final class LockedExitResults: @unchecked Sendable {
@@ -339,4 +501,11 @@ private final class LockedExitResults: @unchecked Sendable {
     private var storage: [Bool] = []
     var values: [Bool] { lock.lock(); defer { lock.unlock() }; return storage }
     func append(_ value: Bool) { lock.lock(); storage.append(value); lock.unlock() }
+}
+
+private final class LockedReadOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: Result<Data, Error>?
+    var value: Result<Data, Error>? { lock.lock(); defer { lock.unlock() }; return storage }
+    func record(_ result: Result<Data, Error>) { lock.lock(); storage = result; lock.unlock() }
 }
