@@ -398,6 +398,26 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
     )
 
 
+def _inventory_test_source(
+    source_path: Path,
+    run_dir: Path,
+    tag: str,
+    content_id: str,
+) -> source_adapter.SourceBinding:
+    revision_id = f"rev_{tag}"
+    return source_adapter.inventory_source(
+        source_path,
+        run_dir,
+        _policy((revision_id,), decision_id=f"pol_{tag}"),
+        occurrence_id=f"occ_{tag}",
+        revision_id=revision_id,
+        content_id=content_id,
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
+    )
+
+
 def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: Path) -> None:
     media_dir = tmp_path / "media"
     media_dir.mkdir()
@@ -408,24 +428,9 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
     p_b.write_bytes(b"same-bytes")
     p_c.write_bytes(b"different-bytes")
 
-    b_a = source_adapter.inventory_source(
-        p_a, tmp_path / "inv_a", _policy(("rev_a",), decision_id="pol_a"),
-        occurrence_id="occ_a", revision_id="rev_a", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
-    b_b = source_adapter.inventory_source(
-        p_b, tmp_path / "inv_b", _policy(("rev_b",), decision_id="pol_b"),
-        occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
-    b_c = source_adapter.inventory_source(
-        p_c, tmp_path / "inv_c", _policy(("rev_c",), decision_id="pol_c"),
-        occurrence_id="occ_c", revision_id="rev_c", content_id="cnt_c",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    b_a = _inventory_test_source(p_a, tmp_path / "inv_a", "a", "cnt_ab")
+    b_b = _inventory_test_source(p_b, tmp_path / "inv_b", "b", "cnt_ab")
+    b_c = _inventory_test_source(p_c, tmp_path / "inv_c", "c", "cnt_c")
 
     m_v1 = source_adapter.build_multi_source_manifest((b_a, b_b, b_c))
     m_v1_1 = source_adapter.build_multi_source_manifest(
@@ -534,12 +539,7 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
         )
 
     # Stream selection conflict across identical-byte manifest entries fails closed.
-    b_b_stream1 = source_adapter.inventory_source(
-        p_b, tmp_path / "inv_b_s1", _policy(("rev_b",), decision_id="pol_bs1"),
-        occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    _inventory_test_source(p_b, tmp_path / "inv_b_s1", "b", "cnt_ab")
     entry_a = m_v1_1.entries[0]
     entry_b_conflict = replace(m_v1_1.entries[1], selected_stream_index=1)
     ordered_conflict = tuple(sorted((entry_a, entry_b_conflict), key=lambda e: (e.revision_id.encode(), str(e.source_path).encode())))

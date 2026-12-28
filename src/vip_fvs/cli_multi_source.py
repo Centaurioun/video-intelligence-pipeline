@@ -223,6 +223,49 @@ def _synthetic_admission(entry: Any, destination: Path) -> tuple[Path, Path]:
     return attest_path, binding_path
 
 
+def _inventory_generated_occurrences(
+    occurrences: tuple[str, ...],
+    generated: Mapping[str, Path],
+    inventory_root: Path,
+    policy_use_time: str,
+) -> tuple[Any, ...]:
+    from gate0.policy import PolicyDecision
+
+    from .source_adapter import inventory_source
+
+    expected_egress = "a" * 64
+    bindings = []
+    for name in occurrences:
+        revision = f"synthetic_{name}"
+        policy = PolicyDecision(
+            policy_decision_id=f"synthetic_policy_{name}",
+            revision_scope=(revision,),
+            purpose="DISCOVER",
+            sensitivity_consent="SYNTHETIC",
+            allowed_artifact_types=("source_manifest", "discovery_authorization"),
+            provider_model_boundary="local_only",
+            retention_class="SOURCE_REFERENCE",
+            expires_at="2099-01-01T00:00:00Z",
+            revocation_ref=None,
+            egress_manifest_digest=expected_egress,
+            decision="ALLOW",
+            effective_at_use=True,
+        )
+        bindings.append(
+            inventory_source(
+                generated[name],
+                inventory_root / revision,
+                policy,
+                occurrence_id=f"generated_occurrence_{name}",
+                revision_id=revision,
+                content_id=f"generated_content_{name}",
+                now=policy_use_time,
+                expected_egress_manifest_digest=expected_egress,
+            )
+        )
+    return tuple(bindings)
+
+
 def _run_operator(args: argparse.Namespace) -> Mapping[str, Any]:
     occurrences = tuple(args.source_occurrence)
     if len(set(occurrences)) != len(occurrences):
@@ -292,27 +335,12 @@ def _run_operator(args: argparse.Namespace) -> Mapping[str, Any]:
         json.dumps(provenance, sort_keys=True, separators=(",", ":")), encoding="utf-8",
     )
 
-    from gate0.policy import PolicyDecision
-    from .source_adapter import build_multi_source_manifest, inventory_source, save_multi_source_manifest
-    bindings = []
+    from .source_adapter import build_multi_source_manifest, save_multi_source_manifest
     policy_use_time = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    for name in occurrences:
-        revision = f"synthetic_{name}"
-        expected_egress = "a" * 64
-        policy = PolicyDecision(
-            policy_decision_id=f"synthetic_policy_{name}", revision_scope=(revision,), purpose="DISCOVER",
-            sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_manifest", "discovery_authorization"),
-            provider_model_boundary="local_only", retention_class="SOURCE_REFERENCE",
-            expires_at="2099-01-01T00:00:00Z", revocation_ref=None, egress_manifest_digest=expected_egress,
-            decision="ALLOW", effective_at_use=True,
-        )
-        bindings.append(inventory_source(
-            generated[name], root / "inventory" / revision, policy,
-            occurrence_id=f"generated_occurrence_{name}", revision_id=revision,
-            content_id=f"generated_content_{name}", now=policy_use_time,
-            expected_egress_manifest_digest=expected_egress,
-        ))
-    manifest = build_multi_source_manifest(tuple(bindings))
+    bindings = _inventory_generated_occurrences(
+        occurrences, generated, root / "inventory", policy_use_time
+    )
+    manifest = build_multi_source_manifest(bindings)
     if any(entry.source_sha256 != generated_digests[entry.revision_id.removeprefix("synthetic_")]
            for entry in manifest.entries):
         raise ValueError("GENERATED_SOURCE_DIGEST_MISMATCH")

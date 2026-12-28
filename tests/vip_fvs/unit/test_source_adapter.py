@@ -449,23 +449,30 @@ def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
         build_multi_source_manifest((binding,))
 
 
+def _guarded_source(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+    return source
+
+
+def _assert_refused_before_io(tmp_path, monkeypatch, call_kwargs: dict, match: str) -> None:
+    source = _guarded_source(tmp_path, monkeypatch)
+    with pytest.raises(PolicyDenied, match=match):
+        inventory_source(source, tmp_path / "run", **call_kwargs)
+    assert not (tmp_path / "run").exists()
+
+
 @pytest.mark.parametrize("omitted_digest", [None, "", "   "])
 def test_omitted_or_blank_egress_digest_is_refused_before_source_io(
     tmp_path, monkeypatch, omitted_digest
 ):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-
-    with pytest.raises(PolicyDenied, match="expected_egress_manifest_digest is required"):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            _policy(),
-            expected_egress_manifest_digest=omitted_digest,
-        )
-
-    assert not (tmp_path / "run").exists()
+    _assert_refused_before_io(
+        tmp_path,
+        monkeypatch,
+        {"policy": _policy(), "expected_egress_manifest_digest": omitted_digest},
+        "expected_egress_manifest_digest is required",
+    )
 
 
 @pytest.mark.parametrize(
@@ -478,40 +485,30 @@ def test_omitted_or_blank_egress_digest_is_refused_before_source_io(
 def test_hostile_policy_boundary_and_retention_are_refused_before_source_io(
     tmp_path, monkeypatch, field, value, expected_match
 ):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-    hostile = replace(_policy(), **{field: value})
-
-    with pytest.raises(PolicyDenied, match=expected_match):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            hostile,
-            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
-        )
-
-    assert not (tmp_path / "run").exists()
+    _assert_refused_before_io(
+        tmp_path,
+        monkeypatch,
+        {
+            "policy": replace(_policy(), **{field: value}),
+            "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST,
+        },
+        expected_match,
+    )
 
 
 def test_precheck_refuses_hostile_policy_even_if_gate0_validator_is_bypassed(
     tmp_path, monkeypatch
 ):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
     monkeypatch.setattr(source_adapter, "validate_inventory_authorization", lambda *a, **kw: None)
-    hostile = replace(_policy(), provider_model_boundary="cloud_exfil_untrusted")
-
-    with pytest.raises(PolicyDenied, match="provider boundary mismatch"):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            hostile,
-            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
-        )
-
-    assert not (tmp_path / "run").exists()
+    _assert_refused_before_io(
+        tmp_path,
+        monkeypatch,
+        {
+            "policy": replace(_policy(), provider_model_boundary="cloud_exfil_untrusted"),
+            "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST,
+        },
+        "provider boundary mismatch",
+    )
 
 
 def _build_unsorted_multi_revision_payload(tmp_path):
@@ -564,18 +561,15 @@ def test_strict_vs_legacy_multi_revision_inventory_digest_verification(tmp_path)
         verify_inventory_payload_digest(payload)
     verify_inventory_payload_digest(payload, allow_legacy_unsorted_digest=True)
 
-    assert not source_adapter._verify_inventory_records_and_digest(
+    record_args = (
         payload.source_records,
         payload.discovery_records,
         policy.policy_decision_id,
         payload.inventory_digest,
     )
+    assert not source_adapter._verify_inventory_records_and_digest(*record_args)
     assert source_adapter._verify_inventory_records_and_digest(
-        payload.source_records,
-        payload.discovery_records,
-        policy.policy_decision_id,
-        payload.inventory_digest,
-        allow_legacy_unsorted_digest=True,
+        *record_args, allow_legacy_unsorted_digest=True
     )
 
     binding = SourceBinding(

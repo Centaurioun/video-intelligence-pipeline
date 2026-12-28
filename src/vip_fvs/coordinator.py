@@ -388,6 +388,35 @@ class FunctionalVerticalSliceServices:
             "receipt": str(root / "receipt.json"), "receipt_digest": receipt_digest, "stages": list(records), "failures": failures}
 
 
+def _inventory_synthetic_source(source: Path, run_dir: Path, revision_id: str) -> Any:
+    from gate0.identity import opaque_id
+    from gate0.policy import PolicyDecision
+    from vip_fvs.source_adapter import inventory_source
+
+    expected_egress = "0" * 64
+    policy = PolicyDecision(
+        opaque_id("policy", {"revision": revision_id}),
+        (revision_id,),
+        "DISCOVER",
+        "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"),
+        "local_only",
+        "SOURCE_REFERENCE",
+        "2099-01-01T00:00:00Z",
+        None,
+        expected_egress,
+        "ALLOW",
+        True,
+    )
+    return inventory_source(
+        source,
+        run_dir,
+        policy,
+        revision_id=revision_id,
+        expected_egress_manifest_digest=expected_egress,
+    )
+
+
 class SyntheticVerticalSliceServices:
     """Concrete local/synthetic implementation used by the developer CLI."""
     def run(self, source: Path, query: str, index_root: Path, *, fake_embedder: bool,
@@ -407,21 +436,8 @@ class SyntheticVerticalSliceServices:
         pts = [int(x) for x in descriptor["pts_ticks"]]
         tb = descriptor["stream"]["time_base"]; deltas = [b-a for a,b in zip(pts, pts[1:])]
         nonuniform = len(set(deltas)) > 1
-        from gate0.identity import opaque_id
-        from gate0.policy import PolicyDecision
-        from vip_fvs.source_adapter import inventory_source
         revision_id = descriptor["fixture_id"]
-        expected_egress = "0" * 64
-        policy = PolicyDecision(opaque_id("policy", {"revision": revision_id}), (revision_id,), "DISCOVER",
-                                "SYNTHETIC", ("source_manifest", "discovery_authorization"), "local_only", "SOURCE_REFERENCE",
-                                "2099-01-01T00:00:00Z", None, expected_egress, "ALLOW", True)
-        binding = inventory_source(
-            source,
-            root / "inventory",
-            policy,
-            revision_id=revision_id,
-            expected_egress_manifest_digest=expected_egress,
-        )
+        binding = _inventory_synthetic_source(source, root / "inventory", revision_id)
         source_stage = {"source_sha256": binding.source_sha256, "source_sha256_before": source_digest,
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
                         "revision_id": binding.revision_id, "source_path": str(source),
