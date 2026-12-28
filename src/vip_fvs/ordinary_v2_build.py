@@ -2232,19 +2232,21 @@ class _StagingState:
         except OSError as rollback_exc:
             raise OrdinaryV2BuildDenied("BUILD_PUBLICATION_TERMINAL_UNCERTAIN") from rollback_exc
 
+    def _unlink_pending_if_owned(self, parent_dir: Path) -> None:
+        try:
+            current = self.pending_path.lstat()
+        except FileNotFoundError:
+            return
+        if _BuildPrimitives.is_same_regular_inode(current, self.staged_info):
+            self.pending_path.unlink()
+            _BuildPrimitives.fsync_directory_nofollow(parent_dir)
+
     def cleanup_pending(self, parent_dir: Path) -> None:
         if self.fd < 0:
             return
         try:
-            if self.committed:
-                return
-            try:
-                current = self.pending_path.lstat()
-            except FileNotFoundError:
-                return
-            if _BuildPrimitives.is_same_regular_inode(current, self.staged_info):
-                self.pending_path.unlink()
-                _BuildPrimitives.fsync_directory_nofollow(parent_dir)
+            if not self.committed:
+                self._unlink_pending_if_owned(parent_dir)
         except OSError as exc:
             raise OrdinaryV2BuildDenied("BUILD_PUBLICATION_TERMINAL_UNCERTAIN") from exc
         finally:
