@@ -481,3 +481,23 @@ def test_library_shortlist_description_documents_scaled_similar_to():
         "minLength": 32,
         "maxLength": 32,
     }
+
+
+def test_diverse_groups_share_top_ranked_seeds_and_compare_each_pair_once(monkeypatch):
+    from vip_fvs import personal_visual_variety as pools
+    from vip_fvs.personal_shortlist import shortlist
+
+    calls = []
+    monkeypatch.setattr(pools, "_visual_card", lambda _, hit: hit["occurrence_id"])
+
+    def distance(a, b):
+        calls.append(tuple(sorted((a, b))))
+        return 0, 0
+
+    monkeypatch.setattr(pools, "_distances", distance)
+    result = shortlist(_make_pool_search(8), ["lib"], "dance", alternatives=2,
+                       seconds=30, diverse=True, inspect=object())
+    assert len(calls) == len(set(calls)) == 28
+    groups = [s["indices"] for s in result["selections"]]
+    assert [g[0] for g in groups] == [0, 1]
+    assert sorted(groups[0] + groups[1]) == list(range(8))

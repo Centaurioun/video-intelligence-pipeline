@@ -12,6 +12,18 @@ def _motion_hint(shifted, contrast, residual, initial):
     return "AMBIGUOUS" if residual > 1 else "STILL"
 
 
+def _supported_shift(base, other, dx, dy):
+    """Require improvement across the frame, not just one moving patch."""
+    def tiles(x, y):
+        crop = other.crop((4 + x, 4 + y, 60 + x, 60 + y))
+        return ImageChops.difference(base, crop).resize((4, 4), Image.Resampling.BOX).tobytes()
+
+    if not (dx or dy):
+        return 0, 0
+    support = sum(a > b for a, b in zip(tiles(0, 0), tiles(dx, dy)))
+    return (dx, dy) if support >= 8 else (0, 0)
+
+
 def alignment(previous, current):
     """Compare a fixed center crop under small global translations, in 64px space."""
     def luma(image):
@@ -26,8 +38,10 @@ def alignment(previous, current):
         return sum(i * count for i, count in enumerate(histogram)) / (56 * 56)
 
     initial = error(0, 0)
-    residual, _, dx, dy = min((error(x, y), abs(x) + abs(y), x, y)
-                              for x in range(-4, 5) for y in range(-4, 5))
+    best, _, dx, dy = min((error(x, y), abs(x) + abs(y), x, y)
+                          for x in range(-4, 5) for y in range(-4, 5))
+    dx, dy = _supported_shift(base, other, dx, dy)
+    residual = best if dx or dy else initial
     aligned = other.crop((4 + dx, 4 + dy, 60 + dx, 60 + dy))
     delta = ImageChops.difference(base, aligned)
     tiles = sorted(delta.resize((4, 4), Image.Resampling.BOX).tobytes())

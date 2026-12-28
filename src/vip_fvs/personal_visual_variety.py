@@ -26,11 +26,12 @@ def _rank_batch(inspect, hits):
         return hits, len(order)
     selected = [order[0]]
     remaining = order[1:]
+    nearest = dict.fromkeys(remaining, 0.30)
     while remaining:
-        def priority(i):
-            nearest = min(_distances(cards[i], cards[j])[1] for j in selected)
-            return min(nearest, 0.30) - 0.025 * i
-        chosen = max(remaining, key=priority)
+        latest = cards[selected[-1]]
+        for i in remaining:
+            nearest[i] = min(nearest[i], _distances(cards[i], latest)[1])
+        chosen = max(remaining, key=lambda i: nearest[i] - 0.025 * i)
         selected.append(chosen)
         remaining.remove(chosen)
     result = hits.copy()

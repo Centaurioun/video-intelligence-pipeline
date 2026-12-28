@@ -228,3 +228,11 @@ def test_decode_fails_closed_on_invalid_showinfo_or_rawvideo(monkeypatch, timeba
         lambda *_args, **_kwargs: SimpleNamespace(stdout=b"\x00" * raw_len, stderr=stderr),
     )
     assert _decode(Path("clip.mp4"), _decode_window(), 0, slots=4) == []
+
+
+def test_moving_foreground_alone_does_not_imply_camera_motion():
+    first = Image.new("L", (64, 64), 20)
+    first.paste(Image.frombytes("L", (20, 20), random.Random(11).randbytes(400)), (18, 18))
+    result = alignment(first, ImageChops.offset(first, 3, 1))
+    assert result["shift_64px"] == [0, 0]
+    assert result["motion_hint"] == "LOCAL_CHANGE"

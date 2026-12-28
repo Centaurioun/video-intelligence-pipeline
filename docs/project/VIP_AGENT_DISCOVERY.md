@@ -72,8 +72,10 @@ central crop. Camera rotation, zoom, occlusion, lighting or a large moving
 subject can confound the estimate. Inspect the images before describing action.
 
 For library_shortlist, pass similar_to equal to a review_ref from the same
-query and libraries. With frame access the server ranks up to eight other
-candidates using thumbnail layout and saturation-weighted hue. Lower
+query and libraries. With frame access the server ranks 8, 16 or up to 24 other
+candidates for one, two or three-plus alternatives respectively. It attempts at
+most twice the comparison limit, capped at 32 candidates plus the reference.
+Remaining candidates keep their semantic order. The server scores matches using thumbnail layout and saturation-weighted hue. Lower
 visual_distance means closer appearance. The example is excluded.
 visual_unavailable counts missing comparisons. Use reviewed_refs to restrict
 the comparison pool. Similarity is not an identity, duplication or action label.
@@ -88,8 +90,10 @@ vip-discovery recall trial
 ```
 
 For variety use library_shortlist with diverse=true or CLI shortlist --diverse.
-This reorders up to eight thumbnails using appearance distance with a penalty
-for lower original rank. It keeps the first match and every candidate. It
+This reorders batches of eight thumbnails (up to 24) using appearance distance with a penalty
+for lower original rank. It keeps the first match and every candidate. Strong
+seeds are distributed across groups by indexed duration when this preserves
+the number of complete groups. It
 cannot be combined with an explicit review order or reference ranking.
 
 CLI saves reviewed query arguments locally in the private workspace selections
