@@ -22,6 +22,15 @@ from vip_fvs.personal_model_ipc import ReleaseIdentity
 RELEASE = ReleaseIdentity("vip07-real-eg2-video-direct-modality-v2", "r1", "a" * 64)
 
 
+def _fake_vectors(texts):
+    values = []
+    for text in texts:
+        if text == "slow":
+            time.sleep(0.3)
+        values.append([1.0, 0.0])
+    return values
+
+
 def _fake_embed_worker(connection, pid_path: str):
     Path(pid_path).write_text(str(os.getpid()))
     connection.send({"kind": "ready"})
@@ -29,11 +38,7 @@ def _fake_embed_worker(connection, pid_path: str):
         message = connection.recv()
         if message.get("kind") == "close":
             return
-        values = []
-        for text in message.get("texts", []):
-            if text == "slow":
-                time.sleep(0.3)
-            values.append([1.0, 0.0])
+        values = _fake_vectors(message.get("texts", []))
         connection.send({"kind": "result", "result": {"vectors": values}})
 
 

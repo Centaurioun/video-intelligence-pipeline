@@ -109,7 +109,9 @@ def _prepare(root, name, args):
         args = load_selection(root, args["selection"])
         name = "library_shortlist"
     save = args.pop("save", None)
-    if save and (not args.get("reviewed_refs") or args.get("similar_to")):
+    if not save:
+        return name, args, save
+    if not args.get("reviewed_refs") or args.get("similar_to"):
         raise ValueError("REVIEWED_SELECTION_REQUIRED")
     return name, args, save
 

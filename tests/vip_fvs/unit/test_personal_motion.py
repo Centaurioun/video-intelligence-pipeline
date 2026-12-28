@@ -52,12 +52,13 @@ def _showinfo_stderr(timebase, lines):
     return "\n".join([header, *body]).encode("utf-8")
 
 
-@pytest.mark.parametrize("fixture,base,start,end,expected", [
-    ("EDIT_LIST", 12288, 0, 36864, [0, .5, 1, 1.5]),
-    ("NONZERO_STREAM", 16384, 81920, 147456, [5, 5.5, 6, 6.5]),
-    ("VFR", 16384, 0, 32768, [0, .625, 1, 1.5]),
+@pytest.mark.parametrize("fixture,base,interval,expected", [
+    ("EDIT_LIST", 12288, (0, 36864), [0, .5, 1, 1.5]),
+    ("NONZERO_STREAM", 16384, (81920, 147456), [5, 5.5, 6, 6.5]),
+    ("VFR", 16384, (0, 32768), [0, .625, 1, 1.5]),
 ])
-def test_dense_native_pts(fixture, base, start, end, expected):
+def test_dense_native_pts(fixture, base, interval, expected):
+    start, end = interval
     path = os.environ.get(f"VIP_RC03_{fixture}_FIXTURE_PATH")
     if not path:
         pytest.skip("generated timing fixture not configured")

@@ -77,40 +77,17 @@ def _write_stdio_visual_config(tmp_path: Path, fixture: dict) -> Path:
     return config_path
 
 
-def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path):
+def _assert_ordinary_startup(ordinary, tmp_path, config, commitment):
     from mcp.client.session import ClientSession
     from mcp.client.stdio import StdioServerParameters, stdio_client
-    from tests.vip_fvs.integration.test_mcp_server import _manifest
-    from tests.vip_fvs.integration.test_video_reference_compatibility import _write_serving_config
-    from tests.vip_fvs.integration.test_video_reference_retrieval import _make_reference_fixture
 
-    repo = Path(__file__).resolve().parents[3]
-    fixture = _make_reference_fixture(tmp_path)
-    config = _write_serving_config(fixture, tmp_path / "serving.json")
-    visual_config = _write_stdio_visual_config(tmp_path, fixture)
-    manifest_source = tmp_path / "manifest-source.bin"
-    manifest_source.write_bytes(b"synthetic test manifest source")
-    _, manifest = _manifest((manifest_source,))
-    point_index = tmp_path / "point-index"
-    point_index.mkdir()
-    env = os.environ.copy()
-    for key in tuple(env):
-        if key.startswith("VIP_FVS_"):
-            env.pop(key)
-    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
-
+    env = ordinary.env
     async def listed(params):
         async with stdio_client(params) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as client:
                 await client.initialize()
                 return {tool.name for tool in (await client.list_tools()).tools}
 
-    ordinary = StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "vip_fvs.mcp_server", "--manifest", str(manifest),
-              "--index-root", str(point_index), "--fake-embedder"],
-        cwd=repo, env=env,
-    )
     # A configured path without its independent registry commitment must not
     # be opened. Use a nonexistent path so any accidental read fails startup.
     partial_authority_env = dict(env)
@@ -129,9 +106,7 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
     # MCP entry point and retain the reference query's own attribution.
     configured_env = dict(env)
     configured_env["VIP_FVS_VIDEO_REFERENCE_CONFIG_JSON"] = str(config)
-    configured_env["VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256"] = fixture[
-        "registry_commitment"
-    ]
+    configured_env["VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256"] = commitment
     configured = StdioServerParameters(
         command=ordinary.command, args=ordinary.args, cwd=ordinary.cwd,
         env=configured_env,
@@ -164,7 +139,123 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
     assert refused.returncode == 2
     assert refused.stdout == ""
     assert refused.stderr == "MCP_SERVER_STARTUP_FAILED\n"
+    return mismatch_env
 
+
+async def _assert_metadata_only(injected, env, denied_config, candidate):
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    args = [*injected.args[:-1], str(denied_config)]
+    denied_params = StdioServerParameters(command=injected.command, args=args, cwd=injected.cwd, env=env)
+    async with stdio_client(denied_params) as (denied_read, denied_write):
+        async with ClientSession(denied_read, denied_write) as denied_client:
+            await denied_client.initialize()
+            denied = await denied_client.call_tool("inspect_visual_evidence", {
+                "candidates": [candidate], "include_images": True,
+            })
+            assert not denied.is_error
+            denied_bundle = json.loads(denied.content[0].text)
+            assert "DISCLOSURE_NOT_AUTHORIZED" in denied_bundle["items"][0]["grounding_constraints"]["abstention_reasons"]
+            assert not any(getattr(item, "type", None) == "image" for item in denied.content)
+
+
+async def _search_with_evidence(injected, env, tmp_path, visual_config):
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    async with stdio_client(injected) as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as client:
+            await client.initialize()
+            tools = {tool.name for tool in (await client.list_tools()).tools}
+            assert "search_by_video" in tools
+            assert "inspect_visual_evidence" in tools
+            result = await client.call_tool(
+                "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 5}
+            )
+            assert not result.is_error
+            payload = json.loads(result.content[0].text)
+            hit = payload["hits"][0]
+            candidate = {
+                "candidate_type": "VIDEO_WINDOW", "generation_id": hit["generation_id"],
+                "revision_id": hit["revision_id"], "video_space_id": hit["video_space_id"],
+                "profile_fingerprint": hit["profile_fingerprint"],
+                "window_fingerprint": hit["window_fingerprint"], "source_sha256": hit["source_sha256"],
+                "occurrence_id": hit["occurrence_bindings"][0]["occurrence_id"],
+                "selected_stream_index": hit["stream_index"], "coordinate_domain": "SYNTHETIC_PTS",
+                "start_pts": hit["start_pts"], "end_pts_exclusive": hit["end_pts_exclusive"],
+                "timebase_num": hit["timebase_num"], "timebase_den": hit["timebase_den"],
+            }
+            inspected = await client.call_tool("inspect_visual_evidence", {
+                "candidates": [candidate], "include_images": True,
+            })
+            assert not inspected.is_error
+            images = [item for item in inspected.content if getattr(item, "type", None) == "image"]
+            assert len(images) == 1
+            returned = images[0].data
+            raw = base64.b64decode(returned) if isinstance(returned, str) else returned
+            assert hashlib.sha256(raw).hexdigest() == _SYNTHETIC_PNG_SHA256
+
+            metadata = await client.call_tool("inspect_visual_evidence", {
+                "candidates": [candidate], "include_images": False,
+            })
+            assert not metadata.is_error
+            metadata_bundle = json.loads(metadata.content[0].text)
+            assert metadata_bundle["items"][0]["visual_artifacts"][0]["availability"] == "METADATA_ONLY"
+            assert not any(getattr(item, "type", None) == "image" for item in metadata.content)
+
+            mismatched = dict(candidate, generation_id="f" * 64)
+            refused = await client.call_tool("inspect_visual_evidence", {
+                "candidates": [mismatched], "include_images": True,
+            })
+            assert refused.is_error
+            assert json.loads(refused.content[0].text)["error_code"] == "CANDIDATE_IDENTITY_UNVERIFIED"
+
+            # Artifact bytes changed after the trusted manifest was frozen.
+            (tmp_path / "visual-artifacts" / "frame.png").write_bytes(b"tampered synthetic image")
+            bad_artifact = await client.call_tool("inspect_visual_evidence", {
+                "candidates": [candidate], "include_images": True,
+            })
+            assert bad_artifact.is_error
+            assert json.loads(bad_artifact.content[0].text)["error_code"] == "VISUAL_EVIDENCE_DIGEST_MISMATCH"
+
+            denied_doc = json.loads(visual_config.read_text(encoding="utf-8"))
+            denied_doc["disclosure"] = {
+                "scope": "METADATA_ONLY", "authorized_synthetic_only": False,
+            }
+            denied_config = tmp_path / "metadata-only-config.json"
+            denied_config.write_text(json.dumps(denied_doc), encoding="utf-8")
+            await _assert_metadata_only(injected, env, denied_config, candidate)
+            return payload
+
+
+def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path):
+    from mcp.client.stdio import StdioServerParameters
+    from tests.vip_fvs.integration.test_mcp_server import _manifest
+    from tests.vip_fvs.integration.test_video_reference_compatibility import _write_serving_config
+    from tests.vip_fvs.integration.test_video_reference_retrieval import _make_reference_fixture
+
+    repo = Path(__file__).resolve().parents[3]
+    fixture = _make_reference_fixture(tmp_path)
+    config = _write_serving_config(fixture, tmp_path / "serving.json")
+    visual_config = _write_stdio_visual_config(tmp_path, fixture)
+    manifest_source = tmp_path / "manifest-source.bin"
+    manifest_source.write_bytes(b"synthetic test manifest source")
+    _, manifest = _manifest((manifest_source,))
+    point_index = tmp_path / "point-index"
+    point_index.mkdir()
+    env = os.environ.copy()
+    for key in tuple(env):
+        if key.startswith("VIP_FVS_"):
+            env.pop(key)
+    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
+
+    ordinary = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "vip_fvs.mcp_server", "--manifest", str(manifest),
+              "--index-root", str(point_index), "--fake-embedder"],
+        cwd=repo, env=env,
+    )
+    mismatch_env = _assert_ordinary_startup(ordinary, tmp_path, config, fixture["registry_commitment"])
     bootstrap = repo / "tests/vip_fvs/integration/mcp_video_reference_stdio_bootstrap.py"
     injected = StdioServerParameters(
         command=sys.executable,
@@ -175,89 +266,8 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
         # incompatible; it must not be replaced by the environment loader.
         cwd=repo, env=mismatch_env,
     )
-
-    async def search():
-        async with stdio_client(injected) as (read_stream, write_stream):
-            async with ClientSession(read_stream, write_stream) as client:
-                await client.initialize()
-                tools = {tool.name for tool in (await client.list_tools()).tools}
-                assert "search_by_video" in tools
-                assert "inspect_visual_evidence" in tools
-                result = await client.call_tool(
-                    "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 5}
-                )
-                assert not result.is_error
-                payload = json.loads(result.content[0].text)
-                hit = payload["hits"][0]
-                candidate = {
-                    "candidate_type": "VIDEO_WINDOW", "generation_id": hit["generation_id"],
-                    "revision_id": hit["revision_id"], "video_space_id": hit["video_space_id"],
-                    "profile_fingerprint": hit["profile_fingerprint"],
-                    "window_fingerprint": hit["window_fingerprint"], "source_sha256": hit["source_sha256"],
-                    "occurrence_id": hit["occurrence_bindings"][0]["occurrence_id"],
-                    "selected_stream_index": hit["stream_index"], "coordinate_domain": "SYNTHETIC_PTS",
-                    "start_pts": hit["start_pts"], "end_pts_exclusive": hit["end_pts_exclusive"],
-                    "timebase_num": hit["timebase_num"], "timebase_den": hit["timebase_den"],
-                }
-                inspected = await client.call_tool("inspect_visual_evidence", {
-                    "candidates": [candidate], "include_images": True,
-                })
-                assert not inspected.is_error
-                images = [item for item in inspected.content if getattr(item, "type", None) == "image"]
-                assert len(images) == 1
-                returned = images[0].data
-                raw = base64.b64decode(returned) if isinstance(returned, str) else returned
-                assert hashlib.sha256(raw).hexdigest() == _SYNTHETIC_PNG_SHA256
-
-                metadata = await client.call_tool("inspect_visual_evidence", {
-                    "candidates": [candidate], "include_images": False,
-                })
-                assert not metadata.is_error
-                metadata_bundle = json.loads(metadata.content[0].text)
-                assert metadata_bundle["items"][0]["visual_artifacts"][0]["availability"] == "METADATA_ONLY"
-                assert not any(getattr(item, "type", None) == "image" for item in metadata.content)
-
-                mismatched = dict(candidate, generation_id="f" * 64)
-                refused = await client.call_tool("inspect_visual_evidence", {
-                    "candidates": [mismatched], "include_images": True,
-                })
-                assert refused.is_error
-                assert json.loads(refused.content[0].text)["error_code"] == "CANDIDATE_IDENTITY_UNVERIFIED"
-
-                # Artifact bytes changed after the trusted manifest was frozen.
-                (tmp_path / "visual-artifacts" / "frame.png").write_bytes(b"tampered synthetic image")
-                bad_artifact = await client.call_tool("inspect_visual_evidence", {
-                    "candidates": [candidate], "include_images": True,
-                })
-                assert bad_artifact.is_error
-                assert json.loads(bad_artifact.content[0].text)["error_code"] == "VISUAL_EVIDENCE_DIGEST_MISMATCH"
-
-                denied_doc = json.loads(visual_config.read_text(encoding="utf-8"))
-                denied_doc["disclosure"] = {
-                    "scope": "METADATA_ONLY", "authorized_synthetic_only": False,
-                }
-                denied_config = tmp_path / "metadata-only-config.json"
-                denied_config.write_text(json.dumps(denied_doc), encoding="utf-8")
-                denied_params = StdioServerParameters(
-                    command=sys.executable,
-                    args=[str(bootstrap), "--manifest", str(manifest), "--index-root", str(point_index),
-                          "--config", str(config), "--registry-commitment", fixture["registry_commitment"],
-                          "--visual-rag-config", str(denied_config)],
-                    cwd=repo, env=env,
-                )
-                async with stdio_client(denied_params) as (denied_read, denied_write):
-                    async with ClientSession(denied_read, denied_write) as denied_client:
-                        await denied_client.initialize()
-                        denied = await denied_client.call_tool("inspect_visual_evidence", {
-                            "candidates": [candidate], "include_images": True,
-                        })
-                        assert not denied.is_error
-                        denied_bundle = json.loads(denied.content[0].text)
-                        assert "DISCLOSURE_NOT_AUTHORIZED" in denied_bundle["items"][0]["grounding_constraints"]["abstention_reasons"]
-                        assert not any(getattr(item, "type", None) == "image" for item in denied.content)
-                return payload
-
-    payload = asyncio.run(asyncio.wait_for(search(), timeout=20))
+    search = _search_with_evidence(injected, env, tmp_path, visual_config)
+    payload = asyncio.run(asyncio.wait_for(search, timeout=20))
     assert payload["status"] == "OK"
     assert payload["hits"]
 

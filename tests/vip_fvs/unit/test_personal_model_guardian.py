@@ -244,16 +244,22 @@ def _allocate_then_ready_worker(connection, marker_path: str, size: int):
         connection.send({"kind":"result"})
 
 
+def _hold_allocation(marker_path: str, size: int):
+    payload = bytearray(size)
+    for index in range(0, size, 4096):
+        payload[index] = 1
+    Path(marker_path).write_text("allocated")
+    while True:
+        time.sleep(.05)
+
+
 def _allocate_on_request_worker(connection, marker_path: str, size: int):
     connection.send({"kind":"ready"})
     while True:
         message=connection.recv()
         if message.get("kind")=="close": return
         if message.get("kind") == "allocate":
-            payload=bytearray(size)
-            for index in range(0,size,4096): payload[index]=1
-            Path(marker_path).write_text("allocated")
-            while True: time.sleep(.05)
+            _hold_allocation(marker_path, size)
         connection.send({"kind":"result", "value":message.get("value")})
 
 

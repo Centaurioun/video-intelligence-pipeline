@@ -89,7 +89,7 @@ def test_public_command_contains_no_local_paths() -> None:
     )
 
 
-def test_monitor_exception_terminates_and_reaps_child(monkeypatch) -> None:
+def _capture_sleeping_children(monkeypatch):
     children: list[subprocess.Popen[str]] = []
     real_popen = subprocess.Popen
 
@@ -102,6 +102,11 @@ def test_monitor_exception_terminates_and_reaps_child(monkeypatch) -> None:
         return proc
 
     monkeypatch.setattr(monitor.subprocess, "Popen", fake_popen)
+    return children
+
+
+def test_monitor_exception_terminates_and_reaps_child(monkeypatch) -> None:
+    children = _capture_sleeping_children(monkeypatch)
     monkeypatch.setattr(monitor, "_rss_bytes", lambda _pid: (_ for _ in ()).throw(RuntimeError("sample failure")))
 
     with pytest.raises(RuntimeError, match="sample failure"):
@@ -113,18 +118,7 @@ def test_monitor_exception_terminates_and_reaps_child(monkeypatch) -> None:
 
 
 def test_timeout_terminates_and_reaps_child(monkeypatch) -> None:
-    children: list[subprocess.Popen[str]] = []
-    real_popen = subprocess.Popen
-
-    def fake_popen(*_args, **_kwargs):
-        proc = real_popen(
-            [sys.executable, "-c", "import time; time.sleep(30)"],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
-        )
-        children.append(proc)
-        return proc
-
-    monkeypatch.setattr(monitor.subprocess, "Popen", fake_popen)
+    children = _capture_sleeping_children(monkeypatch)
     monkeypatch.setattr(monitor, "_rss_bytes", lambda _pid: None)
 
     with pytest.raises(TimeoutError, match="F22_GENERATED_HARNESS_TIMEOUT"):

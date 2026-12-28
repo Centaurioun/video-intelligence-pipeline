@@ -23,7 +23,7 @@ def _generated_worker(connection: Connection, config_path: str, config_sha256: s
     import time
     from pathlib import Path
 
-    if config_path in {"blocked-construction", "blocked-inference"} and config_path == "blocked-construction":
+    if config_path == "blocked-construction":
         Path(config_sha256).write_text("construction", encoding="utf-8")
         time.sleep(60)
         return

@@ -38,6 +38,30 @@ class _CrashInjected(RuntimeError):
     """Synthetic process crash injected at a persistence fault hook."""
 
 
+def _ordered_window(ordinal, source_sha, base_expected):
+    start_pts = ordinal * 100
+    end_pts = start_pts + 2
+    frame = OrderedVideoFrame(
+        f"frame-{ordinal}",
+        start_pts,
+        f"{ordinal + 1:064x}",
+        None,
+    )
+    window = OrderedVideoWindow(
+        source_sha256=source_sha,
+        stream_index=base_expected["stream_index"],
+        start_pts=start_pts,
+        end_pts_exclusive=end_pts,
+        timebase_num=base_expected["timebase_num"],
+        timebase_den=base_expected["timebase_den"],
+        construction_id=base_expected["construction_id"],
+        sampling_policy_id=base_expected["sampling_policy_id"],
+        sampling_policy_version=base_expected["sampling_policy_version"],
+        frames=(frame,),
+    )
+    return window, frame
+
+
 def _two_window_fixture():
     template = VideoBuildSpec.synthetic_fixture(window_start_pts=0)
     base_expected = dict(template.expected_coverage[0])
@@ -50,26 +74,8 @@ def _two_window_fixture():
     expected_coverage: list[dict[str, object]] = []
 
     for ordinal in range(2):
-        start_pts = ordinal * 100
-        end_pts = start_pts + 2
-        frame = OrderedVideoFrame(
-            f"frame-{ordinal}",
-            start_pts,
-            f"{ordinal + 1:064x}",
-            None,
-        )
-        window = OrderedVideoWindow(
-            source_sha256=source_sha,
-            stream_index=base_expected["stream_index"],
-            start_pts=start_pts,
-            end_pts_exclusive=end_pts,
-            timebase_num=base_expected["timebase_num"],
-            timebase_den=base_expected["timebase_den"],
-            construction_id=base_expected["construction_id"],
-            sampling_policy_id=base_expected["sampling_policy_id"],
-            sampling_policy_version=base_expected["sampling_policy_version"],
-            frames=(frame,),
-        )
+        window, frame = _ordered_window(ordinal, source_sha, base_expected)
+        start_pts, end_pts = window.start_pts, window.end_pts_exclusive
         fingerprint = ordered_video_window_fingerprint(window)
         binding = {
             "occurrence_id": declared["occurrence_id"],
