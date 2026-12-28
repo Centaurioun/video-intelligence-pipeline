@@ -2,7 +2,7 @@ import SwiftUI
 
 struct GuidedRecoveryBanner: View {
     @ObservedObject var coordinator: GuidedRecoveryCoordinator
-    let isRelinkBlocked: (String?) -> Bool
+    let isRelinkBlocked: (GuidedRecoveryItem) -> Bool
     let onVerified: @MainActor (String, ManagedLibraryReply) -> Void
 
     @FocusState private var primaryTriggerFocused: Bool
@@ -31,7 +31,7 @@ struct GuidedRecoveryBanner: View {
     }
 
     private func bannerContent(for item: GuidedRecoveryItem) -> some View {
-        let relinkBlocked = isRelinkBlocked(item.libraryID)
+        let relinkBlocked = isRelinkBlocked(item)
         return HStack(spacing: 12) {
             statusIcon
             VStack(alignment: .leading, spacing: 2) {
@@ -152,7 +152,7 @@ struct GuidedRecoveryBanner: View {
 
 struct GuidedRecoveryWizardView: View {
     @ObservedObject var coordinator: GuidedRecoveryCoordinator
-    let isRelinkBlocked: (String?) -> Bool
+    let isRelinkBlocked: (GuidedRecoveryItem) -> Bool
     let onVerified: @MainActor (String, ManagedLibraryReply) -> Void
 
     var body: some View {
@@ -194,7 +194,7 @@ struct GuidedRecoveryWizardView: View {
     }
 
     private func activeItemCard(for item: GuidedRecoveryItem) -> some View {
-        let relinkBlocked = isRelinkBlocked(item.libraryID)
+        let relinkBlocked = isRelinkBlocked(item)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(item.displayName)
@@ -253,7 +253,7 @@ struct GuidedRecoveryWizardView: View {
     }
 
     private func wizardActionBar(for item: GuidedRecoveryItem) -> some View {
-        let relinkBlocked = isRelinkBlocked(item.libraryID)
+        let relinkBlocked = isRelinkBlocked(item)
         return HStack(spacing: 10) {
             Button(item.libraryID != nil ? "Relink folder…" : "Reauthorize…") {
                 Task { @MainActor in

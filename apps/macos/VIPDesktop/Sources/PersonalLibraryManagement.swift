@@ -474,7 +474,9 @@ struct PersonalLibraryManagementView: View {
             GuidedRecoveryBanner(
                 coordinator: model.recoveryCoordinator,
                 isRelinkBlocked: isRelinkBlocked(for:),
-                onVerified: handleVerifiedRecovery(libraryID:status:)
+                onVerified: { _, status in
+                    libraryModel.applyVerifiedStatus(status)
+                }
             )
             ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -1047,7 +1049,7 @@ struct PersonalLibraryManagementView: View {
             } catch {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                handlePlaybackFailure(error, libraryID: library)
+                handlePlaybackFailure(error)
             }
         }
     }
@@ -1077,46 +1079,53 @@ struct PersonalLibraryManagementView: View {
         request(operation, path: url.path, createdURL: operation == .library_create ? url : nil)
     }
 
-    private func isRelinkBlocked(for libraryID: String?) -> Bool {
-        guard let libraryID, let detail = libraryModel.detail, detail.library_id == libraryID else {
+    private func isRelinkBlocked(for item: GuidedRecoveryItem) -> Bool {
+        guard let libraryID = item.libraryID,
+              let detail = libraryModel.detail,
+              detail.library_id == libraryID else {
             return false
         }
         return detail.isRelinkBlockedByIndexingJob
-    }
-
-    private func handleVerifiedRecovery(libraryID: String, status: ManagedLibraryReply) {
-        if libraryModel.selection == libraryID {
-            libraryModel.applyVerifiedStatus(status)
-        }
     }
 
     private func syncRecoveryStateWithDetail() {
         guard let detail = libraryModel.detail, let libraryID = detail.library_id else { return }
         if detail.availability == "OFFLINE" {
             reportLibraryOffline(
-                libraryID: libraryID,
-                reason: "Folder is offline. Reconnect the volume or relink the folder."
+                OfflineVolumeReport(
+                    libraryID: libraryID,
+                    displayName: "",
+                    reason: "Folder is offline. Reconnect the volume or relink the folder."
+                )
             )
         } else if detail.availability == "AVAILABLE" {
             model.recoveryCoordinator.reportVolumeAvailable(for: .personalLibrary(libraryID))
         }
     }
 
-    private func handlePlaybackFailure(_ error: Error, libraryID: String) {
+    private func handlePlaybackFailure(_ error: Error) {
         let message = personalPlaybackErrorMessage(error)
         libraryModel.message = message
         if case BridgeError.operationFailure("LIBRARY_OFFLINE") = error {
-            reportLibraryOffline(libraryID: libraryID, reason: message)
+            reportLibraryOffline(
+                OfflineVolumeReport(
+                    libraryID: libraryModel.selection,
+                    displayName: "",
+                    reason: message
+                )
+            )
         }
     }
 
-    private func reportLibraryOffline(libraryID: String, reason: String) {
-        let displayName = libraryModel.libraries.first(where: { $0.id == libraryID })?.name ?? ""
+    private func reportLibraryOffline(_ report: OfflineVolumeReport) {
+        let displayName = report.displayName.isEmpty
+            ? (libraryModel.libraries.first(where: { $0.id == report.libraryID })?.name ?? "")
+            : report.displayName
         model.recoveryCoordinator.reportVolumeOffline(
             OfflineVolumeReport(
-                libraryID: libraryID,
+                libraryID: report.libraryID,
                 displayName: displayName,
-                reason: reason
+                reason: report.reason
             )
         )
     }
