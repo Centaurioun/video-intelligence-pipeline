@@ -550,18 +550,40 @@ def _validate_sentinel_evidence_row(event: Mapping[str, Any]) -> None:
         _fail("invalid child network sentinel evidence")
 
 
+_SENTINEL_PROTOCOLS = frozenset({"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"})
+
+
+def _egress_blocked_sentinels(events: Sequence[Any]) -> list[Mapping[str, Any]]:
+    return [event for event in events if event.get("event_type") == "EGRESS_BLOCKED"]
+
+
+def _attempts_by_id(run: Mapping[str, Any]) -> dict[Any, Mapping[str, Any]]:
+    attempts: dict[Any, Mapping[str, Any]] = {}
+    for attempt in run.get("attempts", []):
+        if isinstance(attempt, Mapping):
+            attempts.setdefault(attempt.get("attempt_id"), attempt)
+    return attempts
+
+
+def _validate_sentinel_attempt(
+    run: Mapping[str, Any],
+    sentinels: Sequence[Mapping[str, Any]],
+) -> None:
+    sentinel_attempt_ids = {event.get("attempt_id") for event in sentinels}
+    if not sentinels or len(sentinel_attempt_ids) != 1:
+        _fail("sentinel attempt is not joined to preflight attempt")
+    attempt_id = next(iter(sentinel_attempt_ids))
+    sentinel_attempt = _attempts_by_id(run).get(attempt_id)
+    if sentinel_attempt is None or sentinel_attempt.get("stage") != "preflight":
+        _fail("sentinel attempt is not joined to preflight attempt")
+
+
 def _validate_network_sentinels(run: Mapping[str, Any], events: Sequence[Any]) -> None:
-    attempts = {a.get("attempt_id") for a in run.get("attempts", []) if isinstance(a, Mapping)}
-    sentinels = [e for e in events if e.get("event_type") == "EGRESS_BLOCKED"]
-    if {e.get("protocol") for e in sentinels} != {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}:
+    sentinels = _egress_blocked_sentinels(events)
+    if {event.get("protocol") for event in sentinels} != _SENTINEL_PROTOCOLS:
         _fail("incomplete child network sentinel protocol group")
-    sentinel_attempt_ids = {e.get("attempt_id") for e in sentinels}
-    if not sentinels or len(sentinel_attempt_ids) != 1 or next(iter(sentinel_attempt_ids)) not in attempts:
-        _fail("sentinel attempt is not joined to preflight attempt")
-    sentinel_attempt = next(a for a in run.get("attempts", []) if isinstance(a, Mapping) and a.get("attempt_id") in sentinel_attempt_ids)
-    if sentinel_attempt.get("stage") != "preflight":
-        _fail("sentinel attempt is not joined to preflight attempt")
-    if len({e.get("policy_decision_id") for e in sentinels}) != 1:
+    _validate_sentinel_attempt(run, sentinels)
+    if len({event.get("policy_decision_id") for event in sentinels}) != 1:
         _fail("sentinel policy decision mismatch")
     for event in sentinels:
         _validate_sentinel_evidence_row(event)

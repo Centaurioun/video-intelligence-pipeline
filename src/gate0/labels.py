@@ -172,17 +172,26 @@ def _has_consistent_value(values: set[object]) -> bool:
     return len(values) == 1 and None not in values
 
 
+def _distinct_reviewers(group: Sequence[Mapping]) -> set[str]:
+    return {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
+
+
+def _validate_disagreement_adjudication(first: Mapping, second: Mapping) -> None:
+    refs = {first.get("adjudication_ref"), second.get("adjudication_ref")}
+    if not _has_consistent_value(refs):
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+    adjudicated = {first.get("adjudicated_grade"), second.get("adjudicated_grade")}
+    if not _has_consistent_value(adjudicated):
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+
+
 def _validate_gold_pair(group: Sequence[Mapping]) -> None:
-    reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
-    if len(group) != 2 or len(reviewers) != 2:
+    if len(group) != 2 or len(_distinct_reviewers(group)) != 2:
         raise ValueError("exactly two distinct reviewers required per assertion")
-    _validate_adjudicated_grade_values([event.get("adjudicated_grade") for event in group])
-    grades = {event.get("grade") for event in group}
-    if len(grades) > 1:
-        refs = {event.get("adjudication_ref") for event in group}
-        adjudicated = {event.get("adjudicated_grade") for event in group}
-        if not _has_consistent_value(refs) or not _has_consistent_value(adjudicated):
-            raise ValueError("reviewer disagreement requires consistent adjudication")
+    first, second = group
+    _validate_adjudicated_grade_values((first.get("adjudicated_grade"), second.get("adjudicated_grade")))
+    if len({first.get("grade"), second.get("grade")}) > 1:
+        _validate_disagreement_adjudication(first, second)
 
 
 def _build_gold_event_record(event: Mapping, query_map: Mapping[str, dict], label_version: str) -> dict:
