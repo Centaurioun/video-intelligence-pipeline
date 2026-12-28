@@ -153,6 +153,26 @@ class DeliveryService(LibraryManagement):
         self._roots.pop(path, None)
         return False
 
+    def _require_scoped_library(self, arguments):
+        if "library_id" not in arguments or self.allowed is None:
+            return
+        try:
+            target = self.registry.get(arguments["library_id"])
+        except KeyError:
+            raise ValueError("LIBRARY_SCOPE_DENIED") from None
+        if Path(target.root_path) != self.allowed:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+
+    def _scoped_library_list(self, arguments):
+        limit = arguments.get("limit", DEFAULT_LIBRARY_LIST_LIMIT)
+        offset = arguments.get("offset", 0)
+        items = [
+            dict(library_id=item.library_id, name=item.name)
+            for item in self.registry.libraries() if Path(item.root_path) == self.allowed
+        ]
+        page, total, has_more = paginate_items(items, limit=limit, offset=offset)
+        return dict(status="OK", libraries=page, offset=offset, total=total, has_more=has_more)
+
     def desktop(self, operation, arguments):
         if not self._desktop:
             raise ValueError("DESKTOP_REQUIRED")
@@ -161,22 +181,9 @@ class DeliveryService(LibraryManagement):
         # Check the target library before create/relink can modify registry
         # metadata or the persisted root binding. The supplied new path alone
         # does not authorize changing an existing library.
-        if "library_id" in arguments and self.allowed is not None:
-            try:
-                target = self.registry.get(arguments["library_id"])
-            except KeyError:
-                raise ValueError("LIBRARY_SCOPE_DENIED") from None
-            if Path(target.root_path) != self.allowed:
-                raise ValueError("LIBRARY_SCOPE_DENIED")
+        self._require_scoped_library(arguments)
         if operation == "library_list" and self.allowed is not None:
-            limit = arguments.get("limit", DEFAULT_LIBRARY_LIST_LIMIT)
-            offset = arguments.get("offset", 0)
-            items = [
-                dict(library_id=item.library_id, name=item.name)
-                for item in self.registry.libraries() if Path(item.root_path) == self.allowed
-            ]
-            page, total, has_more = paginate_items(items, limit=limit, offset=offset)
-            return dict(status="OK", libraries=page, offset=offset, total=total, has_more=has_more)
+            return self._scoped_library_list(arguments)
         if operation in ("library_create", "library_relink"):
             if self.allowed is not None and arguments["path"] != str(self.allowed):
                 raise ValueError("LIBRARY_SCOPE_DENIED")

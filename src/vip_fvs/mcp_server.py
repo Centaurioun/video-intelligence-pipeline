@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -128,52 +129,74 @@ _TOOLS = (
 )
 
 
+def _valid_filter_entry(field: str, item: object) -> bool:
+    if field == "codec":
+        return type(item) is str
+    return type(item) is int and item >= _FILTER_PROPERTIES[field].get("minimum", 0)
+
+
+def _valid_metadata_filter(value: object) -> bool:
+    if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
+        return False
+    return all(_valid_filter_entry(field, item) for field, item in value.items())
+
+
+def _valid_bounded_string(value: object, max_bytes: int) -> bool:
+    return type(value) is str and len(value.encode("utf-8")) <= max_bytes
+
+
+def _valid_candidates(value: object) -> bool:
+    return (
+        type(value) is list
+        and 1 <= len(value) <= 4
+        and all(type(item) is dict for item in value)
+    )
+
+
+def _valid_positive_bound(value: object) -> bool:
+    return type(value) is int and 1 <= value <= 100
+
+
+_ARGUMENT_VALIDATORS: dict[str, Callable[[object], bool]] = {
+    "metadata_filter": _valid_metadata_filter,
+    "top_k": _valid_positive_bound,
+    "per_query_top_k": _valid_positive_bound,
+    "limit": _valid_positive_bound,
+    "offset": lambda value: type(value) is int and value >= 0,
+    "mode": lambda value: type(value) is str and value in {"MOMENT", "VIDEO"},
+    "candidates": _valid_candidates,
+    "include_images": lambda value: type(value) is bool,
+    "compact": lambda value: type(value) is bool,
+    "request_source_context_preview": lambda value: value is None or type(value) is str,
+    "query": lambda value: _valid_bounded_string(value, _MAX_QUERY_BYTES),
+}
+
+
+def _valid_argument_value(key: str, value: object) -> bool:
+    validator = _ARGUMENT_VALIDATORS.get(key)
+    if validator is not None:
+        return validator(value)
+    if key in _ID_ARGUMENT_KEYS:
+        return _valid_bounded_string(value, _MAX_ID_BYTES)
+    return type(value) is str
+
+
+def _tool_schema(name: str) -> dict[str, Any] | None:
+    for tool in _TOOLS:
+        if tool.name == name:
+            return tool.inputSchema
+    return None
+
+
 def _valid_arguments(name: str, args: object) -> bool:
     if type(args) is not dict:
         return False
-    schemas = {tool.name: tool.inputSchema for tool in _TOOLS}
-    schema = schemas.get(name)
+    schema = _tool_schema(name)
     if schema is None or set(args) - set(schema["properties"]):
         return False
     if not set(schema["required"]).issubset(args):
         return False
-    for key, value in args.items():
-        if key == "metadata_filter":
-            if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
-                return False
-            if any(type(item) is not str for field, item in value.items()
-                   if field == "codec"):
-                return False
-            if any(type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0)
-                   for field, item in value.items() if field != "codec"):
-                return False
-        elif key in {"top_k", "per_query_top_k", "limit"}:
-            if type(value) is not int or not 1 <= value <= 100:
-                return False
-        elif key == "offset":
-            if type(value) is not int or value < 0:
-                return False
-        elif key == "mode":
-            if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
-                return False
-        elif key == "candidates":
-            if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
-                return False
-        elif key in {"include_images", "compact"}:
-            if type(value) is not bool:
-                return False
-        elif key == "request_source_context_preview":
-            if value is not None and type(value) is not str:
-                return False
-        elif key == "query":
-            if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
-                return False
-        elif key in _ID_ARGUMENT_KEYS:
-            if type(value) is not str or len(value.encode("utf-8")) > _MAX_ID_BYTES:
-                return False
-        elif type(value) is not str:
-            return False
-    return True
+    return all(_valid_argument_value(key, value) for key, value in args.items())
 
 
 def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
@@ -369,12 +392,22 @@ def _format_visual_bundle(
     return content, False
 
 
+def _serialize_error_payload(
+    payload: dict[str, Any],
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    error_code = payload.get("error_code")
+    if type(error_code) is not str or not error_code.strip():
+        return _unexpected_error_result()
+    return _json_result(payload), True
+
+
 def _serialize_personal_mcp_payload(
     payload: dict[str, Any],
     *,
-    max_bytes: int,
+    max_bytes: int | None = None,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
-    text, _was_trimmed = fit_personal_mcp_payload(payload, max_bytes=max_bytes)
+    budget = _PERSONAL_MCP_MAX_RESPONSE_BYTES if max_bytes is None else max_bytes
+    text, _was_trimmed = fit_personal_mcp_payload(payload, max_bytes=budget)
     if text is None:
         return _json_result({"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}), True
     return [types.TextContent(type="text", text=text)], False
@@ -389,15 +422,11 @@ def _serialize_handler_payload(
     if not isinstance(payload, dict):
         return _unexpected_error_result()
     if payload.get("status") == "ERROR":
-        error_code = payload.get("error_code")
-        if type(error_code) is not str or not error_code.strip():
-            return _unexpected_error_result()
-        return _json_result(payload), True
+        return _serialize_error_payload(payload)
     if "bundle" in payload and "images" in payload:
         return _format_visual_bundle(payload)
     if tool_name in _PERSONAL_LIBRARY_TOOLS:
-        budget = _PERSONAL_MCP_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
-        return _serialize_personal_mcp_payload(payload, max_bytes=budget)
+        return _serialize_personal_mcp_payload(payload, max_bytes=max_response_bytes)
     return _json_result(payload), False
 
 
