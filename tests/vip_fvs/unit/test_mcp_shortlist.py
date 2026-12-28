@@ -88,7 +88,8 @@ def test_visual_reference_is_scoped_and_excluded():
 
 def test_diverse_preserves_sources_and_postpones_lookalikes(monkeypatch):
     from PIL import Image
-    from vip_fvs import personal_shortlist as pools
+    from vip_fvs import personal_visual_variety as pools
+    from vip_fvs.personal_shortlist import shortlist
 
     def search(**kw):
         return dict(status="OK", generation="g", hits=[
@@ -101,15 +102,15 @@ def test_diverse_preserves_sources_and_postpones_lookalikes(monkeypatch):
         return Image.new("RGB", (16, 16), (value,)*3), [0]*12, 0
 
     monkeypatch.setattr(pools, "_visual_card", card)
-    assert pools.shortlist(search, ["a"], "dance", diverse=True)["status"] == "ERROR"
-    result = pools.shortlist(search, ["a"], "dance", diverse=True, inspect=object())
+    assert shortlist(search, ["a"], "dance", diverse=True)["status"] == "ERROR"
+    result = shortlist(search, ["a"], "dance", diverse=True, inspect=object())
     ids = [h["occurrence_id"] for h in result["hits"]]
     assert ids[:2] == ["0","2"]
     assert sorted(ids) == ["0","1","2","3"]
 
 
 def test_variety_reaches_later_groups_without_losing_sources(monkeypatch):
-    from vip_fvs import personal_shortlist as pools
+    from vip_fvs import personal_visual_variety as pools
     from PIL import Image
     hits = list(range(40))
     def card(_, hit):
