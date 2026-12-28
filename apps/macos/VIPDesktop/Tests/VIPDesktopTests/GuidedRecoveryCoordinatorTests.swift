@@ -187,9 +187,15 @@ final class GuidedRecoveryCoordinatorTests: XCTestCase {
             }
         )
 
-        coordinator.enqueueBookmarkFailure(slot: .personalLibrary("lib-a"), reason: "Folder A moved.", displayName: "Fixture A")
-        coordinator.enqueueBookmarkFailure(slot: .personalLibrary("lib-b"), reason: "Folder B moved.", displayName: "Fixture B")
-        coordinator.enqueueBookmarkFailure(slot: .personalLibrary("lib-a"), reason: "Folder A still moved.", displayName: "Fixture A")
+        coordinator.enqueueBookmarkFailure(
+            BookmarkFailureReport(slot: .personalLibrary("lib-a"), reason: "Folder A moved.", displayName: "Fixture A")
+        )
+        coordinator.enqueueBookmarkFailure(
+            BookmarkFailureReport(slot: .personalLibrary("lib-b"), reason: "Folder B moved.", displayName: "Fixture B")
+        )
+        coordinator.enqueueBookmarkFailure(
+            BookmarkFailureReport(slot: .personalLibrary("lib-a"), reason: "Folder A still moved.", displayName: "Fixture A")
+        )
 
         XCTAssertEqual(coordinator.state, .bookmarkDenied)
         XCTAssertEqual(coordinator.activeItem?.libraryID, "lib-a")
@@ -242,7 +248,9 @@ final class GuidedRecoveryCoordinatorTests: XCTestCase {
             }
         )
 
-        coordinator.reportVolumeOffline(libraryID: "lib-ext", displayName: "External Drive", reason: "Drive disconnected.")
+        coordinator.reportVolumeOffline(
+            OfflineVolumeReport(libraryID: "lib-ext", displayName: "External Drive", reason: "Drive disconnected.")
+        )
         XCTAssertEqual(coordinator.state, .volumeOffline)
 
         let failedRelink = await coordinator.relinkActiveItem()
@@ -285,7 +293,9 @@ final class GuidedRecoveryCoordinatorTests: XCTestCase {
         XCTAssertTrue(interruptedReply.isRelinkBlockedByIndexingJob)
         XCTAssertFalse(idleReply.isRelinkBlockedByIndexingJob)
 
-        coordinator.reportVolumeOffline(libraryID: "lib-busy", displayName: "Busy Library", reason: "Offline")
+        coordinator.reportVolumeOffline(
+            OfflineVolumeReport(libraryID: "lib-busy", displayName: "Busy Library", reason: "Offline")
+        )
         let relinked = await coordinator.relinkActiveItem(isRelinkBlocked: runningReply.isRelinkBlockedByIndexingJob)
         XCTAssertFalse(relinked)
         XCTAssertEqual(panel.callCount, 0)
@@ -315,9 +325,11 @@ final class GuidedRecoveryCoordinatorTests: XCTestCase {
             )
         )
         _ = try coordinator.migratePersonalLibraryBookmark(
-            fromPath: tempKey,
-            toLibraryID: "lib-assigned",
-            url: folderURL
+            PersonalLibraryBookmarkMigration(
+                fromPath: tempKey,
+                libraryID: "lib-assigned",
+                url: folderURL
+            )
         )
 
         XCTAssertEqual(store.allPersonalLibraryIDs(), ["lib-assigned"])

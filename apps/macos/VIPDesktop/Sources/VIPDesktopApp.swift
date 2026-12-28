@@ -2803,7 +2803,9 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
+                    recoveryCoordinator.enqueueBookmarkFailure(
+                        BookmarkFailureReport(slot: slot, reason: reason)
+                    )
                     status = reason
                 }
             }
@@ -2822,7 +2824,9 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
+                    recoveryCoordinator.enqueueBookmarkFailure(
+                        BookmarkFailureReport(slot: slot, reason: reason)
+                    )
                 }
             }
         }
@@ -2903,8 +2907,10 @@ final class DiscoveryModel: ObservableObject {
             )
             slotStates[slot] = bookmarkStore.state(for: slot)
             recoveryCoordinator.enqueueBookmarkFailure(
-                slot: slot,
-                reason: "Could not persist access for \(slot.displayName)."
+                BookmarkFailureReport(
+                    slot: slot,
+                    reason: "Could not persist access for \(slot.displayName)."
+                )
             )
             status = "Could not authorize \(slot.displayName)."
             return nil
@@ -2970,7 +2976,9 @@ final class DiscoveryModel: ObservableObject {
             let reason = "Could not persist access for \(url.lastPathComponent)."
             bookmarkStore.markReauthorizationRequired(for: slot, reason: reason)
             slotStates[slot] = bookmarkStore.state(for: slot)
-            recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
+            recoveryCoordinator.enqueueBookmarkFailure(
+                BookmarkFailureReport(slot: slot, reason: reason)
+            )
         }
     }
 
@@ -2980,9 +2988,11 @@ final class DiscoveryModel: ObservableObject {
         let newSlot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
         do {
             _ = try recoveryCoordinator.migratePersonalLibraryBookmark(
-                fromPath: fromPath,
-                toLibraryID: libraryID,
-                url: url
+                PersonalLibraryBookmarkMigration(
+                    fromPath: fromPath,
+                    libraryID: libraryID,
+                    url: url
+                )
             )
             if oldSlot != newSlot {
                 resolvedBookmarkURLs.removeValue(forKey: oldSlot)
@@ -2995,7 +3005,9 @@ final class DiscoveryModel: ObservableObject {
             let reason = "Could not persist access for \(url.lastPathComponent)."
             bookmarkStore.markReauthorizationRequired(for: newSlot, reason: reason)
             slotStates[newSlot] = bookmarkStore.state(for: newSlot)
-            recoveryCoordinator.enqueueBookmarkFailure(slot: newSlot, reason: reason)
+            recoveryCoordinator.enqueueBookmarkFailure(
+                BookmarkFailureReport(slot: newSlot, reason: reason)
+            )
         }
     }
 

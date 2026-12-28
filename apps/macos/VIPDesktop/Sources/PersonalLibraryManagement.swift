@@ -1047,11 +1047,7 @@ struct PersonalLibraryManagementView: View {
             } catch {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                let message = personalPlaybackErrorMessage(error)
-                libraryModel.message = message
-                if case BridgeError.operationFailure("LIBRARY_OFFLINE") = error {
-                    reportLibraryOffline(libraryID: library, reason: message)
-                }
+                handlePlaybackFailure(error, libraryID: library)
             }
         }
     }
@@ -1102,16 +1098,26 @@ struct PersonalLibraryManagementView: View {
                 reason: "Folder is offline. Reconnect the volume or relink the folder."
             )
         } else if detail.availability == "AVAILABLE" {
-            model.recoveryCoordinator.reportVolumeAvailable(libraryID: libraryID)
+            model.recoveryCoordinator.reportVolumeAvailable(for: .personalLibrary(libraryID))
+        }
+    }
+
+    private func handlePlaybackFailure(_ error: Error, libraryID: String) {
+        let message = personalPlaybackErrorMessage(error)
+        libraryModel.message = message
+        if case BridgeError.operationFailure("LIBRARY_OFFLINE") = error {
+            reportLibraryOffline(libraryID: libraryID, reason: message)
         }
     }
 
     private func reportLibraryOffline(libraryID: String, reason: String) {
         let displayName = libraryModel.libraries.first(where: { $0.id == libraryID })?.name ?? ""
         model.recoveryCoordinator.reportVolumeOffline(
-            libraryID: libraryID,
-            displayName: displayName,
-            reason: reason
+            OfflineVolumeReport(
+                libraryID: libraryID,
+                displayName: displayName,
+                reason: reason
+            )
         )
     }
 

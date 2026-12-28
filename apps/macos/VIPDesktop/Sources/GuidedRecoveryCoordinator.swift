@@ -30,6 +30,24 @@ struct GuidedRecoveryItem: Identifiable, Equatable, Sendable {
     var id: String { slot.storageKey }
 }
 
+struct BookmarkFailureReport: Equatable, Sendable {
+    let slot: SecurityScopedBookmarkSlot
+    let reason: String
+    var displayName: String? = nil
+}
+
+struct OfflineVolumeReport: Equatable, Sendable {
+    let libraryID: String
+    let displayName: String
+    let reason: String
+}
+
+struct PersonalLibraryBookmarkMigration: Equatable, Sendable {
+    let fromPath: String
+    let libraryID: String
+    let url: URL
+}
+
 @MainActor
 protocol GuidedRecoveryAnnouncing {
     func announce(_ message: String)
@@ -108,43 +126,39 @@ final class GuidedRecoveryCoordinator: ObservableObject {
         return (activeItem.slot, activeItem.reason)
     }
 
-    func enqueueBookmarkFailure(
-        slot: SecurityScopedBookmarkSlot,
-        reason: String,
-        displayName: String? = nil
-    ) {
+    func enqueueBookmarkFailure(_ report: BookmarkFailureReport) {
         let libraryID: String?
-        if case .personalLibrary(let id) = slot {
+        if case .personalLibrary(let id) = report.slot {
             libraryID = id
         } else {
             libraryID = nil
         }
         let item = GuidedRecoveryItem(
-            slot: slot,
+            slot: report.slot,
             libraryID: libraryID,
-            displayName: displayName ?? slot.displayName,
+            displayName: report.displayName ?? report.slot.displayName,
             kind: .bookmarkDenied,
-            reason: reason
+            reason: report.reason
         )
         enqueueItem(item)
     }
 
-    func reportVolumeOffline(libraryID: String, displayName: String, reason: String) {
-        guard !libraryID.isEmpty else { return }
-        let label = displayName.isEmpty ? "Personal library (\(libraryID))" : displayName
+    func reportVolumeOffline(_ report: OfflineVolumeReport) {
+        guard !report.libraryID.isEmpty else { return }
+        let label = report.displayName.isEmpty
+            ? "Personal library (\(report.libraryID))"
+            : report.displayName
         let item = GuidedRecoveryItem(
-            slot: .personalLibrary(libraryID),
-            libraryID: libraryID,
+            slot: .personalLibrary(report.libraryID),
+            libraryID: report.libraryID,
             displayName: label,
             kind: .volumeOffline,
-            reason: reason
+            reason: report.reason
         )
         enqueueItem(item)
     }
 
-    func reportVolumeAvailable(libraryID: String) {
-        guard !libraryID.isEmpty else { return }
-        let targetSlot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+    func reportVolumeAvailable(for targetSlot: SecurityScopedBookmarkSlot) {
         if let active = activeItem, active.slot == targetSlot, active.kind == .volumeOffline {
             advanceQueue()
             return
@@ -176,17 +190,15 @@ final class GuidedRecoveryCoordinator: ObservableObject {
 
     @discardableResult
     func migratePersonalLibraryBookmark(
-        fromPath: String,
-        toLibraryID libraryID: String,
-        url: URL
+        _ migration: PersonalLibraryBookmarkMigration
     ) throws -> Data {
         let saved = try bookmarkStore.migratePersonalLibraryBookmark(
-            fromTemporaryKey: fromPath,
-            toLibraryID: libraryID,
-            url: url
+            fromTemporaryKey: migration.fromPath,
+            toLibraryID: migration.libraryID,
+            url: migration.url
         )
-        markSlotAuthorized(.personalLibrary(fromPath))
-        markSlotAuthorized(.personalLibrary(libraryID))
+        markSlotAuthorized(.personalLibrary(migration.fromPath))
+        markSlotAuthorized(.personalLibrary(migration.libraryID))
         return saved
     }
 
@@ -245,7 +257,7 @@ final class GuidedRecoveryCoordinator: ObservableObject {
     func retryActiveVolume(
         onVerified: (@MainActor (String, ManagedLibraryReply) -> Void)? = nil
     ) async -> Bool {
-        guard let item = activeItem, !state.isBusy, let libraryID = item.libraryID else { return false }
+        guard let item = activeItem, !state.isBusy, item.libraryID != nil else { return false }
         guard let manage = manageLibraryHandler else {
             failRecovery(reason: "Local library bridge is unavailable. Refresh and try again.", item: item)
             return false
@@ -254,7 +266,6 @@ final class GuidedRecoveryCoordinator: ObservableObject {
         announcer.announce("Checking availability for \(item.displayName).")
         return await verifyLibraryAvailability(
             item: item,
-            libraryID: libraryID,
             manage: manage,
             onVerified: onVerified
         )
@@ -318,7 +329,6 @@ final class GuidedRecoveryCoordinator: ObservableObject {
         state = .verifying
         return await verifyLibraryAvailability(
             item: item,
-            libraryID: libraryID,
             manage: manage,
             onVerified: onVerified
         )
@@ -326,10 +336,10 @@ final class GuidedRecoveryCoordinator: ObservableObject {
 
     private func verifyLibraryAvailability(
         item: GuidedRecoveryItem,
-        libraryID: String,
         manage: GuidedRecoveryDependencies.ManageLibraryHandler,
         onVerified: (@MainActor (String, ManagedLibraryReply) -> Void)?
     ) async -> Bool {
+        guard let libraryID = item.libraryID else { return false }
         do {
             let statusReply = try await manage(.library_status, ["library_id": libraryID])
             try statusReply.validateStatus(for: libraryID)
