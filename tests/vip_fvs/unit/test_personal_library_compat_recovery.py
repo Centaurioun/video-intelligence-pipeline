@@ -220,15 +220,21 @@ def test_v2_envelope_schema_current_token_and_reopen_domains(tmp_path, monkeypat
             "schema_id",
             "source_revision_derivation_id",
             "manifest_sha256",
-            "inventory",
+            "inventory_sha256",
             "generation",
             "revision",
             "job_id",
-            "manifest",
+            "inventory_blob",
+            "manifest_blob",
         }
-        assert record["schema_id"] == "vip.personal-local.library-publication-record.v2"
+        assert record["schema_id"] == "vip.personal-local.library-publication-record.v3"
         assert record["source_revision_derivation_id"] == SOURCE_REVISION_DERIVATION_ID
         assert record["manifest_sha256"] == manifest.sha256
+        assert record["inventory_sha256"] == manifest.inventory_sha256
+        assert record["manifest_blob"] == f"blobs/{manifest.sha256}"
+        assert (index / lib_id / record["inventory_blob"]).is_file()
+        assert (index / lib_id / record["manifest_blob"]).read_bytes() == manifest.canonical_bytes
+        assert (index / lib_id / "by-manifest" / manifest.sha256).read_bytes() == token.encode("ascii")
 
         assert pub.reopen(index, lib_id) == manifest
         assert pub.reopen(index, lib_id, token) == manifest
@@ -254,8 +260,8 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
         manifest = pub.publish(
             index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], fx["identity"], expected_current=None
         )
-        v2_token = pub.current_record_token(index, lib_id)
-        v2_record = json.loads((index / lib_id / v2_token).read_bytes())
+        v3_token = pub.current_record_token(index, lib_id)
+        v3_record = json.loads((index / lib_id / v3_token).read_bytes())
 
         from dataclasses import asdict
 
@@ -263,9 +269,9 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
             {
                 "inventory": asdict(fx["inventory"]),
                 "job_id": fx["job_id"],
-                "generation": v2_record["generation"],
-                "revision": v2_record["revision"],
-                "manifest": v2_record["manifest"],
+                "generation": v3_record["generation"],
+                "revision": v3_record["revision"],
+                "manifest": json.loads(manifest.canonical_bytes),
             }
         )
         v1_token = hashlib.sha256(v1_raw).hexdigest()
@@ -273,6 +279,8 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
         v1_path = lib_dir / v1_token
         v1_path.write_bytes(v1_raw)
         (lib_dir / "current").write_bytes(v1_token.encode("ascii"))
+        # Remove V3 by-manifest index so legacy scan path is exercised for V1 refusal.
+        (lib_dir / "by-manifest" / manifest.sha256).unlink()
         _clear_pub_cache()
 
         with pytest.raises(ValueError, match="GENERATION_RECORD_INCOMPATIBLE_V1"):
@@ -357,22 +365,29 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
         with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_UNSUPPORTED"):
             pub.reopen(index, lib_id, bad_deriv_tok)
 
-        # 6. Legacy digest-only source_revision_id inside v2 envelope
-        bad_inv = json.loads(json.dumps(orig_record["inventory"]))
+        # 6. Legacy digest-only source_revision_id inside V3 inventory sidecar blob
+        orig_inv_obj = json.loads((lib_dir / orig_record["inventory_blob"]).read_bytes())
+        bad_inv = json.loads(json.dumps(orig_inv_obj))
         ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
         e0 = bad_inv["entries"][0]
         e0["source_revision_id"] = "rev_" + uuid.uuid5(ns, f"{e0['sha256']}:{e0['size_bytes']}:{e0['modified_ns']}").hex
-        bad_rev_rec = dict(orig_record, inventory=bad_inv)
+        bad_inv_raw = canonical_bytes(bad_inv)
+        bad_inv_sha = hashlib.sha256(bad_inv_raw).hexdigest()
+        (lib_dir / "blobs" / bad_inv_sha).write_bytes(bad_inv_raw)
+        bad_rev_rec = dict(orig_record, inventory_blob=f"blobs/{bad_inv_sha}")
         bad_rev_raw = canonical_bytes(bad_rev_rec)
         bad_rev_tok = hashlib.sha256(bad_rev_raw).hexdigest()
         (lib_dir / bad_rev_tok).write_bytes(bad_rev_raw)
         with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_MISMATCH"):
             pub.reopen(index, lib_id, bad_rev_tok)
 
-        # 7. Malformed entry (bool size_bytes)
-        bad_entry_inv = json.loads(json.dumps(orig_record["inventory"]))
+        # 7. Malformed entry (bool size_bytes) inside V3 inventory sidecar blob
+        bad_entry_inv = json.loads(json.dumps(orig_inv_obj))
         bad_entry_inv["entries"][0]["size_bytes"] = True
-        bad_entry_rec = dict(orig_record, inventory=bad_entry_inv)
+        bad_entry_inv_raw = canonical_bytes(bad_entry_inv)
+        bad_entry_inv_sha = hashlib.sha256(bad_entry_inv_raw).hexdigest()
+        (lib_dir / "blobs" / bad_entry_inv_sha).write_bytes(bad_entry_inv_raw)
+        bad_entry_rec = dict(orig_record, inventory_blob=f"blobs/{bad_entry_inv_sha}")
         bad_entry_raw = canonical_bytes(bad_entry_rec)
         bad_entry_tok = hashlib.sha256(bad_entry_raw).hexdigest()
         (lib_dir / bad_entry_tok).write_bytes(bad_entry_raw)
@@ -436,7 +451,11 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
         assert pub.reopen_by_manifest(index, lib_id, m2.sha256) == m2
         v1_other_path.unlink()
 
-        # Ambiguous v2 envelopes sharing manifest_sha256
+        # Remove by-manifest index entries to verify bounded legacy scan fail-closed rules
+        (lib_dir / "by-manifest" / m1.sha256).unlink()
+        (lib_dir / "by-manifest" / m2.sha256).unlink()
+
+        # Ambiguous envelopes sharing manifest_sha256
         rec1 = json.loads((lib_dir / tok1).read_bytes())
         rec_dup = dict(rec1, job_id="job_other")
         rec_dup_raw = canonical_bytes(rec_dup)
@@ -839,6 +858,302 @@ def test_reuse_current_enforces_validate_identity_for_non_synthetic(tmp_path, mo
         pending = fx["jobs"].begin_preparation(lib_id)
         assert pub.reuse_current(index, fx["root"], fx["inventory"], fx["jobs"], pending) is True
         assert calls["validate"] > before
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
+
+
+def test_v2_backward_compatibility_reopen_and_upgrade_to_v3(tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    _clear_pub_cache()
+    fx = _make_generation_fixture(tmp_path, suffix="v2compat")
+    try:
+        _install_publication_stubs(
+            monkeypatch,
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["paths"]},
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["identity"]},
+        )
+        index = fx["index"]
+        lib_id = fx["library_id"]
+        identity = fx["identity"]
+        manifest, _sealed = pub._generation(
+            index, fx["inventory"], identity.video_generation_id, identity.video_revision_id, fx["job_id"]
+        )
+        lib_dir = index / lib_id
+        lib_dir.mkdir(mode=0o700, exist_ok=True)
+        v2_raw = canonical_bytes(
+            {
+                "schema_id": "vip.personal-local.library-publication-record.v2",
+                "source_revision_derivation_id": SOURCE_REVISION_DERIVATION_ID,
+                "manifest_sha256": manifest.sha256,
+                "inventory": asdict(fx["inventory"]),
+                "generation": identity.video_generation_id,
+                "revision": identity.video_revision_id,
+                "job_id": fx["job_id"],
+                "manifest": json.loads(manifest.canonical_bytes),
+            }
+        )
+        v2_token = hashlib.sha256(v2_raw).hexdigest()
+        (lib_dir / v2_token).write_bytes(v2_raw)
+        (lib_dir / "current").write_bytes(v2_token.encode("ascii"))
+
+        assert pub.reopen(index, lib_id) == manifest
+        assert pub.reopen(index, lib_id, v2_token) == manifest
+        assert pub.reopen_by_manifest(index, lib_id, manifest.sha256) == manifest
+
+        # Next publish upgrades seamlessly to V3
+        manifest_v3 = pub.publish(
+            index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], identity, expected_current=v2_token
+        )
+        v3_token = pub.current_record_token(index, lib_id)
+        assert v3_token is not None and v3_token != v2_token
+        v3_record = json.loads((lib_dir / v3_token).read_bytes())
+        assert v3_record["schema_id"] == "vip.personal-local.library-publication-record.v3"
+        assert pub.reopen(index, lib_id) == manifest_v3
+        assert pub.reopen_by_manifest(index, lib_id, manifest_v3.sha256) == manifest_v3
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
+
+
+def test_v3_sidecar_blob_and_manifest_index_tamper_and_symlink_rejection(tmp_path, monkeypatch):
+    _clear_pub_cache()
+    fx = _make_generation_fixture(tmp_path, suffix="v3tamper")
+    try:
+        _install_publication_stubs(
+            monkeypatch,
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["paths"]},
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["identity"]},
+        )
+        index = fx["index"]
+        lib_id = fx["library_id"]
+        manifest = pub.publish(
+            index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], fx["identity"], expected_current=None
+        )
+        token = pub.current_record_token(index, lib_id)
+        lib_dir = index / lib_id
+        record = json.loads((lib_dir / token).read_bytes())
+        inv_blob_path = lib_dir / record["inventory_blob"]
+        saved_inv_blob = inv_blob_path.read_bytes()
+
+        # Warm-cache admission followed by sidecar blob tamper fails closed BEFORE json.loads
+        assert pub.reopen(index, lib_id) == manifest
+        inv_blob_path.write_bytes(saved_inv_blob + b" ")
+        with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
+            pub.reopen(index, lib_id)
+        _clear_pub_cache()
+        with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
+            pub.reopen(index, lib_id)
+        inv_blob_path.write_bytes(saved_inv_blob)
+
+        # Symlinked sidecar blob -> PUBLICATION_LINK
+        backup_blob = tmp_path / "backup_inv_blob"
+        backup_blob.write_bytes(saved_inv_blob)
+        inv_blob_path.unlink()
+        inv_blob_path.symlink_to(backup_blob)
+        _clear_pub_cache()
+        with pytest.raises(ValueError, match="PUBLICATION_LINK"):
+            pub.reopen(index, lib_id)
+        inv_blob_path.unlink()
+        inv_blob_path.write_bytes(saved_inv_blob)
+
+        # Symlinked by-manifest entry -> PUBLICATION_LINK
+        idx_entry = lib_dir / "by-manifest" / manifest.sha256
+        saved_idx = idx_entry.read_bytes()
+        backup_idx = tmp_path / "backup_idx"
+        backup_idx.write_bytes(saved_idx)
+        idx_entry.unlink()
+        idx_entry.symlink_to(backup_idx)
+        with pytest.raises(ValueError, match="PUBLICATION_LINK"):
+            pub.reopen_by_manifest(index, lib_id, manifest.sha256)
+        idx_entry.unlink()
+        idx_entry.write_bytes(saved_idx)
+
+        # Corrupt by-manifest entry token -> GENERATION_DIGEST_INVALID
+        idx_entry.write_bytes(b"not-a-digest")
+        with pytest.raises(ValueError, match="GENERATION_DIGEST_INVALID"):
+            pub.reopen_by_manifest(index, lib_id, manifest.sha256)
+        idx_entry.write_bytes(saved_idx)
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
+
+
+def test_v3_publish_and_reopen_25000_entries_and_over_4mb_manifest(tmp_path, monkeypatch):
+    _clear_pub_cache()
+    fx = _make_generation_fixture(tmp_path, suffix="large25k")
+    try:
+        lib_id = fx["library_id"]
+        ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
+        entries = []
+        declared_inventory = []
+        occurrence_bindings = []
+        base_sha = "a" * 64
+        content_id = f"cnt_{uuid.uuid5(ns, 'sha256:' + base_sha).hex}"
+        for i in range(25_000):
+            rel = f"archive/year_{i // 5000:02d}/dir_{i // 100:04d}/clip_{i:06d}.mp4"
+            occ_id = f"occ_{uuid.uuid5(ns, 'path:' + rel).hex}"
+            rev_id = derive_source_revision_id(lib_id, occ_id, base_sha, 1024 + i, 1_700_000_000 + i)
+            entries.append(
+                inv.InventoryEntry(
+                    relative_path=rel,
+                    occurrence_id=occ_id,
+                    content_id=content_id,
+                    source_revision_id=rev_id,
+                    size_bytes=1024 + i,
+                    modified_ns=1_700_000_000 + i,
+                    sha256=base_sha,
+                    relocation_candidate_for=None,
+                )
+            )
+            declared_inventory.append(
+                {
+                    "occurrence_id": occ_id,
+                    "source_revision_id": rev_id,
+                    "source_sha256": base_sha,
+                    "relative_path": rel,
+                }
+            )
+            occurrence_bindings.append({"occurrence_id": occ_id, "source_revision_id": rev_id})
+
+        issues = tuple(
+            inv.InventoryIssue(path=f"ignored/file_{i:06d}.txt", code="UNSUPPORTED_FORMAT_LONG_REASON_CODE")
+            for i in range(35_000)
+        )
+        big_inventory = InventorySnapshot(lib_id, tuple(entries), issues)
+        big_identity = SimpleNamespace(
+            video_generation_id=fx["identity"].video_generation_id,
+            video_revision_id=fx["identity"].video_revision_id,
+            video_space_id=fx["identity"].video_space_id,
+            video_policy_id=fx["identity"].video_policy_id,
+            runtime_identity=fx["identity"].runtime_identity,
+            immutable_manifest_sha256=fx["identity"].immutable_manifest_sha256,
+            declared_inventory=tuple(declared_inventory),
+            expected_coverage=(
+                dict(fx["identity"].expected_coverage[0], occurrence_bindings=tuple(occurrence_bindings)),
+            ),
+            generation=fx["identity"].generation,
+        )
+        _install_publication_stubs(
+            monkeypatch,
+            {(big_identity.video_generation_id, big_identity.video_revision_id): fx["paths"]},
+            {(big_identity.video_generation_id, big_identity.video_revision_id): big_identity},
+        )
+        monkeypatch.setattr(pub, "scan_inventory", lambda *_a, **_k: big_inventory)
+
+        index = fx["index"]
+        manifest = pub.publish(
+            index, fx["root"], big_inventory, fx["jobs"], fx["job_id"], big_identity, expected_current=None
+        )
+        token = pub.current_record_token(index, lib_id)
+        assert token is not None
+        lib_dir = index / lib_id
+        record_raw = (lib_dir / token).read_bytes()
+        assert len(record_raw) < 2048
+        record = json.loads(record_raw)
+        assert record["schema_id"] == "vip.personal-local.library-publication-record.v3"
+        assert (lib_dir / record["inventory_blob"]).stat().st_size > 10_000_000
+        assert (lib_dir / record["manifest_blob"]).stat().st_size > 4_000_000
+        assert len(manifest.canonical_bytes) > 4_000_000
+
+        _clear_pub_cache()
+        assert pub.reopen(index, lib_id) == manifest
+        assert pub.reopen_by_manifest(index, lib_id, manifest.sha256) == manifest
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
+
+
+def test_streaming_sha256_and_readonly_mmap_over_1gb_vectors(tmp_path, monkeypatch):
+    _clear_pub_cache()
+    fx = _make_generation_fixture(tmp_path, suffix="over1gb")
+    try:
+        rows = 256
+        cols = 976_564
+        vec_size = rows * cols * 4
+        assert vec_size > 1_000_000_000
+        with open(fx["paths"].vectors, "wb") as f:
+            f.truncate(vec_size)
+
+        coverage = tuple(
+            dict(
+                fx["identity"].expected_coverage[0],
+                window_fingerprint=hashlib.sha256(f"win-{i}".encode("utf-8")).hexdigest(),
+                expected_ordinal=i,
+            )
+            for i in range(rows)
+        )
+        big_vec_identity = SimpleNamespace(
+            video_generation_id=fx["identity"].video_generation_id,
+            video_revision_id=fx["identity"].video_revision_id,
+            video_space_id=fx["identity"].video_space_id,
+            video_policy_id=fx["identity"].video_policy_id,
+            runtime_identity=fx["identity"].runtime_identity,
+            immutable_manifest_sha256=fx["identity"].immutable_manifest_sha256,
+            declared_inventory=fx["identity"].declared_inventory,
+            expected_coverage=coverage,
+            generation=fx["identity"].generation,
+        )
+        _install_publication_stubs(
+            monkeypatch,
+            {(big_vec_identity.video_generation_id, big_vec_identity.video_revision_id): fx["paths"]},
+            {(big_vec_identity.video_generation_id, big_vec_identity.video_revision_id): big_vec_identity},
+        )
+        manifest, _identity = pub._generation(
+            fx["index"],
+            fx["inventory"],
+            big_vec_identity.video_generation_id,
+            big_vec_identity.video_revision_id,
+            fx["job_id"],
+        )
+        vec_artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
+        assert vec_artifact.byte_count == vec_size
+
+        matrix = pub._matrix(fx["index"], manifest, big_vec_identity)
+        assert isinstance(matrix, np.memmap)
+        assert not matrix.flags.writeable
+        assert matrix.shape == (rows, cols)
+        assert matrix.dtype == np.dtype("<f4")
+        assert float(matrix[0, 0]) == 0.0
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
+
+
+def test_reopen_by_manifest_o1_with_over_300_historical_records(tmp_path, monkeypatch):
+    _clear_pub_cache()
+    fx = _make_generation_fixture(tmp_path, suffix="many300")
+    try:
+        _install_publication_stubs(
+            monkeypatch,
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["paths"]},
+            {(fx["identity"].video_generation_id, fx["identity"].video_revision_id): fx["identity"]},
+        )
+        index = fx["index"]
+        lib_id = fx["library_id"]
+        manifest = pub.publish(
+            index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], fx["identity"], expected_current=None
+        )
+        lib_dir = index / lib_id
+        for i in range(305):
+            dummy_raw = canonical_bytes({"historical_stub": i})
+            dummy_tok = hashlib.sha256(dummy_raw).hexdigest()
+            (lib_dir / dummy_tok).write_bytes(dummy_raw)
+
+        # O(1) index lookup succeeds without calling os.scandir when max_records is None
+        with monkeypatch.context() as m:
+            m.setattr(pub.os, "scandir", lambda *_a, **_k: pytest.fail("O(1) by-manifest lookup must not scan dir"))
+            assert pub.reopen_by_manifest(index, lib_id, manifest.sha256) == manifest
+
+        # Explicit max_records bound is still enforced
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+            pub.reopen_by_manifest(index, lib_id, manifest.sha256, max_records=100)
+
+        # Legacy V2 directory (>256 records, no by-manifest entry) still fails closed
+        (lib_dir / "by-manifest" / manifest.sha256).unlink()
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+            pub.reopen_by_manifest(index, lib_id, manifest.sha256)
     finally:
         fx["jobs"].close()
         _clear_pub_cache()

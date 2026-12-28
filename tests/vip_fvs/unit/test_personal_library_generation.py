@@ -227,3 +227,69 @@ def test_artifact_reference_rejects_symlinked_parent(tmp_path):
     manifest = _validate(_manifest(inventory), inventory)
     with pytest.raises(OSError):
         verify_generation_artifacts(root, manifest)
+
+
+def test_validate_manifest_over_4mb_allowed_by_default_and_bounded_when_explicit():
+    issues = tuple(
+        InventoryIssue(path=f"skipped/dir_{i // 1000:03d}/clip_{i:06d}.txt", code="UNSUPPORTED_FORMAT_LONG_REASON_CODE")
+        for i in range(42_000)
+    )
+    inventory = InventorySnapshot(LIBRARY_ID, (), issues)
+    excluded = [
+        {"occurrence_id": inventory_issue_occurrence_id(inventory, issue), "reason_code": issue.code}
+        for issue in issues
+    ]
+    manifest_dict = _manifest(inventory, coverage="PARTIAL", included=[], excluded=excluded)
+    raw = canonical_bytes(manifest_dict)
+    assert len(raw) > 4_000_000
+    expected_sha = hashlib.sha256(raw).hexdigest()
+
+    validated = validate_library_generation_manifest(raw, expected_sha256=expected_sha, inventory=inventory)
+    assert validated.sha256 == expected_sha
+    assert len(validated.excluded_occurrences) == 42_000
+
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+        validate_library_generation_manifest(
+            raw, expected_sha256=expected_sha, inventory=inventory, max_bytes=4_000_000
+        )
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+        validate_library_generation_manifest(
+            raw, expected_sha256=expected_sha, inventory=inventory, max_bytes=0
+        )
+
+
+def test_verify_generation_artifacts_over_1gb_streaming_and_explicit_bound(tmp_path):
+    artifact = tmp_path / "artifacts" / "vectors.f32"
+    artifact.parent.mkdir()
+    size_bytes = 1_000_000_512
+    with open(artifact, "wb") as f:
+        f.truncate(size_bytes)
+
+    digest = hashlib.sha256()
+    zero_block = b"\x00" * (1024 * 1024)
+    remaining = size_bytes
+    while remaining >= len(zero_block):
+        digest.update(zero_block)
+        remaining -= len(zero_block)
+    if remaining:
+        digest.update(b"\x00" * remaining)
+    expected_sha = digest.hexdigest()
+
+    inventory = _inventory(tmp_path)
+    manifest_dict = _manifest(inventory)
+    manifest_dict["artifacts"] = [{
+        "artifact_id": "vectors",
+        "kind": "vectors",
+        "relative_path": "artifacts/vectors.f32",
+        "sha256": expected_sha,
+        "byte_count": size_bytes,
+    }]
+    manifest = _validate(manifest_dict, inventory)
+
+    verify_generation_artifacts(tmp_path, manifest)
+
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT"):
+        verify_generation_artifacts(tmp_path, manifest, max_artifact_bytes=1_000_000_000)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID"):
+        verify_generation_artifacts(tmp_path, manifest, max_artifact_bytes=0)
+
