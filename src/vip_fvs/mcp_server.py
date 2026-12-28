@@ -176,6 +176,10 @@ def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
 _SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
 
 
+def _inspect_images_denied(policy: PersonalMcpSessionPolicy, args_dict: dict[str, Any]) -> bool:
+    return args_dict.get("include_images") is True and not policy.allow_frame_bytes
+
+
 def _enforce_server_session_policy(
     policy: PersonalMcpSessionPolicy | None,
     name: str,
@@ -185,9 +189,53 @@ def _enforce_server_session_policy(
         return None
     if name in _PERSONAL_LIBRARY_TOOLS:
         return validate_personal_mcp_policy(policy, name, args_dict)
-    if name == "inspect_visual_evidence" and args_dict.get("include_images") is True and not policy.allow_frame_bytes:
+    if name == "inspect_visual_evidence" and _inspect_images_denied(policy, args_dict):
         return policy_error_payload(name, "LIBRARY_UNAUTHORIZED")
     return None
+
+
+def _validate_server_session_policy(session_policy: object | None) -> None:
+    if session_policy is not None and not isinstance(session_policy, PersonalMcpSessionPolicy):
+        raise TypeError("PERSONAL_MCP_SESSION_POLICY_INVALID")
+
+
+def _validate_tool_call_request(
+    active_handlers: dict[str, Any],
+    session_policy: PersonalMcpSessionPolicy | None,
+    name: str,
+    args_dict: dict[str, Any],
+) -> types.CallToolResult | None:
+    if name not in active_handlers:
+        return types.CallToolResult(
+            content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
+            isError=True,
+        )
+    if not _valid_arguments(name, args_dict):
+        return types.CallToolResult(
+            content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
+            isError=True,
+        )
+    denied = _enforce_server_session_policy(session_policy, name, args_dict)
+    if denied is not None:
+        return types.CallToolResult(content=_json_result(denied), isError=True)
+    return None
+
+
+def _close_optional_sessions(sessions: tuple[object | None, ...]) -> None:
+    for session in sessions:
+        close = getattr(session, "close", None)
+        if callable(close):
+            close()
+
+
+def _reset_video_reference_history(video_reference_session_history: object | None) -> None:
+    close_video = getattr(video_reference_session_history, "close", None)
+    if callable(close_video):
+        close_video()
+        return
+    clear_video = getattr(video_reference_session_history, "clear", None)
+    if callable(clear_video):
+        clear_video()
 
 
 def _clear_server_session_state(
@@ -201,13 +249,7 @@ def _clear_server_session_state(
             discard()
     if isinstance(session_history, dict):
         session_history.clear()
-    close_video = getattr(video_reference_session_history, "close", None)
-    if callable(close_video):
-        close_video()
-        return
-    clear_video = getattr(video_reference_session_history, "clear", None)
-    if callable(clear_video):
-        clear_video()
+    _reset_video_reference_history(video_reference_session_history)
 
 
 def _make_server(
@@ -222,8 +264,7 @@ def _make_server(
     video_reference_session_history: object | None = None,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
-    if session_policy is not None and not isinstance(session_policy, PersonalMcpSessionPolicy):
-        raise TypeError("PERSONAL_MCP_SESSION_POLICY_INVALID")
+    _validate_server_session_policy(session_policy)
     active_handlers = dict(handlers)
     if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
         active_handlers.pop("search_by_video", None)
@@ -233,6 +274,11 @@ def _make_server(
             disable_refresh(None)
     enabled_tools = list(_enabled_tool_specs(active_handlers))
     discovery_lock = asyncio.Lock()
+    closable_sessions = (
+        personal_local_search_session,
+        personal_local_library_search_session,
+        actual_pilot_retrieval_session,
+    )
 
     async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
         return types.ListToolsResult(tools=list(enabled_tools))
@@ -240,19 +286,9 @@ def _make_server(
     async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
         name = params.name
         args_dict = params.arguments if params.arguments is not None else {}
-        if name not in active_handlers:
-            return types.CallToolResult(
-                content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
-                isError=True,
-            )
-        if not _valid_arguments(name, args_dict):
-            return types.CallToolResult(
-                content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
-                isError=True,
-            )
-        denied = _enforce_server_session_policy(session_policy, name, args_dict)
-        if denied is not None:
-            return types.CallToolResult(content=_json_result(denied), isError=True)
+        error_result = _validate_tool_call_request(active_handlers, session_policy, name, args_dict)
+        if error_result is not None:
+            return error_result
         async with discovery_lock:
             handler = active_handlers[name]
             discard = getattr(handler, "discard_session_history", None)
@@ -275,15 +311,7 @@ def _make_server(
             _clear_server_session_state(
                 active_handlers, session_history, video_reference_session_history,
             )
-            close = getattr(personal_local_search_session, "close", None)
-            if callable(close):
-                close()
-            close_library = getattr(personal_local_library_search_session, "close", None)
-            if callable(close_library):
-                close_library()
-            close_actual_pilot = getattr(actual_pilot_retrieval_session, "close", None)
-            if callable(close_actual_pilot):
-                close_actual_pilot()
+            _close_optional_sessions(closable_sessions)
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
@@ -441,6 +469,43 @@ def _invoke_handler(
         return _unexpected_error_result()
 
 
+def _validate_optional_config_files(args: argparse.Namespace, validate_file: Any) -> str | None:
+    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
+    optional_files = (
+        (video_cfg_path, "VIDEO_CONFIG"),
+        (getattr(args, "hybrid_config_json", None), "HYBRID_CONFIG"),
+        (getattr(args, "visual_rag_config_json", None), "VISUAL_RAG_CONFIG"),
+        (getattr(args, "image_reference_config_json", None), "IMAGE_REFERENCE_CONFIG"),
+    )
+    for raw_path, label in optional_files:
+        if raw_path:
+            validate_file(Path(raw_path), label)
+    return video_cfg_path
+
+
+def _validate_source_manifests(source_manifests: tuple[Path, ...], validate_file: Any) -> None:
+    for sm_path in source_manifests:
+        validate_file(sm_path, "SOURCE_MANIFEST")
+
+
+def _validate_build_server_paths(
+    args: argparse.Namespace,
+    validate_file: Any,
+    validate_dir: Any,
+) -> tuple[Path, Path, Path | None, tuple[Path, ...], str | None]:
+    manifest_path = Path(args.manifest)
+    index_root = Path(args.index_root)
+    profile_path = Path(args.model_profile_json) if args.model_profile_json else None
+    source_manifests = tuple(Path(p) for p in (getattr(args, "source_manifest_json", ()) or ()))
+    validate_file(manifest_path, "MANIFEST")
+    validate_dir(index_root, "INDEX_ROOT")
+    if profile_path is not None:
+        validate_file(profile_path, "MODEL_PROFILE")
+    _validate_source_manifests(source_manifests, validate_file)
+    video_cfg_path = _validate_optional_config_files(args, validate_file)
+    return manifest_path, index_root, profile_path, source_manifests, video_cfg_path
+
+
 def _build_server(
     args: argparse.Namespace,
     *,
@@ -460,29 +525,11 @@ def _build_server(
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import load_multi_source_manifest
 
-    manifest_path = Path(args.manifest)
-    index_root = Path(args.index_root)
-    profile_path = Path(args.model_profile_json) if args.model_profile_json else None
-    source_manifests = tuple(Path(p) for p in (getattr(args, "source_manifest_json", ()) or ()))
-    _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
-    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
-    if profile_path is not None:
-        _validate_cli_input_file_nofollow(profile_path, "MODEL_PROFILE")
-    for sm_path in source_manifests:
-        _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
-
-    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
-    hybrid_config_path = getattr(args, "hybrid_config_json", None)
-    visual_rag_config_path = getattr(args, "visual_rag_config_json", None)
-    image_reference_config_path = getattr(args, "image_reference_config_json", None)
-    if video_cfg_path:
-        _validate_cli_input_file_nofollow(Path(video_cfg_path), "VIDEO_CONFIG")
-    if hybrid_config_path:
-        _validate_cli_input_file_nofollow(Path(hybrid_config_path), "HYBRID_CONFIG")
-    if visual_rag_config_path:
-        _validate_cli_input_file_nofollow(Path(visual_rag_config_path), "VISUAL_RAG_CONFIG")
-    if image_reference_config_path:
-        _validate_cli_input_file_nofollow(Path(image_reference_config_path), "IMAGE_REFERENCE_CONFIG")
+    manifest_path, index_root, profile_path, source_manifests, video_cfg_path = (
+        _validate_build_server_paths(
+            args, _validate_cli_input_file_nofollow, _validate_cli_dir_nofollow,
+        )
+    )
 
     from .trusted_discovery_context import (
         load_trusted_video_config,

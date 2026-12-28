@@ -105,6 +105,65 @@ def _candidate_records(result: Mapping[str, object], modality: str) -> list[dict
     return records
 
 
+def _nonempty_str(value: object) -> str | None:
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+def _extract_result_query_id(result: Mapping[str, object]) -> str | None:
+    direct = _nonempty_str(result.get("query_id"))
+    if direct is not None:
+        return direct
+    qp = result.get("query_provenance")
+    if isinstance(qp, Mapping):
+        return _nonempty_str(qp.get("query_id"))
+    return None
+
+
+def _optional_field_conflicts(
+    candidate_identity: Mapping[str, object],
+    record: Mapping[str, object],
+    field: str,
+) -> bool:
+    if field not in candidate_identity or field not in record:
+        return False
+    return candidate_identity.get(field) != record.get(field)
+
+
+def _identity_matches_record(
+    candidate_identity: Mapping[str, object],
+    record: Mapping[str, object],
+) -> bool:
+    if any(candidate_identity.get(k) != record.get(k) for k in _IDENTITY_FIELDS):
+        return False
+    return not any(
+        _optional_field_conflicts(candidate_identity, record, field)
+        for field in _OPTIONAL_VERIFY_IDENTITY_FIELDS
+    )
+
+
+def _matches_for_query(
+    matches: list[dict[str, object]],
+    query_id: str,
+) -> list[dict[str, object]]:
+    return [r for r in matches if r.get("query_id") == query_id]
+
+
+def _select_query_match(
+    matches: list[dict[str, object]],
+    query_id: str | None,
+) -> tuple[str, dict[str, object] | None]:
+    if query_id is None:
+        return "MATCHED", matches[-1]
+    scoped = _matches_for_query(matches, query_id)
+    if not scoped:
+        return "NOT_OBSERVED", None
+    if len(scoped) != 1:
+        return "AMBIGUOUS", None
+    return "MATCHED", scoped[0]
+
+
 class VideoReferenceSessionHistory:
     """One isolated server-instance history. Overflow/loss poisons matches until expiry."""
 
@@ -146,12 +205,9 @@ class VideoReferenceSessionHistory:
                 and not self._poisoned)
 
     def _next_query_id(self, result: Mapping[str, object]) -> str:
-        raw = result.get("query_id")
-        if isinstance(raw, str) and raw:
-            return raw
-        qp = result.get("query_provenance")
-        if isinstance(qp, Mapping) and isinstance(qp.get("query_id"), str) and qp["query_id"]:
-            return qp["query_id"]
+        existing = _extract_result_query_id(result)
+        if existing is not None:
+            return existing
         self._query_seq += 1
         return f"q-{self._query_seq}"
 
@@ -196,23 +252,18 @@ class VideoReferenceSessionHistory:
         if not self._active(session_key) or not isinstance(candidate_identity, Mapping):
             return VideoReferenceLookup("NOT_OBSERVED")
         fp = candidate_identity.get("window_fingerprint")
-        matches = [r for r in self._records if r.get("window_fingerprint") == fp and isinstance(fp, str)]
+        if not isinstance(fp, str):
+            return VideoReferenceLookup("NOT_OBSERVED")
+        matches = [r for r in self._records if r.get("window_fingerprint") == fp]
         if not matches:
             return VideoReferenceLookup("NOT_OBSERVED")
         if fp in self._ambiguous_fingerprints:
             return VideoReferenceLookup("AMBIGUOUS")
-        if query_id is not None:
-            matches = [r for r in matches if r.get("query_id") == query_id]
-            if not matches:
-                return VideoReferenceLookup("NOT_OBSERVED")
-            if len(matches) != 1:
-                return VideoReferenceLookup("AMBIGUOUS")
-        record = matches[-1]
-        if any(candidate_identity.get(k) != record.get(k) for k in _IDENTITY_FIELDS):
+        status, record = _select_query_match(matches, query_id)
+        if record is None:
+            return VideoReferenceLookup(status)
+        if not _identity_matches_record(candidate_identity, record):
             return VideoReferenceLookup("NOT_OBSERVED")
-        for field in _OPTIONAL_VERIFY_IDENTITY_FIELDS:
-            if field in candidate_identity and field in record and candidate_identity.get(field) != record.get(field):
-                return VideoReferenceLookup("NOT_OBSERVED")
         return VideoReferenceLookup("MATCHED", copy.deepcopy(record))
 
     def resolver_projection(self, session_key: str) -> dict[str, dict[str, object]]:

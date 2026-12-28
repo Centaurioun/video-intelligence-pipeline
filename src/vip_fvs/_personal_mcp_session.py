@@ -10,12 +10,17 @@ _MAX_SESSION_ID_LEN = 256
 _MAX_CLIENT_TIER_LEN = 64
 
 
+def _has_invalid_token_content(value: str, stripped: str, max_len: int) -> bool:
+    if not stripped or len(stripped) > max_len:
+        return True
+    return any(ch in value for ch in ("\x00", "\r", "\n"))
+
+
 def _validate_token(value: object, max_len: int) -> str:
     if type(value) is not str:
         raise ValueError("PERSONAL_MCP_SESSION_POLICY_INVALID")
     stripped = value.strip()
-    has_bad_chars = any(ch in value for ch in ("\x00", "\r", "\n"))
-    if not stripped or len(stripped) > max_len or has_bad_chars:
+    if _has_invalid_token_content(value, stripped, max_len):
         raise ValueError("PERSONAL_MCP_SESSION_POLICY_INVALID")
     return stripped
 
