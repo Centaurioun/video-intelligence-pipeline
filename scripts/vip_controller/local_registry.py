@@ -2,14 +2,14 @@
 
 import hashlib
 import json
-import os
 import sqlite3
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,102 @@ class RegistryEvent:
 class ReconcileReport:
     threads_observed: int
     worktrees_observed: int
+
+
+@dataclass(frozen=True)
+class _ReconcileContext:
+    repo_id: str
+    common: Path
+    observed_source: str
+    observed_utc: str
+
+
+@dataclass(frozen=True)
+class _ValidatedObservation:
+    collection: str
+    row: dict[str, Any]
+    native_id: str
+    status: str
+    thread_key: str
+
+
+@dataclass(frozen=True)
+class _ObservedWorktreeWrite:
+    worktree_id: str
+    repo_id: str
+    canonical: Path
+    common: Path
+    branch: str | None
+    head: str
+    status: str
+    observed_utc: str
+
+
+def _worktree_id(repo_id: str, common: Path, canonical: Path) -> str:
+    digest = hashlib.sha256(f"{repo_id}\0{common}\0{canonical}".encode()).hexdigest()
+    return f"worktree-{digest}"
+
+
+def _is_main_git_checkout(canonical: Path, common: Path) -> bool:
+    try:
+        top_level = Path(subprocess.check_output(
+            ["git", "-C", str(canonical), "rev-parse", "--show-toplevel"],
+            text=True, stderr=subprocess.DEVNULL,
+        ).strip())
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return top_level == canonical and common == canonical / ".git"
+
+
+def _classify_bound_worktree(candidate: Path, canonical: Path, common: Path,
+                             disposable_flag: bool) -> tuple[bool, str, str]:
+    exists = candidate.exists()
+    is_main = exists and disposable_flag and _is_main_git_checkout(canonical, common)
+    effective_disposable = bool(disposable_flag and exists and not is_main)
+    kind = "REGISTERED_DISPOSABLE" if effective_disposable else "DISCOVERED_UNMANAGED"
+    status = "PRESENT" if exists else "UNKNOWN"
+    return effective_disposable, kind, status
+
+
+def _read_git_branch_ref(canonical: Path) -> str | None:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(canonical), "symbolic-ref", "-q", "HEAD"],
+            text=True, stderr=subprocess.DEVNULL,
+        ).strip() or None
+    except subprocess.CalledProcessError:
+        return None
+
+
+def _verify_git_worktree_metadata(canonical: Path, common: Path, branch: str | None,
+                                  head: str) -> None:
+    try:
+        facts = subprocess.check_output(
+            ["git", "-C", str(canonical), "rev-parse", "--show-toplevel",
+             "--path-format=absolute", "--git-common-dir", "HEAD"],
+            text=True, stderr=subprocess.DEVNULL,
+        ).splitlines()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError("observed path is not a verified Git worktree") from exc
+    actual_root = Path(facts[0]).resolve(strict=True)
+    actual_common = Path(facts[1]).resolve(strict=True)
+    actual_branch = _read_git_branch_ref(canonical)
+    if (actual_root, actual_common, facts[2], actual_branch) != (canonical, common, head, branch):
+        raise ValueError("observed Git worktree metadata does not match the path")
+
+
+def _flatten_observation_envelope(observations: dict[str, Any]) -> list[tuple[str, Any]]:
+    is_dict = isinstance(observations, dict)
+    if not is_dict or set(observations) - {"threads", "archived_threads"}:
+        raise ValueError("invalid observation envelope")
+    lists: list[tuple[str, Any]] = []
+    for key in ("threads", "archived_threads"):
+        value = observations.get(key, [])
+        is_list = isinstance(value, list)
+        if not is_list:
+            raise ValueError("observation rows must be lists")
+        lists.extend((key, row) for row in value)
+    return lists
 
 
 def _observation_time(value: str, source: str) -> tuple[str, str]:
@@ -85,6 +181,18 @@ class Registry:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
         return db
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                yield db
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def _initialize(self) -> None:
         exists = self.path.exists()
@@ -304,6 +412,62 @@ class Registry:
                     db.execute("ROLLBACK")
                 raise
 
+    def _require_repo_common_dir(self, db: sqlite3.Connection, common: Path) -> None:
+        repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                          (self.source_binding,)).fetchone()
+        if repo is None or repo[0] != str(common):
+            raise ValueError("observed Git common dir does not match repository binding")
+
+    @staticmethod
+    def _lookup_worktree_identity(db: sqlite3.Connection, repo_id: str, common: Path,
+                                  canonical: Path) -> tuple[str, sqlite3.Row | None]:
+        existing = db.execute("SELECT * FROM worktrees WHERE absolute_canonical_path=?",
+                              (str(canonical),)).fetchone()
+        if existing is None:
+            return _worktree_id(repo_id, common, canonical), None
+        if existing["repo_id"] != repo_id or existing["git_common_dir"] != str(common):
+            raise ValueError("worktree path is already bound to another repository")
+        return existing["worktree_id"], existing
+
+    @staticmethod
+    def _check_worktree_rebind_classification(db: sqlite3.Connection, worktree_id: str,
+                                              kind: str, disposable_flag: bool) -> None:
+        prior = db.execute("SELECT kind,disposable_registered,status FROM worktrees WHERE worktree_id=?",
+                           (worktree_id,)).fetchone()
+        if prior is not None and (prior["kind"] != kind or prior["disposable_registered"] != int(disposable_flag)):
+            raise ValueError("worktree classification cannot be changed by rebinding")
+
+    def _bind_worktree_records(self, db: sqlite3.Connection, worktree_row: dict[str, Any],
+                               thread_key: str, observed_utc: str) -> None:
+        worktree_id = worktree_row["worktree_id"]
+        self._upsert_worktree(db, worktree_row)
+        self._upsert_thread(db, {"thread_key": thread_key, "worktree_id": worktree_id,
+                                 "last_observed_at": observed_utc})
+        db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? "
+                   "WHERE worker_thread_key=?",
+                   (worktree_id, thread_key, observed_utc, thread_key))
+
+    def _apply_observed_worktree(self, db: sqlite3.Connection, prior: sqlite3.Row | None,
+                                 spec: _ObservedWorktreeWrite, *, prunable: bool = False) -> None:
+        if prior is None:
+            self._upsert_worktree(db, {
+                "worktree_id": spec.worktree_id, "repo_id": spec.repo_id,
+                "absolute_canonical_path": str(spec.canonical), "git_common_dir": str(spec.common),
+                "branch_ref": spec.branch, "base_sha": None, "head_sha": spec.head,
+                "kind": "DISCOVERED_UNMANAGED", "status": spec.status,
+                "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
+                "last_observed_at": spec.observed_utc,
+            })
+            return
+        if prunable:
+            status_expr = "CASE WHEN status IN ('PRESENT','UNKNOWN') THEN 'UNKNOWN' ELSE status END"
+        else:
+            status_expr = "CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END"
+        db.execute(
+            f"UPDATE worktrees SET branch_ref=?,head_sha=?,status={status_expr},last_observed_at=? WHERE worktree_id=?",
+            (spec.branch, spec.head, spec.observed_utc, spec.worktree_id),
+        )
+
     def bind_worktree(self, thread_key: str, path: Path, common_dir: Path, branch: str | None,
                       base: str | None, head: str | None, disposable_flag: bool,
                       *, observed_utc: str, observed_source: str = "registry.bind_worktree",
@@ -311,65 +475,33 @@ class Registry:
                       repo_id: str | None = None) -> None:
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         repo_id = repo_id or self.source_binding
-        if repo_id is None or not observed_utc:
+        if repo_id is None:
             raise ValueError("source binding is required")
         candidate = Path(path)
         if candidate.is_symlink():
             raise ValueError("worktree path may not be a symlink")
         canonical = candidate.resolve(strict=False)
         common = Path(common_dir).resolve(strict=False)
-        is_main_checkout = False
-        if candidate.exists() and disposable_flag:
-            try:
-                top_level = Path(subprocess.check_output(
-                    ["git", "-C", str(canonical), "rev-parse", "--show-toplevel"],
-                    text=True, stderr=subprocess.DEVNULL).strip())
-                is_main_checkout = top_level == canonical and common == canonical / ".git"
-            except (OSError, subprocess.CalledProcessError):
-                pass
-        disposable_flag = bool(disposable_flag and candidate.exists() and not is_main_checkout)
-        kind = "REGISTERED_DISPOSABLE" if disposable_flag else "DISCOVERED_UNMANAGED"
-        status = "PRESENT" if candidate.exists() else "UNKNOWN"
-        details = {"path": str(canonical), "git_common_dir": str(Path(common_dir).resolve()),
+        disposable_flag, kind, status = _classify_bound_worktree(candidate, canonical, common, disposable_flag)
+        with self._connect() as db:
+            worktree_id, _ = self._lookup_worktree_identity(db, repo_id, common, canonical)
+        details = {"path": str(canonical), "git_common_dir": str(common),
                    "branch": branch, "base_sha": base, "head_sha": head,
                    "kind": kind, "disposable_registered": bool(disposable_flag), "status": status,
                    "thread_key": thread_key, "observed_source": observed_source}
-        with self._connect() as db:
-            existing = db.execute("SELECT worktree_id,repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
-                                  (str(canonical),)).fetchone()
-        digest = hashlib.sha256(f"{repo_id}\0{common}\0{canonical}".encode()).hexdigest()
-        worktree_id = existing["worktree_id"] if existing is not None else f"worktree-{digest}"
-        if existing is not None and (existing["repo_id"] != repo_id or existing["git_common_dir"] != str(common)):
-            raise ValueError("worktree path is already bound to another repository")
         event = self._observation_event("WORKTREE_BOUND", "worktree", worktree_id, observed_utc,
                                         details, repo_id)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                prior = db.execute("SELECT kind,disposable_registered,status FROM worktrees WHERE worktree_id=?",
-                                   (worktree_id,)).fetchone()
-                if prior is not None and (prior["kind"] != kind or prior["disposable_registered"] != int(disposable_flag)):
-                    raise ValueError("worktree classification cannot be changed by rebinding")
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    self._upsert_worktree(db, {"worktree_id": worktree_id, "repo_id": repo_id,
-                                               "absolute_canonical_path": str(canonical),
-                                               "git_common_dir": str(common), "branch_ref": branch,
-                                               "base_sha": base, "head_sha": head or "NOT_OBSERVED",
-                                               "kind": kind, "status": status,
-                                               "disposable_registered": int(disposable_flag),
-                                               "creation_run_id": creation_run_id or "NOT_OBSERVED",
-                                               "last_observed_at": observed_utc})
-                    self._upsert_thread(db, {"thread_key": thread_key, "worktree_id": worktree_id,
-                                             "last_observed_at": observed_utc})
-                    db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? "
-                               "WHERE worker_thread_key=?",
-                               (worktree_id, thread_key, observed_utc, thread_key))
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        worktree_row = {
+            "worktree_id": worktree_id, "repo_id": repo_id,
+            "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
+            "branch_ref": branch, "base_sha": base, "head_sha": head or "NOT_OBSERVED",
+            "kind": kind, "status": status, "disposable_registered": int(disposable_flag),
+            "creation_run_id": creation_run_id or "NOT_OBSERVED", "last_observed_at": observed_utc,
+        }
+        with self._transaction() as db:
+            self._check_worktree_rebind_classification(db, worktree_id, kind, disposable_flag)
+            if self._record_in_transaction(db, event):
+                self._bind_worktree_records(db, worktree_row, thread_key, observed_utc)
 
     def observe_git_worktree(self, path: Path, common_dir: Path, branch: str | None,
                              head: str, observed_source: str, observed_utc: str) -> str:
@@ -380,63 +512,40 @@ class Registry:
             raise ValueError("worktree path must be absolute and may not be a symlink")
         canonical = candidate.resolve(strict=True)
         common = Path(common_dir).resolve(strict=True)
-        try:
-            facts = subprocess.check_output(
-                ["git", "-C", str(canonical), "rev-parse", "--show-toplevel",
-                 "--path-format=absolute", "--git-common-dir", "HEAD"],
-                text=True, stderr=subprocess.DEVNULL,
-            ).splitlines()
-        except (OSError, subprocess.CalledProcessError) as exc:
-            raise ValueError("observed path is not a verified Git worktree") from exc
-        actual_root, actual_common, actual_head = Path(facts[0]).resolve(strict=True), Path(facts[1]).resolve(strict=True), facts[2]
-        try:
-            actual_branch = subprocess.check_output(
-                ["git", "-C", str(canonical), "symbolic-ref", "-q", "HEAD"],
-                text=True, stderr=subprocess.DEVNULL,
-            ).strip() or None
-        except subprocess.CalledProcessError:
-            actual_branch = None
-        if actual_root != canonical or actual_common != common or actual_head != head or actual_branch != branch:
-            raise ValueError("observed Git worktree metadata does not match the path")
+        _verify_git_worktree_metadata(canonical, common, branch, head)
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
         with self._connect() as db:
-            repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
-                              (self.source_binding,)).fetchone()
-            prior = db.execute("SELECT * FROM worktrees WHERE absolute_canonical_path=?",
-                               (str(canonical),)).fetchone()
-        if repo is None or repo[0] != str(common):
-            raise ValueError("observed Git common dir does not match repository binding")
-        if prior is not None and (prior["repo_id"] != self.source_binding or prior["git_common_dir"] != str(common)):
-            raise ValueError("worktree path is already bound to another repository")
-        digest = hashlib.sha256(f"{self.source_binding}\0{common}\0{canonical}".encode()).hexdigest()
-        worktree_id = prior["worktree_id"] if prior is not None else f"worktree-{digest}"
+            self._require_repo_common_dir(db, common)
+            worktree_id, prior = self._lookup_worktree_identity(db, self.source_binding, common, canonical)
         details = {"path": str(canonical), "git_common_dir": str(common), "branch": branch,
                    "head_sha": head, "observed_source": observed_source}
         event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
                                         observed_utc, details, self.source_binding)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    if prior is None:
-                        self._upsert_worktree(db, {
-                            "worktree_id": worktree_id, "repo_id": self.source_binding,
-                            "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
-                            "branch_ref": branch, "base_sha": None, "head_sha": head,
-                            "kind": "DISCOVERED_UNMANAGED", "status": "PRESENT",
-                            "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
-                            "last_observed_at": observed_utc,
-                        })
-                    else:
-                        db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END,last_observed_at=? WHERE worktree_id=?",
-                                   (branch, head, observed_utc, worktree_id))
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        spec = _ObservedWorktreeWrite(worktree_id, self.source_binding, canonical, common,
+                                      branch, head, "PRESENT", observed_utc)
+        with self._transaction() as db:
+            if self._record_in_transaction(db, event):
+                self._apply_observed_worktree(db, prior, spec)
+        return worktree_id
+
+    def _observe_batch_entry(self, db: sqlite3.Connection,
+                             entry: tuple[Path, str | None, str, bool],
+                             context: _ReconcileContext) -> str:
+        path, branch, head, prunable = entry
+        if Path(path).exists() == prunable:
+            raise ValueError("worktree availability changed after Git preflight")
+        canonical = Path(path).resolve(strict=not prunable)
+        worktree_id, prior = self._lookup_worktree_identity(db, context.repo_id, context.common, canonical)
+        status = "UNKNOWN" if prunable else "PRESENT"
+        details = {"path": str(canonical), "git_common_dir": str(context.common), "branch": branch,
+                   "head_sha": head, "observed_source": context.observed_source, "availability": status}
+        event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
+                                        context.observed_utc, details, context.repo_id)
+        if self._record_in_transaction(db, event):
+            spec = _ObservedWorktreeWrite(worktree_id, context.repo_id, canonical, context.common,
+                                          branch, head, status, context.observed_utc)
+            self._apply_observed_worktree(db, prior, spec, prunable=prunable)
         return worktree_id
 
     def observe_git_worktree_batch(self, observations: list[tuple[Path, str | None, str, bool]],
@@ -447,56 +556,10 @@ class Registry:
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
         common = Path(common_dir).resolve(strict=True)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
-                                  (self.source_binding,)).fetchone()
-                if repo is None or repo[0] != str(common):
-                    raise ValueError("observed Git common dir does not match repository binding")
-                ids = []
-                for path, branch, head, prunable in observations:
-                    if Path(path).exists() == prunable:
-                        raise ValueError("worktree availability changed after Git preflight")
-                    canonical = Path(path).resolve(strict=not prunable)
-                    prior = db.execute("SELECT * FROM worktrees WHERE absolute_canonical_path=?",
-                                       (str(canonical),)).fetchone()
-                    if prior is not None and (prior["repo_id"] != self.source_binding or
-                                              prior["git_common_dir"] != str(common)):
-                        raise ValueError("worktree path is already bound to another repository")
-                    digest = hashlib.sha256(f"{self.source_binding}\0{common}\0{canonical}".encode()).hexdigest()
-                    worktree_id = prior["worktree_id"] if prior is not None else f"worktree-{digest}"
-                    status = "UNKNOWN" if prunable else "PRESENT"
-                    details = {"path": str(canonical), "git_common_dir": str(common), "branch": branch,
-                               "head_sha": head, "observed_source": observed_source,
-                               "availability": status}
-                    event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
-                                                    observed_utc, details, self.source_binding)
-                    applied = self._record_in_transaction(db, event)
-                    if applied:
-                        if prior is None:
-                            self._upsert_worktree(db, {
-                                "worktree_id": worktree_id, "repo_id": self.source_binding,
-                                "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
-                                "branch_ref": branch, "base_sha": None, "head_sha": head,
-                                "kind": "DISCOVERED_UNMANAGED", "status": status,
-                                "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
-                                "last_observed_at": observed_utc,
-                            })
-                        else:
-                            if prunable:
-                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status IN ('PRESENT','UNKNOWN') THEN 'UNKNOWN' ELSE status END,last_observed_at=? WHERE worktree_id=?",
-                                           (branch, head, observed_utc, worktree_id))
-                            else:
-                                db.execute("UPDATE worktrees SET branch_ref=?,head_sha=?,status=CASE WHEN status='UNKNOWN' THEN 'PRESENT' ELSE status END,last_observed_at=? WHERE worktree_id=?",
-                                           (branch, head, observed_utc, worktree_id))
-                    ids.append(worktree_id)
-                db.execute("COMMIT")
-                return ids
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        context = _ReconcileContext(self.source_binding, common, observed_source, observed_utc)
+        with self._transaction() as db:
+            self._require_repo_common_dir(db, common)
+            return [self._observe_batch_entry(db, entry, context) for entry in observations]
 
     def associate_thread_worktree(self, thread_key: str, worktree_id: str,
                                   observed_source: str, observed_utc: str) -> None:
@@ -573,34 +636,19 @@ class Registry:
                                observed_utc: str) -> ReconcileReport:
         """Apply a fully validated local Codex history observation batch."""
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        if not isinstance(observations, dict) or set(observations) - {"threads", "archived_threads"}:
-            raise ValueError("invalid observation envelope")
-        lists = []
-        for key in ("threads", "archived_threads"):
-            value = observations.get(key, [])
-            if not isinstance(value, list):
-                raise ValueError("observation rows must be lists")
-            lists.extend((key, row) for row in value)
+        lists = _flatten_observation_envelope(observations)
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
-        worktrees = 0
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
-                                  (self.source_binding,)).fetchone()
-                if repo is None:
-                    raise ValueError("repository source binding is unknown")
-                common = Path(repo["git_common_dir"])
-                self._reconcile_observations_in_transaction(
-                    db, lists, common, observed_source, observed_utc
-                )
-                worktrees = sum(bool(row.get("cwd")) for _, row in lists if isinstance(row, dict))
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                              (self.source_binding,)).fetchone()
+            if repo is None:
+                raise ValueError("repository source binding is unknown")
+            common = Path(repo["git_common_dir"])
+            self._reconcile_observations_in_transaction(
+                db, lists, common, observed_source, observed_utc
+            )
+            worktrees = sum(bool(row.get("cwd")) for _, row in lists if isinstance(row, dict))
         return ReconcileReport(len(lists), worktrees)
 
     def _reconcile_observations_in_transaction(self, db: sqlite3.Connection, lists: list,
@@ -611,125 +659,189 @@ class Registry:
             db, validated, common, observed_source, observed_utc
         )
 
+    @staticmethod
+    def _resolve_observation_thread_key(db: sqlite3.Connection, native_id: str) -> str:
+        prior = db.execute("SELECT thread_key FROM threads WHERE native_thread_id=?",
+                           (native_id,)).fetchone()
+        thread_key = prior["thread_key"] if prior is not None else f"codex:{native_id}"
+        prior_key = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
+                               (thread_key,)).fetchone()
+        if prior_key is None or prior_key["native_thread_id"] == native_id:
+            return thread_key
+        if prior_key["native_thread_id"] is None:
+            raise ValueError("native thread key is already reserved by an unbound thread")
+        raise ValueError("native thread key is bound to another id")
+
+    def _validate_observation_thread_identity(self, db: sqlite3.Connection, row: Any,
+                                              seen: set[str]) -> tuple[str, str]:
+        raw_id = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(raw_id, str) or not raw_id.strip():
+            raise ValueError("native thread id is required")
+        native_id = raw_id.strip()
+        if native_id in seen:
+            raise ValueError("duplicate native thread id in observation batch")
+        seen.add(native_id)
+        return native_id, self._resolve_observation_thread_key(db, native_id)
+
+    def _validate_observation_fields(self, row: dict[str, Any]) -> str:
+        if row.get("kind") != "codex" or row.get("projectId") != self.source_binding:
+            raise ValueError("observation is outside the bound repository")
+        status = row.get("status")
+        if not isinstance(status, str) or status not in {"active", "idle", "notLoaded"}:
+            raise ValueError("invalid observed thread status")
+        for key in ("title", "hostId", "cwd"):
+            value = row.get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError("invalid optional observation field")
+        return status
+
+    def _validate_observation_cwd(self, db: sqlite3.Connection, cwd: str | None,
+                                  common: Path) -> None:
+        if not cwd:
+            return
+        path = Path(cwd)
+        if path.is_symlink():
+            raise ValueError("observed worktree path may not be a symlink")
+        if not path.is_absolute():
+            raise ValueError("observed worktree path must be absolute")
+        canonical = str(path.resolve(strict=False))
+        existing = db.execute("SELECT repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
+                              (canonical,)).fetchone()
+        if existing is not None and (existing["repo_id"] != self.source_binding or
+                                     existing["git_common_dir"] != str(common)):
+            raise ValueError("observed worktree is bound to another repository")
+
     def _validate_observations_in_transaction(self, db: sqlite3.Connection, lists: list,
-                                             common: Path) -> list:
+                                              common: Path) -> list[_ValidatedObservation]:
         seen: set[str] = set()
-        validated = []
+        validated: list[_ValidatedObservation] = []
         for collection, row in lists:
-            if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
-                raise ValueError("native thread id is required")
-            native_id = row["id"].strip()
-            if native_id in seen:
-                raise ValueError("duplicate native thread id in observation batch")
-            seen.add(native_id)
-            prior = db.execute("SELECT thread_key FROM threads WHERE native_thread_id=?",
-                               (native_id,)).fetchone()
-            thread_key = prior["thread_key"] if prior is not None else f"codex:{native_id}"
-            prior_key = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
-                                   (thread_key,)).fetchone()
-            if prior_key is not None and prior_key["native_thread_id"] != native_id:
-                if prior_key["native_thread_id"] is None:
-                    raise ValueError("native thread key is already reserved by an unbound thread")
-                raise ValueError("native thread key is bound to another id")
-            if row.get("kind") != "codex" or row.get("projectId") != self.source_binding:
-                raise ValueError("observation is outside the bound repository")
-            status = row.get("status")
-            if not isinstance(status, str) or status not in {"active", "idle", "notLoaded"}:
-                raise ValueError("invalid observed thread status")
-            for key in ("title", "hostId", "cwd"):
-                if key in row and row[key] is not None and not isinstance(row[key], str):
-                    raise ValueError("invalid optional observation field")
-            if row.get("cwd") and Path(row["cwd"]).is_symlink():
-                raise ValueError("observed worktree path may not be a symlink")
-            if row.get("cwd") and not Path(row["cwd"]).is_absolute():
-                raise ValueError("observed worktree path must be absolute")
-            if row.get("cwd"):
-                canonical = str(Path(row["cwd"]).resolve(strict=False))
-                existing = db.execute("SELECT repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
-                                      (canonical,)).fetchone()
-                if existing is not None and (existing["repo_id"] != self.source_binding or
-                                             existing["git_common_dir"] != str(common)):
-                    raise ValueError("observed worktree is bound to another repository")
-            validated.append((collection, row, native_id, status, thread_key))
+            native_id, thread_key = self._validate_observation_thread_identity(db, row, seen)
+            status = self._validate_observation_fields(row)
+            self._validate_observation_cwd(db, row.get("cwd"), common)
+            validated.append(_ValidatedObservation(collection, row, native_id, status, thread_key))
         return validated
 
-    def _apply_observations_in_transaction(self, db: sqlite3.Connection, validated: list,
+    def _apply_thread_binding(self, db: sqlite3.Connection, obs: _ValidatedObservation,
+                              context: _ReconcileContext) -> None:
+        thread_details: dict[str, Any] = {
+            "native_thread_id": obs.native_id,
+            "observed_source": context.observed_source,
+        }
+        if obs.row.get("title") is not None:
+            thread_details["title"] = obs.row["title"]
+        if obs.row.get("hostId") is not None:
+            thread_details["host"] = obs.row["hostId"]
+        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", obs.thread_key,
+                                        context.observed_utc, thread_details)
+        applied = self._record_in_transaction(db, event)
+        prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
+                           (obs.thread_key,)).fetchone()
+        if prior is not None and prior["native_thread_id"] not in (None, obs.native_id):
+            raise ValueError("native thread id cannot be replaced")
+        if not applied:
+            return
+        values: dict[str, Any] = {
+            "thread_key": obs.thread_key,
+            "native_thread_id": obs.native_id,
+            "last_observed_at": context.observed_utc,
+        }
+        if obs.row.get("title") is not None:
+            values["actual_title"] = obs.row["title"]
+        if obs.row.get("hostId") is not None:
+            values["host_kind"] = obs.row["hostId"]
+        self._upsert_thread(db, values)
+
+    def _apply_thread_activity(self, db: sqlite3.Connection, obs: _ValidatedObservation,
+                               context: _ReconcileContext) -> None:
+        event = self._observation_event(
+            "THREAD_ACTIVITY_OBSERVED", "thread", obs.thread_key, context.observed_utc,
+            {"activity_state": obs.status, "observed_source": context.observed_source},
+        )
+        if not self._record_in_transaction(db, event):
+            return
+        cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
+                            (obs.status, context.observed_utc, obs.thread_key))
+        if cursor.rowcount != 1:
+            raise ValueError("thread must be bound before activity observation")
+
+    def _apply_thread_archive(self, db: sqlite3.Connection, obs: _ValidatedObservation,
+                              context: _ReconcileContext) -> None:
+        if obs.collection != "archived_threads":
+            return
+        event = self._observation_event(
+            "ARCHIVE_OBSERVED", "thread", obs.thread_key, context.observed_utc,
+            {"status": "ARCHIVED", "observed_source": context.observed_source},
+        )
+        if self._record_in_transaction(db, event):
+            db.execute(
+                "UPDATE threads SET archive_state='ARCHIVED',archive_evidence=?,last_observed_at=? WHERE thread_key=?",
+                (context.observed_source, context.observed_utc, obs.thread_key),
+            )
+
+    def _associate_existing_worktree(self, db: sqlite3.Connection, worktree_id: str,
+                                     thread_key: str, context: _ReconcileContext) -> None:
+        details = {"thread_key": thread_key, "worktree_id": worktree_id,
+                   "observed_source": context.observed_source}
+        event = self._observation_event("THREAD_WORKTREE_ASSOCIATED", "thread", thread_key,
+                                        context.observed_utc, details)
+        if not self._record_in_transaction(db, event):
+            return
+        db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
+                   (worktree_id, context.observed_utc, thread_key))
+        db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
+                   (worktree_id, context.observed_utc, thread_key))
+
+    def _bind_discovered_worktree(self, db: sqlite3.Connection, path: Path,
+                                  thread_key: str, context: _ReconcileContext) -> None:
+        canonical = path.resolve(strict=False)
+        worktree_id = _worktree_id(context.repo_id, context.common, canonical)
+        kind, state = "DISCOVERED_UNMANAGED", "PRESENT" if path.exists() else "UNKNOWN"
+        details = {"path": str(canonical), "git_common_dir": str(context.common), "branch": None,
+                   "base_sha": None, "head_sha": None, "kind": kind,
+                   "disposable_registered": False, "status": state,
+                   "thread_key": thread_key, "observed_source": context.observed_source}
+        event = self._observation_event("WORKTREE_BOUND", "worktree", worktree_id,
+                                        context.observed_utc, details, context.repo_id)
+        if not self._record_in_transaction(db, event):
+            return
+        worktree_row = {
+            "worktree_id": worktree_id, "repo_id": context.repo_id,
+            "absolute_canonical_path": str(canonical), "git_common_dir": str(context.common),
+            "branch_ref": None, "base_sha": None, "head_sha": "NOT_OBSERVED", "kind": kind,
+            "status": state, "disposable_registered": 0, "creation_run_id": "NOT_OBSERVED",
+            "last_observed_at": context.observed_utc,
+        }
+        self._bind_worktree_records(db, worktree_row, thread_key, context.observed_utc)
+
+    def _apply_thread_worktree(self, db: sqlite3.Connection, obs: _ValidatedObservation,
+                               context: _ReconcileContext) -> None:
+        cwd = obs.row.get("cwd")
+        if not cwd:
+            return
+        path = Path(cwd)
+        canonical = path.resolve(strict=False)
+        existing = db.execute("SELECT worktree_id,repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
+                              (str(canonical),)).fetchone()
+        if existing is None:
+            self._bind_discovered_worktree(db, path, obs.thread_key, context)
+            return
+        if existing["repo_id"] != context.repo_id or existing["git_common_dir"] != str(context.common):
+            raise ValueError("observed worktree is bound to another repository")
+        self._associate_existing_worktree(db, existing["worktree_id"], obs.thread_key, context)
+
+    def _apply_observations_in_transaction(self, db: sqlite3.Connection,
+                                           validated: list[_ValidatedObservation],
                                            common: Path, observed_source: str,
                                            observed_utc: str) -> None:
-        for collection, row, native_id, status, thread_key in validated:
-            thread_details = {"native_thread_id": native_id, "observed_source": observed_source}
-            if row.get("title") is not None:
-                thread_details["title"] = row["title"]
-            if row.get("hostId") is not None:
-                thread_details["host"] = row["hostId"]
-            event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key,
-                                            observed_utc, thread_details)
-            applied = self._record_in_transaction(db, event)
-            prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?", (thread_key,)).fetchone()
-            if prior is not None and prior["native_thread_id"] not in (None, native_id):
-                raise ValueError("native thread id cannot be replaced")
-            if applied:
-                values = {"thread_key": thread_key, "native_thread_id": native_id,
-                          "last_observed_at": observed_utc}
-                if row.get("title") is not None:
-                    values["actual_title"] = row["title"]
-                if row.get("hostId") is not None:
-                    values["host_kind"] = row["hostId"]
-                self._upsert_thread(db, values)
-            event = self._observation_event("THREAD_ACTIVITY_OBSERVED", "thread", thread_key,
-                                            observed_utc, {"activity_state": status,
-                                                           "observed_source": observed_source})
-            if self._record_in_transaction(db, event):
-                cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
-                                    (status, observed_utc, thread_key))
-                if cursor.rowcount != 1:
-                    raise ValueError("thread must be bound before activity observation")
-            if collection == "archived_threads":
-                event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed_utc,
-                                                {"status": "ARCHIVED", "observed_source": observed_source})
-                if self._record_in_transaction(db, event):
-                    db.execute("UPDATE threads SET archive_state='ARCHIVED',archive_evidence=?,last_observed_at=? WHERE thread_key=?",
-                               (observed_source, observed_utc, thread_key))
-            cwd = row.get("cwd")
-            if cwd:
-                path = Path(cwd)
-                canonical = path.resolve(strict=False)
-                existing = db.execute("SELECT worktree_id,repo_id,git_common_dir FROM worktrees WHERE absolute_canonical_path=?",
-                                      (str(canonical),)).fetchone()
-                if existing is not None:
-                    if existing["repo_id"] != self.source_binding or existing["git_common_dir"] != str(common):
-                        raise ValueError("observed worktree is bound to another repository")
-                    worktree_id = existing["worktree_id"]
-                    details = {"thread_key": thread_key, "worktree_id": worktree_id,
-                               "observed_source": observed_source}
-                    event = self._observation_event("THREAD_WORKTREE_ASSOCIATED", "thread", thread_key,
-                                                    observed_utc, details)
-                    if self._record_in_transaction(db, event):
-                        db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
-                                   (worktree_id, observed_utc, thread_key))
-                        db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
-                                   (worktree_id, observed_utc, thread_key))
-                else:
-                    digest = hashlib.sha256(f"{self.source_binding}\0{common}\0{canonical}".encode()).hexdigest()
-                    worktree_id = f"worktree-{digest}"
-                    kind, disposable, state = "DISCOVERED_UNMANAGED", 0, "PRESENT" if path.exists() else "UNKNOWN"
-                    details = {"path": str(canonical), "git_common_dir": str(common), "branch": None,
-                               "base_sha": None, "head_sha": None, "kind": kind,
-                               "disposable_registered": False, "status": state,
-                               "thread_key": thread_key, "observed_source": observed_source}
-                    event = self._observation_event("WORKTREE_BOUND", "worktree", worktree_id,
-                                                    observed_utc, details, self.source_binding)
-                    if self._record_in_transaction(db, event):
-                        self._upsert_worktree(db, {"worktree_id": worktree_id, "repo_id": self.source_binding,
-                                                   "absolute_canonical_path": str(canonical),
-                                                   "git_common_dir": str(common), "branch_ref": None,
-                                                   "base_sha": None, "head_sha": "NOT_OBSERVED", "kind": kind,
-                                                   "status": state, "disposable_registered": disposable,
-                                                   "creation_run_id": "NOT_OBSERVED", "last_observed_at": observed_utc})
-                        self._upsert_thread(db, {"thread_key": thread_key, "worktree_id": worktree_id,
-                                                 "last_observed_at": observed_utc})
-                        db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? WHERE worker_thread_key=?",
-                                   (worktree_id, thread_key, observed_utc, thread_key))
+        if self.source_binding is None:
+            raise ValueError("repository source binding is required")
+        context = _ReconcileContext(self.source_binding, common, observed_source, observed_utc)
+        for obs in validated:
+            self._apply_thread_binding(db, obs, context)
+            self._apply_thread_activity(db, obs, context)
+            self._apply_thread_archive(db, obs, context)
+            self._apply_thread_worktree(db, obs, context)
 
     def inventory(self, status: str | None = None) -> tuple[dict[str, Any], ...]:
         with self._connect() as db:

@@ -785,6 +785,11 @@
       "shard": "vip-controller-and-gate1"
     },
     {
+      "test_path": "tests/vip_controller/test_local_registry_transactions.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
       "test_path": "tests/vip_controller/test_protocol.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-controller-and-gate1"
