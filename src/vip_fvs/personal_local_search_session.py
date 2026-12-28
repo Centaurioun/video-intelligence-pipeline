@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import json
 import math
+import operator
 import os
 from pathlib import Path
 import re
@@ -43,6 +44,7 @@ _POSITIVE_INT_FIELDS = (
     "state_root_device", "state_root_inode", "max_top_k", "query_budget",
     "constructor_budget", "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
 )
+_BOUND_LIMITS = (("query_budget", 10000), ("constructor_budget", 10000), ("max_top_k", 1000))
 _RESOURCE_CEILING_FIELDS = ("max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes")
 _DEBIT_SCHEMA = "vip.personal-local.search-session-debit.v1"
 _DEBIT_FIELDS = frozenset({
@@ -56,7 +58,6 @@ _OUTCOME_FIELDS = frozenset({
     "constructor_entries", "query_encoding_attempts", "query_encoding_successes",
     "recorded_at",
 })
-_OUTCOME_DISPOSITIONS = frozenset({"SUCCEEDED", "FAILED_UNOBSERVED", "FAILED_OBSERVED"})
 _OUTCOME_COUNTER_FIELDS = (
     "constructor_entries", "query_encoding_attempts", "query_encoding_successes",
 )
@@ -113,12 +114,24 @@ def _is_safe_absolute_path(value: object) -> bool:
     return path.is_absolute() and ".." not in path.parts
 
 
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value)
+
+
+def _is_identifier(value: object) -> bool:
+    return type(value) is str and _ID.fullmatch(value) is not None
+
+
+def _require_fields(value: dict[str, object], names: tuple[str, ...], predicate) -> None:
+    for name in names:
+        if not predicate(value[name]):
+            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
+
+
 def _is_valid_authorization_reference(value: object) -> bool:
-    if type(value) is not str:
+    if not _is_nonempty_str(value) or not value.strip():
         return False
-    if not value.strip() or len(value) > 240:
-        return False
-    return not any(ord(character) < 0x20 for character in value)
+    return len(value) <= 240 and all(ord(character) >= 0x20 for character in value)
 
 
 def _is_valid_positive_number(value: object) -> bool:
@@ -133,18 +146,30 @@ def _is_optional_unit_counter(value: object) -> bool:
     return type(value) is int and 0 <= value <= 1
 
 
-def _parse_authorization_envelope(raw: bytes, expected_sha256: str) -> dict[str, object]:
-    if type(raw) is not bytes or len(raw) > 65536:
+def _is_valid_auth_bytes(raw: object) -> bool:
+    return type(raw) is bytes and len(raw) <= 65536
+
+
+def _has_session_fields(value: object) -> bool:
+    return type(value) is dict and set(value) == _SESSION_FIELDS
+
+
+def _verify_authorization_digest(raw: bytes, expected_sha256: str) -> None:
+    if not _is_valid_auth_bytes(raw):
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_BYTES_INVALID")
     if not _is_digest(expected_sha256):
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_DIGEST_INVALID")
     if hashlib.sha256(raw).hexdigest() != expected_sha256:
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_DIGEST_MISMATCH")
+
+
+def _parse_authorization_envelope(raw: bytes, expected_sha256: str) -> dict[str, object]:
+    _verify_authorization_digest(raw, expected_sha256)
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_JSON_INVALID") from exc
-    if type(value) is not dict or set(value) != _SESSION_FIELDS:
+    if not _has_session_fields(value):
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_FIELDS_INVALID")
     if canonical_bytes(value) != raw:
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_NONCANONICAL")
@@ -156,6 +181,9 @@ def _validate_authorization_header(value: dict[str, object]) -> None:
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_SCHEMA_INVALID")
     if value["authorization_mode"] != "DELEGATED_OWNER_AUTHORIZED":
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_MODE_INVALID")
+
+
+def _validate_authorization_scope(value: dict[str, object]) -> None:
     if not _is_valid_authorization_reference(value["authorization_reference"]):
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_REFERENCE_INVALID")
     if value["operation_scope"] != "SEARCH_ONLY":
@@ -163,30 +191,22 @@ def _validate_authorization_header(value: dict[str, object]) -> None:
 
 
 def _validate_authorization_identifiers(value: dict[str, object]) -> None:
-    for name in _NONEMPTY_STR_FIELDS:
-        if type(value[name]) is not str or not value[name]:
-            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
-    for name in ("session_id", "attempt_id"):
-        if _ID.fullmatch(value[name]) is None:
-            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
+    _require_fields(value, _NONEMPTY_STR_FIELDS, _is_nonempty_str)
+    _require_fields(value, ("session_id", "attempt_id"), _is_identifier)
 
 
 def _validate_authorization_digests_and_paths(value: dict[str, object]) -> None:
-    for name in _DIGEST_FIELDS:
-        if not _is_digest(value[name]):
-            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
-    for name in ("direct_modality_identity_path", "state_root_path"):
-        if not _is_safe_absolute_path(value[name]):
-            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
+    _require_fields(value, _DIGEST_FIELDS, _is_digest)
+    _require_fields(value, ("direct_modality_identity_path", "state_root_path"), _is_safe_absolute_path)
+
+
+def _exceeds_session_bounds(value: dict[str, object]) -> bool:
+    return any(value[name] > limit for name, limit in _BOUND_LIMITS)
 
 
 def _validate_authorization_limits(value: dict[str, object]) -> None:
-    for name in _POSITIVE_INT_FIELDS:
-        if not _is_positive_int(value[name]):
-            raise PersonalLocalSearchSessionDenied(f"SESSION_{name.upper()}_INVALID")
-    if value["query_budget"] > 10000 or value["constructor_budget"] > 10000:
-        raise PersonalLocalSearchSessionDenied("SESSION_BUDGET_OR_TOP_K_UNBOUNDED")
-    if value["max_top_k"] > 1000:
+    _require_fields(value, _POSITIVE_INT_FIELDS, _is_positive_int)
+    if _exceeds_session_bounds(value):
         raise PersonalLocalSearchSessionDenied("SESSION_BUDGET_OR_TOP_K_UNBOUNDED")
     if not _is_valid_positive_number(value["max_wall_clock_seconds"]):
         raise PersonalLocalSearchSessionDenied("SESSION_WALL_CLOCK_INVALID")
@@ -216,6 +236,7 @@ class PersonalLocalSearchSessionAuthorization:
     def from_canonical_bytes(cls, raw: bytes, *, expected_sha256: str) -> "PersonalLocalSearchSessionAuthorization":
         value = _parse_authorization_envelope(raw, expected_sha256)
         _validate_authorization_header(value)
+        _validate_authorization_scope(value)
         _validate_authorization_identifiers(value)
         _validate_authorization_digests_and_paths(value)
         _validate_authorization_limits(value)
@@ -342,9 +363,7 @@ class _LedgerState:
     outcomes: dict[object, dict[str, object]]
 
 
-def _verify_startup_binding(context: _SessionBindingContext) -> object:
-    from .personal_local_video import PersonalLocalStartupConfig
-
+def _verify_startup_digests(context: _SessionBindingContext) -> None:
     authorization = context.authorization
     if type(authorization) is not PersonalLocalSearchSessionAuthorization:
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_REQUIRED")
@@ -352,9 +371,15 @@ def _verify_startup_binding(context: _SessionBindingContext) -> object:
         raise PersonalLocalSearchSessionDenied("SESSION_STARTUP_DIGEST_MISMATCH")
     if hashlib.sha256(context.completion_raw).hexdigest() != authorization.build_evidence_sha256:
         raise PersonalLocalSearchSessionDenied("SESSION_COMPLETION_DIGEST_MISMATCH")
+
+
+def _verify_startup_binding(context: _SessionBindingContext) -> object:
+    from .personal_local_video import PersonalLocalStartupConfig
+
+    _verify_startup_digests(context)
     try:
         verified_startup = PersonalLocalStartupConfig.from_canonical_bytes(
-            context.startup_raw, expected_sha256=authorization.startup_sha256,
+            context.startup_raw, expected_sha256=context.authorization.startup_sha256,
         )
     except (TypeError, ValueError) as exc:
         raise PersonalLocalSearchSessionDenied("SESSION_STARTUP_INVALID") from exc
@@ -363,46 +388,82 @@ def _verify_startup_binding(context: _SessionBindingContext) -> object:
     return verified_startup
 
 
-def _verify_state_root_binding(
-    authorization: PersonalLocalSearchSessionAuthorization, verified_startup: object, state_root: Path,
-) -> None:
-    from .personal_local_video import _attempt_directory
-
+def _read_state_root_stat(
+    authorization: PersonalLocalSearchSessionAuthorization, state_root: Path,
+) -> os.stat_result:
     if not isinstance(state_root, Path) or not state_root.is_absolute():
         raise PersonalLocalSearchSessionDenied("SESSION_STATE_ROOT_INVALID")
     if str(state_root) != authorization.state_root_path:
         raise PersonalLocalSearchSessionDenied("SESSION_STATE_ROOT_IDENTITY_MISMATCH")
     root_fd = _open_directory(state_root, create=False)
     try:
-        root_stat = os.fstat(root_fd)
+        return os.fstat(root_fd)
     finally:
         os.close(root_fd)
-    if not stat.S_ISDIR(root_stat.st_mode) or root_stat.st_dev != authorization.state_root_device:
-        raise PersonalLocalSearchSessionDenied("SESSION_STATE_ROOT_IDENTITY_MISMATCH")
-    if root_stat.st_ino != authorization.state_root_inode:
+
+
+def _is_matching_state_root_stat(
+    root_stat: os.stat_result, authorization: PersonalLocalSearchSessionAuthorization,
+) -> bool:
+    if not stat.S_ISDIR(root_stat.st_mode):
+        return False
+    return (root_stat.st_dev, root_stat.st_ino) == (
+        authorization.state_root_device, authorization.state_root_inode,
+    )
+
+
+def _verify_state_root_binding(
+    authorization: PersonalLocalSearchSessionAuthorization, verified_startup: object, state_root: Path,
+) -> None:
+    from .personal_local_video import _attempt_directory
+
+    root_stat = _read_state_root_stat(authorization, state_root)
+    if not _is_matching_state_root_stat(root_stat, authorization):
         raise PersonalLocalSearchSessionDenied("SESSION_STATE_ROOT_IDENTITY_MISMATCH")
     if _attempt_directory(verified_startup, authorization.attempt_id) != state_root:
         raise PersonalLocalSearchSessionDenied("SESSION_STATE_ROOT_SCOPE_MISMATCH")
 
 
-def _verify_implementation_and_window(
+def _verify_model_identity(
     authorization: PersonalLocalSearchSessionAuthorization, direct_modality_identity_path: Path,
 ) -> None:
-    from .personal_local_search import current_personal_local_search_implementation_sha256
-
     identity_path = Path(authorization.direct_modality_identity_path)
     if direct_modality_identity_path != identity_path:
         raise PersonalLocalSearchSessionDenied("SESSION_MODEL_IDENTITY_PATH_MISMATCH")
     identity_raw = _read_direct_identity(identity_path)
     if hashlib.sha256(identity_raw).hexdigest() != authorization.direct_modality_identity_sha256:
         raise PersonalLocalSearchSessionDenied("SESSION_MODEL_IDENTITY_DIGEST_MISMATCH")
+
+
+def _verify_implementation_digests(authorization: PersonalLocalSearchSessionAuthorization) -> None:
+    from .personal_local_search import current_personal_local_search_implementation_sha256
+
     if current_personal_local_search_implementation_sha256() != authorization.query_implementation_sha256:
         raise PersonalLocalSearchSessionDenied("SESSION_QUERY_IMPLEMENTATION_MISMATCH")
     if current_personal_local_search_session_implementation_sha256() != authorization.session_implementation_sha256:
         raise PersonalLocalSearchSessionDenied("SESSION_IMPLEMENTATION_MISMATCH")
+
+
+def _verify_implementation_and_window(
+    authorization: PersonalLocalSearchSessionAuthorization, direct_modality_identity_path: Path,
+) -> None:
+    _verify_model_identity(authorization, direct_modality_identity_path)
+    _verify_implementation_digests(authorization)
     now = datetime.now(timezone.utc)
     if now < _parse_time(authorization.issued_at) or now >= _parse_time(authorization.expires_at):
         raise PersonalLocalSearchSessionDenied("SESSION_AUTHORIZATION_EXPIRED")
+
+
+def _snapshot_matches_authorization(
+    snapshot: object, observed: object, authorization: PersonalLocalSearchSessionAuthorization,
+) -> bool:
+    return (
+        snapshot.runtime_identity, observed.source_sha256,
+        observed.source_revision_id, observed.artifact_inventory_sha256,
+    ) == (
+        authorization.runtime_identity, authorization.source_sha256,
+        authorization.source_revision_id, authorization.artifact_inventory_sha256,
+    )
 
 
 def _verify_generation_snapshot(context: _SessionBindingContext) -> tuple[object, object]:
@@ -421,17 +482,12 @@ def _verify_generation_snapshot(context: _SessionBindingContext) -> tuple[object
         )
     except (TypeError, ValueError, OSError) as exc:
         raise PersonalLocalSearchSessionDenied("SESSION_GENERATION_EVIDENCE_INVALID") from exc
-    if snapshot.runtime_identity != authorization.runtime_identity or observed.source_sha256 != authorization.source_sha256:
-        raise PersonalLocalSearchSessionDenied("SESSION_GENERATION_SCOPE_MISMATCH")
-    if (observed.source_revision_id != authorization.source_revision_id
-            or observed.artifact_inventory_sha256 != authorization.artifact_inventory_sha256):
+    if not _snapshot_matches_authorization(snapshot, observed, authorization):
         raise PersonalLocalSearchSessionDenied("SESSION_GENERATION_SCOPE_MISMATCH")
     return paths, observed
 
 
-def _verify_retention_and_ceilings(
-    authorization: PersonalLocalSearchSessionAuthorization, verified_startup: object, state_root: Path,
-) -> None:
+def _read_retention_expiry(verified_startup: object, state_root: Path) -> datetime:
     # P1 verified the terminal and retention policy above. Re-read that same
     # terminal through the no-follow helper to cap the parent session itself.
     attempt_fd = _open_directory(state_root, create=False)
@@ -443,19 +499,32 @@ def _verify_retention_and_ceilings(
         terminal = json.loads(terminal_raw.decode("utf-8"), object_pairs_hook=_unique_fields)
         if canonical_bytes(terminal) != terminal_raw:
             raise ValueError("NONCANONICAL_TERMINAL")
-        retention_expires = (
-            _parse_time(terminal["finished_at"])
-            + timedelta(days=verified_startup.retention_policy["expires_after_days"])
+        return _parse_time(terminal["finished_at"]) + timedelta(
+            days=verified_startup.retention_policy["expires_after_days"],
         )
     except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError, OverflowError) as exc:
         raise PersonalLocalSearchSessionDenied("SESSION_RETENTION_EVIDENCE_INVALID") from exc
+
+
+def _exceeds_startup_limits(
+    authorization: PersonalLocalSearchSessionAuthorization, verified_startup: object,
+) -> bool:
+    if authorization.max_wall_clock_seconds > verified_startup.max_wall_clock_seconds:
+        return True
+    return any(
+        getattr(authorization, name) > verified_startup.resource_ceilings[name]
+        for name in _RESOURCE_CEILING_FIELDS
+    )
+
+
+def _verify_retention_and_ceilings(
+    authorization: PersonalLocalSearchSessionAuthorization, verified_startup: object, state_root: Path,
+) -> None:
+    retention_expires = _read_retention_expiry(verified_startup, state_root)
     if _parse_time(authorization.expires_at) > retention_expires:
         raise PersonalLocalSearchSessionDenied("SESSION_EXPIRY_EXCEEDS_GENERATION_RETENTION")
-    if authorization.max_wall_clock_seconds > verified_startup.max_wall_clock_seconds:
+    if _exceeds_startup_limits(authorization, verified_startup):
         raise PersonalLocalSearchSessionDenied("SESSION_LIMIT_EXCEEDS_STARTUP")
-    for name in _RESOURCE_CEILING_FIELDS:
-        if getattr(authorization, name) > verified_startup.resource_ceilings[name]:
-            raise PersonalLocalSearchSessionDenied("SESSION_LIMIT_EXCEEDS_STARTUP")
 
 
 def _verified_bindings(context: _SessionBindingContext) -> tuple[object, object, object]:
@@ -536,17 +605,29 @@ def _session_state_open(path: Path, *, initialize: bool, authorization: Personal
         raise
 
 
+def _debit_identity_and_sequence_valid(
+    record: dict[str, object], authorization: PersonalLocalSearchSessionAuthorization,
+) -> bool:
+    same_parent = (record.get("parent_sha256"), record.get("session_id")) == (
+        authorization.sha256, authorization.session_id,
+    )
+    return same_parent and _is_positive_int(record.get("sequence"))
+
+
+def _debit_budgets_and_top_k_valid(record: dict[str, object], max_top_k: int) -> bool:
+    if not _is_unit_int(record.get("reserved_query_budget")):
+        return False
+    if not _is_unit_int(record.get("reserved_constructor_budget")):
+        return False
+    return _is_positive_int(record.get("top_k")) and record["top_k"] <= max_top_k
+
+
 def _validate_debit_record_fields(
     record: dict[str, object], authorization: PersonalLocalSearchSessionAuthorization,
 ) -> None:
-    if record.get("parent_sha256") != authorization.sha256 or record.get("session_id") != authorization.session_id:
+    if not _debit_identity_and_sequence_valid(record, authorization):
         raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
-    if not _is_positive_int(record.get("sequence")):
-        raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
-    if (not _is_unit_int(record.get("reserved_query_budget"))
-            or not _is_unit_int(record.get("reserved_constructor_budget"))):
-        raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
-    if not _is_positive_int(record.get("top_k")) or record["top_k"] > authorization.max_top_k:
+    if not _debit_budgets_and_top_k_valid(record, authorization.max_top_k):
         raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
     if not _is_digest(record.get("query_sha256")):
         raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
@@ -565,28 +646,27 @@ def _load_debit_record(
     return debit_id, record
 
 
+def _encoding_counts_valid(attempts: object, successes: object) -> bool:
+    if successes is None:
+        return True
+    return attempts is not None and successes <= attempts
+
+
 def _validate_outcome_counters(record: dict[str, object]) -> None:
-    for key in _OUTCOME_COUNTER_FIELDS:
-        if not _is_optional_unit_counter(record.get(key)):
-            raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    attempts = record.get("query_encoding_attempts")
-    successes = record.get("query_encoding_successes")
-    if successes is not None and attempts is None:
+    if not all(_is_optional_unit_counter(record.get(key)) for key in _OUTCOME_COUNTER_FIELDS):
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    if successes is not None and successes > attempts:
+    if not _encoding_counts_valid(record.get("query_encoding_attempts"), record.get("query_encoding_successes")):
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
 
 
 def _validate_outcome_disposition(record: dict[str, object]) -> None:
     observed_values = [record[key] for key in _OUTCOME_COUNTER_FIELDS]
-    has_observed = observed_values != [None, None, None]
-    has_missing = None in observed_values
-    disposition = record["disposition"]
-    if disposition == "FAILED_UNOBSERVED" and has_observed:
-        raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    if disposition == "FAILED_OBSERVED" and not has_observed:
-        raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    if disposition == "SUCCEEDED" and has_missing:
+    invalid_by_disposition = {
+        "FAILED_UNOBSERVED": observed_values != [None, None, None],
+        "FAILED_OBSERVED": observed_values == [None, None, None],
+        "SUCCEEDED": None in observed_values,
+    }
+    if invalid_by_disposition.get(record.get("disposition"), True):
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
 
 
@@ -594,18 +674,34 @@ def _load_outcome_record(
     directory_fd: int, name: str, authorization: PersonalLocalSearchSessionAuthorization,
 ) -> tuple[object, dict[str, object]]:
     record = _parse_record(_read_file_at(directory_fd, name), _OUTCOME_SCHEMA)
-    if set(record) != _OUTCOME_FIELDS:
-        raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
     debit_id = record.get("debit_id")
-    if name != f"outcome-{debit_id}.json":
+    if set(record) != _OUTCOME_FIELDS or name != f"outcome-{debit_id}.json":
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    if record.get("parent_sha256") != authorization.sha256 or record.get("session_id") != authorization.session_id:
-        raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-    if record.get("disposition") not in _OUTCOME_DISPOSITIONS:
+    if (record.get("parent_sha256"), record.get("session_id")) != (authorization.sha256, authorization.session_id):
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
     _validate_outcome_counters(record)
     _validate_outcome_disposition(record)
     return debit_id, record
+
+
+def _store_unique_entry(
+    target: dict[object, dict[str, object]],
+    entry_id: object,
+    record: dict[str, object],
+    error_code: str,
+) -> None:
+    if entry_id in target:
+        raise PersonalLocalSearchSessionDenied(error_code)
+    target[entry_id] = record
+
+
+def _ledger_entry_kind(name: str) -> str | None:
+    if not name.endswith(".json"):
+        return None
+    for prefix in ("debit", "outcome"):
+        if name.startswith(f"{prefix}-"):
+            return prefix
+    return None
 
 
 def _ingest_ledger_entry(
@@ -616,19 +712,15 @@ def _ingest_ledger_entry(
 ) -> None:
     if name in {_PARENT_FILE, _LOCK_FILE}:
         return
-    if name.startswith("debit-") and name.endswith(".json"):
+    kind = _ledger_entry_kind(name)
+    if kind == "debit":
         debit_id, record = _load_debit_record(directory_fd, name, authorization)
-        if debit_id in ledger.debits:
-            raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_LEDGER_INVALID")
-        ledger.debits[debit_id] = record
-        return
-    if name.startswith("outcome-") and name.endswith(".json"):
+        _store_unique_entry(ledger.debits, debit_id, record, "SESSION_DEBIT_LEDGER_INVALID")
+    elif kind == "outcome":
         debit_id, record = _load_outcome_record(directory_fd, name, authorization)
-        if debit_id in ledger.outcomes:
-            raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
-        ledger.outcomes[debit_id] = record
-        return
-    raise PersonalLocalSearchSessionDenied("SESSION_STATE_UNEXPECTED_ENTRY")
+        _store_unique_entry(ledger.outcomes, debit_id, record, "SESSION_OUTCOME_LEDGER_INVALID")
+    else:
+        raise PersonalLocalSearchSessionDenied("SESSION_STATE_UNEXPECTED_ENTRY")
 
 
 def _validate_ledger_totals(
@@ -636,12 +728,12 @@ def _validate_ledger_totals(
     outcomes: dict[object, dict[str, object]],
     authorization: PersonalLocalSearchSessionAuthorization,
 ) -> None:
-    sequences = sorted(record["sequence"] for record in debits.values())
+    sequences = sorted(map(operator.itemgetter("sequence"), debits.values()))
     if sequences != list(range(1, len(sequences) + 1)):
         raise PersonalLocalSearchSessionDenied("SESSION_DEBIT_SEQUENCE_INVALID")
-    if len(debits) > authorization.query_budget or len(debits) > authorization.constructor_budget:
+    if len(debits) > min(authorization.query_budget, authorization.constructor_budget):
         raise PersonalLocalSearchSessionDenied("SESSION_BUDGET_LEDGER_EXCEEDED")
-    if any(debit_id not in debits for debit_id in outcomes):
+    if not set(outcomes).issubset(debits):
         raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_WITHOUT_DEBIT")
 
 
