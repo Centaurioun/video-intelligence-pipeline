@@ -64,6 +64,7 @@ def _make_manifest(tmp_path: Path):
         clip, tmp_path / "inv", policy,
         occurrence_id="occ_adv", revision_id="rev_adv",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
