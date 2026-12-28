@@ -227,3 +227,30 @@ def test_verify_cli_rejects_a_forged_decision_digest(
     output = json.loads(capsys.readouterr().out)
     assert output["verified"] is False
     assert "decision digest mismatch" in output["errors"]
+
+
+def test_cli_run_refuses_on_git_timeout_without_creating_output(tmp_path, monkeypatch, capsys):
+    import sys
+    import time
+    from gate2 import runner
+    from gate2.cli import main
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_git = bin_dir / "git"
+    fake_git.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(1.0)\n", encoding="utf-8")
+    fake_git.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{bin_dir}")
+    monkeypatch.setattr(runner, "_GIT_TIMEOUT_SECONDS", 0.05, raising=False)
+
+    out_dir = tmp_path / "cli-timeout"
+    started = time.monotonic()
+    rc = main(["run", "--out", str(out_dir)])
+    elapsed = time.monotonic() - started
+
+    err = capsys.readouterr().err
+    assert rc == 2
+    assert "gate2: " in err
+    assert "timed out" in err
+    assert elapsed < 0.5
+    assert not out_dir.exists()

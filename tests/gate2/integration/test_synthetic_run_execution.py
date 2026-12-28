@@ -15,7 +15,6 @@ import math
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -198,27 +197,3 @@ def test_cli_run_refuses_stale_base(tmp_path, capsys):
     assert main(["run", "--out", str(tmp_path / "cli-stale"), "--expect-head", "0" * 40]) == 2
     assert "gate2: " in capsys.readouterr().err
     assert not (tmp_path / "cli-stale").exists()
-
-
-def test_cli_run_refuses_on_git_timeout_without_creating_output(tmp_path, monkeypatch, capsys):
-    from gate2.cli import main
-
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    fake_git = bin_dir / "git"
-    fake_git.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(1.0)\n", encoding="utf-8")
-    fake_git.chmod(0o700)
-    monkeypatch.setenv("PATH", f"{bin_dir}")
-    monkeypatch.setattr(runner, "_GIT_TIMEOUT_SECONDS", 0.05, raising=False)
-
-    out_dir = tmp_path / "cli-timeout"
-    started = time.monotonic()
-    rc = main(["run", "--out", str(out_dir)])
-    elapsed = time.monotonic() - started
-
-    err = capsys.readouterr().err
-    assert rc == 2
-    assert "gate2: " in err
-    assert "timed out" in err
-    assert elapsed < 0.5
-    assert not out_dir.exists()
