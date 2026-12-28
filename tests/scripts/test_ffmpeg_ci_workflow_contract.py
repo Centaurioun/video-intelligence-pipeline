@@ -14,6 +14,7 @@ ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
 ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
+SMOKE_WORKFLOW_PATH = ROOT / ".github/workflows/python-synthetic-smoke.yml"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -97,16 +98,28 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
     _assert_no_forbidden_tokens(text, str(ACTION_PATH))
     required = (
         "using: composite",
+        "actions/cache@v4",
         "shell: bash",
         "set -euo pipefail",
+        "STATIC_URL=",
+        "STATIC_SHA256=",
+        "--connect-timeout",
+        "--max-time",
+        "sha256sum -c -",
+        "GITHUB_PATH",
         "command -v ffmpeg",
         "command -v ffprobe",
+        "timeout 180 sudo apt-get update",
         "apt-get update",
         "apt-get install -y ffmpeg",
+        "Acquire::http::Timeout=30",
+        "Acquire::https::Timeout=30",
         "ffmpeg -version",
         "ffprobe -version",
     )
     _assert_contains_all(text, required, str(ACTION_PATH))
+    assert text.index("sha256sum -c -") < text.index("tar -xJf")
+    assert text.index("tar -xJf") < text.rindex("GITHUB_PATH")
 
 
 @pytest.mark.parametrize(
@@ -128,8 +141,13 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
             "  linux-synthetic-media:\n",
             ('python -m pytest -q -rs "${shard_tests[@]}"',),
         ),
+        (
+            SMOKE_WORKFLOW_PATH,
+            "  synthetic-smoke:\n",
+            ("python -m pytest -q",),
+        ),
     ],
-    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media"),
+    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media", "python-synthetic-smoke"),
 )
 def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     workflow_path: Path,
@@ -150,6 +168,10 @@ def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     )
     _assert_contains_all(scoped, required, str(workflow_path))
     assert scoped.index("uses: ./.github/actions/ensure-ffmpeg") < scoped.index("python -m pytest")
+    if workflow_path == SMOKE_WORKFLOW_PATH:
+        assert "apt-get" not in scoped, (
+            "python-synthetic-smoke.yml must provision FFmpeg via ensure-ffmpeg instead of inline apt-get"
+        )
 
 
 def test_active_synthetic_fast_reports_skips_without_requiring_ffmpeg() -> None:

@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
 from tests.vip_fvs import tool_paths
 
 
@@ -26,6 +27,31 @@ def test_resolve_falls_back_to_homebrew_when_missing_from_path(monkeypatch) -> N
 
     assert tool_paths.resolve_ffmpeg() == expected_ffmpeg
     assert tool_paths.resolve_ffprobe() == expected_ffprobe
+
+
+def test_require_media_tools_returns_paths_when_present(monkeypatch) -> None:
+    monkeypatch.setattr(tool_paths.shutil, "which", lambda name: f"/usr/bin/{name}")
+    assert tool_paths.require_media_tools() == {
+        "ffmpeg": "/usr/bin/ffmpeg",
+        "ffprobe": "/usr/bin/ffprobe",
+    }
+
+
+def test_require_media_tools_skips_when_not_required(monkeypatch) -> None:
+    monkeypatch.delenv("VIP_REQUIRE_FFMPEG", raising=False)
+    monkeypatch.setattr(tool_paths.shutil, "which", lambda _name: None)
+    with pytest.raises(pytest.skip.Exception, match="custom reason"):
+        tool_paths.require_media_tools(reason="custom reason")
+
+
+@pytest.mark.parametrize("raw_value", ["1", "true", "TRUE", "yes", " Yes "])
+def test_require_media_tools_fails_closed_when_required(
+    monkeypatch, raw_value: str
+) -> None:
+    monkeypatch.setenv("VIP_REQUIRE_FFMPEG", raw_value)
+    monkeypatch.setattr(tool_paths.shutil, "which", lambda _name: None)
+    with pytest.raises(pytest.fail.Exception, match="VIP_REQUIRE_FFMPEG"):
+        tool_paths.require_media_tools(reason="ffmpeg missing")
 
 
 def test_tool_paths_import_does_not_require_numpy() -> None:

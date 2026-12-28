@@ -9,8 +9,7 @@ import shutil
 import subprocess
 import sys
 
-import pytest
-
+from tests.vip_fvs.tool_paths import require_media_tools
 from vip_fvs.mcp_server import _invoke_handler
 
 
@@ -45,9 +44,10 @@ def _manifest(source_paths: tuple[Path, ...]):
 
 
 def _create_index(tmp_path: Path, *, model_profile_path: Path | None = None) -> tuple[Path, Path]:
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        pytest.skip("ffmpeg unavailable for generated synthetic index")
+    ffmpeg = require_media_tools(
+        ("ffmpeg", "ffprobe"),
+        reason="ffmpeg unavailable for generated synthetic index",
+    )["ffmpeg"]
     sources = (tmp_path / "red.mp4", tmp_path / "blue.mp4")
     for source, color in zip(sources, ("red", "blue")):
         subprocess.run([
