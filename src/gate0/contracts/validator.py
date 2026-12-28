@@ -264,6 +264,17 @@ def _validate_arm_registry(run: Mapping[str, Any]) -> dict[str, str]:
     return arms
 
 
+def _validate_closure_ref(ref: Any, ids: Mapping[str, tuple[str, str]]) -> None:
+    if not isinstance(ref, Mapping):
+        _fail("typed artifact reference required")
+    target = ids.get(ref.get("artifact_id"))
+    if target is None:
+        _fail("unresolved or wrong-digest artifact reference")
+    expected = (_artifact_filename(str(ref.get("artifact_type"))), ref.get("payload_digest"))
+    if target != expected:
+        _fail("unresolved or wrong-digest artifact reference")
+
+
 def _validate_closure_envelopes(envs: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[str, str]]:
     if len(envs) != len(ARTIFACT_FILENAMES) or set(envs) != set(ARTIFACT_FILENAMES):
         _fail("candidate must provide one envelope for each of 14 artifact owners")
@@ -276,11 +287,7 @@ def _validate_closure_envelopes(envs: Mapping[str, Mapping[str, Any]]) -> dict[s
     # Every serialized dependency reference must resolve exactly by id, type and digest.
     for env in envs.values():
         for ref in env.get("input_artifact_refs", ()):
-            if not isinstance(ref, Mapping):
-                _fail("typed artifact reference required")
-            target = ids.get(ref.get("artifact_id"))
-            if target is None or target[0] != _artifact_filename(str(ref.get("artifact_type"))) or target[1] != ref.get("payload_digest"):
-                _fail("unresolved or wrong-digest artifact reference")
+            _validate_closure_ref(ref, ids)
     return ids
 
 
@@ -289,7 +296,11 @@ def _validate_invalidation_or_rollback_event(
     ids: Mapping[str, tuple[str, str]],
 ) -> None:
     affected = event.get("affected_refs", [])
-    if not isinstance(affected, list) or len(set(affected)) != len(affected) or affected != sorted(affected):
+    if not isinstance(affected, list):
+        _fail("affected_refs must be unique and bytewise sorted")
+    if len(set(affected)) != len(affected):
+        _fail("affected_refs must be unique and bytewise sorted")
+    if affected != sorted(affected):
         _fail("affected_refs must be unique and bytewise sorted")
     if any(ref not in ids for ref in affected):
         _fail("unknown affected artifact")
@@ -336,7 +347,9 @@ def _index_gold_assertions(gold_rows: Sequence[Mapping[str, Any]]) -> dict[str, 
                 _fail("duplicate gold_event assertion_id")
             gold_by_assertion_id[aid_str] = row
         ev_class = row.get("evidence_class")
-        if ev_class is not None and (not isinstance(ev_class, str) or ev_class not in CANONICAL_EVIDENCE_CLASSES):
+        if ev_class is None:
+            continue
+        if not isinstance(ev_class, str) or ev_class not in CANONICAL_EVIDENCE_CLASSES:
             _fail("invalid gold_event evidence_class")
     return gold_by_assertion_id
 
@@ -345,9 +358,9 @@ def _validate_adjudicated_source_refs(
     source_ids: Any,
     gold_by_assertion_id: Mapping[str, Mapping[str, Any]],
 ) -> None:
-    if (not isinstance(source_ids, Sequence)
-            or isinstance(source_ids, (str, bytes, bytearray))
-            or len(source_ids) != 2):
+    if not isinstance(source_ids, Sequence) or isinstance(source_ids, (str, bytes, bytearray)):
+        _fail("adjudicated gold must reference exactly two source_assertion_ids")
+    if len(source_ids) != 2:
         _fail("adjudicated gold must reference exactly two source_assertion_ids")
     resolved_ids = [_id(item, "adjudicated gold source_assertion_id") for item in source_ids]
     if len(set(resolved_ids)) != 2:
@@ -376,7 +389,9 @@ def _validate_adjudicated_gold_row(
             _fail("duplicate adjudicated_gold_event id")
         seen_adjudicated_ids.add(adj_id_str)
     grade = row.get("grade")
-    if isinstance(grade, bool) or not isinstance(grade, int) or grade not in (0, 1, 2):
+    if isinstance(grade, bool) or not isinstance(grade, int):
+        _fail("invalid adjudicated gold grade")
+    if grade not in (0, 1, 2):
         _fail("invalid adjudicated gold grade")
     ev_class = row.get("evidence_class")
     if not isinstance(ev_class, str) or ev_class not in CANONICAL_EVIDENCE_CLASSES:

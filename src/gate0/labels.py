@@ -108,7 +108,11 @@ def _declared_evidence_class(event: Mapping) -> str:
     return declared
 
 def _validated_grade(value, field: str = "grade") -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
+    if isinstance(value, bool):
+        raise ValueError(f"invalid {field}")
+    if not isinstance(value, int):
+        raise ValueError(f"invalid {field}")
+    if value not in (0, 1, 2):
         raise ValueError(f"invalid {field}")
     return int(value)
 
@@ -164,6 +168,10 @@ def _validate_adjudicated_grade_values(adjudicated_values: Sequence[object]) -> 
         raise ValueError("reviewer disagreement requires consistent adjudication")
 
 
+def _has_consistent_value(values: set[object]) -> bool:
+    return len(values) == 1 and None not in values
+
+
 def _validate_gold_pair(group: Sequence[Mapping]) -> None:
     reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
     if len(group) != 2 or len(reviewers) != 2:
@@ -173,7 +181,7 @@ def _validate_gold_pair(group: Sequence[Mapping]) -> None:
     if len(grades) > 1:
         refs = {event.get("adjudication_ref") for event in group}
         adjudicated = {event.get("adjudicated_grade") for event in group}
-        if len(refs) != 1 or None in refs or len(adjudicated) != 1 or None in adjudicated:
+        if not _has_consistent_value(refs) or not _has_consistent_value(adjudicated):
             raise ValueError("reviewer disagreement requires consistent adjudication")
 
 

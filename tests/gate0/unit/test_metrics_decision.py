@@ -276,8 +276,8 @@ def test_report_binds_metrics_digest_and_gate_owner(tmp_path):
         report(result, run_id="run-1", authority="owner", reviewers=(), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL", run_manifest={"run_id": "run-1", "gate_owner_id": "other"})
 
 
-def test_evaluate_scores_adjudicated_disagreements_from_projection(tmp_path):
-    from gate0.labels import build_adjudicated_gold_events, build_gold_events, build_queries
+def _projection_queries():
+    from gate0.labels import build_queries
 
     families = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
     specs = (
@@ -285,12 +285,14 @@ def test_evaluate_scores_adjudicated_disagreements_from_projection(tmp_path):
         + [(f"a{i}", f"absent {i}", ("APPEARANCE", "ABSENT")) for i in range(8)]
         + [(f"d{i}", f"dev {i}", ("INTERACTION", "POSITIVE")) for i in range(8)]
     )
-    split = {
-        **{f"q{i}": "EVALUATION" for i in range(24)},
-        **{f"a{i}": "EVALUATION" for i in range(8)},
-        **{f"d{i}": "DEVELOPMENT" for i in range(8)},
-    }
-    queries = build_queries(specs, split, "q-v1")
+    split = {q_id: ("DEVELOPMENT" if q_id.startswith("d") else "EVALUATION") for q_id, _, _ in specs}
+    return build_queries(specs, split, "q-v1")
+
+
+def test_evaluate_scores_adjudicated_disagreements_from_projection(tmp_path):
+    from gate0.labels import build_adjudicated_gold_events, build_gold_events
+
+    queries = _projection_queries()
     unc = {"start": _rational(0), "end": _rational(0)}
     raw_inputs = [
         # Disagreement (2, 0) adjudicated to 0 -> must NOT be a hit
