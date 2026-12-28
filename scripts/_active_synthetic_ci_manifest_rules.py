@@ -70,7 +70,30 @@ def _extract_shard_tier(shard_id: str, shard_def: Any, errors: list[str]) -> str
     return None
 
 
-def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
+SHARD_DESCRIPTION_PATH_PREFIXES = ("tests/", "experiments/")
+_DESCRIPTION_TOKEN_PUNCTUATION = ".,;:()[]{}'\"`"
+
+
+def _extract_description_paths(description: Any) -> list[str]:
+    if not isinstance(description, str):
+        return []
+    tokens = (raw.strip(_DESCRIPTION_TOKEN_PUNCTUATION) for raw in description.split())
+    return [token for token in tokens if has_prefix(token, SHARD_DESCRIPTION_PATH_PREFIXES)]
+
+
+def _validate_shard_description_paths(
+    repo_root: Path,
+    shard_id: str,
+    shard_def: Any,
+    errors: list[str],
+) -> None:
+    if not isinstance(shard_def, dict):
+        return
+    missing = [rel for rel in _extract_description_paths(shard_def.get("description")) if not (repo_root / rel).exists()]
+    errors.extend(f"shard {shard_id!r} description references missing path: {rel}" for rel in missing)
+
+
+def parse_shards(repo_root: Path, payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
     shards_raw = payload.get("shards")
     if not isinstance(shards_raw, dict) or not shards_raw:
         errors.append("shards must be a non-empty JSON object mapping shard_id -> definition")
@@ -78,6 +101,7 @@ def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
     valid_shards: dict[str, str] = {}
     for shard_id, shard_def in shards_raw.items():
         tier = _extract_shard_tier(shard_id, shard_def, errors)
+        _validate_shard_description_paths(repo_root, shard_id, shard_def, errors)
         if tier is not None:
             valid_shards[shard_id] = tier
     return valid_shards

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
 SCRIPT = ROOT / "scripts/audit_active_synthetic_ci_manifest.py"
 WORKFLOW = ROOT / ".github/workflows/active-synthetic-regressions.yml"
+CI_MATRIX_DOC = ROOT / "docs/project/PYTHON_TEST_MATRIX_AND_CI.md"
+CI_LOCKFILE = ROOT / "requirements/ci-synthetic.lock"
 
 
 def _copy_minimal_repo(
@@ -422,3 +425,74 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+
+
+def _set_shard_descriptions(manifest_path: Path, descriptions: dict[str, str | None]) -> None:
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for shard_id, description in descriptions.items():
+        if description is None:
+            payload["shards"][shard_id].pop("description", None)
+        else:
+            payload["shards"][shard_id]["description"] = description
+    manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("descriptions", "expected_missing"),
+    [
+        (
+            {"fast-shard": "tests/missing_dir, tests/vip_fvs/unit (fast synthetic)."},
+            "tests/missing_dir",
+        ),
+        (
+            {"media-shard": "experiments/missing_index/tests modules (generated media)."},
+            "experiments/missing_index/tests",
+        ),
+        (
+            {"fast-shard": "tests/vip_fvs/unit, (tests/vip_fvs/integration/).", "media-shard": None},
+            None,
+        ),
+    ],
+    ids=["missing_tests_path", "missing_experiments_path", "valid_punctuated_and_omitted_description"],
+)
+def test_shard_description_paths_are_validated_fail_closed(
+    tmp_path: Path,
+    descriptions: dict[str, str | None],
+    expected_missing: str | None,
+) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+        ],
+        modules=_base_valid_modules(),
+    )
+    _set_shard_descriptions(manifest_path, descriptions)
+    errors, _ = audit_manifest(repo, manifest_path)
+    if expected_missing is None:
+        assert errors == []
+    else:
+        assert any(expected_missing in err and "description references missing path" in err for err in errors), errors
+
+
+def _parse_direct_lockfile_packages(lockfile: Path) -> list[str]:
+    prefix = "# Direct inputs:"
+    for line in lockfile.read_text(encoding="utf-8").splitlines():
+        if line.startswith(prefix):
+            raw_specs = line[len(prefix) :].strip().rstrip(".")
+            return [re.split(r"[<>=!~;\s\[]", spec.strip(), maxsplit=1)[0] for spec in raw_specs.split(", ") if spec.strip()]
+    raise AssertionError(f"Missing {prefix!r} header in {lockfile}")
+
+
+def test_ci_matrix_doc_names_all_workflows_and_direct_lockfile_packages() -> None:
+    doc_text = CI_MATRIX_DOC.read_text(encoding="utf-8")
+    workflow_names = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.yml"))
+    assert workflow_names, "No workflow files found under .github/workflows"
+    missing_workflows = [name for name in workflow_names if name not in doc_text]
+    assert missing_workflows == [], f"CI doc missing workflow names: {missing_workflows}"
+
+    direct_packages = _parse_direct_lockfile_packages(CI_LOCKFILE)
+    assert direct_packages, f"No direct packages parsed from {CI_LOCKFILE}"
+    missing_packages = [pkg for pkg in direct_packages if not re.search(rf"\b{re.escape(pkg)}\b", doc_text, re.IGNORECASE)]
+    assert missing_packages == [], f"CI doc missing direct lockfile packages: {missing_packages}"

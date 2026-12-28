@@ -35,7 +35,7 @@
   "shards": {
     "adversarial-and-scripts": {
       "tier": "linux-synthetic-fast",
-      "description": "tests/adversarial, tests/contracts, tests/retrieval_quality, tests/scripts, and tests/vip_fvs/adversarial (fast synthetic)."
+      "description": "tests/contracts, tests/retrieval_quality, tests/scripts, and tests/vip_fvs/adversarial (fast synthetic)."
     },
     "vip-controller-and-gate1": {
       "tier": "linux-synthetic-fast",
