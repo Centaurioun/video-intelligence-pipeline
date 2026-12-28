@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from typing import Any
@@ -73,7 +75,7 @@ def _sample_tool_args(library_id: str) -> dict[str, dict[str, Any]]:
     }
 
 
-def _call_tool(server: Any, name: str, arguments: dict[str, Any] | None = None) -> Any:
+def _run_client_session(server: Any, action: Any) -> Any:
     async def _run() -> Any:
         client_send, server_receive = anyio.create_memory_object_stream[SessionMessage](0)
         server_send, client_receive = anyio.create_memory_object_stream[SessionMessage](0)
@@ -83,7 +85,7 @@ def _call_tool(server: Any, name: str, arguments: dict[str, Any] | None = None) 
             )
             async with ClientSession(client_receive, client_send) as client:
                 await client.initialize()
-                result = await client.call_tool(name, arguments)
+                result = await action(client)
             await client_send.aclose()
             await client_receive.aclose()
             group.cancel_scope.cancel()
@@ -92,23 +94,44 @@ def _call_tool(server: Any, name: str, arguments: dict[str, Any] | None = None) 
     return anyio.run(_run)
 
 
-def _list_tool_names(server: Any) -> list[str]:
-    async def _run() -> list[str]:
-        client_send, server_receive = anyio.create_memory_object_stream[SessionMessage](0)
-        server_send, client_receive = anyio.create_memory_object_stream[SessionMessage](0)
-        async with anyio.create_task_group() as group:
-            group.start_soon(
-                server.run, server_receive, server_send, server.create_initialization_options(),
-            )
-            async with ClientSession(client_receive, client_send) as client:
-                await client.initialize()
-                listed = await client.list_tools()
-            await client_send.aclose()
-            await client_receive.aclose()
-            group.cancel_scope.cancel()
-        return [tool.name for tool in listed.tools]
+def _call_tool(server: Any, name: str, arguments: dict[str, Any] | None = None) -> Any:
+    return _run_client_session(server, lambda client: client.call_tool(name, arguments))
 
-    return anyio.run(_run)
+
+def _list_tool_names(server: Any) -> list[str]:
+    listed = _run_client_session(server, lambda client: client.list_tools())
+    return [tool.name for tool in listed.tools]
+
+
+def _make_recording_handler(called: list[str], name: str) -> Any:
+    def _handler(**_kw: Any) -> dict[str, str]:
+        called.append(name)
+        return {"status": "OK"}
+
+    return _handler
+
+
+def _assert_unauthorized_targets(
+    policy: PersonalMcpSessionPolicy,
+    cases: tuple[tuple[str, dict[str, Any]], ...],
+) -> None:
+    called: list[str] = []
+    handlers = {name: _make_recording_handler(called, name) for name, _args in cases}
+    server = mcp_server._make_server(handlers, session_policy=policy)
+    for name, args in cases:
+        _assert_tool_error(server, name, args, "LIBRARY_UNAUTHORIZED")
+    assert called == []
+
+
+def _assert_tool_error(
+    server: Any,
+    name: str,
+    args: dict[str, Any],
+    code: str,
+) -> None:
+    res = _call_tool(server, name, args)
+    assert res.is_error is True
+    assert json.loads(res.content[0].text) == {"status": "ERROR", "error_code": code}
 
 
 def _write_management_config(path: Path, folders: dict[str, Path]) -> None:
@@ -165,11 +188,15 @@ def _setup_workspace(tmp_path: Path) -> dict[str, Any]:
     }
 
 
-def _make_delivery_service(state: Path) -> tuple[DeliveryService, PersonalLibraryRegistry, JobStore]:
+@contextmanager
+def _delivery_service(state: Path) -> Iterator[DeliveryService]:
     registry = PersonalLibraryRegistry(state / "registry")
     jobs = JobStore(state / "jobs")
-    service = DeliveryService(state, registry, jobs, client=object(), allowed=None, desktop=False)
-    return service, registry, jobs
+    try:
+        yield DeliveryService(state, registry, jobs, client=object(), allowed=None, desktop=False)
+    finally:
+        jobs.close()
+        registry.close()
 
 
 def test_capability_flags_default_false_immutable_and_strict_bool() -> None:
@@ -224,14 +251,10 @@ def test_restricted_policy_denies_all_pr597_tools_and_attaches_none(tmp_path: Pa
         assert "candidates" not in payload
     assert called == []
 
-    service, registry, jobs = _make_delivery_service(fixture["state"])
-    try:
+    with _delivery_service(fixture["state"]) as service:
         attached = {"library_search": lambda **kw: {"status": "OK", "hits": []}}
         personal_management.attach_management(attached, service, policy, fixture["config"])
         assert set(attached) == {"library_search"}
-    finally:
-        jobs.close()
-        registry.close()
 
 
 def test_multi_library_targets_fail_closed_with_library_unauthorized() -> None:
@@ -242,42 +265,19 @@ def test_multi_library_targets_fail_closed_with_library_unauthorized() -> None:
         allowed_library_ids=frozenset({lib_allowed}),
         allow_collection_write=True,
     )
-    called: list[str] = []
-    server = mcp_server._make_server(
-        {
-            "library_shortlist": lambda **kw: called.append("shortlist") or {"status": "OK"},
-            "collection_save": lambda **kw: called.append("save") or {"status": "OK"},
-        },
-        session_policy=policy,
+    cases = (
+        ("library_shortlist", {"library_ids": [lib_allowed, lib_denied], "english_query": "sunset"}),
+        (
+            "collection_save",
+            {
+                "title": "Evening",
+                "english_query": "sunset",
+                "library_ids": [lib_allowed, lib_denied],
+                "reviewed_refs": ["a" * 32],
+            },
+        ),
     )
-
-    shortlist_res = _call_tool(
-        server,
-        "library_shortlist",
-        {"library_ids": [lib_allowed, lib_denied], "english_query": "sunset"},
-    )
-    assert shortlist_res.is_error is True
-    assert json.loads(shortlist_res.content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_UNAUTHORIZED",
-    }
-
-    save_res = _call_tool(
-        server,
-        "collection_save",
-        {
-            "title": "Evening",
-            "english_query": "sunset",
-            "library_ids": [lib_allowed, lib_denied],
-            "reviewed_refs": ["a" * 32],
-        },
-    )
-    assert save_res.is_error is True
-    assert json.loads(save_res.content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_UNAUTHORIZED",
-    }
-    assert called == []
+    _assert_unauthorized_targets(policy, cases)
 
 
 def test_single_library_management_targets_enforce_allowed_library_ids() -> None:
@@ -288,28 +288,12 @@ def test_single_library_management_targets_enforce_allowed_library_ids() -> None
         allowed_library_ids=frozenset({lib_allowed}),
         allow_library_management=True,
     )
-    called: list[str] = []
-    server = mcp_server._make_server(
-        {
-            "library_index": lambda **kw: called.append("index") or {"status": "OK"},
-            "library_cancel": lambda **kw: called.append("cancel") or {"status": "OK"},
-            "library_retry": lambda **kw: called.append("retry") or {"status": "OK"},
-        },
-        session_policy=policy,
-    )
     cases = (
         ("library_index", {"library_id": lib_denied}),
         ("library_cancel", {"library_id": lib_denied, "job_id": "job-1"}),
         ("library_retry", {"library_id": lib_denied, "job_id": "job-1"}),
     )
-    for name, args in cases:
-        res = _call_tool(server, name, args)
-        assert res.is_error is True
-        assert json.loads(res.content[0].text) == {
-            "status": "ERROR",
-            "error_code": "LIBRARY_UNAUTHORIZED",
-        }
-    assert called == []
+    _assert_unauthorized_targets(policy, cases)
 
 
 def test_granular_collection_read_isolation_in_attach_and_surface(
@@ -324,21 +308,12 @@ def test_granular_collection_read_isolation_in_attach_and_surface(
         allow_library_management=False,
         allow_collection_write=False,
     )
-    service, registry, jobs = _make_delivery_service(fixture["state"])
-    try:
+    forbidden = frozenset(_PR597_TOOLS) - {"collection_list", "collection_detail"}
+    with _delivery_service(fixture["state"]) as service:
         attached = {"library_search": lambda **kw: {"status": "OK", "hits": []}}
         personal_management.attach_management(attached, service, policy, fixture["config"])
-        assert "collection_list" in attached
-        assert "collection_detail" in attached
-        for forbidden in (
-            "library_folders",
-            "library_register",
-            "library_index",
-            "library_cancel",
-            "library_retry",
-            "collection_save",
-        ):
-            assert forbidden not in attached
+        assert {"collection_list", "collection_detail"}.issubset(attached)
+        assert not (set(attached) & forbidden)
 
         captured: list[Any] = []
 
@@ -349,28 +324,14 @@ def test_granular_collection_read_isolation_in_attach_and_surface(
         personal_delivery._run_personal_mcp_surface(service, session_policy=policy)
         tool_names = set(_list_tool_names(captured[0]))
         assert {"collection_list", "collection_detail"}.issubset(tool_names)
-        assert not (
-            tool_names
-            & {
-                "library_folders",
-                "library_register",
-                "library_index",
-                "library_cancel",
-                "library_retry",
-                "collection_save",
-            }
-        )
-    finally:
-        jobs.close()
-        registry.close()
+        assert not (tool_names & forbidden)
 
 
 def test_library_folders_filters_aliases_for_scoped_sessions(tmp_path: Path) -> None:
     fixture = _setup_workspace(tmp_path)
     lib_a = fixture["ids"]["a"]
     lib_revoked = fixture["ids"]["revoked"]
-    service, registry, jobs = _make_delivery_service(fixture["state"])
-    try:
+    with _delivery_service(fixture["state"]) as service:
         scoped_policy = PersonalMcpSessionPolicy(
             session_id="sess-scoped-folders",
             allowed_library_ids=frozenset({lib_a, lib_revoked}),
@@ -389,16 +350,6 @@ def test_library_folders_filters_aliases_for_scoped_sessions(tmp_path: Path) -> 
         all_mgr = personal_index_control.FolderManager(service, all_policy, fixture["config"])
         all_res = personal_index_control.folder_operation(all_mgr, "library_folders")
         assert all_res == {"status": "OK", "folders": ["a", "b", "revoked", "unregistered"]}
-    finally:
-        jobs.close()
-        registry.close()
-
-
-@pytest.mark.parametrize("tool_name", _PR597_TOOLS)
-def test_pr597_unexpected_error_payload_omits_legacy_candidates(tool_name: str) -> None:
-    payload = mcp_server._unexpected_error_payload(tool_name)
-    assert payload == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
-    assert "candidates" not in payload
 
 
 @pytest.mark.parametrize("tool_name", _ALL_14_PERSONAL_TOOLS)
@@ -407,6 +358,8 @@ def test_all_14_personal_tools_omit_candidates_in_unexpected_errors(tool_name: s
     assert payload["status"] == "ERROR"
     assert payload["error_code"] == "DISCOVERY_FAILED"
     assert "candidates" not in payload
+    if tool_name in _PR597_TOOLS:
+        assert payload == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
 
 
 @pytest.mark.parametrize("tool_name", _PR597_TOOLS)
