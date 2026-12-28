@@ -27,23 +27,28 @@ _UNCERTAIN_INVENTORY_CODES = frozenset({
 _HEADER_ID_FIELDS = ("generation_id", "library_id", "inventory_id", "inventory_revision_id")
 
 
+def _require(condition: bool, code: str) -> None:
+    if not condition:
+        raise ValueError(code)
+
+
 def _identifier(value: object, code: str) -> str:
-    if type(value) is not str or not value:
-        raise ValueError(code)
-    if len(value.encode("utf-8")) > 256 or any(ord(ch) < 0x20 for ch in value):
-        raise ValueError(code)
+    _require(type(value) is str, code)
+    _require(bool(value), code)
+    _require(len(value.encode("utf-8")) <= 256, code)
+    _require(min(value) >= " ", code)
     return value
 
 
 def _digest(value: object, code: str) -> str:
-    if type(value) is not str or _DIGEST.fullmatch(value) is None:
-        raise ValueError(code)
+    _require(type(value) is str, code)
+    _require(_DIGEST.fullmatch(value) is not None, code)
     return value
 
 
 def _closed(value: object, fields: frozenset[str], code: str) -> dict[str, Any]:
-    if type(value) is not dict or frozenset(value) != fields:
-        raise ValueError(code)
+    _require(type(value) is dict, code)
+    _require(frozenset(value) == fields, code)
     return value
 
 
@@ -62,11 +67,10 @@ def parse_manifest_envelope(
     validate_manifest_size(raw, max_bytes)
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
     actual = hashlib.sha256(raw).hexdigest()
-    if actual != expected:
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_DIGEST_MISMATCH")
+    _require(actual == expected, "LIBRARY_GENERATION_MANIFEST_DIGEST_MISMATCH")
     item = _closed(_decode_manifest_json(raw), _MANIFEST_FIELDS, "LIBRARY_GENERATION_MANIFEST_FIELDS_INVALID")
-    if canonical_bytes(item) != raw or item["schema_id"] != _MANIFEST_SCHEMA:
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
+    _require(canonical_bytes(item) == raw, "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
+    _require(item["schema_id"] == _MANIFEST_SCHEMA, "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
     return item, actual
 
 
@@ -77,15 +81,13 @@ def validate_manifest_identifiers(item: dict[str, Any]) -> None:
 
 def _assert_inventory_snapshot_verified(inventory: object) -> None:
     from .personal_library_inventory import InventorySnapshot
-    if type(inventory) is not InventorySnapshot:
-        raise ValueError("LIBRARY_GENERATION_VERIFIED_INVENTORY_REQUIRED")
-    if any(issue.code in _UNCERTAIN_INVENTORY_CODES for issue in inventory.issues):
-        raise ValueError("LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
+    _require(type(inventory) is InventorySnapshot, "LIBRARY_GENERATION_VERIFIED_INVENTORY_REQUIRED")
+    issue_codes = {issue.code for issue in inventory.issues}
+    _require(issue_codes.isdisjoint(_UNCERTAIN_INVENTORY_CODES), "LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
 
 
 def _assert_inventory_verified(item: dict[str, Any], inventory: object) -> None:
-    if item["inventory_state"] != "VERIFIED":
-        raise ValueError("LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
+    _require(item["inventory_state"] == "VERIFIED", "LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
     _assert_inventory_snapshot_verified(inventory)
 
 
@@ -101,12 +103,11 @@ def validate_manifest_inventory(
         item["inventory_revision_id"],
         item["inventory_sha256"],
     )
-    if observed != expected:
-        raise ValueError("LIBRARY_GENERATION_INVENTORY_CONTENT_MISMATCH")
+    _require(observed == expected, "LIBRARY_GENERATION_INVENTORY_CONTENT_MISMATCH")
     _assert_inventory_verified(item, inventory)
     state = item["coverage_state"]
-    if type(state) is not str or state not in {"COMPLETE", "PARTIAL"}:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
+    _require(type(state) is str, "LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
+    _require(state in {"COMPLETE", "PARTIAL"}, "LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
     return state
 
 
@@ -115,8 +116,7 @@ def _parse_included_ids(included_raw: list[object]) -> tuple[str, ...]:
         _identifier(value, "LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
         for value in included_raw
     )
-    if len(set(included)) != len(included):
-        raise ValueError("LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
+    _require(len(set(included)) == len(included), "LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
     return included
 
 
@@ -132,10 +132,8 @@ def _assert_no_overlap(
     excluded: tuple[tuple[str, str], ...],
 ) -> None:
     excluded_ids = [occurrence for occurrence, _ in excluded]
-    if len(set(excluded_ids)) != len(excluded_ids):
-        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
-    if set(included).intersection(excluded_ids):
-        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+    _require(len(set(excluded_ids)) == len(excluded_ids), "LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+    _require(set(included).isdisjoint(excluded_ids), "LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
 
 
 def _assert_coverage_state(
@@ -144,10 +142,10 @@ def _assert_coverage_state(
     excluded: tuple[tuple[str, str], ...],
 ) -> None:
     _assert_no_overlap(included, excluded)
-    if state == "COMPLETE" and excluded:
-        raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_EXCLUSIONS")
-    if state == "PARTIAL" and not excluded:
-        raise ValueError("LIBRARY_GENERATION_PARTIAL_EXCLUSIONS_REQUIRED")
+    if state == "COMPLETE":
+        _require(not excluded, "LIBRARY_GENERATION_COMPLETE_HAS_EXCLUSIONS")
+        return
+    _require(bool(excluded), "LIBRARY_GENERATION_PARTIAL_EXCLUSIONS_REQUIRED")
 
 
 def _issue_reason_map(
@@ -162,10 +160,9 @@ def _assert_issue_exclusions(
     excluded: tuple[tuple[str, str], ...],
     issue_reason: dict[str, str],
 ) -> None:
-    if included.intersection(issue_reason):
-        raise ValueError("LIBRARY_GENERATION_ISSUE_MUST_BE_EXCLUDED")
-    if any(issue_reason.get(occurrence, reason) != reason for occurrence, reason in excluded):
-        raise ValueError("LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
+    _require(included.isdisjoint(issue_reason), "LIBRARY_GENERATION_ISSUE_MUST_BE_EXCLUDED")
+    mismatched = any(issue_reason.get(occ, reason) != reason for occ, reason in excluded)
+    _require(not mismatched, "LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
 
 
 def _assert_inventory_coverage_match(
@@ -175,9 +172,8 @@ def _assert_inventory_coverage_match(
     issue_reason: dict[str, str],
 ) -> None:
     expected_ids = {entry.occurrence_id for entry in inventory.entries}.union(issue_reason)
-    observed_ids = set(included).union(occurrence for occurrence, _ in excluded)
-    if observed_ids != expected_ids:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
+    observed_ids = set(included).union(dict(excluded))
+    _require(observed_ids == expected_ids, "LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
     _assert_issue_exclusions(set(included), excluded, issue_reason)
 
 
@@ -188,29 +184,24 @@ def validate_manifest_coverage(
     issue_id_fn: Callable[[object, object], str],
 ) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
     included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
-    if type(included_raw) is not list or type(excluded_raw) is not list:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
+    _require(type(included_raw) is list, "LIBRARY_GENERATION_COVERAGE_INVALID")
+    _require(type(excluded_raw) is list, "LIBRARY_GENERATION_COVERAGE_INVALID")
     included = _parse_included_ids(included_raw)
-    excluded = tuple(_parse_single_exclusion(raw_ex) for raw_ex in excluded_raw)
+    excluded = tuple(map(_parse_single_exclusion, excluded_raw))
     _assert_coverage_state(state, included, excluded)
     issue_reason = _issue_reason_map(inventory, issue_id_fn)
     _assert_inventory_coverage_match(inventory, included, excluded, issue_reason)
-    if state == "COMPLETE" and inventory.issues:
-        raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
+    if state == "COMPLETE":
+        _require(not inventory.issues, "LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
     return included, excluded
 
 
-def _has_invalid_path_parts(path: str) -> bool:
-    if "\\" in path or PurePosixPath(path).is_absolute():
-        return True
-    return any(part in {"", ".", ".."} for part in path.split("/"))
-
-
 def _validate_artifact_path(path: object) -> str:
-    if type(path) is not str or not path:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-    if _has_invalid_path_parts(path):
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    _require(type(path) is str, "LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    _require(bool(path), "LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    _require("\\" not in path, "LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    _require(not PurePosixPath(path).is_absolute(), "LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    _require(set(path.split("/")).isdisjoint({"", ".", ".."}), "LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
     return path
 
 
@@ -221,8 +212,8 @@ def _parse_single_artifact(raw_artifact: object, ref_cls: Any) -> Any:
     path = _validate_artifact_path(artifact["relative_path"])
     digest = _digest(artifact["sha256"], "LIBRARY_GENERATION_ARTIFACT_DIGEST_INVALID")
     size = artifact["byte_count"]
-    if type(size) is not int or size <= 0:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_INVALID")
+    _require(type(size) is int, "LIBRARY_GENERATION_ARTIFACT_SIZE_INVALID")
+    _require(size > 0, "LIBRARY_GENERATION_ARTIFACT_SIZE_INVALID")
     return ref_cls(artifact_id, kind, path, digest, size)
 
 
@@ -231,16 +222,16 @@ def _record_unique_artifact(
     artifact_ids: set[str],
     paths: set[str],
 ) -> Any:
-    if ref.artifact_id in artifact_ids or ref.relative_path in paths:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_DUPLICATE")
+    _require(ref.artifact_id not in artifact_ids, "LIBRARY_GENERATION_ARTIFACT_DUPLICATE")
+    _require(ref.relative_path not in paths, "LIBRARY_GENERATION_ARTIFACT_DUPLICATE")
     artifact_ids.add(ref.artifact_id)
     paths.add(ref.relative_path)
     return ref
 
 
 def validate_manifest_artifacts(artifacts_raw: object, ref_cls: Any) -> tuple[Any, ...]:
-    if type(artifacts_raw) is not list or not artifacts_raw:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACTS_REQUIRED")
+    _require(type(artifacts_raw) is list, "LIBRARY_GENERATION_ARTIFACTS_REQUIRED")
+    _require(bool(artifacts_raw), "LIBRARY_GENERATION_ARTIFACTS_REQUIRED")
     artifact_ids: set[str] = set()
     paths: set[str] = set()
     return tuple(
