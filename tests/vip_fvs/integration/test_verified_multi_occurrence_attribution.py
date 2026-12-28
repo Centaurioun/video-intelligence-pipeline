@@ -85,11 +85,14 @@ def _generate_synthetic_fixture(tmp_path: Path) -> tuple[Path, Path, Path, dict[
     return amber, amber_copy, azure, digests
 
 
-def test_end_to_end_verified_multi_occurrence_attribution_cli_and_python(tmp_path: Path) -> None:
-    amber, amber_copy, azure, before_digests = _generate_synthetic_fixture(tmp_path)
-    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+def _inventory_synthetic_bindings(
+    named_paths: tuple[tuple[str, Path], ...],
+    inventory_root: Path,
+    now: str,
+) -> tuple[source_adapter.SourceBinding, ...]:
+    expected_egress = "a" * 64
     bindings = []
-    for name, path in (("amber", amber), ("amber_copy", amber_copy), ("azure", azure)):
+    for name, path in named_paths:
         rev = f"synthetic_{name}"
         pol = PolicyDecision(
             policy_decision_id=f"pol_{name}",
@@ -101,22 +104,34 @@ def test_end_to_end_verified_multi_occurrence_attribution_cli_and_python(tmp_pat
             retention_class="SOURCE_REFERENCE",
             expires_at="2099-01-01T00:00:00Z",
             revocation_ref=None,
-            egress_manifest_digest="a" * 64,
+            egress_manifest_digest=expected_egress,
             decision="ALLOW",
             effective_at_use=True,
         )
         bindings.append(
             source_adapter.inventory_source(
                 path,
-                tmp_path / "inventory" / rev,
+                inventory_root / rev,
                 pol,
                 occurrence_id=f"occ_{name}",
                 revision_id=rev,
                 content_id=f"cnt_{name}",
                 selected_stream_index=0,
                 now=now,
+                expected_egress_manifest_digest=expected_egress,
             )
         )
+    return tuple(bindings)
+
+
+def test_end_to_end_verified_multi_occurrence_attribution_cli_and_python(tmp_path: Path) -> None:
+    amber, amber_copy, azure, before_digests = _generate_synthetic_fixture(tmp_path)
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    bindings = _inventory_synthetic_bindings(
+        (("amber", amber), ("amber_copy", amber_copy), ("azure", azure)),
+        tmp_path / "inventory",
+        now,
+    )
 
     manifest_v1 = source_adapter.build_multi_source_manifest(tuple(bindings))
     manifest_v1_path = tmp_path / "manifest_v1.json"
@@ -262,30 +277,7 @@ def test_cli_index_multi_refuses_symlinked_index_root_and_pre_read_profile_links
 ) -> None:
     amber, _, _, _ = _generate_synthetic_fixture(tmp_path)
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    pol = PolicyDecision(
-        policy_decision_id="pol_amber_only",
-        revision_scope=("synthetic_amber",),
-        purpose="DISCOVER",
-        sensitivity_consent="SYNTHETIC",
-        allowed_artifact_types=("source_manifest", "discovery_authorization"),
-        provider_model_boundary="local_only",
-        retention_class="SOURCE_REFERENCE",
-        expires_at="2099-01-01T00:00:00Z",
-        revocation_ref=None,
-        egress_manifest_digest="a" * 64,
-        decision="ALLOW",
-        effective_at_use=True,
-    )
-    binding = source_adapter.inventory_source(
-        amber,
-        tmp_path / "inventory" / "synthetic_amber",
-        pol,
-        occurrence_id="occ_amber",
-        revision_id="synthetic_amber",
-        content_id="cnt_amber",
-        selected_stream_index=0,
-        now=now,
-    )
+    (binding,) = _inventory_synthetic_bindings((("amber", amber),), tmp_path / "inventory", now)
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )
