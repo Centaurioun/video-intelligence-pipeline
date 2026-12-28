@@ -86,7 +86,19 @@ def encode_cursor(context: CursorContext, generation: str, offset: int) -> str:
     return base64.urlsafe_b64encode(raw).decode("ascii")
 
 
-def _parse_cursor_payload(cursor: object) -> DecodedCursor:
+def _is_valid_version(value: object) -> bool:
+    return type(value) is int and value == _CURSOR_VERSION
+
+
+def _is_valid_offset(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _is_valid_digest(value: object) -> bool:
+    return type(value) is str and _DIGEST_RE.fullmatch(value) is not None
+
+
+def _decode_cursor_json(cursor: object) -> dict[str, object]:
     if type(cursor) is not str or not cursor:
         raise ValueError("LIBRARY_CURSOR_INVALID")
     raw_bytes = cursor.encode("utf-8")
@@ -99,20 +111,17 @@ def _parse_cursor_payload(cursor: object) -> DecodedCursor:
         raise ValueError("LIBRARY_CURSOR_INVALID") from exc
     if type(data) is not dict or frozenset(data) != _CURSOR_KEYS:
         raise ValueError("LIBRARY_CURSOR_INVALID")
-    version = data["v"]
-    offset = data["offset"]
-    ctx = data["ctx"]
-    gen = data["gen"]
-    if (
-        type(version) is not int
-        or version != _CURSOR_VERSION
-        or type(offset) is not int
-        or offset < 0
-        or type(ctx) is not str
-        or _DIGEST_RE.fullmatch(ctx) is None
-        or type(gen) is not str
-        or _DIGEST_RE.fullmatch(gen) is None
-    ):
+    return data
+
+
+def _parse_cursor_payload(cursor: object) -> DecodedCursor:
+    data = _decode_cursor_json(cursor)
+    version, offset, ctx, gen = data["v"], data["offset"], data["ctx"], data["gen"]
+    if not _is_valid_version(version):
+        raise ValueError("LIBRARY_CURSOR_INVALID")
+    if not _is_valid_offset(offset):
+        raise ValueError("LIBRARY_CURSOR_INVALID")
+    if not _is_valid_digest(ctx) or not _is_valid_digest(gen):
         raise ValueError("LIBRARY_CURSOR_INVALID")
     return DecodedCursor(offset=offset, context_digest=ctx, generation_digest=gen)
 

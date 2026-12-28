@@ -9,7 +9,7 @@ from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
-from .personal_mcp_search import mcp_list_libraries, mcp_search
+from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
 
 _FIELDS = {
     "library_list": set(), "library_create": {"path"}, "library_relink": {"library_id", "path"},
@@ -89,10 +89,11 @@ class LibraryManagement:
         scope = frozenset(authorized_ids)
         for key in scope:
             LibraryId(key)
+        session = McpSessionScope(authorized_ids=scope, client_id=client_id)
         return {
-            "library_list": lambda **args: mcp_list_libraries(self, scope, args, client_id=client_id),
+            "library_list": lambda **args: mcp_list_libraries(self, session, args),
             "library_status": lambda **args: self._dispatch("library_status", args, scope),
-            "library_search": lambda **args: mcp_search(self, scope, search, args, client_id=client_id),
+            "library_search": lambda **args: mcp_search(self, session, search, args),
         }
 
     def _scoped_library(self, key, scope):

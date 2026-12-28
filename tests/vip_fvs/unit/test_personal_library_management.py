@@ -302,9 +302,7 @@ def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, mo
         service.mcp_handlers([])["library_search"](**args, mode="VIDEO")
 
 
-def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping_and_rejects_mismatches(
-    management, monkeypatch,
-):
+def _setup_cursor_search_fixture(management, monkeypatch):
     import numpy as np
     from vip_fvs import personal_library_publication as pub
 
@@ -337,11 +335,13 @@ def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping_and_re
         ),
     )
     monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
+    return service, key, other_key, gen_state
 
-    handlers = service.mcp_handlers([key, other_key])
-    search_fn = handlers["library_search"]
 
-    # VIDEO mode groups [A, A, B, C] -> [A, B, C] (total=3) before page slicing.
+def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping(management, monkeypatch):
+    service, key, other_key, _gen_state = _setup_cursor_search_fixture(management, monkeypatch)
+    search_fn = service.mcp_handlers([key, other_key])["library_search"]
+
     v_page1 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2)
     assert v_page1["total"] == 3
     assert v_page1["has_more"] is True
@@ -354,11 +354,8 @@ def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping_and_re
     assert v_page2["total"] == 3
     assert v_page2["has_more"] is False
     assert v_page2["next_cursor"] is None
-    assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in v_page2["hits"]] == [
-        ("C", 3, 270),
-    ]
+    assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in v_page2["hits"]] == [("C", 3, 270)]
 
-    # MOMENT mode preserves all 4 ranked windows across pages (total=4).
     m_page1 = search_fn(library_id=key, query="dance", mode="MOMENT", top_k=2, compact=True)
     assert m_page1["total"] == 4
     assert m_page1["has_more"] is True
@@ -372,31 +369,35 @@ def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping_and_re
     assert m_page2["next_cursor"] is None
     assert [(h["occurrence_id"], h["rank"]) for h in m_page2["hits"]] == [("B", 3), ("C", 4)]
 
-    # Cursor validation failures: malformed, query, mode, library_id, cross-tool, scope, client, generation.
+
+def test_mcp_search_cursor_rejects_malformed_mismatched_and_stale(management, monkeypatch):
+    service, key, other_key, gen_state = _setup_cursor_search_fixture(management, monkeypatch)
+    handlers = service.mcp_handlers([key, other_key])
+    search_fn = handlers["library_search"]
+    cursor = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2)["next_cursor"]
+
     with pytest.raises(ValueError, match="LIBRARY_CURSOR_INVALID"):
         search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor="corrupt-cursor")
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        search_fn(library_id=key, query="other-query", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        search_fn(library_id=key, query="dance", mode="MOMENT", top_k=2, cursor=v_page1["next_cursor"])
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        search_fn(library_id=other_key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
+
     list_page = handlers["library_list"](limit=1)
     assert list_page["has_more"] is True
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=list_page["next_cursor"])
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        handlers["library_list"](limit=1, cursor=v_page1["next_cursor"])
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        service.mcp_handlers([key])["library_search"](
-            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"],
-        )
-    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
-        service.mcp_handlers([key, other_key], client_id="client-beta")["library_search"](
-            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"],
-        )
+    mismatch_calls = (
+        lambda: search_fn(library_id=key, query="other-query", mode="VIDEO", top_k=2, cursor=cursor),
+        lambda: search_fn(library_id=key, query="dance", mode="MOMENT", top_k=2, cursor=cursor),
+        lambda: search_fn(library_id=other_key, query="dance", mode="VIDEO", top_k=2, cursor=cursor),
+        lambda: search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=list_page["next_cursor"]),
+        lambda: handlers["library_list"](limit=1, cursor=cursor),
+        lambda: service.mcp_handlers([key])["library_search"](
+            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=cursor,
+        ),
+        lambda: service.mcp_handlers([key, other_key], client_id="client-beta")["library_search"](
+            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=cursor,
+        ),
+    )
+    for call in mismatch_calls:
+        with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+            call()
 
-    # Generation change invalidates cursor as stale.
     gen_state["sha"] = "f" * 64
     with pytest.raises(ValueError, match="LIBRARY_CURSOR_STALE"):
-        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
+        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=cursor)

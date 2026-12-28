@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 
 from .personal_library_publication import (
     MissingSearchPublication,
@@ -23,6 +24,33 @@ _COMPACT_FIELDS = (
     "evidence_class", "binding_eligible", "window_fingerprint", "score",
 )
 _LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
+
+
+@dataclass(frozen=True)
+class McpSessionScope:
+    """Authorized library scope and optional client binding for MCP handlers."""
+
+    authorized_ids: frozenset[str] | None
+    client_id: str | None = None
+
+
+@dataclass(frozen=True)
+class _SearchRequest:
+    key: str
+    query: str
+    top_k: int
+    compact: bool
+    mode: str
+    cursor: object
+    options: dict[str, object]
+
+
+def _unpack_session_scope(
+    scope: frozenset[str] | McpSessionScope | None,
+) -> tuple[frozenset[str] | None, str | None]:
+    if isinstance(scope, McpSessionScope):
+        return scope.authorized_ids, scope.client_id
+    return scope, None
 
 
 def _compact_search_result(result):
@@ -58,14 +86,24 @@ def _list_options(arguments):
     return limit, arguments.get("cursor")
 
 
-def mcp_list_libraries(service, scope, arguments, *, client_id: str | None = None):
+def _next_page_cursor(
+    context: CursorContext,
+    generation: str,
+    next_offset: int,
+    has_more: bool,
+) -> str | None:
+    return encode_cursor(context, generation, next_offset) if has_more else None
+
+
+def mcp_list_libraries(service, scope, arguments):
     """List authorized libraries with opaque cursor pagination."""
+    authorized_ids, client_id = _unpack_session_scope(scope)
     limit, cursor = _list_options(arguments)
     libraries = sorted(
         (
             {"library_id": item.library_id, "name": item.name}
             for item in service.registry.libraries()
-            if scope is None or item.library_id in scope
+            if authorized_ids is None or item.library_id in authorized_ids
         ),
         key=lambda item: (item["library_id"], item["name"]),
     )
@@ -74,7 +112,7 @@ def mcp_list_libraries(service, scope, arguments, *, client_id: str | None = Non
     context = CursorContext(
         operation="library_list",
         client_id=resolve_client_id(service.client, client_id),
-        scope=tuple(sorted(scope)) if scope is not None else (),
+        scope=tuple(sorted(authorized_ids)) if authorized_ids is not None else (),
     )
     offset = 0
     if cursor is not None:
@@ -84,56 +122,81 @@ def mcp_list_libraries(service, scope, arguments, *, client_id: str | None = Non
     page = libraries[offset:offset + limit]
     next_offset = offset + len(page)
     has_more = bool(page) and next_offset < total
-    next_cursor = encode_cursor(context, generation, next_offset) if has_more else None
     return {
         "status": "OK",
         "libraries": page,
-        "next_cursor": next_cursor,
+        "next_cursor": _next_page_cursor(context, generation, next_offset, has_more),
         "has_more": has_more,
         "total": total,
     }
 
 
-def mcp_search(service, scope, search, arguments, *, client_id: str | None = None):
-    """Check the authorized library before revealing model or publication state."""
+def _parse_search_request(service, authorized_ids, arguments) -> _SearchRequest:
     args = arguments.copy()
     compact, mode, cursor, options = _search_options(args)
     service.validate_arguments("library_search", args)
-    key = service._scoped_library(args["library_id"], scope).library_id
+    key = service._scoped_library(args["library_id"], authorized_ids).library_id
     top_k = args.get("top_k", 10)
     validate_library_query(args["query"], top_k)
-    context = CursorContext(
+    return _SearchRequest(
+        key=key,
+        query=args["query"],
+        top_k=top_k,
+        compact=compact,
+        mode=mode,
+        cursor=cursor,
+        options=options,
+    )
+
+
+def _search_context(service, authorized_ids, client_id, request: _SearchRequest) -> CursorContext:
+    return CursorContext(
         operation="library_search",
         client_id=resolve_client_id(service.client, client_id),
-        scope=tuple(sorted(scope)) if scope is not None else (),
-        library_id=key,
-        query=args["query"],
-        mode=mode,
+        scope=tuple(sorted(authorized_ids)) if authorized_ids is not None else (),
+        library_id=request.key,
+        query=request.query,
+        mode=request.mode,
     )
-    decoded = decode_and_validate_cursor(cursor, context) if cursor is not None else None
+
+
+def _format_search_page(
+    result: dict[str, object],
+    request: _SearchRequest,
+    context: CursorContext,
+    decoded,
+) -> dict[str, object]:
     offset = decoded.offset if decoded is not None else 0
-    if offset > 0:
-        options["offset"] = offset
-    if service.client is None:
-        return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
-    try:
-        result = search(service.index, key, service.jobs, service.client,
-                        args["query"], top_k=top_k, **options)
-    except MissingSearchPublication:
-        return _missing_publication(service.index / key / "current")
-    total = result.get("total", len(result["hits"]))
+    hits = result["hits"]
+    total = result.get("total", len(hits))
     generation = str(result.get("generation", ""))
     if decoded is not None:
         validate_cursor_generation(decoded, generation, total)
-    next_offset = offset + len(result["hits"])
-    has_more = bool(result["hits"]) and next_offset < total
-    next_cursor = encode_cursor(context, generation, next_offset) if has_more else None
-    if compact:
-        result = _compact_search_result(result)
+    next_offset = offset + len(hits)
+    has_more = bool(hits) and next_offset < total
+    body = _compact_search_result(result) if request.compact else result
     return {
         "status": "OK",
-        **result,
+        **body,
         "total": total,
         "has_more": has_more,
-        "next_cursor": next_cursor,
+        "next_cursor": _next_page_cursor(context, generation, next_offset, has_more),
     }
+
+
+def mcp_search(service, scope, search, arguments):
+    """Check the authorized library before revealing model or publication state."""
+    authorized_ids, client_id = _unpack_session_scope(scope)
+    request = _parse_search_request(service, authorized_ids, arguments)
+    context = _search_context(service, authorized_ids, client_id, request)
+    decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
+    offset = decoded.offset if decoded is not None else 0
+    options = dict(request.options, offset=offset) if offset > 0 else request.options
+    if service.client is None:
+        return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
+    try:
+        result = search(service.index, request.key, service.jobs, service.client,
+                        request.query, top_k=request.top_k, **options)
+    except MissingSearchPublication:
+        return _missing_publication(service.index / request.key / "current")
+    return _format_search_page(result, request, context, decoded)
