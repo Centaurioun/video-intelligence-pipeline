@@ -1176,6 +1176,11 @@
       "shard": "vip-fvs-integration-fast"
     },
     {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_indexing_pinned_digest.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
       "test_path": "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-integration-fast"
