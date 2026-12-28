@@ -6453,86 +6453,126 @@ struct VIPDesktopApp: App {
 struct DiscoveryView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var researchFocusPresentation = ResearchFocusPresentation()
+    @State private var shellSession = VIPShellSessionState()
+
+    private var activeSelectionSummary: String {
+        if let hit = model.selectedPersonalLocalHit {
+            return "VIDEO_WINDOW #\(hit.rank) · \(hit.source_revision_id)"
+        }
+        if let hit = model.selectedVideoHit {
+            return "VIDEO_WINDOW #\(hit.rank) · \(hit.revision_id)"
+        }
+        if let candidate = model.selectedCandidate {
+            return candidate.source_revision_ref ?? candidate.candidate_ref ?? "Selected candidate"
+        }
+        return "No active selection"
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Label("VIP", systemImage: "film.stack")
-                    .font(.headline)
-                    .padding(.trailing, 8)
-                ForEach(WorkspaceSection.allCases) { section in
-                    Button {
-                        model.navigate(to: section)
-                    } label: {
-                        Text(section.navigationTitle)
-                            .font(.subheadline.weight(model.section == section ? .semibold : .regular))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(
-                                model.section == section ? Color.accentColor.opacity(0.15) : Color.clear,
-                                in: Capsule()
+        GeometryReader { proxy in
+            let widthClass = VIPShellWidthClass.classify(width: Double(proxy.size.width))
+            let hasBlockedPrompt = model.reauthorizationPrompt != nil
+            let headerConfig = VIPShellHeaderConfiguration(
+                widthClass: widthClass,
+                statusLabel: hasBlockedPrompt ? "ACCESS BLOCKED" : "LOCAL · EXPORT LOCKED",
+                statusTone: hasBlockedPrompt ? .warning : .info,
+                isEvidenceOpen: shellSession.evidenceDrawerOpen
+            )
+            let footerState = shellSession.footerState(
+                environmentProvenance: "LOCAL · \(model.section.navigationTitle.uppercased())",
+                processStatus: model.status
+            )
+            VStack(spacing: 0) {
+                VIPShellHeaderBar(
+                    configuration: headerConfig,
+                    onToggleEvidence: { shellSession.toggleEvidenceDrawer() },
+                    tabs: {
+                        ForEach(WorkspaceSection.allCases) { section in
+                            VIPNavigationTab(
+                                title: section.navigationTitle,
+                                isActive: model.section == section,
+                                isDisabled: !WorkspaceInteractionPolicy.canChangeIdentity(isWorking: model.isWorking),
+                                action: { model.navigate(to: section) }
                             )
+                        }
+                    },
+                    contextMeta: {
+                        if widthClass == .wide {
+                            Text(activeSelectionSummary)
+                                .font(VIPTypographyScale.cardMetadata.font)
+                                .foregroundStyle(VIPThemeColors.secondaryText.color)
+                                .lineLimit(1)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!WorkspaceInteractionPolicy.canChangeIdentity(isWorking: model.isWorking))
-                    .accessibilityLabel(section.navigationTitle)
-                    .accessibilityAddTraits(model.section == section ? .isSelected : [])
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            Divider()
-            if let prompt = model.reauthorizationPrompt {
-                HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    Text(prompt.message)
-                        .font(.caption)
-                    Spacer()
-                    Button("Reauthorize…") {
-                        model.reauthorizeSlot(prompt.slot)
-                    }
-                    .controlSize(.small)
-                    Button("Dismiss") {
-                        model.reauthorizationPrompt = nil
-                    }
-                    .controlSize(.small)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12))
+                )
                 Divider()
-            }
-            Group {
-                switch model.section {
-                case .search: searchWorkspace
-                case .library: LibraryWorkspaceView(model: model)
-                case .collections: CollectionsWorkspaceView(model: model)
-                case .indexManager: IndexManagerWorkspaceView(model: model)
-                case .settings:
-                    ScrollView {
-                        settingsForm
-                            .frame(maxWidth: 760, alignment: .leading)
-                            .padding(24)
+                if let prompt = model.reauthorizationPrompt {
+                    reauthorizationBanner(prompt)
+                    Divider()
+                }
+                VIPEvidenceDrawerOverlay(
+                    isOpen: shellSession.evidenceDrawerOpen,
+                    onDismiss: { shellSession.evidenceDrawerOpen = false },
+                    content: {
+                        sectionContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    },
+                    drawer: {
+                        VIPEvidenceDrawerPanel(
+                            environmentLabel: model.configuredWorkspaceReleaseLabel,
+                            statusSummary: model.status,
+                            activeSelectionLabel: activeSelectionSummary,
+                            onClose: { shellSession.evidenceDrawerOpen = false }
+                        )
                     }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom) {
+                    VIPShellStatusFooter(
+                        widthClass: widthClass,
+                        footer: footerState,
+                        isWorking: model.isWorking
+                    )
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                HStack {
-                    if model.isWorking { ProgressView().controlSize(.small) }
-                    Text(model.status).font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Text("local only").font(.caption2).foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(.bar)
             }
         }
         .onChange(of: model.section) { _, section in
             enter(section)
         }
         .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+    }
+
+    private func reauthorizationBanner(_ prompt: (slot: SecurityScopedBookmarkSlot, message: String)) -> some View {
+        HStack(spacing: 12) {
+            VIPStatusPill(label: "SOURCE ACCESS BLOCKED", tone: .warning)
+            Text(prompt.message)
+                .font(VIPTypographyScale.cardMetadata.font)
+                .foregroundStyle(VIPThemeColors.primaryText.color)
+            Spacer()
+            Button("Reauthorize…") { model.reauthorizeSlot(prompt.slot) }
+                .controlSize(.small)
+            Button("Dismiss") { model.reauthorizationPrompt = nil }
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(VIPThemeColors.warningSurface.color)
+    }
+
+    @ViewBuilder
+    private var sectionContent: some View {
+        switch model.section {
+        case .search: searchWorkspace
+        case .library: LibraryWorkspaceView(model: model)
+        case .collections: CollectionsWorkspaceView(model: model)
+        case .indexManager: IndexManagerWorkspaceView(model: model)
+        case .settings:
+            ScrollView {
+                settingsForm
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(24)
+            }
+        }
     }
 
     private func enter(_ section: WorkspaceSection) {
