@@ -7,16 +7,15 @@ import json
 import os
 from pathlib import Path
 import socket
-import stat
 import tempfile
 import threading
 import uuid
 
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
-from .personal_frame_evidence import FrameDisclosurePolicy, inspect_personal_frame_evidence
+from .personal_frame_evidence import FrameDisclosurePolicy
 from .personal_library_inventory import InventoryRoot, scan_inventory
-from .personal_library_jobs import ExecutionObservation, JobStore
+from .personal_library_jobs import JobStore
 from .personal_library_management import LibraryManagement
 from .personal_library_indexing import (
     IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
@@ -27,71 +26,49 @@ from .personal_production import prepare_library, production_release
 from ._personal_delivery_collections import (
     build_catalog_context,
     build_candidate_from_hit_dict,
-    find_sealed_window_binding,
+    enrich_playback_window,
     index_snapshot_entries,
     is_synthetic_identity as _is_synthetic_identity,
+    load_playback_moment_context,
     resolve_collection_seek_request,
     resolve_personal_library_id as _resolve_personal_library_id,
     verify_window_reference,
 )
 from ._personal_delivery_jobs import (
+    ReconcileExecutionOwner,
     TerminalExecutionObserver,
     bind_preview_generation,
     bounded_job_error_code as _bounded_job_error_code,
+    close_personal_desktop_resources,
+    connect_or_respawn_owner,
     is_cancellation_model_error,
+    is_retryable_failed_complete_job,
+    is_valid_binding_record,
     job_error_path,
     load_production_config_and_settings,
+    open_owner_log,
     prepare_private_state_dir,
     probe_video_stream,
     read_job_error_file,
     record_process_failure,
     resolve_relative_media_path,
     stage_playback_target,
-    validate_orphan_mps_lock,
-    validate_owner_socket_entry,
+    validate_desktop_library_path,
     validate_playback_stream,
     validate_release_environment,
     write_job_error_file,
 )
-from ._personal_mcp_session import (
-    PersonalMcpSessionPolicy,
-    apply_personal_mcp_disclosure,
-    apply_trusted_local_capabilities,
-    validate_personal_mcp_policy,
+from ._personal_delivery_mcp import (
+    McpDispatchContext,
+    PERSONAL_MCP_ERROR_CODES as _PERSONAL_MCP_ERROR_CODES,
+    attach_personal_mcp_search_extensions,
+    check_personal_mcp_preconditions,
+    dispatch_personal_mcp_view,
+    effective_personal_mcp_policy,
+    personal_mcp_error_response,
+    personal_mcp_operations,
 )
-
-
-def _is_valid_binding_record(expected: object, expected_path: str) -> bool:
-    if type(expected) is not list or len(expected) != 3:
-        return False
-    root_path, st_dev, st_ino = expected
-    if type(root_path) is not str or root_path != expected_path:
-        return False
-    return type(st_dev) is int and type(st_ino) is int
-
-
-def _assert_explicit_playback_entry(enriched: dict, entry) -> None:
-    if entry is None:
-        raise ValueError("STALE_PLAYBACK_SOURCE")
-    if enriched.get("relative_path") not in (None, "", entry.relative_path):
-        raise ValueError("STALE_PLAYBACK_SOURCE")
-    if enriched.get("source_sha256") not in (None, "", entry.sha256):
-        raise ValueError("STALE_PLAYBACK_SOURCE")
-
-
-def _enrich_playback_window(window: dict, binding: dict, entries_by_key: dict, *, explicit: bool) -> dict:
-    enriched = dict(window)
-    entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
-    if explicit:
-        _assert_explicit_playback_entry(enriched, entry)
-    for field, attr in (("relative_path", "relative_path"), ("source_sha256", "sha256")):
-        if not enriched.get(field):
-            if entry is None:
-                raise ValueError("STALE_PLAYBACK_SOURCE")
-            enriched[field] = getattr(entry, attr)
-    if explicit and len(window["occurrence_bindings"]) != 1:
-        raise ValueError("PLAYBACK_AMBIGUOUS")
-    return enriched
+from ._personal_mcp_session import PersonalMcpSessionPolicy
 
 
 class DeliveryService(LibraryManagement):
@@ -175,7 +152,7 @@ class DeliveryService(LibraryManagement):
             ))
         except (OSError, ValueError):
             return None
-        return expected if _is_valid_binding_record(expected, str(path)) else None
+        return expected if is_valid_binding_record(expected, str(path)) else None
 
     def is_authorized(self, item) -> bool:
         """Return True iff item is in scope and has a valid persisted binding."""
@@ -200,31 +177,8 @@ class DeliveryService(LibraryManagement):
         return False
 
     def resolve_moment(self, arguments, *, explicit=True):
-        item = self.registry.get(arguments["library_id"])
-        if not self.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        if set(arguments) != {"library_id", "occurrence_id", "window_fingerprint", "generation"}:
-            raise ValueError("INVALID_PLAYBACK_ARGUMENTS")
-        from .personal_library_publication import completed_generation_with_inventory
-        from .personal_production import validate_identity
-
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            self.index, item.library_id, self.jobs,
-        )
-        if not _is_synthetic_identity(identity):
-            validate_identity(identity)
-        if manifest.sha256 != arguments["generation"]:
-            raise ValueError("STALE_PLAYBACK_GENERATION")
-        root = InventoryRoot.create(Path(item.root_path), item.library_id)
-        if not os.path.samestat(root._selected, self._roots[root.path]):
-            raise ValueError("LIBRARY_OFFLINE")
-        matched = find_sealed_window_binding(
-            identity.expected_coverage, arguments["window_fingerprint"], arguments["occurrence_id"],
-        )
-        if matched is None:
-            raise ValueError("PLAYBACK_NOT_FOUND")
-        _row_idx, window, binding = matched
-        enriched = _enrich_playback_window(
+        root, window, binding, snapshot = load_playback_moment_context(self, arguments)
+        enriched = enrich_playback_window(
             window, binding, index_snapshot_entries(snapshot), explicit=explicit,
         )
         stage_dir = self.state / "stage"
@@ -259,11 +213,7 @@ class DeliveryService(LibraryManagement):
         ])
 
     def _desktop_create_or_relink(self, operation: str, arguments: dict) -> dict:
-        if self.allowed is not None and arguments["path"] != str(self.allowed):
-            raise ValueError("LIBRARY_SCOPE_DENIED")
-        path = Path(arguments["path"])
-        if not self._is_path_in_scope(path) or path.resolve() != path or not path.is_dir():
-            raise ValueError("LIBRARY_SCOPE_DENIED")
+        path = validate_desktop_library_path(self, arguments["path"])
         selected = path.lstat()
         self._roots[path] = selected
         result = super().desktop(operation, arguments)
@@ -285,13 +235,7 @@ class DeliveryService(LibraryManagement):
 
     def _desktop_retry_failed_complete(self, item, arguments: dict) -> dict | None:
         self.validate_arguments("library_retry", arguments, values=True)
-        job = self.jobs.latest(arguments["library_id"])
-        if not (
-            job
-            and job.job_id == arguments["job_id"]
-            and job.state == "COMPLETE"
-            and self._read_job_error(job.job_id) is not None
-        ):
+        if not is_retryable_failed_complete_job(self, arguments):
             return None
         if not self._available(Path(item.root_path)) or self.enqueue is None:
             raise ValueError("LIBRARY_INDEX_UNAVAILABLE")
@@ -442,7 +386,9 @@ class DeliveryService(LibraryManagement):
         return paths, identity, units
 
     def _discard_unbound_preview(self, library_id: str, staging_generation_id: str, preview_state: dict) -> None:
-        if self.preview_service is not None and preview_state["staged"] and not preview_state["bound"]:
+        if self.preview_service is None:
+            return
+        if preview_state["staged"] and not preview_state["bound"]:
             with contextlib.suppress(OSError):
                 self.preview_service.discard_generation(library_id, staging_generation_id)
 
@@ -478,11 +424,7 @@ class DeliveryService(LibraryManagement):
         try:
             self._run_locked_process(source, jobs, job, staging_generation_id, preview_state)
         except Exception as exc:
-            record_process_failure(
-                jobs, key, exc,
-                read_job_error=self._read_job_error,
-                record_job_error=self._record_job_error,
-            )
+            record_process_failure(self, jobs, key, exc)
         finally:
             self._discard_unbound_preview(job.library_id, staging_generation_id, preview_state)
             jobs.close()
@@ -551,27 +493,11 @@ def _probe_unix_socket(sock_path: Path, timeout: float = 1.0) -> bool:
         sock.close()
 
 
-def _connect_or_respawn_owner(sock_path: Path, spawn, mps_lock_path: Path | None) -> None:
-    validate_owner_socket_entry(sock_path)
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    sock.settimeout(1.0)
-    try:
-        sock.connect(str(sock_path))
-    except ConnectionRefusedError:
-        validate_orphan_mps_lock(mps_lock_path)
-        os.unlink(sock_path)
-        spawn()
-    except OSError as exc:
-        raise RuntimeError("OWNER_UNAVAILABLE") from exc
-    finally:
-        sock.close()
-
-
 def ensure_owner(state, spawn, healthy, *, mps_lock_path: Path | None = None):
     with WriterLock.blocking_exclusive(state / "startup.lock"):
         sock_path = state / "owner.sock"
         if os.path.lexists(sock_path):
-            _connect_or_respawn_owner(sock_path, spawn, mps_lock_path)
+            connect_or_respawn_owner(sock_path, spawn, mps_lock_path)
         else:
             spawn()
         if not healthy():
@@ -613,16 +539,6 @@ def run_owner(state, config):
             controller.close()
     finally:
         guardian.close()
-
-
-def _open_owner_log(path: Path):
-    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o600)
-    info = os.fstat(fd)
-    if not stat.S_ISREG(info.st_mode):
-        os.close(fd)
-        raise RuntimeError("OWNER_LOG_INVALID")
-    return os.fdopen(fd, "ab")
 
 
 class DeliveryWindowReferenceVerifier:
@@ -749,29 +665,10 @@ class PersonalCollectionWorkspace:
 
     def collection_seek_request(self, collection_id: str, selection_id: str) -> dict:
         return resolve_collection_seek_request(
-            self.store,
-            self._service,
+            self,
             collection_id,
             selection_id,
             playback_resolver=resolve_playback,
-        )
-
-
-class _ReconcileExecutionOwner:
-    def __init__(self, job_id: str, execution_id: str, running: bool, lifetime: str) -> None:
-        self._job_id = job_id
-        self._execution_id = execution_id
-        self._running = running
-        self._lifetime = lifetime
-
-    def inspect(self, jid: str, eid: str) -> ExecutionObservation:
-        matched = (jid == self._job_id and eid == self._execution_id)
-        return ExecutionObservation(
-            authority_confirmed=matched,
-            job_id=jid,
-            execution_id=eid,
-            running=self._running,
-            controller_lifetime=self._lifetime if matched else None,
         )
 
 
@@ -794,7 +691,7 @@ def reconcile_interrupted_execution(
                 raise ValueError("EXECUTION_IDENTITY_MISMATCH")
             running = bool(owner_healthy_fn()) if owner_healthy_fn is not None else False
             lifetime = controller_lifetime or f"reconcile:{execution_id}"
-            owner = _ReconcileExecutionOwner(job_id, execution_id, running, lifetime)
+            owner = ReconcileExecutionOwner(job_id, execution_id, running, lifetime)
             return store.reconcile_interrupted(
                 job_id,
                 owner,
@@ -807,27 +704,6 @@ def reconcile_interrupted_execution(
         finally:
             if jobs is None:
                 store.close()
-
-
-def _close_quietly(action, first_error):
-    try:
-        action()
-    except Exception as exc:
-        if first_error is None:
-            return exc
-    return first_error
-
-
-def _close_personal_desktop_resources(server, collection_store, service) -> None:
-    first_error = None
-    if server is not None:
-        first_error = _close_quietly(server.close, first_error)
-    if collection_store is not None:
-        first_error = _close_quietly(collection_store.close, first_error)
-    for thread in list(service.threads):
-        first_error = _close_quietly(thread.join, first_error)
-    if first_error is not None:
-        raise first_error
 
 
 def _run_personal_desktop_surface(state, service) -> None:
@@ -854,7 +730,7 @@ def _run_personal_desktop_surface(state, service) -> None:
         )
         run_stdio(server)
     finally:
-        _close_personal_desktop_resources(server, collection_store, service)
+        close_personal_desktop_resources(server, collection_store, service)
 
 
 def _launch_personal_owner(state) -> None:
@@ -862,7 +738,7 @@ def _launch_personal_owner(state) -> None:
     import sys
     import time
 
-    with _open_owner_log(state / "owner.log") as log:
+    with open_owner_log(state / "owner.log") as log:
         process = subprocess.Popen(
             [sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
             cwd=state,
@@ -926,41 +802,6 @@ def run_surface(
             registry.close()
 
 
-def _check_personal_mcp_preconditions(session_policy, operation: str, args: dict, effective_policy):
-    denied = validate_personal_mcp_policy(session_policy, operation, args)
-    if denied is not None:
-        return denied
-    if operation == "library_list" and not session_policy.has_any_library_access():
-        return {"status": "OK", "libraries": []}
-    if operation == "library_inspect_frame" and (
-        not session_policy.allow_frame_bytes or effective_policy.allow_frame_disclosure is not True
-    ):
-        return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
-    return None
-
-
-def _dispatch_personal_mcp_view(
-    view: DeliveryService,
-    ids: list[str],
-    operation: str,
-    args: dict,
-    *,
-    session_policy,
-    effective_policy,
-    moment_opener,
-):
-    if operation == "library_open_moment":
-        if moment_opener is None:
-            return {"status": "ERROR", "error_code": "PLAYBACK_DENIED"}
-        return moment_opener.open(view, ids, args)
-    if operation == "library_inspect_frame":
-        return inspect_personal_frame_evidence(view, ids, args, effective_policy)
-    result = view.mcp_handlers(
-        ids, client_id=session_policy.session_id, allow_relative_path=session_policy.allow_relative_path,
-    )[operation](**args)
-    return apply_personal_mcp_disclosure(session_policy, operation, result)
-
-
 def _invoke_personal_mcp_operation(
     state, client, allowed, operation, args, *, session_policy=None, frame_policy=None, moment_opener=None,
 ):
@@ -968,7 +809,8 @@ def _invoke_personal_mcp_operation(
     from ._query_vector_lru import resolve_session_query_client
 
     effective_policy = frame_policy if frame_policy is not None else FrameDisclosurePolicy()
-    early = _check_personal_mcp_preconditions(session_policy, operation, args, effective_policy)
+    ctx = McpDispatchContext(operation, args, session_policy, effective_policy, moment_opener)
+    early = check_personal_mcp_preconditions(ctx)
     if early is not None:
         return early
 
@@ -984,72 +826,12 @@ def _invoke_personal_mcp_operation(
             item.library_id for item in db.libraries()
             if session_policy.allows_library(item.library_id) and view.is_authorized(item)
         ]
-        return _dispatch_personal_mcp_view(
-            view, ids, operation, args,
-            session_policy=session_policy,
-            effective_policy=effective_policy,
-            moment_opener=moment_opener,
-        )
+        return dispatch_personal_mcp_view(view, ids, ctx)
     except (ValueError, KeyError) as exc:
-        return _personal_mcp_error_response(operation, exc)
+        return personal_mcp_error_response(operation, exc)
     finally:
         store.close()
         db.close()
-
-
-def _effective_personal_mcp_policy(service, session_policy):
-    if session_policy is None:
-        return PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
-    state = getattr(service, "state", None)
-    if not isinstance(state, Path):
-        return session_policy
-    from .personal_management_settings import session_capabilities
-    caps = session_capabilities(state.parent / "config" / "management.json")
-    return apply_trusted_local_capabilities(session_policy, caps)
-
-
-def _personal_mcp_allows_frame_inspect(
-    policy,
-    frame_policy: FrameDisclosurePolicy | None,
-) -> bool:
-    if not policy.allow_frame_bytes or frame_policy is None:
-        return False
-    return frame_policy.allow_frame_disclosure is True
-
-
-def _personal_mcp_allows_moment_open(policy, moment_opener) -> bool:
-    if not moment_opener:
-        return False
-    return any(policy.allows_library(k) for k in moment_opener.permitted())
-
-
-def _personal_mcp_operations(
-    service,
-    policy,
-    frame_policy: FrameDisclosurePolicy | None,
-    moment_opener,
-) -> tuple[str, ...]:
-    ops = tuple(service.mcp_handlers([]))
-    if _personal_mcp_allows_frame_inspect(policy, frame_policy):
-        ops += ("library_inspect_frame",)
-    if _personal_mcp_allows_moment_open(policy, moment_opener):
-        ops += ("library_open_moment",)
-    return ops
-
-
-def _attach_personal_mcp_search_extensions(handlers, service, policy, session_client) -> None:
-    if "library_search" not in handlers:
-        return
-    if session_client is not None:
-        handlers["library_search"].clear_session_cache = session_client.clear_cache
-    if not policy.has_any_library_access():
-        return
-    from .personal_shortlist import shortlist
-    handlers["library_shortlist"] = lambda **kw: shortlist(
-        handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
-    if policy.has_any_management_capability():
-        from .personal_management import attach_management
-        attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
 
 
 def _build_personal_mcp_server(
@@ -1062,7 +844,7 @@ def _build_personal_mcp_server(
     from .mcp_server import _make_server
     from ._query_vector_lru import wrap_session_query_client
 
-    policy = _effective_personal_mcp_policy(service, session_policy)
+    policy = effective_personal_mcp_policy(service, session_policy)
     session_client = wrap_session_query_client(getattr(service, "client", None), policy.session_id)
 
     def dynamic(operation):
@@ -1077,9 +859,9 @@ def _build_personal_mcp_server(
             )
         return invoke
 
-    ops = _personal_mcp_operations(service, policy, frame_policy, moment_opener)
+    ops = personal_mcp_operations(service, policy, frame_policy, moment_opener)
     handlers = {op: dynamic(op) for op in ops}
-    _attach_personal_mcp_search_extensions(handlers, service, policy, session_client)
+    attach_personal_mcp_search_extensions(handlers, service, policy, session_client)
     return _make_server(handlers, session_policy=policy), session_client
 
 
@@ -1106,61 +888,14 @@ def _run_personal_mcp_surface(
             session_client.clear_cache()
 
 
-_PERSONAL_MCP_ERROR_CODES = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_UNAUTHORIZED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "LIBRARY_CURSOR_INVALID",
-    "LIBRARY_CURSOR_MISMATCH",
-    "LIBRARY_CURSOR_STALE",
-    "BRIDGE_ARGUMENTS_INVALID",
-    "VISUAL_DISCLOSURE_UNAUTHORIZED",
-    "RESPONSE_BUDGET_EXCEEDED",
-    "FRAME_EVIDENCE_NOT_FOUND",
-    "FRAME_EVIDENCE_UNAVAILABLE",
-    "COLLECTION_ACCESS_DENIED",
-    "COLLECTION_NOT_FOUND",
-    "COLLECTION_NAME_IN_USE",
-    "LIBRARY_BUSY",
-    "LIBRARY_OFFLINE",
-})
-
-
-def _extract_personal_mcp_error_text(exc: Exception) -> str:
-    if not isinstance(exc, KeyError):
-        return str(exc)
-    if not exc.args:
-        return str(exc)
-    first = exc.args[0]
-    return first if isinstance(first, str) else str(exc)
-
-
-def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
-    code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
-    if code not in _PERSONAL_MCP_ERROR_CODES:
-        code = "DISCOVERY_FAILED"
-    payload: dict[str, object] = {"status": "ERROR", "error_code": code}
-    if operation == "library_search":
-        payload["hits"] = []
-    elif operation == "library_list":
-        payload["libraries"] = []
-    return payload
-
-
 def _release_moment_opener(workspace, release):
     helper = release / "application" / "bin" / "VIPMomentPlayer"
     settings = workspace / "config" / "playback.json"
-    if (
-        not helper.is_file()
-        or helper.resolve() != helper
-        or not os.access(helper, os.X_OK)
-        or not settings.is_file()
-        or settings.is_symlink()
-    ):
+    if not helper.is_file() or helper.resolve() != helper:
+        return None
+    if not os.access(helper, os.X_OK):
+        return None
+    if not settings.is_file() or settings.is_symlink():
         return None
     from .personal_moment import MomentOpener
     opener = MomentOpener(settings, helper)
