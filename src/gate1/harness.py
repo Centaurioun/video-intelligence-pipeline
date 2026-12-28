@@ -180,6 +180,209 @@ def _report_payload(report: Any) -> dict[str, Any]:
     }
 
 
+def _require_mappings(rows: Sequence[Any], message: str) -> None:
+    if any(not isinstance(row, Mapping) for row in rows):
+        raise CompatibilityError(message)
+
+
+def _validate_compat_envelope(
+    contract: Any,
+    fixture_id: Any,
+    code_sha: Any,
+    protocol_validity: Any,
+    arm_derivations: Any,
+) -> list[dict[str, Any]]:
+    if not isinstance(contract, Mapping):
+        raise CompatibilityError("contract must be an object")
+    if contract.get("schema_version") != 2:
+        raise CompatibilityError("compatibility schema_version must be 2")
+    if contract.get("execution_mode") != "SYNTHETIC":
+        raise CompatibilityError("three-arm compatibility is synthetic-only")
+    declared_arms = contract.get("arm_ids")
+    if (not isinstance(declared_arms, Sequence)
+            or isinstance(declared_arms, (str, bytes))
+            or tuple(declared_arms) != CHARTER_ARMS):
+        raise CompatibilityError("arm_ids must match the frozen B00 charter order")
+    if not isinstance(fixture_id, str) or not fixture_id:
+        raise CompatibilityError("fixture_id must be a non-empty generated case id")
+    if not isinstance(code_sha, str) or not _CODE_SHA_PATTERN.match(code_sha):
+        raise CompatibilityError("code_sha must be a deterministic lowercase sha256 digest")
+    if protocol_validity not in {"VALID", "INVALID_PROTOCOL"}:
+        raise CompatibilityError("protocol_validity must be VALID or INVALID_PROTOCOL")
+    return _validated_arm_derivations(arm_derivations)
+
+
+def _validate_compat_collections(
+    descriptors: Any,
+    policies: Any,
+    failures: Any,
+    judgments: Any,
+    query_ids: Any,
+) -> tuple[
+    Sequence[Mapping[str, Any]],
+    Sequence[Mapping[str, Any]],
+    Sequence[Mapping[str, Any]],
+    Sequence[Judgment],
+    Sequence[str],
+]:
+    descriptors = _sequence(descriptors, "descriptors")
+    policies = _sequence(policies, "policies")
+    failures = _sequence(failures, "failures")
+    judgments = _sequence(judgments, "judgments")
+    query_ids = _sequence(query_ids, "query_ids")
+    if len(descriptors) != len(CHARTER_ARMS):
+        raise CompatibilityError("exactly three arm descriptors are required")
+    _require_mappings(descriptors, "arm descriptors must be objects")
+    _require_mappings(policies, "policy declarations must be objects")
+    _require_mappings(failures, "failure declarations must be objects")
+    if any(not isinstance(judgment, Judgment) for judgment in judgments):
+        raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
+    if any(not judgment.synthetic or judgment.evidence_class != JUDGMENT_EVIDENCE_CLASS
+           for judgment in judgments):
+        raise CompatibilityError(
+            "synthetic judgments must declare synthetic NOT_APPLICABLE_SYNTHETIC evidence"
+        )
+    return descriptors, policies, failures, judgments, query_ids
+
+
+def _index_charter_descriptors(
+    descriptors: Sequence[Mapping[str, Any]],
+) -> dict[str, Mapping[str, Any]]:
+    descriptor_arm_ids = [row.get("arm_id") for row in descriptors]
+    if any(not isinstance(arm_id, str) or not arm_id for arm_id in descriptor_arm_ids):
+        raise CompatibilityError("descriptor arm_id values must be non-empty strings")
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
+    if len(descriptor_by_arm) != len(CHARTER_ARMS) or set(descriptor_by_arm) != set(CHARTER_ARMS):
+        raise CompatibilityError("descriptors must uniquely match the three charter arms")
+    spaces = [descriptor_by_arm[arm].get("space_id") for arm in CHARTER_ARMS]
+    if any(not isinstance(space, str) or not space for space in spaces):
+        raise CompatibilityError("each arm requires a non-empty semantic space")
+    if len(set(spaces)) != len(CHARTER_ARMS):
+        raise CompatibilityError("the three arms must use distinct semantic spaces")
+    return descriptor_by_arm
+
+
+def _validate_arm_ranking_rows(
+    arm: str,
+    raw_rows: Any,
+    expected_space_id: Any,
+    expected_queries: set[str],
+) -> None:
+    rows = _sequence(raw_rows, f"rankings_by_arm[{arm}]")
+    observed: set[str] = set()
+    for row in rows:
+        if not isinstance(row, RankedCandidate):
+            raise CompatibilityError("rankings must use existing RankedCandidate records")
+        if row.arm_id != arm or row.space_id != expected_space_id:
+            raise CompatibilityError(f"ranking row identity/space mismatch for {arm}")
+        if not isinstance(row.query_id, str) or not row.query_id:
+            raise CompatibilityError("ranking query_id values must be non-empty strings")
+        observed.add(row.query_id)
+    if observed != expected_queries:
+        raise CompatibilityError(f"ranked query coverage does not match frozen queries for {arm}")
+
+
+def _validate_compat_rankings(
+    rankings_by_arm: Any,
+    query_ids: Sequence[Any],
+    descriptor_by_arm: Mapping[str, Mapping[str, Any]],
+) -> tuple[str, ...]:
+    if not isinstance(rankings_by_arm, Mapping) or set(rankings_by_arm) != set(CHARTER_ARMS):
+        raise CompatibilityError("rankings must be present for exactly the three charter arms")
+    frozen_queries = tuple(query_ids)
+    if not frozen_queries or any(not isinstance(q, str) or not q for q in frozen_queries):
+        raise CompatibilityError("query_ids must contain non-empty frozen query IDs")
+    if len(set(frozen_queries)) != len(frozen_queries):
+        raise CompatibilityError("query_ids must be unique")
+    expected_queries = set(frozen_queries)
+    for arm in CHARTER_ARMS:
+        _validate_arm_ranking_rows(
+            arm,
+            rankings_by_arm[arm],
+            descriptor_by_arm[arm].get("space_id"),
+            expected_queries,
+        )
+    return frozen_queries
+
+
+def _validate_compat_template_and_manifest(
+    contract: Mapping[str, Any],
+    run_manifest: Any,
+) -> tuple[Mapping[str, Any], str, Mapping[str, Any], Sequence[Mapping[str, Any]]]:
+    template = contract.get("pair_contract_template")
+    if not isinstance(template, Mapping):
+        raise CompatibilityError("pair_contract_template must be a v1 comparison contract")
+    base_comparison_id = template.get("comparison_id")
+    eligibility = template.get("policy_eligibility")
+    if not isinstance(base_comparison_id, str) or not base_comparison_id:
+        raise CompatibilityError("pair contract requires comparison_id")
+    if not isinstance(eligibility, Mapping):
+        raise CompatibilityError("pair contract requires arm policy eligibility")
+    if not isinstance(run_manifest, Mapping):
+        raise CompatibilityError("run_manifest must be an object")
+
+    manifest_inputs = run_manifest.get("candidate_production_inputs")
+    if not isinstance(manifest_inputs, Sequence) or isinstance(manifest_inputs, (str, bytes)):
+        raise CompatibilityError("run manifest must declare typed candidate production inputs")
+    _require_mappings(manifest_inputs, "candidate production declarations must be objects")
+    return template, base_comparison_id, eligibility, manifest_inputs
+
+
+def _evaluate_charter_pair(
+    pair_index: int,
+    pair: tuple[str, str],
+    *,
+    template: Mapping[str, Any],
+    base_comparison_id: str,
+    eligibility: Mapping[str, Any],
+    descriptor_by_arm: Mapping[str, Mapping[str, Any]],
+    policies: Sequence[Mapping[str, Any]],
+    run_manifest: Mapping[str, Any],
+    manifest_inputs: Sequence[Mapping[str, Any]],
+    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]],
+    judgments: Sequence[Any],
+    failures: Sequence[Mapping[str, Any]],
+    frozen_queries: tuple[str, ...],
+    protocol_validity: str,
+    synthetic_fault: str,
+) -> dict[str, Any]:
+    pair_contract = deepcopy(dict(template))
+    pair_contract.pop("b07_metric_states", None)
+    pair_contract["comparison_id"] = f"{base_comparison_id}:pair-{pair_index + 1}"
+    pair_contract["arm_ids"] = list(pair)
+    pair_contract["policy_eligibility"] = {
+        arm: eligibility[arm] for arm in pair if arm in eligibility
+    }
+    if set(pair_contract["policy_eligibility"]) != set(pair):
+        raise CompatibilityError(f"pair policy eligibility is missing an arm for {pair}")
+    pair_descriptors = [descriptor_by_arm[arm] for arm in pair]
+    pair_policies = [
+        policy for policy in policies
+        if policy.get("policy_decision_id") in pair_contract["policy_eligibility"].values()
+    ]
+    pair_manifest = deepcopy(dict(run_manifest))
+    pair_manifest["comparison_id"] = pair_contract["comparison_id"]
+    pair_manifest["candidate_production_inputs"] = [
+        item for item in manifest_inputs
+        if item.get("kind") != "representation" or item.get("arm_id") in pair
+    ]
+    try:
+        validate_comparison(pair_contract, pair_descriptors, pair_policies, pair_manifest)
+        pair_model = comparison_contract_from_payload(pair_contract)
+        pair_report = evaluate_comparison(
+            pair_model,
+            {arm: rankings_by_arm[arm] for arm in pair},
+            judgments,
+            failures,
+            query_ids=frozen_queries,
+            protocol_validity=protocol_validity,
+            synthetic_fault=synthetic_fault,
+        )
+    except (ContractError, ValueError, KeyError, TypeError) as exc:
+        raise CompatibilityError(f"pair {pair} failed current v1 validation/evaluation: {exc}") from exc
+    return {"arm_ids": list(pair), **_report_payload(pair_report)}
+
+
 def build_three_arm_compat_report(
     contract: Mapping[str, Any],
     descriptors: Sequence[Mapping[str, Any]],
@@ -206,133 +409,38 @@ def build_three_arm_compat_report(
     fixture, producing-code digest, compatibility-contract digest, and the
     synthetic derivation of every arm.
     """
-    if not isinstance(contract, Mapping):
-        raise CompatibilityError("contract must be an object")
-    if contract.get("schema_version") != 2:
-        raise CompatibilityError("compatibility schema_version must be 2")
-    if contract.get("execution_mode") != "SYNTHETIC":
-        raise CompatibilityError("three-arm compatibility is synthetic-only")
-    declared_arms = contract.get("arm_ids")
-    if (not isinstance(declared_arms, Sequence)
-            or isinstance(declared_arms, (str, bytes))
-            or tuple(declared_arms) != CHARTER_ARMS):
-        raise CompatibilityError("arm_ids must match the frozen B00 charter order")
-    if not isinstance(fixture_id, str) or not fixture_id:
-        raise CompatibilityError("fixture_id must be a non-empty generated case id")
-    if not isinstance(code_sha, str) or not _CODE_SHA_PATTERN.match(code_sha):
-        raise CompatibilityError("code_sha must be a deterministic lowercase sha256 digest")
-    if protocol_validity not in {"VALID", "INVALID_PROTOCOL"}:
-        raise CompatibilityError("protocol_validity must be VALID or INVALID_PROTOCOL")
-    derivation_rows = _validated_arm_derivations(arm_derivations)
-
-    descriptors = _sequence(descriptors, "descriptors")
-    policies = _sequence(policies, "policies")
-    failures = _sequence(failures, "failures")
-    judgments = _sequence(judgments, "judgments")
-    query_ids = _sequence(query_ids, "query_ids")
-    if len(descriptors) != len(CHARTER_ARMS):
-        raise CompatibilityError("exactly three arm descriptors are required")
-    if any(not isinstance(row, Mapping) for row in descriptors):
-        raise CompatibilityError("arm descriptors must be objects")
-    if any(not isinstance(policy, Mapping) for policy in policies):
-        raise CompatibilityError("policy declarations must be objects")
-    if any(not isinstance(failure, Mapping) for failure in failures):
-        raise CompatibilityError("failure declarations must be objects")
-    if any(not isinstance(judgment, Judgment) for judgment in judgments):
-        raise CompatibilityError("judgments must use existing Gate-1 Judgment records")
-    if any(not judgment.synthetic or judgment.evidence_class != JUDGMENT_EVIDENCE_CLASS
-           for judgment in judgments):
-        raise CompatibilityError(
-            "synthetic judgments must declare synthetic NOT_APPLICABLE_SYNTHETIC evidence"
-        )
-    descriptor_arm_ids = [row.get("arm_id") for row in descriptors]
-    if any(not isinstance(arm_id, str) or not arm_id for arm_id in descriptor_arm_ids):
-        raise CompatibilityError("descriptor arm_id values must be non-empty strings")
-    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
-    if len(descriptor_by_arm) != len(CHARTER_ARMS) or set(descriptor_by_arm) != set(CHARTER_ARMS):
-        raise CompatibilityError("descriptors must uniquely match the three charter arms")
-    spaces = [descriptor_by_arm[arm].get("space_id") for arm in CHARTER_ARMS]
-    if any(not isinstance(space, str) or not space for space in spaces):
-        raise CompatibilityError("each arm requires a non-empty semantic space")
-    if len(set(spaces)) != len(CHARTER_ARMS):
-        raise CompatibilityError("the three arms must use distinct semantic spaces")
-
-    if not isinstance(rankings_by_arm, Mapping) or set(rankings_by_arm) != set(CHARTER_ARMS):
-        raise CompatibilityError("rankings must be present for exactly the three charter arms")
-    frozen_queries = tuple(query_ids)
-    if not frozen_queries or any(not isinstance(q, str) or not q for q in frozen_queries):
-        raise CompatibilityError("query_ids must contain non-empty frozen query IDs")
-    if len(set(frozen_queries)) != len(frozen_queries):
-        raise CompatibilityError("query_ids must be unique")
-
-    observed_queries: dict[str, set[str]] = {}
-    for arm in CHARTER_ARMS:
-        rows = _sequence(rankings_by_arm[arm], f"rankings_by_arm[{arm}]")
-        observed_queries[arm] = set()
-        for row in rows:
-            if not isinstance(row, RankedCandidate):
-                raise CompatibilityError("rankings must use existing RankedCandidate records")
-            if row.arm_id != arm or row.space_id != descriptor_by_arm[arm].get("space_id"):
-                raise CompatibilityError(f"ranking row identity/space mismatch for {arm}")
-            if not isinstance(row.query_id, str) or not row.query_id:
-                raise CompatibilityError("ranking query_id values must be non-empty strings")
-            observed_queries[arm].add(row.query_id)
-        if observed_queries[arm] != set(frozen_queries):
-            raise CompatibilityError(f"ranked query coverage does not match frozen queries for {arm}")
-
-    template = contract.get("pair_contract_template")
-    if not isinstance(template, Mapping):
-        raise CompatibilityError("pair_contract_template must be a v1 comparison contract")
-    base_comparison_id = template.get("comparison_id")
-    eligibility = template.get("policy_eligibility")
-    if not isinstance(base_comparison_id, str) or not base_comparison_id:
-        raise CompatibilityError("pair contract requires comparison_id")
-    if not isinstance(eligibility, Mapping):
-        raise CompatibilityError("pair contract requires arm policy eligibility")
-    if not isinstance(run_manifest, Mapping):
-        raise CompatibilityError("run_manifest must be an object")
-
-    manifest_inputs = run_manifest.get("candidate_production_inputs")
-    if not isinstance(manifest_inputs, Sequence) or isinstance(manifest_inputs, (str, bytes)):
-        raise CompatibilityError("run manifest must declare typed candidate production inputs")
-    if any(not isinstance(item, Mapping) for item in manifest_inputs):
-        raise CompatibilityError("candidate production declarations must be objects")
-
+    derivation_rows = _validate_compat_envelope(
+        contract, fixture_id, code_sha, protocol_validity, arm_derivations
+    )
+    descriptors, policies, failures, judgments, query_ids = _validate_compat_collections(
+        descriptors, policies, failures, judgments, query_ids
+    )
+    descriptor_by_arm = _index_charter_descriptors(descriptors)
+    frozen_queries = _validate_compat_rankings(rankings_by_arm, query_ids, descriptor_by_arm)
+    template, base_comparison_id, eligibility, manifest_inputs = (
+        _validate_compat_template_and_manifest(contract, run_manifest)
+    )
     metric_states = _validated_metric_states(contract)
-    pair_reports: list[dict[str, Any]] = []
-    for pair_index, pair in enumerate(CHARTER_PAIRS):
-        pair_contract = deepcopy(dict(template))
-        pair_contract.pop("b07_metric_states", None)
-        pair_contract["comparison_id"] = f"{base_comparison_id}:pair-{pair_index + 1}"
-        pair_contract["arm_ids"] = list(pair)
-        pair_contract["policy_eligibility"] = {arm: eligibility[arm] for arm in pair
-                                                if arm in eligibility}
-        if set(pair_contract["policy_eligibility"]) != set(pair):
-            raise CompatibilityError(f"pair policy eligibility is missing an arm for {pair}")
-        pair_descriptors = [descriptor_by_arm[arm] for arm in pair]
-        pair_policies = [policy for policy in policies
-                         if policy.get("policy_decision_id") in pair_contract["policy_eligibility"].values()]
-        pair_manifest = deepcopy(dict(run_manifest))
-        pair_manifest["comparison_id"] = pair_contract["comparison_id"]
-        pair_manifest["candidate_production_inputs"] = [
-            item for item in manifest_inputs
-            if item.get("kind") != "representation" or item.get("arm_id") in pair
-        ]
-        try:
-            validate_comparison(pair_contract, pair_descriptors, pair_policies, pair_manifest)
-            pair_model = comparison_contract_from_payload(pair_contract)
-            pair_report = evaluate_comparison(
-                pair_model,
-                {arm: rankings_by_arm[arm] for arm in pair},
-                judgments,
-                failures,
-                query_ids=frozen_queries,
-                protocol_validity=protocol_validity,
-                synthetic_fault=synthetic_fault,
-            )
-        except (ContractError, ValueError, KeyError, TypeError) as exc:
-            raise CompatibilityError(f"pair {pair} failed current v1 validation/evaluation: {exc}") from exc
-        pair_reports.append({"arm_ids": list(pair), **_report_payload(pair_report)})
+    pair_reports = [
+        _evaluate_charter_pair(
+            pair_index,
+            pair,
+            template=template,
+            base_comparison_id=base_comparison_id,
+            eligibility=eligibility,
+            descriptor_by_arm=descriptor_by_arm,
+            policies=policies,
+            run_manifest=run_manifest,
+            manifest_inputs=manifest_inputs,
+            rankings_by_arm=rankings_by_arm,
+            judgments=judgments,
+            failures=failures,
+            frozen_queries=frozen_queries,
+            protocol_validity=protocol_validity,
+            synthetic_fault=synthetic_fault,
+        )
+        for pair_index, pair in enumerate(CHARTER_PAIRS)
+    ]
 
     return {
         "schema_version": 2,
@@ -701,15 +809,15 @@ def _descriptor_rows(case: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
-    dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any], dict[str, list[dict[str, Any]]]
-]:
-    """Make validated synthetic declarations and deterministic vector records."""
+def _prepare_generated_contract_inputs(
+    case: dict[str, Any],
+    case_id: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Copy and normalize label-free contract, descriptor, policy, and production inputs."""
     contract = _json_copy(case["comparison"])
     descriptors = _descriptor_rows(case)
     policies = _json_copy(case["policies"])
     production = _json_copy(case["production"])
-    arms = list(contract["arm_ids"])
     for policy in policies:
         policy["processing_boundary"] = "SYNTHETIC_TEST_ONLY"
 
@@ -738,9 +846,15 @@ def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
     if case_id == "partial_coverage":
         contract["primary_metric"]["require_complete_coverage"] = True
         contract["validity_rules"]["require_complete_coverage"] = True
+    return contract, descriptors, policies, production
 
-    # Derive the complete, label-free production declaration from the generated
-    # vector universe. Labels are intentionally not accessed in this function.
+
+def _build_label_free_declarations(
+    arms: Sequence[str],
+    descriptors: Sequence[dict[str, Any]],
+    production: dict[str, Any],
+) -> tuple[list[str], list[str], list[dict[str, Any]]]:
+    """Derive sorted label-free production declarations from the generated vector universe."""
     query_ids = list(production["query_ids"])
     candidate_ids = sorted({
         candidate_id
@@ -752,9 +866,10 @@ def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
         *({"kind": "query", "input_id": ident} for ident in sorted(query_ids)),
         *({"kind": "candidate", "input_id": ident} for ident in candidate_ids),
     ]
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
     for arm in arms:
-        descriptor = next(row for row in descriptors if row["arm_id"] == arm)
-        per_arm = production["vectors"][arm]
+        descriptor = descriptor_by_arm[arm]
+        _ = production["vectors"][arm]
         for query_id in sorted(query_ids):
             repr_id = f"repr-{arm}-{query_id}"
             declarations.append({"kind": "representation", "input_id": repr_id,
@@ -764,8 +879,17 @@ def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
             declarations.append({"kind": "representation", "input_id": repr_id,
                                  "arm_id": arm, "space_id": descriptor["space_id"]})
     declarations.sort(key=lambda item: (item["kind"], item["input_id"], item.get("arm_id", "")))
+    return query_ids, candidate_ids, declarations
 
-    synthetic_fault = case["synthetic_fault"]
+
+def _build_validated_manifest(
+    contract: dict[str, Any],
+    descriptors: list[dict[str, Any]],
+    policies: list[dict[str, Any]],
+    declarations: list[dict[str, Any]],
+    synthetic_fault: str,
+) -> dict[str, Any]:
+    """Validate protocol declarations and finalize deterministic manifest digests."""
     manifest = {
         "schema_version": "gate1.run.v1",
         "run_id": "", "comparison_id": contract["comparison_id"],
@@ -795,66 +919,106 @@ def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
     )
     manifest["run_id"] = derived_run_id(manifest["frozen_protocol_digest"])
     manifest["provenance"]["run_id"] = manifest["run_id"]
+    return manifest
 
+
+def _make_embedding_record(
+    *,
+    arm: str,
+    kind: str,
+    ident: str,
+    descriptor: Mapping[str, Any],
+    comparison_id: str,
+    run_id: str,
+    vector: Sequence[float] | None,
+    case_id: str,
+) -> EmbeddingRecord:
+    repr_id = f"repr-{arm}-{ident}"
+    omitted = kind == "candidate" and vector is None and case_id == "partial_coverage"
+    if vector is None and not omitted:
+        raise ValueError(f"generated {kind} vector missing unexpectedly: {arm}/{ident}")
+    consumed = int(vector is not None)
+    envelope = BenchmarkEnvelope(
+        record_id=f"env-{arm}-{kind}-{ident}",
+        comparison_id=comparison_id, run_id=run_id,
+        attempt_id="attempt-1", arm_id=arm, input_refs=(repr_id,),
+        consumed_coverage={"expected": 1, "consumed": consumed,
+                           "omitted": 1 - consumed if omitted else 0,
+                           "failed": 0},
+        raw_response_artifact_ref=None,
+        absence_reason="FIXTURE_OMISSION" if omitted else "SYNTHETIC_INLINE_VECTOR",
+        requested_model=descriptor["requested_model"],
+        resolved_backend="NOT_OBSERVED", config_digest=descriptor["config_digest"],
+        policy_decision_id=descriptor["policy_decision_id"], request_ref=None,
+        judgment_version_refs=(), resource_observations={}, validity_ref=None,
+        outcome_ref=None, provider_status="SUCCESS", per_item_errors=(), wall_time_ms=None,
+    )
+    payload = EmbeddingPayload(
+        space_id=descriptor["space_id"], representation_id=repr_id,
+        query_id=ident if kind == "query" else None,
+        candidate_id=ident if kind == "candidate" else None,
+        kind=kind, vector=tuple(vector) if vector is not None else None,
+        failure_reason=None,
+    )
+    return EmbeddingRecord(envelope=envelope, payload=payload)
+
+
+def _build_generated_embedding_records(
+    arms: Sequence[str],
+    descriptors: Sequence[dict[str, Any]],
+    contract: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    production: Mapping[str, Any],
+    query_ids: Sequence[str],
+    candidate_ids: Sequence[str],
+    case_id: str,
+) -> dict[str, list[EmbeddingRecord]]:
     records_by_arm: dict[str, list[EmbeddingRecord]] = {arm: [] for arm in arms}
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
     query_vector_map = production["vectors"]
     for arm in arms:
-        descriptor = next(row for row in descriptors if row["arm_id"] == arm)
+        descriptor = descriptor_by_arm[arm]
         for kind, identities in (("query", sorted(query_ids)), ("candidate", candidate_ids)):
             for ident in identities:
-                repr_id = f"repr-{arm}-{ident}"
-                vector = query_vector_map[arm].get(ident)
-                omitted = kind == "candidate" and vector is None and case_id == "partial_coverage"
-                if vector is None and not omitted:
-                    raise ValueError(f"generated {kind} vector missing unexpectedly: {arm}/{ident}")
-                consumed = int(vector is not None)
-                envelope = BenchmarkEnvelope(
-                    record_id=f"env-{arm}-{kind}-{ident}",
-                    comparison_id=contract["comparison_id"], run_id=manifest["run_id"],
-                    attempt_id="attempt-1", arm_id=arm, input_refs=(repr_id,),
-                    consumed_coverage={"expected": 1, "consumed": consumed,
-                                       "omitted": 1 - consumed if omitted else 0,
-                                       "failed": 0},
-                    raw_response_artifact_ref=None,
-                    absence_reason="FIXTURE_OMISSION" if omitted else "SYNTHETIC_INLINE_VECTOR",
-                    requested_model=descriptor["requested_model"],
-                    resolved_backend="NOT_OBSERVED", config_digest=descriptor["config_digest"],
-                    policy_decision_id=descriptor["policy_decision_id"], request_ref=None,
-                    judgment_version_refs=(), resource_observations={}, validity_ref=None,
-                    outcome_ref=None, provider_status="SUCCESS", per_item_errors=(), wall_time_ms=None,
+                records_by_arm[arm].append(
+                    _make_embedding_record(
+                        arm=arm,
+                        kind=kind,
+                        ident=ident,
+                        descriptor=descriptor,
+                        comparison_id=contract["comparison_id"],
+                        run_id=manifest["run_id"],
+                        vector=query_vector_map[arm].get(ident),
+                        case_id=case_id,
+                    )
                 )
-                payload = EmbeddingPayload(
-                    space_id=descriptor["space_id"], representation_id=repr_id,
-                    query_id=ident if kind == "query" else None,
-                    candidate_id=ident if kind == "candidate" else None,
-                    kind=kind, vector=tuple(vector) if vector is not None else None,
-                    failure_reason=None,
-                )
-                records_by_arm[arm].append(EmbeddingRecord(envelope=envelope, payload=payload))
+    return records_by_arm
+
+
+def _valid_declarations(case: dict[str, Any], case_id: str) -> tuple[
+    dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any], dict[str, list[dict[str, Any]]]
+]:
+    """Make validated synthetic declarations and deterministic vector records."""
+    # Labels (case["judgments"]) are intentionally not accessed in this function
+    # or its helpers, preserving the D01 label firewall.
+    contract, descriptors, policies, production = _prepare_generated_contract_inputs(case, case_id)
+    arms = list(contract["arm_ids"])
+    query_ids, candidate_ids, declarations = _build_label_free_declarations(
+        arms, descriptors, production
+    )
+    manifest = _build_validated_manifest(
+        contract, descriptors, policies, declarations, case["synthetic_fault"]
+    )
+    records_by_arm = _build_generated_embedding_records(
+        arms, descriptors, contract, manifest, production, query_ids, candidate_ids, case_id
+    )
     return contract, descriptors, policies, manifest, records_by_arm
 
 
-def run_generated_case(case_id: str, output_root: Path) -> Path:
-    """Run one named valid generated case and emit a verified ten-file closure.
-
-    Invalid protocol catalog entries are validated against their declarations
-    and raise ``ValueError`` before the output path is inspected or created.
-    """
-    case = get_case(case_id)
-    if case_id not in _ALLOWED_CASES:
-        # Preserve D01's own rejection evidence and fail closed before any
-        # output side effect. The frozen D04 verifier does not accept arbitrary
-        # invalid declarations as artifact outcomes.
-        validate_comparison(
-            case["comparison"], case["descriptors"], case["policies"], case["run_manifest"]
-        )
-        if case_id == "frozen_protocol_mutation":
-            raise ValueError("frozen protocol mutation case requires verifier-only handling")
-        raise ValueError(f"generated case is not executable by this harness: {case_id}")
-
-    contract_data, descriptors, policies, manifest, records_by_arm = _valid_declarations(case, case_id)
-    contract = comparison_contract_from_payload(contract_data)
-    rankings_by_arm = {
+def _rank_records_by_arm(
+    records_by_arm: Mapping[str, Sequence[EmbeddingRecord]],
+) -> dict[str, list[RankedCandidate]]:
+    return {
         arm: rank_arm(
             next(record for record in records if record.payload.kind == "query"),
             [record for record in records if record.payload.kind == "candidate"],
@@ -862,15 +1026,19 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
         for arm, records in records_by_arm.items()
     }
 
-    # Judgment values are opened only after all arms have been produced and
-    # ranked, preserving the D01 label firewall.
-    judgments = [Judgment(**row) for row in _json_copy(case["judgments"])]
-    failures = _json_copy(case["failures"])
-    report = evaluate_comparison(
-        contract, rankings_by_arm, judgments, failures,
-        query_ids=case["production"]["query_ids"],
-        synthetic_fault=manifest["synthetic_fault"],
-    )
+
+def _assemble_generated_artifact_closure(
+    *,
+    contract: Any,
+    contract_data: dict[str, Any],
+    descriptors: list[dict[str, Any]],
+    policies: list[dict[str, Any]],
+    manifest: dict[str, Any],
+    records_by_arm: Mapping[str, Sequence[EmbeddingRecord]],
+    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]],
+    judgments: Sequence[Judgment],
+    report: Any,
+) -> dict[str, object]:
     # D04's frozen report projection exposes selected-row counts per arm and
     # a non-promotional conclusion. Preserve D03's computed values/statuses.
     report_payload = {
@@ -905,7 +1073,7 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
         reason="synthetic resource fault" if event_type != "NONE" else "no synthetic failures",
         affected_refs=affected if event_type != "NONE" else (),
     )
-    candidate: dict[str, object] = {
+    return {
         "benchmark_report.json": report_payload,
         "capability_descriptors.jsonl": descriptors,
         "comparison_contract.json": contract_data,
@@ -925,11 +1093,133 @@ def run_generated_case(case_id: str, output_root: Path) -> Path:
             "gate0_terminal_sha": None, "gate_promotion": False,
         },
     }
+
+
+def run_generated_case(case_id: str, output_root: Path) -> Path:
+    """Run one named valid generated case and emit a verified ten-file closure.
+
+    Invalid protocol catalog entries are validated against their declarations
+    and raise ``ValueError`` before the output path is inspected or created.
+    """
+    case = get_case(case_id)
+    if case_id not in _ALLOWED_CASES:
+        # Preserve D01's own rejection evidence and fail closed before any
+        # output side effect. The frozen D04 verifier does not accept arbitrary
+        # invalid declarations as artifact outcomes.
+        validate_comparison(
+            case["comparison"], case["descriptors"], case["policies"], case["run_manifest"]
+        )
+        if case_id == "frozen_protocol_mutation":
+            raise ValueError("frozen protocol mutation case requires verifier-only handling")
+        raise ValueError(f"generated case is not executable by this harness: {case_id}")
+
+    contract_data, descriptors, policies, manifest, records_by_arm = _valid_declarations(case, case_id)
+    contract = comparison_contract_from_payload(contract_data)
+    rankings_by_arm = _rank_records_by_arm(records_by_arm)
+
+    # Judgment values are opened only after all arms have been produced and
+    # ranked, preserving the D01 label firewall.
+    judgments = [Judgment(**row) for row in _json_copy(case["judgments"])]
+    failures = _json_copy(case["failures"])
+    report = evaluate_comparison(
+        contract, rankings_by_arm, judgments, failures,
+        query_ids=case["production"]["query_ids"],
+        synthetic_fault=manifest["synthetic_fault"],
+    )
+    candidate = _assemble_generated_artifact_closure(
+        contract=contract,
+        contract_data=contract_data,
+        descriptors=descriptors,
+        policies=policies,
+        manifest=manifest,
+        records_by_arm=records_by_arm,
+        rankings_by_arm=rankings_by_arm,
+        judgments=judgments,
+        report=report,
+    )
     verify_artifact_set(candidate, mode="SYNTHETIC")
     destination = Path(output_root)
     write_artifact_root(destination, candidate)
     verify_path(destination, mode="SYNTHETIC")
     return destination
+
+
+def _project_charter_descriptors_and_policies(
+    source_descriptors: Sequence[dict[str, Any]],
+    source_policies: Sequence[dict[str, Any]],
+    arm_sources: tuple[str, ...],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, str]]:
+    descriptor_by_arm = {row["arm_id"]: row for row in source_descriptors}
+    policy_by_id = {row["policy_decision_id"]: row for row in source_policies}
+    descriptors: list[dict[str, Any]] = []
+    policies: list[dict[str, Any]] = []
+    policy_by_charter: dict[str, str] = {}
+    for index, (arm_id, source_arm) in enumerate(zip(CHARTER_ARMS, arm_sources), start=1):
+        source_descriptor = descriptor_by_arm[source_arm]
+        policy_id = f"generated-three-arm-policy-{index}"
+        policy_by_charter[arm_id] = policy_id
+        descriptor = _json_copy(source_descriptor)
+        descriptor.update(
+            record_id=f"generated-three-arm-descriptor-{index}",
+            arm_id=arm_id,
+            space_id=f"generated-three-arm-space-{index}",
+            policy_decision_id=policy_id,
+        )
+        descriptors.append(descriptor)
+        policy = _json_copy(policy_by_id[source_descriptor["policy_decision_id"]])
+        policy.update(
+            record_id=f"generated-three-arm-policy-record-{index}",
+            policy_decision_id=policy_id,
+        )
+        policies.append(policy)
+    return descriptors, policies, policy_by_charter
+
+
+def _clone_charter_arm_records_and_declarations(
+    *,
+    arm_id: str,
+    source_arm: str,
+    descriptor: Mapping[str, Any],
+    policy_id: str,
+    source_rows: Sequence[EmbeddingRecord],
+    source_inputs: Sequence[Mapping[str, Any]],
+) -> tuple[list[RankedCandidate], list[dict[str, Any]]]:
+    arm_rows: list[EmbeddingRecord] = []
+    for record in source_rows:
+        kind = record.payload.kind
+        identity = record.payload.query_id if kind == "query" else record.payload.candidate_id
+        representation_id = f"repr-{arm_id}-{identity}"
+        cloned = replace(
+            record,
+            envelope=replace(
+                record.envelope,
+                record_id=f"env-{arm_id}-{kind}-{identity}",
+                arm_id=arm_id,
+                input_refs=(representation_id,),
+                policy_decision_id=policy_id,
+            ),
+            payload=replace(
+                record.payload,
+                representation_id=representation_id,
+                space_id=descriptor["space_id"],
+            ),
+        )
+        arm_rows.append(cloned)
+    arm_declarations: list[dict[str, Any]] = []
+    source_prefix = f"repr-{source_arm}-"
+    for item in source_inputs:
+        if item["kind"] != "representation" or item["arm_id"] != source_arm:
+            continue
+        suffix = item["input_id"][len(source_prefix):]
+        arm_declarations.append({
+            "kind": "representation",
+            "input_id": f"repr-{arm_id}-{suffix}",
+            "arm_id": arm_id,
+            "space_id": descriptor["space_id"],
+        })
+    query = next(row for row in arm_rows if row.payload.kind == "query")
+    candidates = [row for row in arm_rows if row.payload.kind == "candidate"]
+    return rank_arm(query, candidates), arm_declarations
 
 
 def build_generated_three_arm_inputs(case_id: str) -> dict[str, Any]:
@@ -960,29 +1250,9 @@ def build_generated_three_arm_inputs(case_id: str) -> dict[str, Any]:
     source_arms = tuple(contract_data["arm_ids"])
     arm_sources = (source_arms[0], source_arms[1], source_arms[1])
 
-    descriptor_by_arm = {row["arm_id"]: row for row in source_descriptors}
-    policy_by_id = {row["policy_decision_id"]: row for row in source_policies}
-    descriptors: list[dict[str, Any]] = []
-    policies: list[dict[str, Any]] = []
-    policy_by_charter: dict[str, str] = {}
-    for index, (arm_id, source_arm) in enumerate(zip(CHARTER_ARMS, arm_sources), start=1):
-        source_descriptor = descriptor_by_arm[source_arm]
-        policy_id = f"generated-three-arm-policy-{index}"
-        policy_by_charter[arm_id] = policy_id
-        descriptor = _json_copy(source_descriptor)
-        descriptor.update(
-            record_id=f"generated-three-arm-descriptor-{index}",
-            arm_id=arm_id,
-            space_id=f"generated-three-arm-space-{index}",
-            policy_decision_id=policy_id,
-        )
-        descriptors.append(descriptor)
-        policy = _json_copy(policy_by_id[source_descriptor["policy_decision_id"]])
-        policy.update(
-            record_id=f"generated-three-arm-policy-record-{index}",
-            policy_decision_id=policy_id,
-        )
-        policies.append(policy)
+    descriptors, policies, policy_by_charter = _project_charter_descriptors_and_policies(
+        source_descriptors, source_policies, arm_sources
+    )
 
     pair_template = _json_copy(contract_data)
     pair_template["comparison_id"] = f"generated-three-arm-{case_id}"
@@ -996,45 +1266,19 @@ def build_generated_three_arm_inputs(case_id: str) -> dict[str, Any]:
     declarations = [
         _json_copy(item) for item in source_inputs if item["kind"] in {"query", "candidate"}
     ]
-    rankings_by_arm = {}
+    descriptor_by_arm = {row["arm_id"]: row for row in descriptors}
+    rankings_by_arm: dict[str, list[RankedCandidate]] = {}
     for arm_id, source_arm in zip(CHARTER_ARMS, arm_sources):
-        descriptor = next(row for row in descriptors if row["arm_id"] == arm_id)
-        source_rows = source_records[source_arm]
-        arm_rows = []
-        for record in source_rows:
-            kind = record.payload.kind
-            identity = record.payload.query_id if kind == "query" else record.payload.candidate_id
-            representation_id = f"repr-{arm_id}-{identity}"
-            cloned = replace(
-                record,
-                envelope=replace(
-                    record.envelope,
-                    record_id=f"env-{arm_id}-{kind}-{identity}",
-                    arm_id=arm_id,
-                    input_refs=(representation_id,),
-                    policy_decision_id=policy_by_charter[arm_id],
-                ),
-                payload=replace(
-                    record.payload,
-                    representation_id=representation_id,
-                    space_id=descriptor["space_id"],
-                ),
-            )
-            arm_rows.append(cloned)
-        for item in source_inputs:
-            if item["kind"] != "representation" or item["arm_id"] != source_arm:
-                continue
-            source_prefix = f"repr-{source_arm}-"
-            suffix = item["input_id"][len(source_prefix):]
-            declarations.append({
-                "kind": "representation",
-                "input_id": f"repr-{arm_id}-{suffix}",
-                "arm_id": arm_id,
-                "space_id": descriptor["space_id"],
-            })
-        query = next(row for row in arm_rows if row.payload.kind == "query")
-        candidates = [row for row in arm_rows if row.payload.kind == "candidate"]
-        rankings_by_arm[arm_id] = rank_arm(query, candidates)
+        ranked_rows, arm_declarations = _clone_charter_arm_records_and_declarations(
+            arm_id=arm_id,
+            source_arm=source_arm,
+            descriptor=descriptor_by_arm[arm_id],
+            policy_id=policy_by_charter[arm_id],
+            source_rows=source_records[source_arm],
+            source_inputs=source_inputs,
+        )
+        rankings_by_arm[arm_id] = ranked_rows
+        declarations.extend(arm_declarations)
 
     manifest["candidate_production_inputs"] = sorted(
         declarations, key=lambda item: (item["kind"], item["input_id"], item.get("arm_id", ""))
