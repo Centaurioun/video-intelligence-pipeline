@@ -2406,7 +2406,11 @@ final class DiscoveryModel: ObservableObject {
     private let leaseHolder = ActiveSecurityScopedLeases()
     private var resolvedBookmarkURLs: [SecurityScopedBookmarkSlot: URL] = [:]
     @Published private(set) var slotStates: [SecurityScopedBookmarkSlot: SecurityScopedSlotState] = [:]
-    @Published var reauthorizationPrompt: (slot: SecurityScopedBookmarkSlot, message: String)?
+    @Published private(set) var reauthorizationPromptQueue: [ReauthorizationPrompt] = []
+    @Published private(set) var isReauthorizing = false
+    var reauthorizationPrompt: ReauthorizationPrompt? {
+        reauthorizationPromptQueue.first
+    }
     private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
@@ -2763,7 +2767,7 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    reauthorizationPrompt = (slot, reason)
+                    enqueueReauthorizationPrompt(slot: slot, message: reason)
                     status = reason
                 }
             }
@@ -2782,10 +2786,27 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    reauthorizationPrompt = (slot, reason)
+                    enqueueReauthorizationPrompt(slot: slot, message: reason)
                 }
             }
         }
+    }
+
+    func enqueueReauthorizationPrompt(slot: SecurityScopedBookmarkSlot, message: String) {
+        if let index = reauthorizationPromptQueue.firstIndex(where: { $0.slot == slot }) {
+            reauthorizationPromptQueue[index] = ReauthorizationPrompt(slot: slot, message: message)
+        } else {
+            reauthorizationPromptQueue.append(ReauthorizationPrompt(slot: slot, message: message))
+        }
+    }
+
+    func dismissCurrentReauthorizationPrompt() {
+        guard !reauthorizationPromptQueue.isEmpty else { return }
+        reauthorizationPromptQueue.removeFirst()
+    }
+
+    func completeReauthorizationPrompt(for slot: SecurityScopedBookmarkSlot) {
+        reauthorizationPromptQueue.removeAll { $0.slot == slot }
     }
 
     private func applyResolvedBookmarkURL(_ url: URL, for slot: SecurityScopedBookmarkSlot, onlyIfEmpty: Bool) {
@@ -2851,9 +2872,7 @@ final class DiscoveryModel: ObservableObject {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
             slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
-            if reauthorizationPrompt?.slot == slot {
-                reauthorizationPrompt = nil
-            }
+            completeReauthorizationPrompt(for: slot)
             applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: false)
             handleStartupSettingsChange()
             status = "Authorized \(slot.displayName): \(url.lastPathComponent)"
@@ -2864,7 +2883,10 @@ final class DiscoveryModel: ObservableObject {
                 reason: "Could not persist access for \(slot.displayName): \(error.localizedDescription)"
             )
             slotStates[slot] = bookmarkStore.state(for: slot)
-            reauthorizationPrompt = (slot, "Could not persist access for \(slot.displayName).")
+            enqueueReauthorizationPrompt(
+                slot: slot,
+                message: "Could not persist access for \(slot.displayName)."
+            )
             status = "Could not authorize \(slot.displayName)."
             return nil
         }
@@ -2916,27 +2938,113 @@ final class DiscoveryModel: ObservableObject {
         )
     }
 
-    func authorizePersonalLibraryURL(_ url: URL, libraryID: String? = nil) {
+    @discardableResult
+    func authorizePersonalLibraryURL(
+        _ url: URL,
+        libraryID: String? = nil,
+        advancePromptQueue: Bool = true
+    ) -> Bool {
         let key = (libraryID?.isEmpty == false ? libraryID! : url.standardizedFileURL.path)
         let slot = SecurityScopedBookmarkSlot.personalLibrary(key)
         do {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
             slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
-            if reauthorizationPrompt?.slot == slot {
-                reauthorizationPrompt = nil
+            if advancePromptQueue {
+                completeReauthorizationPrompt(for: slot)
             }
             ensureBridgeAccessLease()
+            return true
         } catch {
             bookmarkStore.markReauthorizationRequired(
                 for: slot,
                 reason: "Could not persist access for \(url.lastPathComponent)."
             )
             slotStates[slot] = bookmarkStore.state(for: slot)
+            return false
         }
     }
 
-    func reauthorizeSlot(_ slot: SecurityScopedBookmarkSlot) {
+    func rekeyPersonalLibraryBookmark(for url: URL, to libraryID: String) {
+        let trimmedID = libraryID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty else { return }
+        let tempKey = url.standardizedFileURL.path
+        guard authorizePersonalLibraryURL(url, libraryID: trimmedID) else { return }
+        if tempKey != trimmedID {
+            removePersonalLibraryBookmark(forKey: tempKey)
+        }
+    }
+
+    func removePersonalLibraryBookmark(forKey key: String) {
+        let slot = SecurityScopedBookmarkSlot.personalLibrary(key)
+        bookmarkStore.removeBookmark(for: slot)
+        resolvedBookmarkURLs.removeValue(forKey: slot)
+        slotStates[slot] = .notConfigured
+        completeReauthorizationPrompt(for: slot)
+        ensureBridgeAccessLease()
+    }
+
+    @discardableResult
+    func reauthorizePersonalLibrary(
+        _ id: String,
+        url: URL,
+        onRelinked: (@MainActor (ManagedLibraryReply) -> Void)? = nil
+    ) async -> Bool {
+        guard !isReauthorizing else { return false }
+        let slot = SecurityScopedBookmarkSlot.personalLibrary(id)
+        isReauthorizing = true
+        defer { isReauthorizing = false }
+
+        let stagedBookmarkData: Data
+        do {
+            stagedBookmarkData = try bookmarkStore.createStagedBookmarkData(for: url)
+        } catch {
+            let reason = "Could not persist access for \(slot.displayName)."
+            enqueueReauthorizationPrompt(slot: slot, message: reason)
+            status = reason
+            return false
+        }
+
+        let stagedAccessLease = accessManager.acquire(url: url, requireAccess: false)
+        defer { stagedAccessLease?.release() }
+
+        do {
+            _ = try await manageLibrary(.library_relink, [
+                "library_id": id,
+                "path": url.path,
+            ])
+        } catch {
+            let failureMessage = personalLibraryErrorMessage(error)
+            enqueueReauthorizationPrompt(slot: slot, message: failureMessage)
+            status = failureMessage
+            return false
+        }
+
+        bookmarkStore.commitStagedBookmarkData(stagedBookmarkData, for: url, slot: slot)
+        resolvedBookmarkURLs[slot] = url
+        slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+        ensureBridgeAccessLease()
+        completeReauthorizationPrompt(for: slot)
+
+        do {
+            let refreshedStatus = try await manageLibrary(.library_status, [
+                "library_id": id,
+            ])
+            try refreshedStatus.validateStatus(for: id)
+            onRelinked?(refreshedStatus)
+            status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
+            return true
+        } catch {
+            let refreshMessage = personalLibraryErrorMessage(error)
+            status = "Reauthorized and relinked \(slot.displayName), but status refresh failed: \(refreshMessage)"
+            return true
+        }
+    }
+
+    func reauthorizeSlot(
+        _ slot: SecurityScopedBookmarkSlot,
+        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)? = nil
+    ) {
         switch slot {
         case .workspaceRoot: chooseWorkspaceFolder()
         case .manifestFile: chooseManifestFile()
@@ -2964,7 +3072,11 @@ final class DiscoveryModel: ObservableObject {
                 canChooseFiles: false,
                 canChooseDirectories: true
             ) {
-                authorizePersonalLibraryURL(url, libraryID: id)
+                Task { @MainActor in
+                    _ = await reauthorizePersonalLibrary(id, url: url) { refreshedStatus in
+                        onPersonalLibraryRelinked?(id, refreshedStatus)
+                    }
+                }
             }
         }
     }
@@ -6486,6 +6598,7 @@ struct DiscoveryView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
                     Text(prompt.message)
                         .font(.caption)
                     Spacer()
@@ -6493,10 +6606,15 @@ struct DiscoveryView: View {
                         model.reauthorizeSlot(prompt.slot)
                     }
                     .controlSize(.small)
+                    .disabled(model.isReauthorizing)
+                    .accessibilityLabel("Reauthorize \(prompt.slot.displayName)")
+                    .accessibilityHint("Opens a folder picker to restore access.")
                     Button("Dismiss") {
-                        model.reauthorizationPrompt = nil
+                        model.dismissCurrentReauthorizationPrompt()
                     }
                     .controlSize(.small)
+                    .disabled(model.isReauthorizing)
+                    .accessibilityLabel("Dismiss reauthorization prompt for \(prompt.slot.displayName)")
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

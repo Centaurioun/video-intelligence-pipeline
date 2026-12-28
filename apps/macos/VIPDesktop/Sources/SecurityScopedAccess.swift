@@ -72,8 +72,16 @@ struct SecurityScopedResolvedBookmark: Equatable, Sendable {
 
 enum SecurityScopedSlotState: Equatable, Sendable {
     case notConfigured
+    case persistedUnresolved
     case authorized(path: String)
     case reauthorizationRequired(reason: String)
+}
+
+struct ReauthorizationPrompt: Equatable, Sendable, Identifiable {
+    let slot: SecurityScopedBookmarkSlot
+    let message: String
+
+    var id: String { slot.storageKey }
 }
 
 protocol SecurityScopedBookmarkCodec: Sendable {
@@ -151,9 +159,15 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         self.codec = codec
     }
 
-    @discardableResult
-    func saveBookmark(for url: URL, slot: SecurityScopedBookmarkSlot) throws -> Data {
-        let data = try codec.createBookmarkData(for: url)
+    func createStagedBookmarkData(for url: URL) throws -> Data {
+        try codec.createBookmarkData(for: url)
+    }
+
+    func commitStagedBookmarkData(
+        _ data: Data,
+        for url: URL,
+        slot: SecurityScopedBookmarkSlot
+    ) {
         lock.lock()
         defer { lock.unlock() }
         writeDataLocked(data, for: slot)
@@ -161,6 +175,12 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
             registerPersonalLibraryIDLocked(id)
         }
         states[slot] = .authorized(path: url.standardizedFileURL.path)
+    }
+
+    @discardableResult
+    func saveBookmark(for url: URL, slot: SecurityScopedBookmarkSlot) throws -> Data {
+        let data = try createStagedBookmarkData(for: url)
+        commitStagedBookmarkData(data, for: url, slot: slot)
         return data
     }
 
@@ -223,7 +243,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         if let state = states[slot] {
             return state
         }
-        return readDataLocked(for: slot) == nil ? .notConfigured : .notConfigured
+        return readDataLocked(for: slot) == nil ? .notConfigured : .persistedUnresolved
     }
 
     func markReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {
