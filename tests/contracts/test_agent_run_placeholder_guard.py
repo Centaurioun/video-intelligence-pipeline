@@ -2,14 +2,36 @@
 from __future__ import annotations
 
 import fnmatch
-from pathlib import Path
 import re
-
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENT_RUNS_ROOT = REPO_ROOT / "docs" / "agent-runs"
 PENDING_SHA_PLACEHOLDER_RE = re.compile(r"<PENDING_[A-Z0-9_]+_SHA>")
 TEMPLATE_FILENAME_GLOB = "*_TEMPLATE.*"
+
+
+def _is_scannable_file(path: Path) -> bool:
+    return path.is_file() and not fnmatch.fnmatch(path.name, TEMPLATE_FILENAME_GLOB)
+
+
+def _iter_scannable_files(root: Path) -> list[Path]:
+    return [path for path in sorted(root.rglob("*")) if _is_scannable_file(path)]
+
+
+def _find_line_placeholders(rel_path: str, line_no: int, line: str) -> list[tuple[str, int, str]]:
+    return [
+        (rel_path, line_no, match.group(0))
+        for match in PENDING_SHA_PLACEHOLDER_RE.finditer(line)
+    ]
+
+
+def _scan_file_placeholders(path: Path, rel_path: str) -> list[tuple[str, int, str]]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    findings: list[tuple[str, int, str]] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        findings.extend(_find_line_placeholders(rel_path, line_no, line))
+    return findings
 
 
 def find_unbound_sha_placeholders(root: Path) -> list[tuple[str, int, str]]:
@@ -19,16 +41,9 @@ def find_unbound_sha_placeholders(root: Path) -> list[tuple[str, int, str]]:
     templates with intentional placeholders remain valid.
     """
     findings: list[tuple[str, int, str]] = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        if fnmatch.fnmatch(path.name, TEMPLATE_FILENAME_GLOB):
-            continue
+    for path in _iter_scannable_files(root):
         rel_path = path.relative_to(root).as_posix()
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for line_no, line in enumerate(text.splitlines(), start=1):
-            for match in PENDING_SHA_PLACEHOLDER_RE.finditer(line):
-                findings.append((rel_path, line_no, match.group(0)))
+        findings.extend(_scan_file_placeholders(path, rel_path))
     return findings
 
 
