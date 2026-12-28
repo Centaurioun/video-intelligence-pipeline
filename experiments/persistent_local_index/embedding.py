@@ -54,6 +54,8 @@ def is_deferred_encoder(value: object) -> bool:
 #: `padding="max_length"` is SigLIP's trained text contract, not a preference.
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
 TEXT_PADDING = "max_length"
+TEXT_MAX_LENGTH = 64
+TEXT_TRUNCATION = True
 
 
 @dataclass
@@ -359,7 +361,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
     with torch.inference_mode():
         inputs = session.adapter.processor(
-            text=values, padding=TEXT_PADDING, return_tensors="pt"
+            text=values,
+            padding=TEXT_PADDING,
+            max_length=TEXT_MAX_LENGTH,
+            truncation=TEXT_TRUNCATION,
+            return_tensors="pt",
         )
         output = session.adapter.model.get_text_features(
             **_to_device(inputs, session.device)

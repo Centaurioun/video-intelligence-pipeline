@@ -177,6 +177,25 @@ def test_l2_normalize_rejects_empty():
 # --- text contract ---------------------------------------------------------
 
 
+class _StrictTruncatingProcessor(_RecordingProcessor):
+    """Rejects text tokenization calls that omit explicit 64-token truncation."""
+
+    def __call__(self, **kwargs):
+        max_length = kwargs.get("max_length")
+        truncation = kwargs.get("truncation")
+        if truncation is not True or max_length != 64:
+            raise ValueError(
+                "UNBOUNDED_TEXT_TOKENIZATION:"
+                f"truncation={truncation!r},max_length={max_length!r}"
+            )
+        forwarded = super().__call__(**kwargs)
+        forwarded["text"] = [
+            " ".join(str(item).split()[:max_length])
+            for item in kwargs.get("text", [])
+        ]
+        return forwarded
+
+
 def test_text_embedding_requests_max_length_padding(monkeypatch):
     _install_fake_torch(monkeypatch)
     session = _session()
@@ -187,6 +206,34 @@ def test_text_embedding_requests_max_length_padding(monkeypatch):
         "TEXT_PREPROCESSING_MISSING_MAX_LENGTH_PADDING: got "
         f"padding={calls[0].get('padding')!r}"
     )
+    assert calls[0].get("truncation") is True, (
+        "TEXT_PREPROCESSING_MISSING_TRUNCATION: got "
+        f"truncation={calls[0].get('truncation')!r}"
+    )
+    assert calls[0].get("max_length") == 64, (
+        "TEXT_PREPROCESSING_MISSING_MAX_LENGTH: got "
+        f"max_length={calls[0].get('max_length')!r}"
+    )
+
+
+def test_text_embedding_truncates_prompts_exceeding_64_tokens(monkeypatch):
+    _install_fake_torch(monkeypatch)
+    long_prompt = " ".join(f"token{i}" for i in range(80))
+    processor = _StrictTruncatingProcessor()
+    model = _FakeModel(value=1.0)
+    session = LocalSiglipSession(
+        adapter=_FakeAdapter(model, processor),
+        device="cpu",
+        dimension=768,
+    )
+    out = embed_texts(session, [long_prompt])
+    assert out.dtype == np.float32
+    assert out.shape == (1, 768)
+    np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0], rtol=1e-6)
+    assert processor.calls[0].get("padding") == "max_length"
+    assert processor.calls[0].get("truncation") is True
+    assert processor.calls[0].get("max_length") == 64
+    assert len(model.text_calls[0]["text"][0].split()) == 64
 
 
 def test_text_embedding_returns_normalized_float32_matrix(monkeypatch):
