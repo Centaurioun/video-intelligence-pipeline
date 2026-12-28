@@ -239,15 +239,25 @@ struct WorkspaceBrowseControls: View {
         .fixedSize()
     }
 
+    @ViewBuilder private var options: some View {
+        Picker("Layout", selection: $presentation.layout) {
+            ForEach(WorkspaceLayout.allCases) { layout in Text(layout.rawValue).tag(layout) }
+        }.fixedSize()
+        densityPicker
+        inspectorToggle
+    }
+
     var body: some View {
-        HStack(spacing: 14) {
-            displayPicker
-            Spacer()
-            Picker("Layout", selection: $presentation.layout) {
-                ForEach(WorkspaceLayout.allCases) { layout in Text(layout.rawValue).tag(layout) }
-            }.fixedSize()
-            densityPicker
-            inspectorToggle
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                displayPicker
+                Spacer()
+                options
+            }
+            VStack(alignment: .leading) {
+                displayPicker
+                HStack { options }
+            }
         }
         .controlSize(.small)
         .padding(.vertical, 4)

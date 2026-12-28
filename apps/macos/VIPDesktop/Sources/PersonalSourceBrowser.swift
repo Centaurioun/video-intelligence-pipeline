@@ -316,6 +316,7 @@ struct PersonalSourceSamples: View {
     @Binding var hoveredSampleID: String?
     @Binding var sampleSelection: PersonalSourceSampleSelection
     let onSelect: (ManagedLibraryReply.SourceSample) -> Void
+    @State private var scrubID: String?
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
@@ -379,7 +380,25 @@ struct PersonalSourceSamples: View {
     @ViewBuilder
     private var sampleCollectionContent: some View {
         if display == .cards {
-            if let first = samples.first { card(first) }
+            if let first = samples.first {
+                let current = samples.first(where: { $0.id == scrubID }) ?? first
+                ZStack { card(current).id(current.id) }
+                    .overlay {
+                        GeometryReader { bounds in
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onContinuousHover { phase in
+                                    switch phase {
+                                    case .active(let point):
+                                        let index = LoadedWindow.index(x: point.x, width: bounds.size.width, count: samples.count)
+                                        scrubID = index.map { samples[$0].id }
+                                    case .ended: scrubID = nil
+                                    }
+                                }
+                        }
+                    }
+                    .help("Move across the card to preview loaded windows")
+            }
         } else {
             PersonalKeyboardSampleScrubber(
                 sampleCount: samples.count,

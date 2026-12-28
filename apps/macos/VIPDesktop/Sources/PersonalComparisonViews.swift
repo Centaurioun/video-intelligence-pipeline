@@ -14,10 +14,62 @@ struct PersonalDiscoverInspectorView: View {
     let onClearPin: () -> Void
     let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
 
+    @State private var comparing = false
+
+    private var hasPair: Bool {
+        guard let selectedHit, let pinnedHit else { return false }
+        return selectedHit.id != pinnedHit.id
+    }
+
+    private var comparison: some View {
+        VStack {
+            HStack {
+                Text("Compare moments").font(.title2.bold())
+                Spacer()
+                Button("Done") { comparing = false }.keyboardShortcut(.cancelAction)
+            }
+            if let selectedHit, let pinnedHit {
+                HStack(spacing: 20) {
+                    comparisonImage(pinnedHit, title: "Pinned")
+                    comparisonImage(selectedHit, title: "Selected")
+                }
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 720, idealWidth: 1000, minHeight: 420, idealHeight: 640)
+    }
+
+    private func comparisonImage(_ hit: ManagedLibraryReply.Hit, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline)
+            if let image = previewImages[hit.id] {
+                Image(nsImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Text(previewStates[hit.id]?.accessibilityDescription ?? "Waiting for preview")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onAppear { onPreviewVisible(hit) }
+            }
+            Text(hit.relative_path ?? "Indexed moment").lineLimit(1).truncationMode(.middle)
+            Text(verbatim: hit.windowTiming).font(.caption.monospaced()).textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Inspector").font(.headline)
+                HStack {
+                    Text("Inspector").font(.headline)
+                    Spacer()
+                    if hasPair {
+                        Button("Compare", systemImage: "rectangle.split.2x1") { comparing = true }
+                    }
+                }
+                .sheet(isPresented: $comparing) { comparison }
+                .onChange(of: hasPair) { _, available in
+                    if !available { comparing = false }
+                }
                 if let selectedHit {
                     HStack(alignment: .top, spacing: 10) {
                         selectedMomentColumn(for: selectedHit)

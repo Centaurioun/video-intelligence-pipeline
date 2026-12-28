@@ -165,6 +165,16 @@ struct ManagedLibraryReply: Decodable {
     }
     var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
     var mayReconcile: Bool { state == "INTERRUPTED_UNCERTAIN" && job_id?.isEmpty == false }
+    var recoveryGuidance: String? {
+        if availability == "OFFLINE" { return "Reconnect the drive or relink the original folder." }
+        switch state {
+        case "INTERRUPTED_UNCERTAIN": return "Check the interrupted job before starting another index."
+        case "FAILED", "CANCELLED": return "Check folder access, then retry indexing."
+        case "IDLE": return "Index this folder to make its moments searchable."
+        default: return nil
+        }
+    }
+
     var summary: String {
         var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
                      : (state ?? "Idle").capitalized]
@@ -517,7 +527,17 @@ struct PersonalLibraryManagementView: View {
 
     private enum Destination: String, CaseIterable, Identifiable {
         case discover = "Discover", library = "Library", collections = "Collections"
-        case index = "Index & System", settings = "Settings"
+        case index = "Index & System", connections = "MCP", settings = "Settings"
+        var icon: String {
+            switch self {
+            case .discover: "magnifyingglass"
+            case .library: "film.stack"
+            case .collections: "rectangle.stack"
+            case .index: "externaldrive"
+            case .connections: "link"
+            case .settings: "gearshape"
+            }
+        }
         var id: Self { self }
     }
 
@@ -527,28 +547,30 @@ struct PersonalLibraryManagementView: View {
     @FocusState private var focusedDestination: Destination?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
                 Label("VIP", systemImage: "film.stack")
-                    .font(.headline)
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.trailing, 4)
+                    .font(.title2.bold()).padding(.bottom, 12)
                 ForEach(Destination.allCases) { target in
                     destinationTabButton(for: target)
                 }
-                Spacer(minLength: 8)
+                Spacer()
                 Label("On this Mac", systemImage: "internaldrive")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(12)
+            .frame(width: 170)
+            .background(.bar)
             Divider()
+            VStack(spacing: 0) {
             ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if destination == .discover || destination == .library {
+                if !libraryModel.libraries.isEmpty, destination == .discover || destination == .library {
                     WorkspaceBrowseControls(presentation: $model.workspacePresentation)
+                }
+                if destination == .connections {
+                    MCPWorkspacePanel(workspace: discoveryWorkspace)
+                        .frame(maxWidth: .infinity)
                 }
                 if destination == .settings {
                     VStack(alignment: .leading, spacing: 4) {
@@ -591,7 +613,39 @@ struct PersonalLibraryManagementView: View {
                         }
                     }.disabled(libraryModel.busy || model.isWorking)
                 }
+                if destination == .discover && libraryModel.libraries.isEmpty && !libraryModel.busy {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Image(systemName: "film.stack").font(.system(size: 38)).foregroundStyle(Color.accentColor)
+                        Text("Find moments in your videos").font(.largeTitle.bold())
+                        Text("Choose a folder on this Mac. VIP keeps your original files in place.")
+                        Divider()
+                        Label("Add a folder to your library", systemImage: "1.circle")
+                        Label("Review the folder and start indexing", systemImage: "2.circle")
+                        Label("Search by describing an action or scene", systemImage: "3.circle")
+                        Button("Add video folder…", systemImage: "folder.badge.plus") {
+                            destination = .library
+                            choose(.library_create)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(model.isWorking)
+                    }
+                    .padding(32)
+                    .frame(maxWidth: 560, alignment: .leading)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 18))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+                }
                 if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
+                    if destination == .discover && !["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
+                        ContentUnavailableView {
+                            Label("Search needs a published index", systemImage: "externaldrive")
+                        } description: {
+                            Text(detail.recoveryGuidance ?? detail.summary)
+                        } actions: {
+                            Button("Open Index & System") { destination = .index }
+                        }
+                    }
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         if destination == .discover {
                             HStack {
@@ -712,6 +766,10 @@ struct PersonalLibraryManagementView: View {
                         .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
                     }
                     if destination == .library || destination == .index {
+                        if let guidance = detail.recoveryGuidance {
+                            Label(guidance, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        }
                         HStack {
                             let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
                             Button(retry ? "Retry" : "Index folder") {
@@ -735,7 +793,7 @@ struct PersonalLibraryManagementView: View {
                 if destination == .collections {
                     CollectionsWorkspaceView(model: model).frame(minHeight: 420)
                 }
-                if destination == .discover {
+                if destination == .discover, !presentationState.hits.isEmpty {
                     DisclosureGroup("Save to collection") {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
@@ -819,6 +877,7 @@ struct PersonalLibraryManagementView: View {
                 .frame(minHeight: 54)
                 .background(Color(nsColor: .controlBackgroundColor))
             }
+        }
         }
         .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
                minHeight: WorkspacePresentation.minimumWindowHeight)
@@ -904,7 +963,8 @@ struct PersonalLibraryManagementView: View {
             focusedDestination = target
             destination = target
         } label: {
-            Text(target.rawValue)
+            Label(target.rawValue, systemImage: target.icon)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .font(.subheadline.weight(destination == target ? .semibold : .regular))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
