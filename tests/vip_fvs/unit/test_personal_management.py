@@ -43,11 +43,224 @@ def test_index_tools_reject_client_paths_and_missing_job():
 
 def test_management_cli_routes():
     from vip_fvs.personal_mcp_cli import parse
-    assert parse(["folders"]) == ("library_folders", {})
+    assert parse(["folders"]) == ("library_folders", {"page": 1})
+    assert parse(["folders", "--page", "2"]) == ("library_folders", {"page": 2})
     assert parse(["register", "studio"]) == ("library_register", {"folder": "studio"})
-    assert parse(["collections"]) == ("collection_list", {"offset": 0})
+    assert parse(["collections"]) == ("collection_list", {"page": 1})
+    assert parse(["collections", "--page", "3"]) == ("collection_list", {"page": 3})
     assert parse(["collection", "id"]) == ("collection_detail", {"collection_id": "id"})
     assert parse(["cancel", "lib", "job"]) == ("library_cancel", {"library_id":"lib","job_id":"job"})
+    with pytest.raises(SystemExit):
+        parse(["collections", "--offset", "10"])
+
+
+def _seed_collection(store, title, library_id, idx):
+    import hashlib
+
+    from vip_fvs.collections import WindowReferenceCandidate
+    from vip_fvs.media_presentation_contracts import HitKey
+
+    query = f"query {idx}"
+    col = store.create(title)
+    key = HitKey(
+        query_id=f"personal:{library_id}",
+        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+        snapshot_sha256="b" * 64,
+        compatibility_sha256="c" * 64,
+        generation_id="a" * 64,
+        revision_id="d" * 64,
+        row_id=idx,
+        expected_ordinal=idx,
+        source_sha256=f"{idx:064x}",
+        occurrence_id=f"occ-{idx}",
+        source_revision_id=f"rev-{idx}",
+        stream_index=0,
+        window_fingerprint=f"{idx:064x}",
+        start_pts=0,
+        end_pts_exclusive=30,
+        timebase_num=1,
+        timebase_den=30,
+    )
+    cand = WindowReferenceCandidate(
+        hit_key=key,
+        original_query=query,
+        original_rank=1,
+        score=0.9,
+        evidence_class="MATCHED",
+    )
+    store.add_window_reference(col.collection_id, cand)
+    return col
+
+
+def test_collection_list_cursor_pagination_and_invalidation(tmp_path):
+    from types import SimpleNamespace
+
+    from vip_fvs.collections import VerifiedWindowReference
+    from vip_fvs.personal_management import collection_call, collection_page
+    from vip_fvs.personal_mcp_cursor import CursorContext, PageRequest, encode_cursor
+
+    def verify(candidate):
+        return VerifiedWindowReference(
+            hit_key=candidate.hit_key,
+            original_query=candidate.original_query,
+            original_rank=candidate.original_rank,
+            score=candidate.score,
+            evidence_class=candidate.evidence_class,
+        )
+
+    store = CollectionStore(
+        tmp_path / "collections.sqlite3",
+        window_reference_verifier=SimpleNamespace(verify=verify),
+    )
+    try:
+        cols = [
+            _seed_collection(store, "Alpha", "lib_a", 1),
+            _seed_collection(store, "Beta", "lib_b", 2),
+            _seed_collection(store, "Gamma", "lib_a", 3),
+        ]
+        _seed_collection(store, "Hidden", "lib_secret", 4)
+        allowed = {"lib_a", "lib_b"}
+        ctx = CursorContext(
+            operation="collection_list",
+            client_id="client-a",
+            scope=tuple(sorted(allowed)),
+        )
+
+        full = collection_page(store, allowed, PageRequest(), ctx)
+        assert full["status"] == "OK"
+        assert full["total"] == 3
+        assert full["has_more"] is False
+        assert full["next_cursor"] is None
+        assert len(full["collections"]) == 3
+
+        page1 = collection_page(store, allowed, PageRequest(limit=2), ctx)
+        assert page1["status"] == "OK"
+        assert page1["total"] == 3
+        assert page1["has_more"] is True
+        assert isinstance(page1["next_cursor"], str) and page1["next_cursor"]
+        assert len(page1["collections"]) == 2
+        assert all(c.collection_id not in page1["next_cursor"] for c in cols)
+
+        page2 = collection_page(store, allowed, PageRequest(limit=2, cursor=page1["next_cursor"]), ctx)
+        assert page2["status"] == "OK"
+        assert page2["total"] == 3
+        assert page2["has_more"] is False
+        assert page2["next_cursor"] is None
+        assert len(page2["collections"]) == 1
+        assert [c["title"] for c in page1["collections"] + page2["collections"]] == [
+            c["title"] for c in full["collections"]
+        ]
+
+        bad = collection_call(collection_page, store=store, allowed=allowed,
+                              request=PageRequest(cursor="not-base64!!!"), context=ctx)
+        assert bad == {"status": "ERROR", "error_code": "LIBRARY_CURSOR_INVALID"}
+
+        other_client = CursorContext(operation="collection_list", client_id="client-b", scope=tuple(sorted(allowed)))
+        client_err = collection_call(collection_page, store=store, allowed=allowed,
+                                     request=PageRequest(cursor=page1["next_cursor"]), context=other_client)
+        assert client_err == {"status": "ERROR", "error_code": "LIBRARY_CURSOR_MISMATCH"}
+
+        shrunk_ctx = CursorContext(operation="collection_list", client_id="client-a", scope=("lib_a",))
+        scope_err = collection_call(collection_page, store=store, allowed={"lib_a"},
+                                    request=PageRequest(cursor=page1["next_cursor"]), context=shrunk_ctx)
+        assert scope_err == {"status": "ERROR", "error_code": "LIBRARY_CURSOR_MISMATCH"}
+
+        folder_ctx = CursorContext(operation="library_folders", client_id="client-a", scope=tuple(sorted(allowed)))
+        wrong_op = encode_cursor(folder_ctx, "a" * 64, 1)
+        op_err = collection_call(collection_page, store=store, allowed=allowed,
+                                 request=PageRequest(cursor=wrong_op), context=ctx)
+        assert op_err == {"status": "ERROR", "error_code": "LIBRARY_CURSOR_MISMATCH"}
+
+        _seed_collection(store, "Delta", "lib_a", 5)
+        stale = collection_call(collection_page, store=store, allowed=allowed,
+                                request=PageRequest(cursor=page1["next_cursor"]), context=ctx)
+        assert stale == {"status": "ERROR", "error_code": "LIBRARY_CURSOR_STALE"}
+    finally:
+        store.close()
+
+
+def test_library_folders_cursor_pagination_and_invalidation(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from vip_fvs import personal_index_control as pm
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+
+    state = tmp_path / "state"
+    state.mkdir()
+    config = tmp_path / "config.json"
+    rules = {}
+    for name in ("zebra", "alpha", "middle"):
+        folder = tmp_path / name
+        folder.mkdir()
+        rules[name] = {
+            "path": str(folder),
+            "device": folder.stat().st_dev,
+            "inode": folder.stat().st_ino,
+            "register": True,
+        }
+    config.write_text(json.dumps({"folders": rules}))
+    config.chmod(0o600)
+
+    service = SimpleNamespace(state=state, allowed=None, client=object())
+    policy_a = PersonalMcpSessionPolicy(session_id="client-a", allowed_library_ids=frozenset({"lib_1", "lib_2"}))
+    mgr_a = pm.FolderManager(service, policy_a, config)
+
+    full = pm.folder_operation(mgr_a, "library_folders")
+    assert full == {
+        "status": "OK",
+        "folders": ["alpha", "middle", "zebra"],
+        "next_cursor": None,
+        "has_more": False,
+        "total": 3,
+    }
+
+    page1 = pm.folder_operation(mgr_a, "library_folders", limit=2)
+    assert page1["status"] == "OK"
+    assert page1["folders"] == ["alpha", "middle"]
+    assert page1["has_more"] is True
+    assert page1["total"] == 3
+    assert isinstance(page1["next_cursor"], str) and page1["next_cursor"]
+
+    page2 = pm.folder_operation(mgr_a, "library_folders", limit=2, cursor=page1["next_cursor"])
+    assert page2 == {
+        "status": "OK",
+        "folders": ["zebra"],
+        "next_cursor": None,
+        "has_more": False,
+        "total": 3,
+    }
+
+    assert pm.folder_operation(mgr_a, "library_folders", cursor="bad!!!") == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_CURSOR_INVALID",
+    }
+
+    policy_b = PersonalMcpSessionPolicy(session_id="client-b", allowed_library_ids=frozenset({"lib_1", "lib_2"}))
+    assert pm.folder_operation(pm.FolderManager(service, policy_b, config), "library_folders", cursor=page1["next_cursor"]) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_CURSOR_MISMATCH",
+    }
+
+    policy_shrunk = PersonalMcpSessionPolicy(session_id="client-a", allowed_library_ids=frozenset({"lib_1"}))
+    assert pm.folder_operation(pm.FolderManager(service, policy_shrunk, config), "library_folders", cursor=page1["next_cursor"]) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_CURSOR_MISMATCH",
+    }
+
+    extra = tmp_path / "omega"
+    extra.mkdir()
+    rules["omega"] = {
+        "path": str(extra),
+        "device": extra.stat().st_dev,
+        "inode": extra.stat().st_ino,
+        "register": True,
+    }
+    config.write_text(json.dumps({"folders": rules}))
+    assert pm.folder_operation(mgr_a, "library_folders", cursor=page1["next_cursor"]) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_CURSOR_STALE",
+    }
 
 
 def test_registration_revoked_without_calling_bridge(tmp_path, monkeypatch):

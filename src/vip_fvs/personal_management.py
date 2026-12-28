@@ -8,6 +8,15 @@ import sqlite3
 from .personal_folder_access import discover_registered as discover_registered
 from .personal_folder_access import error, folder_rules, settings
 from .personal_index_control import FolderManager, folder_operation
+from .personal_mcp_cursor import (
+    DEFAULT_LIST_LIMIT,
+    CursorContext,
+    collection_list_generation,
+    cursor_error_code,
+    paginate_items,
+    parse_page_request,
+    resolve_client_id,
+)
 
 
 @contextmanager
@@ -79,16 +88,38 @@ def save(workspace_scope, title, query, hits):
         return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
 
 
-def collection_page(store, allowed, offset):
-    items = []
-    for col in _collections(store):
-        summary = _visible(store, col, allowed)
-        if summary:
-            summary.pop("hits")
-            items.append(summary)
-        if len(items) > offset + 50:
-            break
-    return dict(status="OK", collections=items[offset:offset+50], has_more=len(items)>offset+50)
+def _visible_collections(store, allowed):
+    return [summary for col in _collections(store) if (summary := _visible(store, col, allowed))]
+
+
+def _collection_context(service, policy, allowed) -> CursorContext:
+    return CursorContext(
+        operation="collection_list",
+        client_id=resolve_client_id(
+            getattr(service, "client", None),
+            getattr(policy, "session_id", None),
+        ),
+        scope=tuple(sorted(allowed)),
+    )
+
+
+def collection_page(store, allowed, request, context):
+    visible = _visible_collections(store, allowed)
+    generation = collection_list_generation(visible)
+    summaries = [{k: item[k] for k in ("collection_id", "title", "count")} for item in visible]
+    page = paginate_items(summaries, context, generation, request)
+    return {
+        "status": "OK",
+        "collections": page["items"],
+        "next_cursor": page["next_cursor"],
+        "has_more": page["has_more"],
+        "total": page["total"],
+    }
+
+
+def _collection_detail(store, collection_id, allowed):
+    item = _visible(store, store.get(collection_id), allowed)
+    return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
 
 
 @dataclass(frozen=True)
@@ -112,20 +143,23 @@ class Management:
         with workspace(self.service, self.policy) as scope:
             return save(scope, title, args["english_query"], result["hits"])
 
-    def read(self, collection_id=None, offset=0):
+    def read(self, collection_id=None, limit=DEFAULT_LIST_LIMIT, cursor=None):
         if not self.permitted("collection_read"):
             return error("COLLECTION_ACCESS_DENIED")
         with workspace(self.service, self.policy) as (ws, allowed):
             if collection_id is None:
-                return collection_page(ws.store, allowed, offset)
-            item = _visible(ws.store, ws.store.get(collection_id), allowed)
-            return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
+                request = parse_page_request(limit, cursor)
+                context = _collection_context(self.service, self.policy, allowed)
+                return collection_page(ws.store, allowed, request, context)
+            return _collection_detail(ws.store, collection_id, allowed)
+
 
 def collection_call(handler, **args):
     try:
         return handler(**args)
-    except (ValueError, KeyError, OSError, sqlite3.Error):
-        return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
+    except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
+        fallback = "COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE"
+        return error(cursor_error_code(exc) or fallback)
 
 
 def attach_management(handlers, service, policy, path):

@@ -26,6 +26,8 @@ def test_cli_paging_uses_same_session():
 
     assert asyncio.run(fetch_page(Fake(), "library_list", {}, 2))["page"] == 2
     assert asyncio.run(fetch_page(Fake(), "library_list", {}, 3))["error_code"] == "PAGE_NOT_FOUND"
+    assert asyncio.run(fetch_page(Fake(), "collection_list", {}, 2))["page"] == 2
+    assert asyncio.run(fetch_page(Fake(), "library_folders", {}, 2))["page"] == 2
 
 
 def test_saved_selection_only_stores_replay_arguments(tmp_path):

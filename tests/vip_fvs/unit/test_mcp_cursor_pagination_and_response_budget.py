@@ -209,3 +209,126 @@ def test_library_list_cursor_rejects_malformed_mismatched_and_stale(three_librar
     registry.update_metadata(lib_ids[0], name="renamed-lib", root_path=str(folders[0]))
     stale = _call_server_tool(server, "library_list", {"cursor": cursor})
     _assert_refusal_result(stale.content, stale.is_error, "LIBRARY_CURSOR_STALE")
+
+
+def test_collection_list_and_library_folders_pagination_schema_and_single_item_exclusion() -> None:
+    tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
+    for paged_tool in ("library_list", "collection_list", "library_folders"):
+        props = tools[paged_tool]["properties"]
+        assert set(props) == {"limit", "cursor"}
+        assert props["limit"] == {"type": "integer", "minimum": 1, "maximum": 100}
+        assert props["cursor"] == {"type": "string", "minLength": 1, "maxLength": 512}
+        assert mcp_server._valid_arguments(paged_tool, {}) is True
+        assert mcp_server._valid_arguments(paged_tool, {"limit": 50, "cursor": "abc"}) is True
+        assert mcp_server._valid_arguments(paged_tool, {"limit": 0}) is False
+        assert mcp_server._valid_arguments(paged_tool, {"limit": 101}) is False
+        assert mcp_server._valid_arguments(paged_tool, {"offset": 0}) is False
+
+    assert "offset" not in mcp_server._ARGUMENT_VALIDATORS
+
+    for single_item_tool in (
+        "library_status",
+        "collection_detail",
+        "library_register",
+        "library_index",
+        "library_cancel",
+        "library_retry",
+    ):
+        props = tools[single_item_tool]["properties"]
+        assert "cursor" not in props
+        assert "limit" not in props
+
+
+def test_collection_list_and_library_folders_transport_errors_and_budget() -> None:
+    big = "f" * 400
+    handlers = {
+        "collection_list": lambda **_kw: {"status": "OK", "collections": [{"title": big}], "total": 1, "has_more": False, "next_cursor": None},
+        "library_folders": lambda **_kw: {"status": "OK", "folders": [big], "total": 1, "has_more": False, "next_cursor": None},
+    }
+    server = mcp_server._make_server(handlers, max_serialized_response_bytes=160)
+
+    offset_res = _call_server_tool(server, "collection_list", {"offset": 0})
+    _assert_refusal_result(offset_res.content, offset_res.is_error, "MCP_ARGUMENTS_INVALID")
+
+    for tool_name in ("collection_list", "library_folders"):
+        budget_res = _call_server_tool(server, tool_name, {})
+        _assert_refusal_result(budget_res.content, budget_res.is_error, "MCP_RESPONSE_BUDGET_EXCEEDED")
+
+    for code in ("LIBRARY_CURSOR_INVALID", "LIBRARY_CURSOR_MISMATCH", "LIBRARY_CURSOR_STALE"):
+        for tool_name in ("collection_list", "library_folders"):
+            def _raise(expected=code, **_kw):
+                raise ValueError(expected)
+
+            content, is_err = mcp_server._invoke_handler(_raise, {}, tool_name=tool_name)
+            _assert_refusal_result(content, is_err, code)
+
+
+def test_all_27_tool_schemas_strict_and_aligned_with_validators() -> None:
+    import jsonschema
+
+    tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
+    assert len(tools) == 27
+
+    def _assert_no_combinators(node: object) -> None:
+        if isinstance(node, list):
+            for item in node:
+                _assert_no_combinators(item)
+            return
+        if not isinstance(node, dict):
+            return
+        assert not ({"anyOf", "oneOf", "allOf"} & set(node))
+        assert not isinstance(node.get("type"), list)
+        if node.get("type") == "object":
+            assert node.get("additionalProperties") is False
+            assert isinstance(node.get("properties"), dict)
+        for value in node.values():
+            _assert_no_combinators(value)
+
+    for schema in tools.values():
+        _assert_no_combinators(schema)
+
+    assert tools["library_register"]["properties"]["folder"] == {
+        "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$",
+    }
+    assert tools["collection_save"]["properties"]["title"] == {
+        "type": "string", "minLength": 1, "maxLength": 100,
+    }
+    expected_refs = {
+        "type": "array",
+        "items": {"type": "string", "minLength": 32, "maxLength": 32},
+        "minItems": 1,
+        "maxItems": 100,
+        "uniqueItems": True,
+    }
+    expected_ids = {
+        "type": "array",
+        "items": {"type": "string", "minLength": 1, "maxLength": 256},
+        "minItems": 1,
+        "maxItems": 8,
+        "uniqueItems": True,
+    }
+    for name in ("collection_save", "library_shortlist"):
+        assert tools[name]["properties"]["reviewed_refs"] == expected_refs
+        assert tools[name]["properties"]["library_ids"] == expected_ids
+
+    ref_a = "a" * 32
+    ref_b = "b" * 32
+    invalid_cases = (
+        ("library_register", {"folder": ""}),
+        ("library_register", {"folder": "../escape"}),
+        ("library_register", {"folder": "a" * 65}),
+        ("collection_save", {"title": "", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a]}),
+        ("collection_save", {"title": "t" * 101, "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a]}),
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1", "lib1"], "reviewed_refs": [ref_a]}),
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["x" * 257], "reviewed_refs": [ref_a]}),
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a, ref_a]}),
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["short"]}),
+        ("library_shortlist", {"library_ids": ["lib1", "lib1"], "english_query": "q"}),
+        ("library_shortlist", {"library_ids": ["x" * 257], "english_query": "q"}),
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": [ref_b, ref_b]}),
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["short"]}),
+    )
+    for tool_name, bad_args in invalid_cases:
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(instance=bad_args, schema=tools[tool_name])
+        assert mcp_server._valid_arguments(tool_name, bad_args) is False
