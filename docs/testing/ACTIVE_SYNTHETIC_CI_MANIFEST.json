@@ -1439,6 +1439,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_catalog_and_chunked_search.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_compat_recovery.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

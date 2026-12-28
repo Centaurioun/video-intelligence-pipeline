@@ -128,10 +128,12 @@ class ValidatedLibraryGenerationManifest:
 
 
 def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int = 4_000_000
+                                         max_bytes: int | None = None
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
-    if type(raw) is not bytes or type(max_bytes) is not int or not 0 < len(raw) <= max_bytes:
+    if type(raw) is not bytes or len(raw) == 0:
+        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    if max_bytes is not None and (type(max_bytes) is not int or max_bytes <= 0 or len(raw) > max_bytes):
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
     actual = hashlib.sha256(raw).hexdigest()
@@ -242,17 +244,17 @@ def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, in
 
 
 def verify_generation_artifacts(root: str | Path, manifest: ValidatedLibraryGenerationManifest,
-                                *, max_artifact_bytes: int = 1_000_000_000) -> None:
+                                *, max_artifact_bytes: int | None = None) -> None:
     """Verify every declared generated artifact beneath root without symlink traversal."""
     if type(manifest) is not ValidatedLibraryGenerationManifest:
         raise TypeError("VALIDATED_LIBRARY_GENERATION_MANIFEST_REQUIRED")
-    if type(max_artifact_bytes) is not int or max_artifact_bytes <= 0:
+    if max_artifact_bytes is not None and (type(max_artifact_bytes) is not int or max_artifact_bytes <= 0):
         raise ValueError("LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID")
     root_path = Path(root)
     root_fd = os.open(root_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         for artifact in manifest.artifacts:
-            if artifact.byte_count > max_artifact_bytes:
+            if max_artifact_bytes is not None and artifact.byte_count > max_artifact_bytes:
                 raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
             parts = artifact.relative_path.split("/")
             parent_fd = os.dup(root_fd)
@@ -272,11 +274,14 @@ def verify_generation_artifacts(root: str | Path, manifest: ValidatedLibraryGene
                     digest = hashlib.sha256()
                     total = 0
                     while True:
-                        block = os.read(fd, min(1024 * 1024, max_artifact_bytes + 1 - total))
+                        chunk_size = 1024 * 1024
+                        if max_artifact_bytes is not None:
+                            chunk_size = min(chunk_size, max_artifact_bytes + 1 - total)
+                        block = os.read(fd, chunk_size)
                         if not block:
                             break
                         total += len(block)
-                        if total > max_artifact_bytes:
+                        if max_artifact_bytes is not None and total > max_artifact_bytes:
                             raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
                         digest.update(block)
                     after = os.fstat(fd)
