@@ -142,6 +142,11 @@ struct ManagedLibraryReply: Decodable {
         }
     }
 
+    static func showsIndexProgress(_ state: String?) -> Bool {
+        guard let state else { return false }
+        return ["PREPARING", "QUEUED", "RUNNING", "CANCELLING"].contains(state)
+    }
+
     func validateStatus(for key: String) throws {
         guard status == "OK", library_id == key, let state,
               ["IDLE", "PREPARING", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
@@ -660,7 +665,9 @@ struct PersonalLibraryManagementView: View {
                                     onClearPin: { presentationState.clearPinnedHit() },
                                     onPreviewVisible: enqueuePreviewIfNeeded
                                 )
-                            }.frame(height: 300).disabled(libraryModel.busy || model.isWorking)
+                            }
+                            .containerRelativeFrame(.vertical) { height, _ in max(320, height - 220) }
+                            .disabled(libraryModel.busy || model.isWorking)
                             PersonalDiscoverPlayerRegion(
                                 player: player,
                                 selectedHit: presentationState.selectedHitItem,
@@ -670,7 +677,8 @@ struct PersonalLibraryManagementView: View {
                     }
                     if destination == .index || destination == .library || destination == .discover {
                         Text(detail.summary).font(.callout)
-                        if let total = detail.total, total > 0 {
+                        if ManagedLibraryReply.showsIndexProgress(detail.state),
+                           let total = detail.total, total > 0 {
                             ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
                                 Text("\(detail.completed ?? 0) of \(total) windows")
                             }

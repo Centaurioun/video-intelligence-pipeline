@@ -3,6 +3,15 @@ import XCTest
 @testable import VIPDesktop
 
 final class PersonalLibraryManagementTests: XCTestCase {
+    func testBrowserProgressIsOnlyVisibleDuringActiveJobs() {
+        for state in ["PREPARING", "QUEUED", "RUNNING", "CANCELLING"] {
+            XCTAssertTrue(ManagedLibraryReply.showsIndexProgress(state))
+        }
+        for state in ["COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN", "IDLE", nil] {
+            XCTAssertFalse(ManagedLibraryReply.showsIndexProgress(state))
+        }
+    }
+
     func testBoundWorkspaceSelectsPersonalDesktopAndIgnoresParentOverrides() throws {
         let settings = BridgeStartupSettings(pythonPath: "/unused/python", projectRoot: "/unused/project")
         let workspace = "/qualification/Bound Workspace"

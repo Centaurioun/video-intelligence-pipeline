@@ -23,91 +23,99 @@ struct PersonalSourceBrowser: View {
     @State private var catalogLoadToken: UUID?
     @FocusState private var focusedSourceID: String?
 
+    private var sourceGrid: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Video library")
+                    .font(.system(size: 25, weight: .semibold))
+                Text("\(filteredSources.count) of \(total) registered sources · indexed windows are sampled moments, not every native video frame.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 10) {
+                TextField("Filter by source path", text: $filterQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Filter video sources by path")
+                Picker("Source scope", selection: $sourceScope) {
+                    Text("All sources").tag(PersonalSourceCatalogProjection.Scope.all)
+                    Text("Indexed").tag(PersonalSourceCatalogProjection.Scope.indexed)
+                    Text("Not indexed").tag(PersonalSourceCatalogProjection.Scope.notIndexed)
+                }
+                .labelsHidden()
+                .frame(maxWidth: 180)
+            }
+            if failed { Text("Source catalog unavailable.").foregroundStyle(.secondary) }
+            if !sources.isEmpty && filteredSources.isEmpty {
+                Text(PersonalSourceCatalogProjection.noMatchMessage(
+                    loadedCount: sources.count, totalCount: total))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
+            } else if display == .cards {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)],
+                          alignment: .leading, spacing: 12) {
+                    ForEach(filteredSources) { source in
+                        if source.index_state == "INDEXED" {
+                            Button {
+                                focusedSourceID = source.id
+                                select(source)
+                            } label: {
+                                samples(for: source, display: .cards)
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, minHeight: 236, alignment: .topLeading)
+                            }
+                            .buttonStyle(.plain)
+                            .personalSelectableSurface(
+                                isSelected: selected?.id == source.id,
+                                focusValue: source.id,
+                                focused: $focusedSourceID,
+                                cornerRadius: 12,
+                                badgeStyle: .topTrailing,
+                                selectionBadgeText: "Selected",
+                                unselectedFill: Color(nsColor: .controlBackgroundColor),
+                                selectedFill: Color.accentColor.opacity(0.14)
+                            )
+                            .accessibilityLabel("\(source.relative_path), indexed source")
+                        } else {
+                            excludedSourceCard(for: source)
+                        }
+                    }
+                }
+            } else {
+                ForEach(filteredSources) { source in
+                    if display == .filmstrip && source.index_state == "INDEXED" {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button(source.relative_path) { select(source) }
+                            samples(for: source, display: .filmstrip)
+                        }
+                    } else {
+                        Button(source.relative_path) { select(source) }
+                            .disabled(source.index_state != "INDEXED")
+                    }
+                }
+            }
+            if sources.count < total {
+                Button("Load more sources") {
+                    guard let context = catalogContext else { return }
+                    let offset = sources.count
+                    Task { await load(offset: offset, context: context) }
+                }
+            }
+            if [.contactSheet, .list].contains(display), let selected {
+                if PersonalSourceCatalogProjection.canPreview(indexState: selected.index_state) {
+                    samples(for: selected, display: display).id(selected.id + generation)
+                } else {
+                    Text("Cached windows are unavailable for this source.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     var body: some View {
         AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Video library")
-                        .font(.system(size: 25, weight: .semibold))
-                    Text("\(filteredSources.count) of \(total) registered sources · indexed windows are sampled moments, not every native video frame.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 10) {
-                    TextField("Filter by source path", text: $filterQuery)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel("Filter video sources by path")
-                    Picker("Source scope", selection: $sourceScope) {
-                        Text("All sources").tag(PersonalSourceCatalogProjection.Scope.all)
-                        Text("Indexed").tag(PersonalSourceCatalogProjection.Scope.indexed)
-                        Text("Not indexed").tag(PersonalSourceCatalogProjection.Scope.notIndexed)
-                    }
-                    .labelsHidden()
-                    .frame(maxWidth: 180)
-                }
-                if failed { Text("Source catalog unavailable.").foregroundStyle(.secondary) }
-                if !sources.isEmpty && filteredSources.isEmpty {
-                    Text(PersonalSourceCatalogProjection.noMatchMessage(
-                        loadedCount: sources.count, totalCount: total))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
-                } else if display == .cards {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)],
-                              alignment: .leading, spacing: 12) {
-                        ForEach(filteredSources) { source in
-                            if source.index_state == "INDEXED" {
-                                Button {
-                                    focusedSourceID = source.id
-                                    select(source)
-                                } label: {
-                                    samples(for: source, display: .cards)
-                                        .padding(8)
-                                        .frame(maxWidth: .infinity, minHeight: 236, alignment: .topLeading)
-                                }
-                                .buttonStyle(.plain)
-                                .personalSelectableSurface(
-                                    isSelected: selected?.id == source.id,
-                                    focusValue: source.id,
-                                    focused: $focusedSourceID,
-                                    cornerRadius: 12,
-                                    badgeStyle: .topTrailing,
-                                    selectionBadgeText: "Selected",
-                                    unselectedFill: Color(nsColor: .controlBackgroundColor),
-                                    selectedFill: Color.accentColor.opacity(0.14)
-                                )
-                                .accessibilityLabel("\(source.relative_path), indexed source")
-                            } else {
-                                excludedSourceCard(for: source)
-                            }
-                        }
-                    }
-                } else {
-                    ForEach(filteredSources) { source in
-                        if display == .filmstrip && source.index_state == "INDEXED" {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Button(source.relative_path) { select(source) }
-                                samples(for: source, display: .filmstrip)
-                            }
-                        } else {
-                            Button(source.relative_path) { select(source) }
-                                .disabled(source.index_state != "INDEXED")
-                        }
-                    }
-                }
-                if sources.count < total {
-                    Button("Load more sources") {
-                        guard let context = catalogContext else { return }
-                        let offset = sources.count
-                        Task { await load(offset: offset, context: context) }
-                    }
-                }
-                if [.contactSheet, .list].contains(display), let selected {
-                    if PersonalSourceCatalogProjection.canPreview(indexState: selected.index_state) {
-                        samples(for: selected, display: display).id(selected.id + generation)
-                    } else {
-                        Text("Cached windows are unavailable for this source.")
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            ScrollView {
+                sourceGrid
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 12)
             }
         } inspection: {
             VStack(alignment: .leading, spacing: 10) {
@@ -135,7 +143,7 @@ struct PersonalSourceBrowser: View {
             }
             .padding(12)
         }
-        .frame(minHeight: 420)
+        .containerRelativeFrame(.vertical) { height, _ in max(420, height - 190) }
         .task(id: libraryID + "|" + generation) {
             let context = PersonalSourceRequestContext(requestID: UUID(), libraryID: libraryID,
                 generation: generation, occurrenceID: nil, sourceRevisionID: nil)
