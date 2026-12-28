@@ -1302,8 +1302,9 @@ def _run_personal_mcp_surface(
         from .personal_shortlist import shortlist
         handlers["library_shortlist"] = lambda **kw: shortlist(
             handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
-        from .personal_management import attach_management
-        attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
+        if policy.has_any_management_capability():
+            from .personal_management import attach_management
+            attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 
@@ -1323,6 +1324,11 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "RESPONSE_BUDGET_EXCEEDED",
     "FRAME_EVIDENCE_NOT_FOUND",
     "FRAME_EVIDENCE_UNAVAILABLE",
+    "COLLECTION_ACCESS_DENIED",
+    "COLLECTION_NOT_FOUND",
+    "COLLECTION_NAME_IN_USE",
+    "LIBRARY_BUSY",
+    "LIBRARY_OFFLINE",
 })
 
 

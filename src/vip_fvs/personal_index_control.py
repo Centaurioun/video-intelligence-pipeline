@@ -29,13 +29,39 @@ class FolderManager:
             result.update(created=True, requires_session_refresh=True)
         return result
 
-    def manage(self, db, operation, args):
+    def _is_authorized_item(self, item):
+        if not self.policy.allows_library(item.library_id):
+            return False
+        is_authorized = getattr(self.service, "is_authorized", None)
+        return not callable(is_authorized) or bool(is_authorized(item))
+
+    def _authorized_roots(self, db):
+        return {item.root_path for item in db.libraries() if self._is_authorized_item(item)}
+
+    def _visible_folders(self, db, folders):
+        if self.policy is None:
+            return error("LIBRARY_SCOPE_DENIED")
+        if getattr(self.policy, "allow_all_registered", False) is True:
+            return {"status": "OK", "folders": sorted(folders)}
+        allowed_roots = self._authorized_roots(db)
+        visible = [
+            alias for alias, rule in folders.items()
+            if isinstance(rule.get("path"), str) and rule["path"] in allowed_roots
+        ]
+        return {"status": "OK", "folders": sorted(visible)}
+
+    def _dispatch_management(self, db, operation, args):
         folders = folder_rules(self.path)
         if operation == "library_folders":
-            return dict(status="OK", folders=sorted(folders))
+            return self._visible_folders(db, folders)
         if operation == "library_register":
             return self.register(db, folders[args["folder"]])
         return self._index(db, operation, args, folders)
+
+    def manage(self, db, operation, args):
+        if self.policy is not None and getattr(self.policy, "allow_library_management", False) is not True:
+            return error("LIBRARY_SCOPE_DENIED")
+        return self._dispatch_management(db, operation, args)
 
     def _index(self, db, operation, args, folders):
         key = args["library_id"]

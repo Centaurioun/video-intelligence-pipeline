@@ -5,9 +5,19 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 
+from ._personal_mcp_session import PersonalMcpSessionPolicy
 from .personal_folder_access import discover_registered as discover_registered
 from .personal_folder_access import error, folder_rules, settings
 from .personal_index_control import FolderManager, folder_operation
+
+_GRANT_CAPABILITY = {
+    "collection_read": "allow_collection_read",
+    "collection_write": "allow_collection_write",
+}
+
+
+def _policy_allows(policy, attr: str) -> bool:
+    return isinstance(policy, PersonalMcpSessionPolicy) and getattr(policy, attr, False) is True
 
 
 @contextmanager
@@ -98,6 +108,9 @@ class Management:
     path: Path
 
     def permitted(self, grant):
+        capability = _GRANT_CAPABILITY.get(grant)
+        if capability is None or not _policy_allows(self.policy, capability):
+            return False
         return settings(self.path).get(grant) is True
 
     def write(self, search, title, **args):
@@ -128,14 +141,28 @@ def collection_call(handler, **args):
         return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
 
 
+_FOLDER_MANAGEMENT_OPS = (
+    "library_folders",
+    "library_register",
+    "library_index",
+    "library_cancel",
+    "library_retry",
+)
+
+
+def _attach_folder_handlers(handlers, service, policy, path):
+    if not _policy_allows(policy, "allow_library_management") or not folder_rules(path):
+        return
+    folders = FolderManager(service, policy, path)
+    for name in _FOLDER_MANAGEMENT_OPS:
+        handlers[name] = partial(folder_operation, folders, name)
+
+
 def attach_management(handlers, service, policy, path):
     manager = Management(service, policy, path)
-    if folder_rules(path):
-        folders = FolderManager(service, policy, path)
-        for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
-            handlers[name] = partial(folder_operation, folders, name)
+    _attach_folder_handlers(handlers, service, policy, path)
     if manager.permitted("collection_read"):
         handlers["collection_list"] = partial(collection_call, manager.read)
         handlers["collection_detail"] = partial(collection_call, manager.read)
-    if manager.permitted("collection_write"):
+    if manager.permitted("collection_write") and "library_search" in handlers:
         handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
