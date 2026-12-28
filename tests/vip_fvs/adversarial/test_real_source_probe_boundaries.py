@@ -453,6 +453,18 @@ def test_probe_and_assert_unchanged_reject_symlink_source_paths(tmp_path, monkey
         assert_source_unchanged(_binding_for(symlink_source, real_file.read_bytes()))
 
 
+@pytest.mark.skipif(os.name != "posix", reason="FIFO test requires POSIX")
+def test_probe_rejects_fifo_and_directory_sources_without_blocking(tmp_path, monkeypatch):
+    fifo = tmp_path / "source-fifo.mp4"
+    os.mkfifo(fifo)
+    directory = tmp_path / "source-as-dir"
+    directory.mkdir()
+    for candidate in (fifo, directory):
+        _assert_probe_refused_before_ffprobe(
+            monkeypatch, candidate, tmp_path / "run", "LOCAL_SOURCE_REQUIRED",
+        )
+
+
 def _bad_run_dir(source: Path, kind: str) -> Path | str | None:
     return {
         "none": None,
