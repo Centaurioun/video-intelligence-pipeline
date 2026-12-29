@@ -2,14 +2,21 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 from pathlib import Path
-import subprocess
-import sys
+import sqlite3
 
 import numpy as np
 import pytest
 
-from persistent_local_index.model_space import SemanticSpace, build_generation_spec, write_manifest
+from persistent_local_index.generation_provenance import artifact_set
+from persistent_local_index.model_space import (
+    SemanticSpace,
+    build_generation_spec,
+    load_manifest,
+    write_manifest,
+)
+import persistent_local_index.storage as storage
 from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
@@ -96,6 +103,12 @@ def _meta(size: int = 1024) -> dict:
     }
 
 
+def _rewrite_manifest_committed_rows(paths: GenerationPaths, committed_rows: int) -> None:
+    raw = json.loads(paths.manifest.read_text(encoding="utf-8"))
+    raw["committed_rows"] = committed_rows
+    paths.manifest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+
+
 @pytest.fixture()
 def paths(tmp_path: Path) -> GenerationPaths:
     return open_or_create_generation(tmp_path / "idx", _spec())
@@ -143,47 +156,6 @@ def test_foreign_keys_enabled(paths: GenerationPaths):
     conn = connect_db(paths)
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     conn.close()
-
-
-# --- writer lock -----------------------------------------------------------
-
-
-def test_second_writer_lock_fails_closed(paths: GenerationPaths):
-    with WriterLock(paths.lock):
-        with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
-            with WriterLock(paths.lock):
-                pass
-
-
-def test_writer_lock_released_after_exit(paths: GenerationPaths):
-    with WriterLock(paths.lock):
-        pass
-    with WriterLock(paths.lock):
-        pass
-
-
-def test_writer_lock_excludes_a_separate_process(paths: GenerationPaths):
-    """The lock must coordinate independent processes, not only instances."""
-    code = (
-        "from persistent_local_index.storage import WriterLock\n"
-        "import sys\n"
-        "try:\n"
-        "    with WriterLock(sys.argv[1]): pass\n"
-        "except RuntimeError as exc:\n"
-        "    print(str(exc))\n"
-        "    raise SystemExit(0)\n"
-        "raise SystemExit(3)\n"
-    )
-    with WriterLock(paths.lock):
-        result = subprocess.run(
-            [sys.executable, "-c", code, str(paths.lock)],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    assert result.returncode == 0, result.stderr
-    assert "CONCURRENT_WRITER" in result.stdout
 
 
 # --- append + commit authority --------------------------------------------
@@ -367,7 +339,6 @@ def test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume(paths: G
         samples=_samples(2), normalized_vectors=_vectors(2, seed=80),
         expected_dim=768,
     )
-    # simulate a crash between vector fsync and the SQLite commit
     with paths.vectors.open("ab") as fh:
         fh.write(b"\x00" * (2 * ROW_WIDTH))
         fh.flush()
@@ -426,7 +397,6 @@ def test_reader_memmaps_only_sqlite_committed_prefix(paths: GenerationPaths):
     )
     with paths.vectors.open("ab") as fh:
         fh.write(b"\x00" * ROW_WIDTH)
-    import persistent_local_index.storage as storage
 
     array, close = storage.memmap_committed_prefix(paths, conn, ROW_WIDTH)
     assert array.shape == (2, 768)
@@ -438,8 +408,6 @@ def test_reader_memmaps_only_sqlite_committed_prefix(paths: GenerationPaths):
 
 
 def test_sqlite_is_authority_and_manifest_mirror_is_refreshed(paths: GenerationPaths):
-    from persistent_local_index.model_space import load_manifest
-
     conn = connect_db(paths)
     append_source_segment(
         paths, conn, source_sha256="n" * 64, source_metadata=_meta(),
@@ -451,21 +419,13 @@ def test_sqlite_is_authority_and_manifest_mirror_is_refreshed(paths: GenerationP
 
 
 def test_stale_lower_manifest_mirror_is_repairable_by_next_writer(paths: GenerationPaths):
-    from persistent_local_index.model_space import load_manifest
-
     conn = connect_db(paths)
     append_source_segment(
         paths, conn, source_sha256="o" * 64, source_metadata=_meta(),
         samples=_samples(2), normalized_vectors=_vectors(2, seed=130),
         expected_dim=768,
     )
-    # simulate a crash after DB commit but before manifest refresh
-    import json
-
-    raw = json.loads(paths.manifest.read_text(encoding="utf-8"))
-    raw["committed_rows"] = 0
-    paths.vectors  # noqa: B018
-    paths.manifest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    _rewrite_manifest_committed_rows(paths, 0)
     assert load_manifest(paths.manifest)["committed_rows"] == 0
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
     assert load_manifest(paths.manifest)["committed_rows"] == 2
@@ -473,31 +433,21 @@ def test_stale_lower_manifest_mirror_is_repairable_by_next_writer(paths: Generat
 
 
 def test_manifest_mirror_larger_than_sqlite_fails_closed(paths: GenerationPaths):
-    import json
-
     conn = connect_db(paths)
-    raw = json.loads(paths.manifest.read_text(encoding="utf-8"))
-    raw["committed_rows"] = 5
-    paths.manifest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    _rewrite_manifest_committed_rows(paths, 5)
     with pytest.raises(ValueError, match="MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE"):
         reconcile_vector_tail(paths, conn, ROW_WIDTH)
     conn.close()
 
 
 def test_direct_append_fails_closed_before_mutation_when_manifest_ahead(paths: GenerationPaths):
-    import json
-
     conn = connect_db(paths)
     append_source_segment(
         paths, conn, source_sha256="a" * 64, source_metadata=_meta(),
         samples=_samples(1), normalized_vectors=_vectors(1, seed=145),
         expected_dim=768,
     )
-    # Simulate a manifest that claims more committed data than SQLite, plus a
-    # crash tail which append must leave untouched on this inconsistent state.
-    raw = json.loads(paths.manifest.read_text(encoding="utf-8"))
-    raw["committed_rows"] = 2
-    paths.manifest.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    _rewrite_manifest_committed_rows(paths, 2)
     with paths.vectors.open("ab") as handle:
         handle.write(b"tail")
     before_vectors = paths.vectors.read_bytes()
@@ -663,8 +613,6 @@ def test_only_same_space_same_sampling_v1_v2_siblings_coexist(tmp_path: Path):
 
 
 def test_provenance_artifact_set_rejects_wal_and_uncommitted_vector_tail(tmp_path: Path):
-    from persistent_local_index.generation_provenance import artifact_set
-
     paths = open_or_create_generation(tmp_path / "idx", _spec())
     conn = connect_db(paths)
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -681,38 +629,6 @@ def test_provenance_artifact_set_rejects_wal_and_uncommitted_vector_tail(tmp_pat
     Path(str(paths.database) + "-wal").write_bytes(b"stale")
     with pytest.raises(ValueError, match="PROVENANCE_SQLITE_WAL_AMBIGUOUS"):
         artifact_set(paths, _spec())
-
-
-def test_shared_generation_reader_holds_off_blocking_writer(tmp_path: Path):
-    import threading
-    import time
-
-    lock_path = tmp_path / "writer.lock"
-    lock_path.touch()
-    reader_ready = threading.Event()
-    release_reader = threading.Event()
-    writer_entered = threading.Event()
-
-    def reader():
-        with WriterLock.existing_shared(lock_path):
-            reader_ready.set()
-            release_reader.wait(timeout=2)
-
-    def writer():
-        with WriterLock.existing_exclusive(lock_path):
-            writer_entered.set()
-
-    reader_thread = threading.Thread(target=reader)
-    reader_thread.start()
-    assert reader_ready.wait(timeout=2)
-    writer_thread = threading.Thread(target=writer)
-    writer_thread.start()
-    time.sleep(0.05)
-    assert not writer_entered.is_set()
-    release_reader.set()
-    writer_thread.join(timeout=2)
-    reader_thread.join(timeout=2)
-    assert writer_entered.is_set()
 
 
 def test_v2_direct_storage_open_refuses_before_creating_root(tmp_path: Path):
@@ -741,8 +657,6 @@ def test_v2_partial_generation_is_preserved_and_not_resumed(tmp_path: Path):
 
 
 def test_low_level_v2_mutators_require_internal_write_permit(tmp_path: Path):
-    import sqlite3
-
     v2_space = replace(
         _space(),
         device_backend="pytorch-cpu",

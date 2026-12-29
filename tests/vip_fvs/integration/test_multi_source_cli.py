@@ -279,3 +279,136 @@ def test_selection_binder_rejects_a_mismatched_fixture_batch_before_inventory(tm
 
     with pytest.raises(ValueError, match="does not bind exactly"):
         _bind_generated_fixtures(proposal, fixtures)
+
+
+def test_cli_multi_source_bounds_cli_and_ffmpeg_subprocesses_and_cleans_partial_clip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+):
+    import time
+    from vip_fvs import cli_multi_source
+
+    seen_timeouts: list[object] = []
+    real_run = subprocess.run
+
+    # Default timeout is bounded when timeout=None
+    monkeypatch.setattr(
+        cli_multi_source.subprocess,
+        "run",
+        lambda cmd, *a, **k: (
+            seen_timeouts.append(k.get("timeout"))
+            or subprocess.CompletedProcess(cmd, 0, stdout="ok\n", stderr="")
+        ),
+    )
+    default_res = cli_multi_source._run_cli(tmp_path, ["--help"])
+    assert default_res.returncode == 0
+    assert seen_timeouts[-1] == cli_multi_source._CLI_SUBPROCESS_TIMEOUT_SECONDS == 120.0
+
+    # Slow valid work within small test budget succeeds via _run_cli
+    monkeypatch.setattr(
+        cli_multi_source.subprocess,
+        "run",
+        lambda cmd, *a, **k: (
+            seen_timeouts.append(k.get("timeout"))
+            or real_run(
+                [sys.executable, "-c", "import time; time.sleep(0.03); print('ok')"],
+                capture_output=True, text=True, check=False, timeout=k.get("timeout"),
+            )
+        ),
+    )
+    ok_res = cli_multi_source._run_cli(tmp_path, ["--help"], timeout=0.5)
+    assert ok_res.returncode == 0
+    assert seen_timeouts[-1] == 0.5
+
+    # Hung _run_cli times out and main() reports CLI_SUBPROCESS_TIMEOUT cleanly
+    monkeypatch.setattr(
+        cli_multi_source.subprocess,
+        "run",
+        lambda cmd, *a, **k: (
+            seen_timeouts.append(k.get("timeout"))
+            or real_run(
+                [sys.executable, "-c", "import time; time.sleep(2)"],
+                capture_output=True, text=True, check=False, timeout=k.get("timeout"),
+            )
+        ),
+    )
+    started = time.monotonic()
+    with pytest.raises(RuntimeError, match="CLI_SUBPROCESS_TIMEOUT"):
+        cli_multi_source._run_cli(tmp_path, ["--help"], timeout=0.05)
+    assert time.monotonic() - started < 1.5
+    assert seen_timeouts[-1] == 0.05
+
+    monkeypatch.setattr(cli_multi_source.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(cli_multi_source, "_CLI_SUBPROCESS_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(
+        cli_multi_source.subprocess,
+        "run",
+        lambda cmd, *a, **k: (
+            subprocess.CompletedProcess(cmd, 0, stdout="ffmpeg version 7.0\n", stderr="")
+            if len(cmd) >= 2 and cmd[1] == "-version"
+            else (
+                Path(cmd[-1]).write_bytes(b"mp4") or subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+                if cmd[0].endswith("ffmpeg")
+                else (
+                    seen_timeouts.append(k.get("timeout"))
+                    or real_run(
+                        [sys.executable, "-c", "import time; time.sleep(2)"],
+                        capture_output=True, text=True, check=False, timeout=k.get("timeout"),
+                    )
+                )
+            )
+        ),
+    )
+    out_cli = tmp_path / "op-cli-timeout"
+    rc = cli_multi_source.main([
+        "--output-root", str(out_cli), "--source-occurrence", "amber", "--query", "red",
+    ])
+    assert rc == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "REFUSED", "error": "CLI_SUBPROCESS_TIMEOUT"}
+    assert seen_timeouts[-1] == 0.05
+
+    # Hung ffmpeg -version -> main() emits FFMPEG_VERSION_TIMEOUT
+    monkeypatch.setattr(cli_multi_source.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        cli_multi_source.subprocess,
+        "run",
+        lambda cmd, *a, **k: (
+            seen_timeouts.append(k.get("timeout"))
+            or real_run(
+                [sys.executable, "-c", "import time; time.sleep(2)"],
+                capture_output=True, text=True, check=True, timeout=k.get("timeout"),
+            )
+        ),
+    )
+    monkeypatch.setattr(cli_multi_source, "_FFMPEG_VERSION_TIMEOUT_SECONDS", 0.05)
+    out_v = tmp_path / "op-version"
+    rc = cli_multi_source.main([
+        "--output-root", str(out_v), "--source-occurrence", "amber", "--query", "red",
+    ])
+    assert rc == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "REFUSED", "error": "FFMPEG_VERSION_TIMEOUT"}
+    assert seen_timeouts[-1] == 0.05
+
+    # Hung ffmpeg clip generation -> cleans partial file & main() emits FFMPEG_FIXTURE_GENERATION_TIMEOUT
+    def fail_clip(cmd, *a, **k):
+        seen_timeouts.append(k.get("timeout"))
+        if len(cmd) >= 2 and cmd[1] == "-version":
+            return subprocess.CompletedProcess(cmd, 0, stdout="ffmpeg version 7.0\n", stderr="")
+        target = Path(cmd[-1])
+        target.write_bytes(b"partial-mp4-data")
+        return real_run(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            capture_output=True, text=False, check=True, timeout=k.get("timeout"),
+        )
+
+    monkeypatch.setattr(cli_multi_source.subprocess, "run", fail_clip)
+    monkeypatch.setattr(cli_multi_source, "_FFMPEG_GENERATE_TIMEOUT_SECONDS", 0.05)
+    out_g = tmp_path / "op-gen"
+    rc = cli_multi_source.main([
+        "--output-root", str(out_g), "--source-occurrence", "amber", "--query", "red",
+    ])
+    assert rc == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "REFUSED", "error": "FFMPEG_FIXTURE_GENERATION_TIMEOUT",
+    }
+    assert not (out_g / "media" / "amber.mp4").exists()
+    assert seen_timeouts[-1] == 0.05
