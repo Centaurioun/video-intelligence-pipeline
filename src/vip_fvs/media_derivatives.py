@@ -310,6 +310,20 @@ def _commit_catalog_batch(
         _atomic_write(authority, "catalog.json", serialized)
 
 
+def _commit_or_fail_batch(
+    authority: object,
+    prepared: list[tuple[str, bytes, dict[str, Any]]],
+) -> None:
+    try:
+        _commit_catalog_batch(authority, prepared)
+    except DerivativeDenied as exc:
+        if str(exc) == "MEDIA_CATALOG_INVALID":
+            raise
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
+    except Exception as exc:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
+
+
 def publish_derivatives(
     authority: object, items: Sequence[tuple[str, str, bytes, str]]
 ) -> list[str]:
@@ -325,14 +339,7 @@ def publish_derivatives(
         _prepare_derivative_item(authority, frame_by_id, source_dict, item)
         for item in items
     ]
-    try:
-        _commit_catalog_batch(authority, prepared)
-    except DerivativeDenied as exc:
-        if str(exc) == "MEDIA_CATALOG_INVALID":
-            raise
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
-    except Exception as exc:
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
+    _commit_or_fail_batch(authority, prepared)
     return [derivative_id for derivative_id, _, _ in prepared]
 
 
@@ -349,6 +356,16 @@ def _find_frame_in_row(row: dict[str, Any], sample_id: str) -> dict[str, Any] | 
     return None
 
 
+def _scan_window_frame(
+    windows: Sequence[dict[str, Any]], window_fingerprint: str, sample_id: str
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    for row in windows:
+        if row["window_fingerprint"] == window_fingerprint:
+            frame = _find_frame_in_row(row, sample_id)
+            return (row, frame) if frame is not None else (None, None)
+    return None, None
+
+
 def _locate_window_frame(
     authority: object,
     window_fingerprint: object,
@@ -359,11 +376,9 @@ def _locate_window_frame(
         return None, None
     if frame_index is not None:
         return frame_index.get((window_fingerprint, sample_id), (None, None))
-    for row in authority.workload.manifest["windows"]:
-        if row["window_fingerprint"] == window_fingerprint:
-            frame = _find_frame_in_row(row, sample_id)
-            return (row, frame) if frame is not None else (None, None)
-    return None, None
+    return _scan_window_frame(
+        authority.workload.manifest["windows"], window_fingerprint, sample_id
+    )
 
 
 def _check_entry_freshness(authority: object, entry: dict[str, Any]) -> None:
@@ -406,6 +421,29 @@ def _scope_denies_window(scope: object, window_fp: object) -> bool:
     return scope.hit.window_fingerprint != window_fp
 
 
+def _expected_parent_commitment(
+    authority: object, row: dict[str, Any], frame: dict[str, Any]
+) -> str:
+    return hashlib.sha256(
+        canonical_bytes({
+            "source": authority.source_key.to_dict(),
+            "window": row["window_fingerprint"],
+            "frame": frame,
+            "workload": authority.workload.sha256,
+            "pts_timebase": authority.workload.pts_timebase_evidence_sha256,
+        })
+    ).hexdigest()
+
+
+def _check_entry_profile_and_scope(
+    authority: object, entry: dict[str, Any], scope: object
+) -> None:
+    if entry.get("profile") not in authority.profiles:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    if _scope_denies_window(scope, entry.get("window")):
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+
+
 def _check_entry_parent_and_scope(
     authority: object,
     entry: dict[str, Any],
@@ -417,21 +455,9 @@ def _check_entry_parent_and_scope(
     )
     if row is None or frame is None:
         raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
-    expected_parent = hashlib.sha256(
-        canonical_bytes({
-            "source": authority.source_key.to_dict(),
-            "window": row["window_fingerprint"],
-            "frame": frame,
-            "workload": authority.workload.sha256,
-            "pts_timebase": authority.workload.pts_timebase_evidence_sha256,
-        })
-    ).hexdigest()
-    if entry.get("parent_commitment_sha256") != expected_parent:
+    if entry.get("parent_commitment_sha256") != _expected_parent_commitment(authority, row, frame):
         raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
-    if entry.get("profile") not in authority.profiles:
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
-    if _scope_denies_window(scope, entry.get("window")):
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    _check_entry_profile_and_scope(authority, entry, scope)
 
 
 def _validate_relative_path(entry: dict[str, Any], derivative_id: str) -> str:
@@ -454,15 +480,19 @@ def _check_jpeg_framing(raw: bytes) -> None:
         raise DerivativeDenied("MEDIA_DERIVATIVE_METADATA_MISMATCH")
 
 
-def _check_jpeg_image_metadata(image: Any, entry: dict[str, Any], authority: object) -> None:
-    if image.format != "JPEG" or entry.get("mime") != "image/jpeg":
-        raise ValueError
-    if image.size != (entry.get("width"), entry.get("height")):
-        raise ValueError
+def _check_jpeg_dimensions(image: Any, entry: dict[str, Any], authority: object) -> None:
     if image.width * image.height > authority.max_decoded_pixels:
         raise ValueError
     if not _profile_allows_dimensions(entry.get("profile"), image.width, image.height):
         raise ValueError
+
+
+def _check_jpeg_image_metadata(image: Any, entry: dict[str, Any], authority: object) -> None:
+    if (image.format, entry.get("mime")) != ("JPEG", "image/jpeg"):
+        raise ValueError
+    if image.size != (entry.get("width"), entry.get("height")):
+        raise ValueError
+    _check_jpeg_dimensions(image, entry, authority)
 
 
 def _verify_jpeg_header(raw: bytes, entry: dict[str, Any], authority: object) -> None:
