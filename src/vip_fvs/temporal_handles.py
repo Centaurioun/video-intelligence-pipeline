@@ -8,6 +8,7 @@ core and handle refinements.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 import errno
 import hashlib
 import json
@@ -80,23 +81,133 @@ class TemporalHandleRefusal(ReelsContractError):
         super().__init__(message)
 
 
+@dataclass(frozen=True)
+class _FileGuardOptions:
+    expected_sha256: str | None = None
+    source_root: str | Path | None = None
+    max_bytes: int = DEFAULT_MAX_SOURCE_BYTES
+    keep_bytes: bool = False
+    missing_code: str = STREAM_IDENTITY_MISMATCH
+
+
+@dataclass(frozen=True)
+class _BindingOverrides:
+    manifest_digest: str | None
+    inventory_digest: str | None
+    occurrence_id: str | None
+    occurrence_identity_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] | None
+    row_id: int | None
+
+
+@dataclass(frozen=True)
+class _IntervalSpec:
+    candidate_pts: int | None
+    core_start_pts: int | None
+    core_end_pts: int | None
+    handle_start_pts: int | None
+    handle_end_pts: int | None
+    core_pre_frames: int
+    core_post_frames: int
+    head_handle_frames: int
+    tail_handle_frames: int
+    allow_derived_stream_tail: bool
+    out_of_bounds_policy: Literal["REFUSE", "CLIP_TO_BOUNDARY"]
+
+
+@dataclass(frozen=True)
+class _ProbeEvidence:
+    probe_artifact_path: str | Path | None
+    probe_digest: str | None
+    probe_streams: Sequence[Mapping[str, Any]] | None
+    probe_provenance: str | None
+    max_source_bytes: int
+
+
+@dataclass(frozen=True)
+class _SourceSnapshot:
+    eff_path: Path
+    sha256_before: str
+    raw_bytes: bytes
+    file_ident_before: tuple[int, int, int, int, int, int]
+    verified_stream: int
+
+
+@dataclass(frozen=True)
+class _CoreInterval:
+    start_pts: int
+    end_pts: int
+    start_idx: int
+    end_idx: int
+    is_tail: bool
+
+
+@dataclass(frozen=True)
+class _HandleBoundaries:
+    core_start_pts: int
+    core_end_pts: int
+    handle_start_pts: int
+    handle_end_pts: int
+    handle_is_tail: bool
+    tail_handle_clipped_reason: str | None
+
+
+@dataclass(frozen=True)
+class _RefinementMintConfig:
+    clip_id: str | None
+    attempt_id: str
+    request_id_prefix: str | None
+    idempotency_key_prefix: str | None
+    tool_identity: Mapping[str, Any] | None
+    declared_rate: Any
+    snapshot_evidence: Mapping[str, Any] | None
+    use_in_memory_probe: bool
+    probe: _ProbeEvidence
+    media_timescale: int
+
+
 def _get(value: Any, name: str, default: Any = None) -> Any:
     if isinstance(value, Mapping):
         return value.get(name, default)
     return getattr(value, name, default)
 
 
+def _is_exact_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_nonneg_int(value: Any) -> bool:
+    return _is_exact_int(value) and value >= 0
+
+
+def _is_positive_int(value: Any) -> bool:
+    return _is_exact_int(value) and value > 0
+
+
+def _is_nonempty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _is_valid_path_text(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    return bool(value.strip()) and "\x00" not in value
+
+
+def _is_darwin_private_root(parts: tuple[str, ...]) -> bool:
+    if sys.platform != "darwin" or len(parts) < 3:
+        return False
+    return parts[1] == "private" and parts[2] in _DARWIN_SYSTEM_SYMLINK_ROOTS
+
+
 def _require_exact_int(value: Any, name: str, *, minimum: int | None = None) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not _is_exact_int(value):
         raise TemporalHandleRefusal(
             NON_INTEGER_SOURCE_PTS,
             f"{name} must be an exact integer (never float/bool), got {type(value).__name__}",
         )
     if minimum is not None and value < minimum:
-        raise TemporalHandleRefusal(
-            INVALID_HANDLE_SPECIFICATION if "handle" in name else INVALID_CORE_SPECIFICATION,
-            f"{name} must be >= {minimum}, got {value}",
-        )
+        code = INVALID_HANDLE_SPECIFICATION if "handle" in name else INVALID_CORE_SPECIFICATION
+        raise TemporalHandleRefusal(code, f"{name} must be >= {minimum}, got {value}")
     return value
 
 
@@ -119,12 +230,9 @@ def _is_darwin_system_root_alias(top_name: str) -> bool:
 
 def _strip_darwin_system_alias(path: Path) -> Path:
     parts = path.parts
-    if (
-        sys.platform == "darwin"
-        and len(parts) >= 2
-        and parts[0] == os.sep
-        and _is_darwin_system_root_alias(parts[1])
-    ):
+    if sys.platform != "darwin" or len(parts) < 2:
+        return path
+    if parts[0] == os.sep and _is_darwin_system_root_alias(parts[1]):
         return Path(os.sep, "private", *parts[1:])
     return path
 
@@ -134,17 +242,68 @@ def _map_open_oserror(exc: OSError, display: str, *, missing_code: str) -> Tempo
         return TemporalHandleRefusal(SOURCE_SYMLINK_REFUSED, f"symlink refused: {display}")
     if exc.errno in (errno.ENOTDIR, errno.EISDIR):
         return TemporalHandleRefusal(SOURCE_NOT_REGULAR, f"not a regular file/dir: {display}")
-    if exc.errno in (errno.ENOENT, errno.EACCES, errno.EPERM):
-        return TemporalHandleRefusal(missing_code, f"cannot open {display}: {exc.strerror}")
     return TemporalHandleRefusal(missing_code, f"cannot open {display}: {exc.strerror}")
+
+
+def _open_base_dir_fd(base_dir: Path, missing_code: str) -> int:
+    try:
+        return os.open(
+            str(base_dir),
+            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+        )
+    except OSError as exc:
+        raise _map_open_oserror(exc, str(base_dir), missing_code=missing_code) from exc
+
+
+def _step_directory_fd(dir_fd: int, comp: str, display: str, missing_code: str) -> int:
+    try:
+        comp_info = os.lstat(comp, dir_fd=dir_fd)
+    except OSError as exc:
+        raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
+    if stat.S_ISLNK(comp_info.st_mode):
+        raise TemporalHandleRefusal(
+            SOURCE_SYMLINK_REFUSED,
+            f"parent directory component {comp!r} is a symlink: {display}",
+        )
+    try:
+        return os.open(
+            comp,
+            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+            dir_fd=dir_fd,
+        )
+    except OSError as exc:
+        raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
+
+
+def _open_leaf_nofollow(
+    dir_fd: int,
+    leaf_name: str,
+    display: str,
+    missing_code: str,
+) -> tuple[int, os.stat_result]:
+    try:
+        leaf_lstat = os.lstat(leaf_name, dir_fd=dir_fd)
+    except OSError as exc:
+        raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
+    if stat.S_ISLNK(leaf_lstat.st_mode):
+        raise TemporalHandleRefusal(SOURCE_SYMLINK_REFUSED, f"leaf path is a symlink: {display}")
+    if not stat.S_ISREG(leaf_lstat.st_mode):
+        raise TemporalHandleRefusal(SOURCE_NOT_REGULAR, f"source is not a regular file: {display}")
+    try:
+        leaf_fd = os.open(
+            leaf_name,
+            os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
+            dir_fd=dir_fd,
+        )
+    except OSError as exc:
+        raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
+    return leaf_fd, leaf_lstat
 
 
 def _traverse_and_open_nofollow(
     base_dir: Path,
     rel_parts: tuple[str, ...],
     display: str,
-    *,
-    check_base_symlink: bool,
     missing_code: str,
 ) -> tuple[int, os.stat_result]:
     if not rel_parts or any(p in ("", ".", "..") for p in rel_parts):
@@ -152,67 +311,13 @@ def _traverse_and_open_nofollow(
             SOURCE_PATH_CONTAINMENT_VIOLATION,
             f"invalid relative path components: {display}",
         )
-    if check_base_symlink:
-        try:
-            base_info = os.lstat(base_dir)
-        except OSError as exc:
-            raise _map_open_oserror(exc, str(base_dir), missing_code=missing_code) from exc
-        if stat.S_ISLNK(base_info.st_mode):
-            raise TemporalHandleRefusal(
-                SOURCE_SYMLINK_REFUSED, f"base directory is a symlink: {base_dir}"
-            )
-    try:
-        dir_fd = os.open(
-            str(base_dir),
-            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-        )
-    except OSError as exc:
-        raise _map_open_oserror(exc, str(base_dir), missing_code=missing_code) from exc
-
+    dir_fd = _open_base_dir_fd(base_dir, missing_code)
     try:
         for comp in rel_parts[:-1]:
-            try:
-                comp_info = os.lstat(comp, dir_fd=dir_fd)
-            except OSError as exc:
-                raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
-            if stat.S_ISLNK(comp_info.st_mode):
-                raise TemporalHandleRefusal(
-                    SOURCE_SYMLINK_REFUSED,
-                    f"parent directory component {comp!r} is a symlink: {display}",
-                )
-            try:
-                next_fd = os.open(
-                    comp,
-                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-                    dir_fd=dir_fd,
-                )
-            except OSError as exc:
-                raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
+            next_fd = _step_directory_fd(dir_fd, comp, display, missing_code)
             os.close(dir_fd)
             dir_fd = next_fd
-
-        leaf_name = rel_parts[-1]
-        try:
-            leaf_lstat = os.lstat(leaf_name, dir_fd=dir_fd)
-        except OSError as exc:
-            raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
-        if stat.S_ISLNK(leaf_lstat.st_mode):
-            raise TemporalHandleRefusal(
-                SOURCE_SYMLINK_REFUSED, f"leaf path is a symlink: {display}"
-            )
-        if not stat.S_ISREG(leaf_lstat.st_mode):
-            raise TemporalHandleRefusal(
-                SOURCE_NOT_REGULAR, f"source is not a regular file: {display}"
-            )
-        try:
-            leaf_fd = os.open(
-                leaf_name,
-                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
-                dir_fd=dir_fd,
-            )
-        except OSError as exc:
-            raise _map_open_oserror(exc, display, missing_code=missing_code) from exc
-        return leaf_fd, leaf_lstat
+        return _open_leaf_nofollow(dir_fd, rel_parts[-1], display, missing_code)
     finally:
         os.close(dir_fd)
 
@@ -228,167 +333,188 @@ def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int, int]:
     )
 
 
-def _read_regular_file_guarded(
-    path: str | Path,
-    *,
-    expected_sha256: str | None = None,
-    source_root: str | Path | None = None,
-    max_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
-    keep_bytes: bool = False,
-    missing_code: str = STREAM_IDENTITY_MISMATCH,
-) -> tuple[Path, str, bytes | None, tuple[int, int, int, int, int, int]]:
+def _validate_guarded_read_inputs(
+    path: str | Path, options: _FileGuardOptions
+) -> tuple[str, Path]:
     if not isinstance(path, (str, Path)):
-        raise TemporalHandleRefusal(missing_code, "source path must be str or Path")
+        raise TemporalHandleRefusal(options.missing_code, "source path must be str or Path")
     path_text = os.fspath(path)
-    if not isinstance(path_text, str) or not path_text.strip() or "\x00" in path_text:
-        raise TemporalHandleRefusal(missing_code, "source path must be a non-empty string without NUL")
-    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
+    if not _is_valid_path_text(path_text):
+        raise TemporalHandleRefusal(
+            options.missing_code, "source path must be a non-empty string without NUL"
+        )
+    if not _is_positive_int(options.max_bytes):
         raise ValueError("max_bytes must be a positive integer")
-
     raw = Path(path_text)
     if any(part == ".." for part in raw.parts):
         raise TemporalHandleRefusal(
             SOURCE_PATH_CONTAINMENT_VIOLATION,
             f"path traversal '..' is not allowed: {path_text!r}",
         )
+    return path_text, raw
 
-    if source_root is not None:
-        root_text = os.fspath(source_root)
-        if not isinstance(root_text, str) or not root_text.strip() or "\x00" in root_text:
-            raise TemporalHandleRefusal(
-                SOURCE_PATH_CONTAINMENT_VIOLATION, "source_root must be a valid directory path"
-            )
-        root_path = Path(root_text)
-        if not root_path.is_absolute():
-            raise TemporalHandleRefusal(
-                SOURCE_PATH_CONTAINMENT_VIOLATION,
-                f"source_root must be absolute: {root_text!r}",
-            )
-        if any(part == ".." for part in root_path.parts):
-            raise TemporalHandleRefusal(
-                SOURCE_PATH_CONTAINMENT_VIOLATION,
-                f"source_root cannot contain '..': {root_text!r}",
-            )
-        canonical_root = _strip_darwin_system_alias(root_path)
-        if raw.is_absolute():
-            candidate_raw = raw
-            if candidate_raw.is_relative_to(root_path):
-                rel = candidate_raw.relative_to(root_path)
-            else:
-                canonical_candidate = _strip_darwin_system_alias(candidate_raw)
-                if canonical_candidate.is_relative_to(canonical_root):
-                    rel = canonical_candidate.relative_to(canonical_root)
-                else:
-                    raise TemporalHandleRefusal(
-                        SOURCE_PATH_CONTAINMENT_VIOLATION,
-                        f"source path {path_text!r} escapes source_root {root_text!r}",
-                    )
-        else:
-            rel = raw
-        if not rel.parts:
-            raise TemporalHandleRefusal(
-                SOURCE_PATH_CONTAINMENT_VIOLATION,
-                f"source path {path_text!r} cannot name directory root itself",
-            )
-        # Check intermediate components of canonical_root for symlinks too
-        if len(canonical_root.parts) > 1:
-            _check_ancestor_components_no_symlink(canonical_root, missing_code=missing_code)
-        leaf_fd, leaf_lstat = _traverse_and_open_nofollow(
-            canonical_root,
-            rel.parts,
-            path_text,
-            check_base_symlink=False,
-            missing_code=missing_code,
+
+def _relative_to_root(
+    raw: Path, root_path: Path, canonical_root: Path, path_text: str
+) -> Path:
+    if not raw.is_absolute():
+        return raw
+    if raw.is_relative_to(root_path):
+        return raw.relative_to(root_path)
+    canonical_candidate = _strip_darwin_system_alias(raw)
+    if canonical_candidate.is_relative_to(canonical_root):
+        return canonical_candidate.relative_to(canonical_root)
+    raise TemporalHandleRefusal(
+        SOURCE_PATH_CONTAINMENT_VIOLATION,
+        f"source path {path_text!r} escapes source_root {str(root_path)!r}",
+    )
+
+
+def _resolve_rooted_open_target(
+    raw: Path, path_text: str, options: _FileGuardOptions
+) -> tuple[Path, tuple[str, ...], Path]:
+    assert options.source_root is not None
+    root_text = os.fspath(options.source_root)
+    if not _is_valid_path_text(root_text):
+        raise TemporalHandleRefusal(
+            SOURCE_PATH_CONTAINMENT_VIOLATION, "source_root must be a valid directory path"
         )
-        effective_path = canonical_root / rel
-    else:
-        if not raw.is_absolute():
-            raise TemporalHandleRefusal(
-                SOURCE_PATH_CONTAINMENT_VIOLATION,
-                f"source path must be absolute when source_root is omitted: {path_text!r}",
-            )
-        canonical_raw = _strip_darwin_system_alias(raw)
-        if len(canonical_raw.parts) < 2:
+    root_path = Path(root_text)
+    if not root_path.is_absolute():
+        raise TemporalHandleRefusal(
+            SOURCE_PATH_CONTAINMENT_VIOLATION,
+            f"source_root must be absolute: {root_text!r}",
+        )
+    if any(part == ".." for part in root_path.parts):
+        raise TemporalHandleRefusal(
+            SOURCE_PATH_CONTAINMENT_VIOLATION,
+            f"source_root cannot contain '..': {root_text!r}",
+        )
+    canonical_root = _strip_darwin_system_alias(root_path)
+    rel = _relative_to_root(raw, root_path, canonical_root, path_text)
+    if not rel.parts:
+        raise TemporalHandleRefusal(
+            SOURCE_PATH_CONTAINMENT_VIOLATION,
+            f"source path {path_text!r} cannot name directory root itself",
+        )
+    if len(canonical_root.parts) > 1:
+        _check_ancestor_components_no_symlink(canonical_root, missing_code=options.missing_code)
+    return canonical_root, rel.parts, canonical_root / rel
+
+
+def _resolve_unrooted_open_target(
+    raw: Path, path_text: str
+) -> tuple[Path, tuple[str, ...], Path]:
+    if not raw.is_absolute():
+        raise TemporalHandleRefusal(
+            SOURCE_PATH_CONTAINMENT_VIOLATION,
+            f"source path must be absolute when source_root is omitted: {path_text!r}",
+        )
+    canonical_raw = _strip_darwin_system_alias(raw)
+    if len(canonical_raw.parts) < 2:
+        raise TemporalHandleRefusal(
+            SOURCE_NOT_REGULAR, f"source path has no leaf filename: {path_text!r}"
+        )
+    base_dir = Path(os.sep)
+    rel_parts = canonical_raw.parts[1:]
+    if _is_darwin_private_root(canonical_raw.parts):
+        base_dir = Path(os.sep, "private", canonical_raw.parts[2])
+        rel_parts = canonical_raw.parts[3:]
+        if not rel_parts:
             raise TemporalHandleRefusal(
                 SOURCE_NOT_REGULAR, f"source path has no leaf filename: {path_text!r}"
             )
-        base_dir = Path(os.sep)
-        rel_parts = canonical_raw.parts[1:]
-        if (
-            sys.platform == "darwin"
-            and len(canonical_raw.parts) >= 3
-            and canonical_raw.parts[1] == "private"
-            and canonical_raw.parts[2] in _DARWIN_SYSTEM_SYMLINK_ROOTS
-        ):
-            base_dir = Path(os.sep, "private", canonical_raw.parts[2])
-            rel_parts = canonical_raw.parts[3:]
-            if not rel_parts:
-                raise TemporalHandleRefusal(
-                    SOURCE_NOT_REGULAR, f"source path has no leaf filename: {path_text!r}"
-                )
-        leaf_fd, leaf_lstat = _traverse_and_open_nofollow(
-            base_dir,
-            rel_parts,
-            path_text,
-            check_base_symlink=False,
-            missing_code=missing_code,
-        )
-        effective_path = raw
+    return base_dir, rel_parts, raw
 
-    try:
-        before = os.fstat(leaf_fd)
-        if (before.st_dev, before.st_ino) != (leaf_lstat.st_dev, leaf_lstat.st_ino):
-            raise TemporalHandleRefusal(
-                SOURCE_BYTES_MUTATED, f"file identity changed while opening: {path_text}"
-            )
-        if not stat.S_ISREG(before.st_mode):
-            raise TemporalHandleRefusal(
-                SOURCE_NOT_REGULAR, f"source is not a regular file: {path_text}"
-            )
-        if before.st_nlink != 1:
-            raise TemporalHandleRefusal(
-                SOURCE_HARDLINK_REFUSED,
-                f"hardlink refused (st_nlink={before.st_nlink}): {path_text}",
-            )
-        if before.st_size > max_bytes:
+
+def _validate_opened_regular_fd(
+    leaf_fd: int,
+    leaf_lstat: os.stat_result,
+    path_text: str,
+    max_bytes: int,
+) -> os.stat_result:
+    before = os.fstat(leaf_fd)
+    if (before.st_dev, before.st_ino) != (leaf_lstat.st_dev, leaf_lstat.st_ino):
+        raise TemporalHandleRefusal(
+            SOURCE_BYTES_MUTATED, f"file identity changed while opening: {path_text}"
+        )
+    if not stat.S_ISREG(before.st_mode):
+        raise TemporalHandleRefusal(
+            SOURCE_NOT_REGULAR, f"source is not a regular file: {path_text}"
+        )
+    if before.st_nlink != 1:
+        raise TemporalHandleRefusal(
+            SOURCE_HARDLINK_REFUSED,
+            f"hardlink refused (st_nlink={before.st_nlink}): {path_text}",
+        )
+    if before.st_size > max_bytes:
+        raise TemporalHandleRefusal(
+            SOURCE_QUOTA_EXCEEDED,
+            f"source size {before.st_size} exceeds quota {max_bytes}: {path_text}",
+        )
+    return before
+
+
+def _stream_fd_sha256(
+    leaf_fd: int, path_text: str, options: _FileGuardOptions
+) -> tuple[str, bytes | None]:
+    hasher = hashlib.sha256()
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = os.read(leaf_fd, _READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > options.max_bytes:
             raise TemporalHandleRefusal(
                 SOURCE_QUOTA_EXCEEDED,
-                f"source size {before.st_size} exceeds quota {max_bytes}: {path_text}",
+                f"source grew past quota {options.max_bytes} during read: {path_text}",
             )
+        hasher.update(chunk)
+        if options.keep_bytes:
+            chunks.append(chunk)
+    payload = b"".join(chunks) if options.keep_bytes else None
+    return hasher.hexdigest(), payload
 
-        hasher = hashlib.sha256()
-        chunks: list[bytes] = []
-        total = 0
-        while True:
-            chunk = os.read(leaf_fd, _READ_CHUNK_BYTES)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > max_bytes:
-                raise TemporalHandleRefusal(
-                    SOURCE_QUOTA_EXCEEDED,
-                    f"source grew past quota {max_bytes} during read: {path_text}",
-                )
-            hasher.update(chunk)
-            if keep_bytes:
-                chunks.append(chunk)
 
-        after = os.fstat(leaf_fd)
-        before_id = _stat_identity(before)
-        if _stat_identity(after) != before_id:
-            raise TemporalHandleRefusal(
-                SOURCE_BYTES_MUTATED, f"source metadata mutated during read: {path_text}"
-            )
+def _verify_fd_unchanged_after_read(
+    leaf_fd: int, before: os.stat_result, path_text: str
+) -> tuple[int, int, int, int, int, int]:
+    before_id = _stat_identity(before)
+    after = os.fstat(leaf_fd)
+    if _stat_identity(after) != before_id:
+        raise TemporalHandleRefusal(
+            SOURCE_BYTES_MUTATED, f"source metadata mutated during read: {path_text}"
+        )
+    return before_id
+
+
+def _read_regular_file_guarded(
+    path: str | Path,
+    options: _FileGuardOptions,
+) -> tuple[Path, str, bytes | None, tuple[int, int, int, int, int, int]]:
+    path_text, raw = _validate_guarded_read_inputs(path, options)
+    if options.source_root is not None:
+        base_dir, rel_parts, effective_path = _resolve_rooted_open_target(raw, path_text, options)
+    else:
+        base_dir, rel_parts, effective_path = _resolve_unrooted_open_target(raw, path_text)
+
+    leaf_fd, leaf_lstat = _traverse_and_open_nofollow(
+        base_dir, rel_parts, path_text, options.missing_code
+    )
+    try:
+        before = _validate_opened_regular_fd(leaf_fd, leaf_lstat, path_text, options.max_bytes)
+        digest, payload = _stream_fd_sha256(leaf_fd, path_text, options)
+        before_id = _verify_fd_unchanged_after_read(leaf_fd, before, path_text)
     finally:
         os.close(leaf_fd)
 
-    digest = hasher.hexdigest()
-    if expected_sha256 is not None and digest != expected_sha256:
+    if options.expected_sha256 is not None and digest != options.expected_sha256:
         raise TemporalHandleRefusal(
             STREAM_IDENTITY_MISMATCH,
-            f"digest mismatch for {path_text}: expected {expected_sha256}, got {digest}",
+            f"digest mismatch for {path_text}: expected {options.expected_sha256}, got {digest}",
         )
-    payload = b"".join(chunks) if keep_bytes else None
     return effective_path, digest, payload, before_id
 
 
@@ -398,12 +524,7 @@ def _check_ancestor_components_no_symlink(dir_path: Path, *, missing_code: str) 
         return
     start_idx = 1
     cur = Path(os.sep)
-    if (
-        sys.platform == "darwin"
-        and len(parts) >= 3
-        and parts[1] == "private"
-        and parts[2] in _DARWIN_SYSTEM_SYMLINK_ROOTS
-    ):
+    if _is_darwin_private_root(parts):
         cur = Path(os.sep, "private", parts[2])
         start_idx = 3
     for comp in parts[start_idx:]:
@@ -426,14 +547,107 @@ def verify_source_file_immutable_no_links(
     max_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> tuple[Path, str]:
     """Verify link safety (no symlinks/hardlinks), containment, and SHA-256 immutability."""
-    eff_path, digest, _payload, _ident = _read_regular_file_guarded(
-        path,
+    options = _FileGuardOptions(
         expected_sha256=expected_sha256,
         source_root=source_root,
         max_bytes=max_bytes,
         keep_bytes=False,
     )
+    eff_path, digest, _payload, _ident = _read_regular_file_guarded(path, options)
     return eff_path, digest
+
+
+def _validate_candidate_stream_fields(candidate: Any, row_id: int | None) -> None:
+    raw_stream_state = _get(candidate, "stream_attribution_state")
+    raw_stream = _get(candidate, "selected_stream_index")
+    if raw_stream_state == "UNESTABLISHED" or raw_stream is None:
+        raise TemporalHandleRefusal(
+            CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
+            "candidate lacks a verified selected_stream_index",
+        )
+    if raw_stream_state is not None and raw_stream_state != "VERIFIED":
+        raise TemporalHandleRefusal(
+            CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
+            f"invalid stream_attribution_state: {raw_stream_state!r}",
+        )
+    if not _is_nonneg_int(raw_stream):
+        raise TemporalHandleRefusal(
+            CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
+            f"selected_stream_index must be a non-negative exact integer, got {raw_stream!r}",
+        )
+    eff_row_id = row_id if row_id is not None else _get(candidate, "row_id")
+    if eff_row_id is not None and not _is_nonneg_int(eff_row_id):
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH,
+            f"row_id must be a non-negative exact integer, got {eff_row_id!r}",
+        )
+
+
+def _map_binding_hydration_error(exc: Exception) -> TemporalHandleRefusal:
+    msg = str(exc)
+    if CANDIDATE_STREAM_IDENTITY_UNESTABLISHED in msg:
+        return TemporalHandleRefusal(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED, msg)
+    if OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST in msg:
+        return TemporalHandleRefusal(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST, msg)
+    return TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, msg)
+
+
+def _hydrate_occurrence_binding(
+    candidate: Any, overrides: _BindingOverrides
+) -> OccurrenceStreamBinding:
+    _validate_candidate_stream_fields(candidate, overrides.row_id)
+    eff_manifest_digest = (
+        overrides.manifest_digest
+        if overrides.manifest_digest is not None
+        else _get(candidate, "manifest_digest")
+    )
+    eff_inventory_digest = (
+        overrides.inventory_digest
+        if overrides.inventory_digest is not None
+        else _get(candidate, "inventory_digest")
+    )
+    if not isinstance(eff_manifest_digest, str) or not isinstance(eff_inventory_digest, str):
+        raise TemporalHandleRefusal(
+            OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST,
+            "manifest_digest and inventory_digest are required to hydrate candidate binding",
+        )
+    try:
+        binding = OccurrenceStreamBinding.from_candidate(
+            candidate,
+            manifest_digest=eff_manifest_digest,
+            inventory_digest=eff_inventory_digest,
+            occurrence_id=overrides.occurrence_id,
+            occurrence_identity_state=overrides.occurrence_identity_state,
+            row_id=overrides.row_id,
+        )
+    except (ReelsContractError, TypeError) as exc:
+        raise _map_binding_hydration_error(exc) from exc
+
+    raw_source_revision_id = _get(candidate, "source_revision_id")
+    if raw_source_revision_id is not None and raw_source_revision_id != binding.revision_id:
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH,
+            f"candidate source_revision_id {raw_source_revision_id!r} != revision_id {binding.revision_id!r}",
+        )
+    return binding
+
+
+def _verify_binding_requirements(
+    binding: OccurrenceStreamBinding, require_verified_occurrence: bool
+) -> OccurrenceStreamBinding:
+    try:
+        binding.require_verified_stream()
+    except ReelsContractError as exc:
+        raise TemporalHandleRefusal(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED, str(exc)) from exc
+
+    if require_verified_occurrence:
+        try:
+            binding.require_verified_occurrence()
+        except ReelsContractError as exc:
+            raise TemporalHandleRefusal(
+                OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST, str(exc)
+            ) from exc
+    return binding
 
 
 def resolve_occurrence_stream_binding(
@@ -453,88 +667,16 @@ def resolve_occurrence_stream_binding(
     if isinstance(candidate_or_binding, OccurrenceStreamBinding):
         binding = candidate_or_binding
     else:
-        raw_stream_state = _get(candidate_or_binding, "stream_attribution_state")
-        raw_stream = _get(candidate_or_binding, "selected_stream_index")
-        if raw_stream_state == "UNESTABLISHED" or raw_stream is None:
-            raise TemporalHandleRefusal(
-                CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
-                "candidate lacks a verified selected_stream_index",
-            )
-        if raw_stream_state is not None and raw_stream_state != "VERIFIED":
-            raise TemporalHandleRefusal(
-                CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
-                f"invalid stream_attribution_state: {raw_stream_state!r}",
-            )
-        if isinstance(raw_stream, bool) or not isinstance(raw_stream, int) or raw_stream < 0:
-            raise TemporalHandleRefusal(
-                CANDIDATE_STREAM_IDENTITY_UNESTABLISHED,
-                f"selected_stream_index must be a non-negative exact integer, got {raw_stream!r}",
-            )
-
-        eff_row_id = row_id if row_id is not None else _get(candidate_or_binding, "row_id")
-        if eff_row_id is not None and (
-            isinstance(eff_row_id, bool) or not isinstance(eff_row_id, int) or eff_row_id < 0
-        ):
-            raise TemporalHandleRefusal(
-                STREAM_IDENTITY_MISMATCH,
-                f"row_id must be a non-negative exact integer, got {eff_row_id!r}",
-            )
-
-        eff_manifest_digest = (
-            manifest_digest
-            if manifest_digest is not None
-            else _get(candidate_or_binding, "manifest_digest")
+        overrides = _BindingOverrides(
+            manifest_digest=manifest_digest,
+            inventory_digest=inventory_digest,
+            occurrence_id=occurrence_id,
+            occurrence_identity_state=occurrence_identity_state,
+            row_id=row_id,
         )
-        eff_inventory_digest = (
-            inventory_digest
-            if inventory_digest is not None
-            else _get(candidate_or_binding, "inventory_digest")
-        )
-        if not isinstance(eff_manifest_digest, str) or not isinstance(eff_inventory_digest, str):
-            raise TemporalHandleRefusal(
-                OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST,
-                "manifest_digest and inventory_digest are required to hydrate candidate binding",
-            )
-        try:
-            binding = OccurrenceStreamBinding.from_candidate(
-                candidate_or_binding,
-                manifest_digest=eff_manifest_digest,
-                inventory_digest=eff_inventory_digest,
-                occurrence_id=occurrence_id,
-                occurrence_identity_state=occurrence_identity_state,
-                row_id=row_id,
-            )
-        except (ReelsContractError, TypeError) as exc:
-            msg = str(exc)
-            if CANDIDATE_STREAM_IDENTITY_UNESTABLISHED in msg:
-                raise TemporalHandleRefusal(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED, msg) from exc
-            if OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST in msg:
-                raise TemporalHandleRefusal(
-                    OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST, msg
-                ) from exc
-            raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, msg) from exc
+        binding = _hydrate_occurrence_binding(candidate_or_binding, overrides)
 
-        raw_source_revision_id = _get(candidate_or_binding, "source_revision_id")
-        if raw_source_revision_id is not None and raw_source_revision_id != binding.revision_id:
-            raise TemporalHandleRefusal(
-                STREAM_IDENTITY_MISMATCH,
-                f"candidate source_revision_id {raw_source_revision_id!r} != revision_id {binding.revision_id!r}",
-            )
-
-    try:
-        binding.require_verified_stream()
-    except ReelsContractError as exc:
-        raise TemporalHandleRefusal(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED, str(exc)) from exc
-
-    if require_verified_occurrence:
-        try:
-            binding.require_verified_occurrence()
-        except ReelsContractError as exc:
-            raise TemporalHandleRefusal(
-                OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST, str(exc)
-            ) from exc
-
-    return binding
+    return _verify_binding_requirements(binding, require_verified_occurrence)
 
 
 def _normalize_timebase_arg(
@@ -544,14 +686,7 @@ def _normalize_timebase_arg(
         return tb.num, tb.den
     if isinstance(tb, (tuple, list)) and len(tb) == 2:
         num, den = tb
-        if (
-            isinstance(num, bool)
-            or not isinstance(num, int)
-            or isinstance(den, bool)
-            or not isinstance(den, int)
-            or num <= 0
-            or den <= 0
-        ):
+        if not _is_positive_int(num) or not _is_positive_int(den):
             raise TemporalHandleRefusal(
                 TIMEBASE_MISMATCH,
                 f"{label} must contain positive exact integers, got {tb!r}",
@@ -560,6 +695,20 @@ def _normalize_timebase_arg(
     raise TemporalHandleRefusal(
         TIMEBASE_MISMATCH, f"{label} must be a (num, den) tuple or TimeBase"
     )
+
+
+def _extract_candidate_timebase(candidate: Any) -> tuple[Any, Any]:
+    cand_num = _get(
+        candidate,
+        "source_timebase_num",
+        _get(candidate, "timebase_num", _get(candidate, "time_base_num")),
+    )
+    cand_den = _get(
+        candidate,
+        "source_timebase_den",
+        _get(candidate, "timebase_den", _get(candidate, "time_base_den")),
+    )
+    return cand_num, cand_den
 
 
 def _validate_timebase_against_measured(
@@ -575,28 +724,21 @@ def _validate_timebase_against_measured(
                 f"expected_timebase ({exp_num}/{exp_den}) != measured (1/{media_timescale})",
             )
 
-    if not isinstance(candidate_or_binding, OccurrenceStreamBinding):
-        cand_num = _get(
-            candidate_or_binding,
-            "source_timebase_num",
-            _get(candidate_or_binding, "timebase_num", _get(candidate_or_binding, "time_base_num")),
+    if isinstance(candidate_or_binding, OccurrenceStreamBinding):
+        return
+    cand_num, cand_den = _extract_candidate_timebase(candidate_or_binding)
+    if cand_num is None and cand_den is None:
+        return
+    if cand_num is None or cand_den is None:
+        raise TemporalHandleRefusal(
+            TIMEBASE_MISMATCH, "candidate timebase declaration is incomplete"
         )
-        cand_den = _get(
-            candidate_or_binding,
-            "source_timebase_den",
-            _get(candidate_or_binding, "timebase_den", _get(candidate_or_binding, "time_base_den")),
+    c_num, c_den = _normalize_timebase_arg((cand_num, cand_den), "candidate_timebase")
+    if c_num * media_timescale != c_den:
+        raise TemporalHandleRefusal(
+            TIMEBASE_MISMATCH,
+            f"candidate timebase ({c_num}/{c_den}) != measured (1/{media_timescale})",
         )
-        if cand_num is not None or cand_den is not None:
-            if cand_num is None or cand_den is None:
-                raise TemporalHandleRefusal(
-                    TIMEBASE_MISMATCH, "candidate timebase declaration is incomplete"
-                )
-            c_num, c_den = _normalize_timebase_arg((cand_num, cand_den), "candidate_timebase")
-            if c_num * media_timescale != c_den:
-                raise TemporalHandleRefusal(
-                    TIMEBASE_MISMATCH,
-                    f"candidate timebase ({c_num}/{c_den}) != measured (1/{media_timescale})",
-                )
 
 
 def _resolve_admissible_tail(table: PtsTable, measured: Mapping[str, Any]) -> Any | None:
@@ -634,35 +776,531 @@ def _with_normalized_source_path(candidate_or_binding: Any, eff_path: Path) -> A
     return _NormalizedProvenanceProxy(candidate_or_binding, eff_str)
 
 
-def _refine_with_inmemory_probe(
-    request: RefinementRequest,
-    candidate_provenance: Any,
-    *,
-    container_bytes: bytes,
-    source_digest_before: str,
-    probe_streams: Sequence[Mapping[str, Any]],
+def _validate_spec_mutual_exclusion(spec: _IntervalSpec) -> None:
+    if (spec.core_start_pts is None) != (spec.core_end_pts is None):
+        raise TemporalHandleRefusal(
+            INVALID_CORE_SPECIFICATION,
+            "core_start_pts and core_end_pts must be provided together",
+        )
+    has_explicit_core = spec.core_start_pts is not None
+    has_custom_core_frames = spec.core_pre_frames != 0 or spec.core_post_frames != 1
+    if has_explicit_core and has_custom_core_frames:
+        raise TemporalHandleRefusal(
+            INVALID_CORE_SPECIFICATION,
+            "specify either core_start_pts/core_end_pts or non-default core_pre_frames/core_post_frames, not both",
+        )
+    if spec.handle_start_pts is not None and spec.head_handle_frames != 0:
+        raise TemporalHandleRefusal(
+            INVALID_HANDLE_SPECIFICATION,
+            "specify either handle_start_pts or head_handle_frames, not both",
+        )
+    if spec.handle_end_pts is not None and spec.tail_handle_frames != 0:
+        raise TemporalHandleRefusal(
+            INVALID_HANDLE_SPECIFICATION,
+            "specify either handle_end_pts or tail_handle_frames, not both",
+        )
+
+
+def _validate_handle_spec(spec: _IntervalSpec, require_verified_occurrence: bool) -> None:
+    if not isinstance(spec.allow_derived_stream_tail, bool):
+        raise TypeError("allow_derived_stream_tail must be bool")
+    if spec.out_of_bounds_policy not in OUT_OF_BOUNDS_POLICIES:
+        raise ValueError(f"out_of_bounds_policy must be one of {OUT_OF_BOUNDS_POLICIES}")
+    if not isinstance(require_verified_occurrence, bool):
+        raise TypeError("require_verified_occurrence must be bool")
+
+    frame_specs = (
+        (spec.core_pre_frames, "core_pre_frames", 0),
+        (spec.core_post_frames, "core_post_frames", 1),
+        (spec.head_handle_frames, "head_handle_frames", 0),
+        (spec.tail_handle_frames, "tail_handle_frames", 0),
+    )
+    for value, name, minimum in frame_specs:
+        _require_exact_int(value, name, minimum=minimum)
+
+    optional_pts = (
+        (spec.candidate_pts, "candidate_pts"),
+        (spec.core_start_pts, "core_start_pts"),
+        (spec.core_end_pts, "core_end_pts"),
+        (spec.handle_start_pts, "handle_start_pts"),
+        (spec.handle_end_pts, "handle_end_pts"),
+    )
+    for value, name in optional_pts:
+        if value is not None:
+            _require_exact_int(value, name)
+
+    _validate_spec_mutual_exclusion(spec)
+
+
+def _measure_container_timing(
+    raw_bytes: bytes, verified_stream: int
+) -> Mapping[str, Any]:
+    try:
+        measured = parse_iso_bmff_timing_bytes(
+            raw_bytes, selected_stream_index=verified_stream
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if "edit list" in msg or "elst" in msg:
+            raise TemporalHandleRefusal(EDIT_LIST_ORIGIN_NOT_APPLIED, msg) from exc
+        raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, msg) from exc
+
+    if (
+        measured.get("stream_index") != verified_stream
+        or measured.get("stream_handler") != "vide"
+    ):
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH,
+            f"measured stream {measured.get('stream_index')} ({measured.get('stream_handler')}) != {verified_stream}",
+        )
+
+    origin_ticks = measured.get("presentation_origin_ticks")
+    if origin_ticks is None:
+        return measured
+    if not _is_exact_int(origin_ticks) or origin_ticks != 0:
+        raise TemporalHandleRefusal(
+            EDIT_LIST_ORIGIN_NOT_APPLIED,
+            f"nonzero presentation_origin_ticks={origin_ticks!r} is not supported",
+        )
+    return measured
+
+
+def _require_stream_identity_guarded(
+    snapshot: _SourceSnapshot,
+    probe_streams: Any,
     probe_digest: str,
     probe_provenance: str,
-    tool_identity: Mapping[str, Any] | None,
-    declared_rate: Any,
-    snapshot_evidence: Mapping[str, Any] | None,
-) -> Mapping[str, Any]:
-    """Fallback Gate-3 refinement when caller passes verified in-memory probe streams."""
-    from vip_fvs.refinement_adapter import _candidate_record
-
+) -> None:
     try:
         require_stream_identity(
-            container_bytes=container_bytes,
-            container_sha256=source_digest_before,
+            container_bytes=snapshot.raw_bytes,
+            container_sha256=snapshot.sha256_before,
             probe_streams=probe_streams,
             probe_digest=probe_digest,
             probe_provenance=probe_provenance,
-            selected_stream_index=request.selected_stream_index,
+            selected_stream_index=snapshot.verified_stream,
         )
     except StreamIdentityUnproven as exc:
         raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, exc.reason) from exc
 
-    candidate = _candidate_record(candidate_provenance, request, source_digest_before)
+
+def _verify_probe_artifact_file(snapshot: _SourceSnapshot, probe: _ProbeEvidence) -> None:
+    assert probe.probe_artifact_path is not None
+    if not _is_nonempty_str(probe.probe_digest):
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH,
+            "probe_digest is required when probe_artifact_path is provided",
+        )
+    assert probe.probe_digest is not None
+    options = _FileGuardOptions(
+        expected_sha256=probe.probe_digest,
+        source_root=None,
+        max_bytes=probe.max_source_bytes,
+        keep_bytes=True,
+        missing_code=STREAM_IDENTITY_MISMATCH,
+    )
+    _p_path, _p_sha, probe_bytes, _p_ident = _read_regular_file_guarded(
+        probe.probe_artifact_path, options
+    )
+    assert probe_bytes is not None
+    try:
+        probe_payload = json.loads(probe_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH, f"invalid probe JSON: {exc}"
+        ) from exc
+    parsed_streams = probe_payload.get("streams") if isinstance(probe_payload, Mapping) else None
+    _require_stream_identity_guarded(
+        snapshot, parsed_streams, probe.probe_digest, str(probe.probe_artifact_path)
+    )
+
+
+def _verify_multitrack_probe(
+    snapshot: _SourceSnapshot, measured: Mapping[str, Any], probe: _ProbeEvidence
+) -> bool:
+    stream_count = measured.get("stream_count", 1)
+    if not _is_exact_int(stream_count) or stream_count <= 1:
+        return False
+    if probe.probe_artifact_path is not None:
+        _verify_probe_artifact_file(snapshot, probe)
+        return False
+    if probe.probe_streams is not None and _is_nonempty_str(probe.probe_digest):
+        assert probe.probe_digest is not None
+        _require_stream_identity_guarded(
+            snapshot,
+            probe.probe_streams,
+            probe.probe_digest,
+            probe.probe_provenance or "in-memory-probe",
+        )
+        return True
+    raise TemporalHandleRefusal(
+        STREAM_IDENTITY_MISMATCH,
+        "multi-track container requires proven stream identity probe evidence",
+    )
+
+
+def _build_verified_pts_table(
+    candidate_or_binding: Any,
+    measured: Mapping[str, Any],
+    expected_timebase: tuple[int, int] | TimeBase | None,
+) -> tuple[int, PtsTable]:
+    media_timescale = measured.get("media_timescale")
+    if not _is_positive_int(media_timescale):
+        raise TemporalHandleRefusal(
+            TIMEBASE_MISMATCH, f"invalid measured media_timescale: {media_timescale!r}"
+        )
+    _validate_timebase_against_measured(candidate_or_binding, expected_timebase, media_timescale)
+    try:
+        table = PtsTable(TimeBase(1, media_timescale), tuple(measured["pts_ticks"]))
+    except ValueError as exc:
+        raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, f"invalid PTS table: {exc}") from exc
+    return media_timescale, table
+
+
+def _require_unambiguous_observed_pts(table: PtsTable, pts: int, label: str) -> int:
+    if not table.is_boundary_member(pts):
+        raise TemporalHandleRefusal(
+            CANDIDATE_PTS_NOT_OBSERVED,
+            f"{label}={pts} is not an observed frame start PTS",
+        )
+    if table.is_ambiguous(pts):
+        raise TemporalHandleRefusal(
+            DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
+            f"{label}={pts} appears multiple times in stream",
+        )
+    ordinal = table.ordinal_of(pts)
+    assert ordinal is not None
+    return ordinal
+
+
+def _require_derived_core_tail(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    allow_derived_stream_tail: bool,
+    detail: str,
+) -> int:
+    if not allow_derived_stream_tail:
+        raise TemporalHandleRefusal(TERMINAL_FRAME_EXTENT_UNCERTAIN, detail)
+    tail = _resolve_admissible_tail(table, measured)
+    if tail is None:
+        raise TemporalHandleRefusal(
+            TERMINAL_FRAME_EXTENT_UNCERTAIN,
+            "terminal frame extent is uncertain (duration mismatch or non-extending duration)",
+        )
+    return tail.end_ticks
+
+
+def _resolve_frame_relative_core(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    candidate_or_binding: Any,
+    spec: _IntervalSpec,
+) -> _CoreInterval:
+    eff_cand_pts = spec.candidate_pts
+    if eff_cand_pts is None:
+        raw_cand_pts = _get(
+            candidate_or_binding,
+            "source_sample_pts",
+            _get(candidate_or_binding, "pts"),
+        )
+        if raw_cand_pts is None:
+            raise TemporalHandleRefusal(
+                CANDIDATE_PTS_NOT_OBSERVED,
+                "candidate_pts or core_start_pts/core_end_pts is required",
+            )
+        eff_cand_pts = _require_exact_int(raw_cand_pts, "source_sample_pts")
+        cand_idx = _require_unambiguous_observed_pts(table, eff_cand_pts, "source_sample_pts")
+    else:
+        cand_idx = table.ordinal_of(eff_cand_pts)
+        assert cand_idx is not None
+
+    n_frames = len(table.ticks)
+    core_start_idx = cand_idx - spec.core_pre_frames
+    core_end_idx = cand_idx + spec.core_post_frames
+    if core_start_idx < 0:
+        raise TemporalHandleRefusal(
+            CORE_INTERVAL_OUT_OF_BOUNDS,
+            f"core_start_idx={core_start_idx} precedes first observed frame",
+        )
+    if core_end_idx > n_frames:
+        raise TemporalHandleRefusal(
+            TERMINAL_FRAME_EXTENT_UNCERTAIN,
+            f"core_end_idx={core_end_idx} exceeds retained frame count {n_frames}",
+        )
+    resolved_core_start = table.ticks[core_start_idx]
+    if core_end_idx == n_frames:
+        resolved_core_end = _require_derived_core_tail(
+            table,
+            measured,
+            spec.allow_derived_stream_tail,
+            "core interval extends to stream tail while allow_derived_stream_tail=False",
+        )
+        return _CoreInterval(resolved_core_start, resolved_core_end, core_start_idx, core_end_idx, True)
+    return _CoreInterval(
+        resolved_core_start, table.ticks[core_end_idx], core_start_idx, core_end_idx, False
+    )
+
+
+def _resolve_explicit_core(
+    table: PtsTable, measured: Mapping[str, Any], spec: _IntervalSpec
+) -> _CoreInterval:
+    assert spec.core_start_pts is not None and spec.core_end_pts is not None
+    core_start_pts = spec.core_start_pts
+    core_end_pts = spec.core_end_pts
+    if core_end_pts <= core_start_pts:
+        raise TemporalHandleRefusal(
+            INVALID_CORE_SPECIFICATION,
+            f"core_end_pts ({core_end_pts}) must be > core_start_pts ({core_start_pts})",
+        )
+    core_start_idx = _require_unambiguous_observed_pts(table, core_start_pts, "core_start_pts")
+    if table.is_boundary_member(core_end_pts):
+        core_end_idx = _require_unambiguous_observed_pts(table, core_end_pts, "core_end_pts")
+        return _CoreInterval(core_start_pts, core_end_pts, core_start_idx, core_end_idx, False)
+    if core_end_pts > table.ticks[-1]:
+        if not spec.allow_derived_stream_tail:
+            raise TemporalHandleRefusal(
+                TERMINAL_FRAME_EXTENT_UNCERTAIN,
+                "core_end_pts extends past last observed PTS while allow_derived_stream_tail=False",
+            )
+        tail = _resolve_admissible_tail(table, measured)
+        if tail is None or core_end_pts != tail.end_ticks:
+            raise TemporalHandleRefusal(
+                TERMINAL_FRAME_EXTENT_UNCERTAIN,
+                f"core_end_pts={core_end_pts} cannot be derived as admissible stream tail",
+            )
+        return _CoreInterval(core_start_pts, tail.end_ticks, core_start_idx, len(table.ticks), True)
+    raise TemporalHandleRefusal(
+        INVALID_CORE_SPECIFICATION,
+        f"interior core_end_pts={core_end_pts} is not an observed next-frame PTS",
+    )
+
+
+def _resolve_core_interval(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    candidate_or_binding: Any,
+    spec: _IntervalSpec,
+) -> _CoreInterval:
+    if spec.candidate_pts is not None:
+        _require_unambiguous_observed_pts(table, spec.candidate_pts, "candidate_pts")
+    if spec.core_start_pts is None:
+        return _resolve_frame_relative_core(table, measured, candidate_or_binding, spec)
+    return _resolve_explicit_core(table, measured, spec)
+
+
+def _resolve_explicit_leading_handle(
+    table: PtsTable, core_start_pts: int, spec: _IntervalSpec
+) -> int:
+    assert spec.handle_start_pts is not None
+    handle_start_pts = spec.handle_start_pts
+    if handle_start_pts > core_start_pts:
+        raise TemporalHandleRefusal(
+            INVALID_HANDLE_SPECIFICATION,
+            f"handle_start_pts ({handle_start_pts}) must be <= core_start_pts ({core_start_pts})",
+        )
+    if handle_start_pts < table.ticks[0]:
+        if spec.out_of_bounds_policy == "REFUSE":
+            raise TemporalHandleRefusal(
+                HANDLE_OUT_OF_BOUNDS,
+                f"handle_start_pts={handle_start_pts} precedes first observed PTS {table.ticks[0]}",
+            )
+        return table.ticks[0]
+    if not table.is_boundary_member(handle_start_pts):
+        raise TemporalHandleRefusal(
+            INVALID_HANDLE_SPECIFICATION,
+            f"handle_start_pts={handle_start_pts} is not an observed frame start PTS",
+        )
+    return handle_start_pts
+
+
+def _resolve_leading_handle_start(
+    table: PtsTable, core: _CoreInterval, spec: _IntervalSpec
+) -> int:
+    if spec.handle_start_pts is not None:
+        return _resolve_explicit_leading_handle(table, core.start_pts, spec)
+    target_start_idx = core.start_idx - spec.head_handle_frames
+    if target_start_idx < 0:
+        if spec.out_of_bounds_policy == "REFUSE":
+            raise TemporalHandleRefusal(
+                HANDLE_OUT_OF_BOUNDS,
+                f"head_handle_frames={spec.head_handle_frames} precedes frame 0",
+            )
+        target_start_idx = 0
+    return table.ticks[target_start_idx]
+
+
+def _resolve_trailing_handle_when_core_is_tail(
+    core_end_pts: int, spec: _IntervalSpec
+) -> tuple[int, bool, str | None]:
+    if spec.handle_end_pts is not None:
+        if spec.handle_end_pts < core_end_pts:
+            raise TemporalHandleRefusal(
+                INVALID_HANDLE_SPECIFICATION,
+                f"handle_end_pts ({spec.handle_end_pts}) must be >= core_end_pts ({core_end_pts})",
+            )
+        if spec.handle_end_pts > core_end_pts and spec.out_of_bounds_policy == "REFUSE":
+            raise TemporalHandleRefusal(
+                TERMINAL_FRAME_EXTENT_UNCERTAIN,
+                f"handle_end_pts ({spec.handle_end_pts}) exceeds derived stream tail ({core_end_pts})",
+            )
+    elif spec.tail_handle_frames > 0 and spec.out_of_bounds_policy == "REFUSE":
+        raise TemporalHandleRefusal(
+            TERMINAL_FRAME_EXTENT_UNCERTAIN,
+            "cannot extend tail handle past stream-tail core under out_of_bounds_policy='REFUSE'",
+        )
+    return core_end_pts, True, None
+
+
+def _resolve_explicit_trailing_handle(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    core_end_pts: int,
+    spec: _IntervalSpec,
+) -> tuple[int, bool, str | None]:
+    assert spec.handle_end_pts is not None
+    handle_end_pts = spec.handle_end_pts
+    if handle_end_pts < core_end_pts:
+        raise TemporalHandleRefusal(
+            INVALID_HANDLE_SPECIFICATION,
+            f"handle_end_pts ({handle_end_pts}) must be >= core_end_pts ({core_end_pts})",
+        )
+    last_observed_pts = table.ticks[-1]
+    if handle_end_pts <= last_observed_pts:
+        if not table.is_boundary_member(handle_end_pts):
+            raise TemporalHandleRefusal(
+                INVALID_HANDLE_SPECIFICATION,
+                f"interior handle_end_pts={handle_end_pts} is not an observed next-frame PTS",
+            )
+        return handle_end_pts, False, None
+
+    tail = _resolve_admissible_tail(table, measured) if spec.allow_derived_stream_tail else None
+    if tail is not None:
+        clip_past_tail = handle_end_pts > tail.end_ticks and spec.out_of_bounds_policy == "CLIP_TO_BOUNDARY"
+        if handle_end_pts == tail.end_ticks or clip_past_tail:
+            return tail.end_ticks, True, None
+    elif spec.out_of_bounds_policy == "CLIP_TO_BOUNDARY":
+        return last_observed_pts, False, TAIL_HANDLE_CLIPPED_UNCERTAIN_TERMINAL
+
+    raise TemporalHandleRefusal(
+        TERMINAL_FRAME_EXTENT_UNCERTAIN,
+        f"handle_end_pts={handle_end_pts} exceeds observed terminal boundary {last_observed_pts}",
+    )
+
+
+def _resolve_frame_relative_trailing_handle(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    core_end_idx: int,
+    spec: _IntervalSpec,
+) -> tuple[int, bool, str | None]:
+    n_frames = len(table.ticks)
+    target_end_idx = core_end_idx + spec.tail_handle_frames
+    if target_end_idx < n_frames:
+        return table.ticks[target_end_idx], False, None
+
+    tail = _resolve_admissible_tail(table, measured) if spec.allow_derived_stream_tail else None
+    if tail is not None:
+        if target_end_idx == n_frames or spec.out_of_bounds_policy == "CLIP_TO_BOUNDARY":
+            return tail.end_ticks, True, None
+    elif spec.out_of_bounds_policy == "CLIP_TO_BOUNDARY":
+        return table.ticks[-1], False, TAIL_HANDLE_CLIPPED_UNCERTAIN_TERMINAL
+
+    raise TemporalHandleRefusal(
+        TERMINAL_FRAME_EXTENT_UNCERTAIN,
+        "tail handle extends past terminal frame without admissible derived stream tail",
+    )
+
+
+def _resolve_trailing_handle_end(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    core: _CoreInterval,
+    spec: _IntervalSpec,
+) -> tuple[int, bool, str | None]:
+    if core.is_tail:
+        return _resolve_trailing_handle_when_core_is_tail(core.end_pts, spec)
+    if spec.handle_end_pts is not None:
+        return _resolve_explicit_trailing_handle(table, measured, core.end_pts, spec)
+    return _resolve_frame_relative_trailing_handle(table, measured, core.end_idx, spec)
+
+
+def _resolve_handle_boundaries(
+    table: PtsTable,
+    measured: Mapping[str, Any],
+    candidate_or_binding: Any,
+    spec: _IntervalSpec,
+) -> _HandleBoundaries:
+    core = _resolve_core_interval(table, measured, candidate_or_binding, spec)
+    handle_start_pts = _resolve_leading_handle_start(table, core, spec)
+    handle_end_pts, handle_is_tail, clipped_reason = _resolve_trailing_handle_end(
+        table, measured, core, spec
+    )
+    return _HandleBoundaries(
+        core_start_pts=core.start_pts,
+        core_end_pts=core.end_pts,
+        handle_start_pts=handle_start_pts,
+        handle_end_pts=handle_end_pts,
+        handle_is_tail=handle_is_tail,
+        tail_handle_clipped_reason=clipped_reason,
+    )
+
+
+def _guard_duplicate_pts(table: PtsTable, boundaries: _HandleBoundaries) -> None:
+    boundary_ticks = (
+        boundaries.handle_start_pts,
+        boundaries.core_start_pts,
+        boundaries.core_end_pts,
+        boundaries.handle_end_pts,
+    )
+    for tick in boundary_ticks:
+        if table.is_boundary_member(tick) and table.is_ambiguous(tick):
+            raise TemporalHandleRefusal(
+                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
+                f"boundary PTS {tick} is retained multiple times in stream",
+            )
+    for tick in table.ticks:
+        if boundaries.handle_start_pts <= tick <= boundaries.handle_end_pts and table.is_ambiguous(tick):
+            raise TemporalHandleRefusal(
+                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
+                f"duplicate PTS {tick} inside handle span [{boundaries.handle_start_pts}, {boundaries.handle_end_pts}]",
+            )
+
+
+def _guard_discontinuities(
+    table: PtsTable, handle_start_pts: int, handle_end_pts: int
+) -> None:
+    if detect_discontinuity(table, handle_start_pts, handle_end_pts):
+        raise TemporalHandleRefusal(
+            DISCONTINUITY_SPANNED,
+            f"handle span [{handle_start_pts}, {handle_end_pts}) spans a PTS discontinuity",
+        )
+    stream_gaps = detect_discontinuity(table, table.ticks[0], table.ticks[-1])
+    for gap_a, gap_b in stream_gaps:
+        if gap_a >= handle_start_pts and gap_b <= handle_end_pts:
+            raise TemporalHandleRefusal(
+                DISCONTINUITY_SPANNED,
+                f"handle span [{handle_start_pts}, {handle_end_pts}) spans stream discontinuity ({gap_a}, {gap_b})",
+            )
+
+
+def _refine_with_inmemory_probe(
+    request: RefinementRequest,
+    candidate_provenance: Any,
+    snapshot: _SourceSnapshot,
+    config: _RefinementMintConfig,
+) -> Mapping[str, Any]:
+    """Fallback Gate-3 refinement when caller passes verified in-memory probe streams."""
+    from vip_fvs.refinement_adapter import _candidate_record
+
+    assert config.probe.probe_streams is not None and config.probe.probe_digest is not None
+    _require_stream_identity_guarded(
+        snapshot,
+        config.probe.probe_streams,
+        config.probe.probe_digest,
+        config.probe.probe_provenance or "in-memory-probe",
+    )
+
+    candidate = _candidate_record(candidate_provenance, request, snapshot.sha256_before)
     validation = validate_candidate(candidate, stage_idempotency_key=request.idempotency_key)
     if validation.get("disposition") == "REJECTED":
         raise TemporalHandleRefusal(
@@ -670,31 +1308,234 @@ def _refine_with_inmemory_probe(
             "Gate-3 ingress rejected candidate: " + ",".join(validation.get("reason_codes", ())),
         )
     measured = parse_iso_bmff_timing_bytes(
-        container_bytes, selected_stream_index=request.selected_stream_index
+        snapshot.raw_bytes, selected_stream_index=request.selected_stream_index
     )
     table = PtsTable(TimeBase(1, measured["media_timescale"]), tuple(measured["pts_ticks"]))
     refinement = refine(
         table,
         (request.requested_start_pts, request.requested_end_pts),
         attempt_id=request.producer_attempt_id,
-        tool_identity=dict(tool_identity or {"name": "gate3.refinement", "version": "pinned"}),
+        tool_identity=dict(config.tool_identity or {"name": "gate3.refinement", "version": "pinned"}),
         time_domain="source_pts",
         precision="source-pts",
         retain_enumeration=True,
         source_revision_id=request.source_revision_id,
-        source_content_digest=source_digest_before,
+        source_content_digest=snapshot.sha256_before,
         stream_index=request.selected_stream_index,
-        declared_rate=declared_rate,
+        declared_rate=config.declared_rate,
         container_path=request.source_locator,
         selected_stream_index=request.selected_stream_index,
         request_identity=_request_identity(request),
-        snapshot_evidence=snapshot_evidence,
+        snapshot_evidence=config.snapshot_evidence,
     )
     if "blocked" in refinement:
         raise TemporalHandleRefusal(str(refinement["blocked"]), str(refinement))
     if not is_binding_eligible(refinement):
         raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, "Gate-3 refinement failed binding check")
     return refinement
+
+
+def _build_core_and_handle_requests(
+    binding: OccurrenceStreamBinding,
+    snapshot: _SourceSnapshot,
+    boundaries: _HandleBoundaries,
+    config: _RefinementMintConfig,
+) -> tuple[str, RefinementRequest, RefinementRequest]:
+    has_clip_id = isinstance(config.clip_id, str) and bool(config.clip_id.strip())
+    resolved_clip_id = (
+        config.clip_id
+        if has_clip_id
+        else (
+            f"clip:{binding.revision_id}:s{snapshot.verified_stream}:"
+            f"{boundaries.core_start_pts}_{boundaries.core_end_pts}:"
+            f"{boundaries.handle_start_pts}_{boundaries.handle_end_pts}"
+        )
+    )
+    assert resolved_clip_id is not None
+    req_prefix = config.request_id_prefix or f"req:{resolved_clip_id}"
+    idem_prefix = config.idempotency_key_prefix or f"idem:{resolved_clip_id}"
+    cand_ref = f"cand:{binding.revision_id}:row{binding.row_id}"
+    measured_tb = (1, config.media_timescale)
+    eff_source_locator = str(snapshot.eff_path)
+
+    core_req = RefinementRequest(
+        request_id=f"{req_prefix}:core",
+        candidate_assertion_ref=cand_ref,
+        source_revision_id=binding.revision_id,
+        source_locator=eff_source_locator,
+        expected_source_sha256=snapshot.sha256_before,
+        selected_stream_index=snapshot.verified_stream,
+        requested_start_pts=boundaries.core_start_pts,
+        requested_end_pts=boundaries.core_end_pts,
+        producer_attempt_id=f"{config.attempt_id}:core",
+        idempotency_key=f"{idem_prefix}:core",
+        expected_timebase=measured_tb,
+    )
+    handle_req = RefinementRequest(
+        request_id=f"{req_prefix}:handle",
+        candidate_assertion_ref=cand_ref,
+        source_revision_id=binding.revision_id,
+        source_locator=eff_source_locator,
+        expected_source_sha256=snapshot.sha256_before,
+        selected_stream_index=snapshot.verified_stream,
+        requested_start_pts=boundaries.handle_start_pts,
+        requested_end_pts=boundaries.handle_end_pts,
+        producer_attempt_id=f"{config.attempt_id}:handle",
+        idempotency_key=f"{idem_prefix}:handle",
+        expected_timebase=measured_tb,
+    )
+    return resolved_clip_id, core_req, handle_req
+
+
+def _verify_gate3_refinement_authority(label: str, ref_dict: Mapping[str, Any]) -> None:
+    digest_res = assert_evidence_digest(RECORD_KIND_REFINEMENT, ref_dict)
+    if is_refusal(digest_res) or not isinstance(digest_res, str):
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH, f"{label} failed Gate-3 authority digest"
+        )
+    if is_binding_eligible(ref_dict) is not True:
+        raise TemporalHandleRefusal(
+            STREAM_IDENTITY_MISMATCH, f"{label} is not Gate-3 binding-eligible"
+        )
+
+
+def _execute_refinement_pair(
+    requests: tuple[RefinementRequest, RefinementRequest],
+    normalized_provenance: Any,
+    snapshot: _SourceSnapshot,
+    config: _RefinementMintConfig,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    core_req, handle_req = requests
+    if config.use_in_memory_probe:
+        core_ref = _refine_with_inmemory_probe(core_req, normalized_provenance, snapshot, config)
+        handle_ref = _refine_with_inmemory_probe(handle_req, normalized_provenance, snapshot, config)
+    else:
+        core_res = refine_requested_candidate(
+            core_req,
+            normalized_provenance,
+            tool_identity=config.tool_identity,
+            declared_rate=config.declared_rate,
+            snapshot_evidence=config.snapshot_evidence,
+            probe_artifact_path=config.probe.probe_artifact_path,
+            probe_digest=config.probe.probe_digest,
+        )
+        handle_res = refine_requested_candidate(
+            handle_req,
+            normalized_provenance,
+            tool_identity=config.tool_identity,
+            declared_rate=config.declared_rate,
+            snapshot_evidence=config.snapshot_evidence,
+            probe_artifact_path=config.probe.probe_artifact_path,
+            probe_digest=config.probe.probe_digest,
+        )
+        core_ref = core_res.measured_refinement
+        handle_ref = handle_res.measured_refinement
+
+    core_dict = dict(core_ref)
+    handle_dict = dict(handle_ref)
+    _verify_gate3_refinement_authority("core_refinement", core_dict)
+    _verify_gate3_refinement_authority("handle_refinement", handle_dict)
+    return core_dict, handle_dict
+
+
+def _verify_post_refinement_immutability(
+    binding: OccurrenceStreamBinding,
+    snapshot: _SourceSnapshot,
+    source_root: str | Path | None,
+    max_source_bytes: int,
+) -> None:
+    options = _FileGuardOptions(
+        expected_sha256=snapshot.sha256_before,
+        source_root=source_root,
+        max_bytes=max_source_bytes,
+        keep_bytes=False,
+    )
+    _eff_after, sha256_after, _bytes_after, file_ident_after = _read_regular_file_guarded(
+        binding.source_path, options
+    )
+    if sha256_after != snapshot.sha256_before or file_ident_after != snapshot.file_ident_before:
+        raise TemporalHandleRefusal(
+            SOURCE_BYTES_MUTATED,
+            f"source file mutated during temporal refinement: {binding.source_path}",
+        )
+
+
+def _is_derived_interval_end_entry(item: Any) -> bool:
+    if not isinstance(item, Mapping):
+        return False
+    return item.get("boundary") == "interval_end" and item.get("state") == "DERIVED_NOT_OBSERVED"
+
+
+def _assemble_measured_clip(
+    clip_id: str,
+    binding: OccurrenceStreamBinding,
+    refinements: tuple[dict[str, Any], dict[str, Any]],
+    boundaries: _HandleBoundaries,
+) -> MeasuredClipWithHandles:
+    core_dict, handle_dict = refinements
+    if boundaries.handle_is_tail:
+        handle_uncertainty = tuple(handle_dict.get("uncertainty") or ())
+        interval_end_entries = [
+            item for item in handle_uncertainty if _is_derived_interval_end_entry(item)
+        ]
+        if len(interval_end_entries) != 1:
+            raise TemporalHandleRefusal(
+                TERMINAL_FRAME_EXTENT_UNCERTAIN,
+                "Gate-3 stream-tail refinement missing unique interval_end uncertainty record",
+            )
+        tail_derivation = str(interval_end_entries[0]["derivation"])
+        return MeasuredClipWithHandles(
+            clip_id=clip_id,
+            occurrence_binding=binding,
+            core_refinement=core_dict,
+            handle_refinement=handle_dict,
+            end_is_stream_tail=True,
+            end_boundary_evidence="DERIVED_STREAM_TAIL",
+            interval_end_state="DERIVED_NOT_OBSERVED",
+            last_frame_extent_state="UNCERTAIN",
+            tail_derivation=tail_derivation,
+            tail_handle_clipped_reason=None,
+            uncertainty=handle_uncertainty,
+        )
+
+    return MeasuredClipWithHandles(
+        clip_id=clip_id,
+        occurrence_binding=binding,
+        core_refinement=core_dict,
+        handle_refinement=handle_dict,
+        end_is_stream_tail=False,
+        end_boundary_evidence="OBSERVED_NEXT_FRAME_PTS",
+        interval_end_state="OBSERVED",
+        last_frame_extent_state="OBSERVED",
+        tail_derivation=None,
+        tail_handle_clipped_reason=boundaries.tail_handle_clipped_reason,
+        uncertainty=(),
+    )
+
+
+def _load_source_snapshot(
+    binding: OccurrenceStreamBinding,
+    source_root: str | Path | None,
+    max_source_bytes: int,
+) -> _SourceSnapshot:
+    verified_stream = binding.require_verified_stream()
+    read_options = _FileGuardOptions(
+        expected_sha256=binding.source_sha256,
+        source_root=source_root,
+        max_bytes=max_source_bytes,
+        keep_bytes=True,
+    )
+    eff_path, sha256_before, raw_bytes, file_ident_before = _read_regular_file_guarded(
+        binding.source_path, read_options
+    )
+    assert raw_bytes is not None
+    return _SourceSnapshot(
+        eff_path=eff_path,
+        sha256_before=sha256_before,
+        raw_bytes=raw_bytes,
+        file_ident_before=file_ident_before,
+        verified_stream=verified_stream,
+    )
 
 
 def refine_clip_with_handles(
@@ -733,604 +1574,44 @@ def refine_clip_with_handles(
     max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> MeasuredClipWithHandles:
     """Measure source-native integer PTS core and handle intervals and mint Gate-3 refinements."""
-    # 1. Validate policy flags & numeric inputs strictly (no floats/bools, no seconds * fps)
-    if not isinstance(allow_derived_stream_tail, bool):
-        raise TypeError("allow_derived_stream_tail must be bool")
-    if out_of_bounds_policy not in OUT_OF_BOUNDS_POLICIES:
-        raise ValueError(f"out_of_bounds_policy must be one of {OUT_OF_BOUNDS_POLICIES}")
-    if not isinstance(require_verified_occurrence, bool):
-        raise TypeError("require_verified_occurrence must be bool")
-
-    _require_exact_int(core_pre_frames, "core_pre_frames", minimum=0)
-    _require_exact_int(core_post_frames, "core_post_frames", minimum=1)
-    _require_exact_int(head_handle_frames, "head_handle_frames", minimum=0)
-    _require_exact_int(tail_handle_frames, "tail_handle_frames", minimum=0)
-
-    if candidate_pts is not None:
-        _require_exact_int(candidate_pts, "candidate_pts")
-    if core_start_pts is not None:
-        _require_exact_int(core_start_pts, "core_start_pts")
-    if core_end_pts is not None:
-        _require_exact_int(core_end_pts, "core_end_pts")
-    if handle_start_pts is not None:
-        _require_exact_int(handle_start_pts, "handle_start_pts")
-    if handle_end_pts is not None:
-        _require_exact_int(handle_end_pts, "handle_end_pts")
-
-    if (core_start_pts is None) != (core_end_pts is None):
-        raise TemporalHandleRefusal(
-            INVALID_CORE_SPECIFICATION,
-            "core_start_pts and core_end_pts must be provided together",
-        )
-    if (core_start_pts is not None or core_end_pts is not None) and (
-        core_pre_frames != 0 or core_post_frames != 1
-    ):
-        raise TemporalHandleRefusal(
-            INVALID_CORE_SPECIFICATION,
-            "specify either core_start_pts/core_end_pts or non-default core_pre_frames/core_post_frames, not both",
-        )
-    if handle_start_pts is not None and head_handle_frames != 0:
-        raise TemporalHandleRefusal(
-            INVALID_HANDLE_SPECIFICATION,
-            "specify either handle_start_pts or head_handle_frames, not both",
-        )
-    if handle_end_pts is not None and tail_handle_frames != 0:
-        raise TemporalHandleRefusal(
-            INVALID_HANDLE_SPECIFICATION,
-            "specify either handle_end_pts or tail_handle_frames, not both",
-        )
-
-    # 2. Provenance & verified stream attribution gate (fail closed on UNESTABLISHED)
+    spec = _IntervalSpec(
+        candidate_pts, core_start_pts, core_end_pts, handle_start_pts, handle_end_pts,
+        core_pre_frames, core_post_frames, head_handle_frames, tail_handle_frames,
+        allow_derived_stream_tail, out_of_bounds_policy,
+    )
+    _validate_handle_spec(spec, require_verified_occurrence)
     binding = resolve_occurrence_stream_binding(
         candidate_or_binding,
-        manifest_digest=manifest_digest,
-        inventory_digest=inventory_digest,
-        occurrence_id=occurrence_id,
-        occurrence_identity_state=occurrence_identity_state,
-        row_id=row_id,
-        require_verified_occurrence=require_verified_occurrence,
+        manifest_digest=manifest_digest, inventory_digest=inventory_digest,
+        occurrence_id=occurrence_id, occurrence_identity_state=occurrence_identity_state,
+        row_id=row_id, require_verified_occurrence=require_verified_occurrence,
     )
-    verified_stream = binding.require_verified_stream()
-
-    # 3. Link-safe, hardlink-safe, containment-checked container read & SHA-256 check
-    eff_path, sha256_before, raw_bytes, file_ident_before = _read_regular_file_guarded(
-        binding.source_path,
-        expected_sha256=binding.source_sha256,
-        source_root=source_root,
-        max_bytes=max_source_bytes,
-        keep_bytes=True,
+    snapshot = _load_source_snapshot(binding, source_root, max_source_bytes)
+    measured = _measure_container_timing(snapshot.raw_bytes, snapshot.verified_stream)
+    probe = _ProbeEvidence(
+        probe_artifact_path, probe_digest, probe_streams, probe_provenance, max_source_bytes
     )
-    assert raw_bytes is not None
-
-    # 4. Container timing measurement & edit-list / stream checks
-    try:
-        measured = parse_iso_bmff_timing_bytes(
-            raw_bytes, selected_stream_index=verified_stream
-        )
-    except ValueError as exc:
-        msg = str(exc)
-        if "edit list" in msg or "elst" in msg:
-            raise TemporalHandleRefusal(EDIT_LIST_ORIGIN_NOT_APPLIED, msg) from exc
-        raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, msg) from exc
-
-    if (
-        measured.get("stream_index") != verified_stream
-        or measured.get("stream_handler") != "vide"
-    ):
-        raise TemporalHandleRefusal(
-            STREAM_IDENTITY_MISMATCH,
-            f"measured stream {measured.get('stream_index')} ({measured.get('stream_handler')}) != {verified_stream}",
-        )
-
-    origin_ticks = measured.get("presentation_origin_ticks")
-    if origin_ticks is not None and (
-        isinstance(origin_ticks, bool) or not isinstance(origin_ticks, int) or origin_ticks != 0
-    ):
-        raise TemporalHandleRefusal(
-            EDIT_LIST_ORIGIN_NOT_APPLIED,
-            f"nonzero presentation_origin_ticks={origin_ticks!r} is not supported",
-        )
-
-    # 5. Multi-track stream identity proof (with link-guarded probe read)
-    stream_count = measured.get("stream_count", 1)
-    use_in_memory_probe = False
-    if isinstance(stream_count, int) and not isinstance(stream_count, bool) and stream_count > 1:
-        if probe_artifact_path is not None:
-            if not isinstance(probe_digest, str) or not probe_digest:
-                raise TemporalHandleRefusal(
-                    STREAM_IDENTITY_MISMATCH,
-                    "probe_digest is required when probe_artifact_path is provided",
-                )
-            _p_path, _p_sha, probe_bytes, _p_ident = _read_regular_file_guarded(
-                probe_artifact_path,
-                expected_sha256=probe_digest,
-                source_root=None,
-                max_bytes=max_source_bytes,
-                keep_bytes=True,
-                missing_code=STREAM_IDENTITY_MISMATCH,
-            )
-            assert probe_bytes is not None
-            try:
-                probe_payload = json.loads(probe_bytes.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise TemporalHandleRefusal(
-                    STREAM_IDENTITY_MISMATCH, f"invalid probe JSON: {exc}"
-                ) from exc
-            parsed_streams = (
-                probe_payload.get("streams") if isinstance(probe_payload, Mapping) else None
-            )
-            try:
-                require_stream_identity(
-                    container_bytes=raw_bytes,
-                    container_sha256=sha256_before,
-                    probe_streams=parsed_streams,
-                    probe_digest=probe_digest,
-                    probe_provenance=str(probe_artifact_path),
-                    selected_stream_index=verified_stream,
-                )
-            except StreamIdentityUnproven as exc:
-                raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, exc.reason) from exc
-        elif probe_streams is not None and isinstance(probe_digest, str) and probe_digest:
-            use_in_memory_probe = True
-            try:
-                require_stream_identity(
-                    container_bytes=raw_bytes,
-                    container_sha256=sha256_before,
-                    probe_streams=probe_streams,
-                    probe_digest=probe_digest,
-                    probe_provenance=probe_provenance or "in-memory-probe",
-                    selected_stream_index=verified_stream,
-                )
-            except StreamIdentityUnproven as exc:
-                raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, exc.reason) from exc
-        else:
-            raise TemporalHandleRefusal(
-                STREAM_IDENTITY_MISMATCH,
-                "multi-track container requires proven stream identity probe evidence",
-            )
-
-    # 6. Timebase verification
-    media_timescale = measured.get("media_timescale")
-    if isinstance(media_timescale, bool) or not isinstance(media_timescale, int) or media_timescale <= 0:
-        raise TemporalHandleRefusal(TIMEBASE_MISMATCH, f"invalid measured media_timescale: {media_timescale!r}")
-    _validate_timebase_against_measured(candidate_or_binding, expected_timebase, media_timescale)
-
-    # 7. Construct PtsTable and resolve 5-way core & handle PTS boundaries
-    try:
-        table = PtsTable(TimeBase(1, media_timescale), tuple(measured["pts_ticks"]))
-    except ValueError as exc:
-        raise TemporalHandleRefusal(STREAM_IDENTITY_MISMATCH, f"invalid PTS table: {exc}") from exc
-
-    n_frames = len(table.ticks)
-    last_observed_pts = table.ticks[-1]
-
-    # Validate explicit candidate_pts if provided
-    if candidate_pts is not None:
-        if not table.is_boundary_member(candidate_pts):
-            raise TemporalHandleRefusal(
-                CANDIDATE_PTS_NOT_OBSERVED,
-                f"candidate_pts={candidate_pts} is not an observed frame start PTS",
-            )
-        if table.is_ambiguous(candidate_pts):
-            raise TemporalHandleRefusal(
-                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                f"candidate_pts={candidate_pts} appears multiple times in stream",
-            )
-
-    # Resolve core interval [core_start_pts, core_end_pts)
-    core_is_tail = False
-    if core_start_pts is None:
-        eff_cand_pts = candidate_pts
-        if eff_cand_pts is None:
-            raw_cand_pts = _get(
-                candidate_or_binding,
-                "source_sample_pts",
-                _get(candidate_or_binding, "pts"),
-            )
-            if raw_cand_pts is None:
-                raise TemporalHandleRefusal(
-                    CANDIDATE_PTS_NOT_OBSERVED,
-                    "candidate_pts or core_start_pts/core_end_pts is required",
-                )
-            eff_cand_pts = _require_exact_int(raw_cand_pts, "source_sample_pts")
-            if not table.is_boundary_member(eff_cand_pts):
-                raise TemporalHandleRefusal(
-                    CANDIDATE_PTS_NOT_OBSERVED,
-                    f"source_sample_pts={eff_cand_pts} is not an observed frame start PTS",
-                )
-            if table.is_ambiguous(eff_cand_pts):
-                raise TemporalHandleRefusal(
-                    DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                    f"source_sample_pts={eff_cand_pts} appears multiple times in stream",
-                )
-        cand_idx = table.ordinal_of(eff_cand_pts)
-        assert cand_idx is not None
-        core_start_idx = cand_idx - core_pre_frames
-        core_end_idx = cand_idx + core_post_frames
-        if core_start_idx < 0:
-            raise TemporalHandleRefusal(
-                CORE_INTERVAL_OUT_OF_BOUNDS,
-                f"core_start_idx={core_start_idx} precedes first observed frame",
-            )
-        if core_end_idx > n_frames:
-            raise TemporalHandleRefusal(
-                TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                f"core_end_idx={core_end_idx} exceeds retained frame count {n_frames}",
-            )
-        resolved_core_start = table.ticks[core_start_idx]
-        if core_end_idx == n_frames:
-            if not allow_derived_stream_tail:
-                raise TemporalHandleRefusal(
-                    TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                    "core interval extends to stream tail while allow_derived_stream_tail=False",
-                )
-            tail = _resolve_admissible_tail(table, measured)
-            if tail is None:
-                raise TemporalHandleRefusal(
-                    TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                    "terminal frame extent is uncertain (duration mismatch or non-extending duration)",
-                )
-            resolved_core_end = tail.end_ticks
-            core_is_tail = True
-        else:
-            resolved_core_end = table.ticks[core_end_idx]
-    else:
-        assert core_end_pts is not None
-        if core_end_pts <= core_start_pts:
-            raise TemporalHandleRefusal(
-                INVALID_CORE_SPECIFICATION,
-                f"core_end_pts ({core_end_pts}) must be > core_start_pts ({core_start_pts})",
-            )
-        if not table.is_boundary_member(core_start_pts):
-            raise TemporalHandleRefusal(
-                CANDIDATE_PTS_NOT_OBSERVED,
-                f"core_start_pts={core_start_pts} is not an observed frame start PTS",
-            )
-        if table.is_ambiguous(core_start_pts):
-            raise TemporalHandleRefusal(
-                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                f"core_start_pts={core_start_pts} appears multiple times in stream",
-            )
-        core_start_idx = table.ordinal_of(core_start_pts)
-        assert core_start_idx is not None
-        resolved_core_start = core_start_pts
-
-        if table.is_boundary_member(core_end_pts):
-            if table.is_ambiguous(core_end_pts):
-                raise TemporalHandleRefusal(
-                    DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                    f"core_end_pts={core_end_pts} appears multiple times in stream",
-                )
-            core_end_idx = table.ordinal_of(core_end_pts)
-            assert core_end_idx is not None
-            resolved_core_end = core_end_pts
-            core_is_tail = False
-        elif core_end_pts > last_observed_pts:
-            if not allow_derived_stream_tail:
-                raise TemporalHandleRefusal(
-                    TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                    "core_end_pts extends past last observed PTS while allow_derived_stream_tail=False",
-                )
-            tail = _resolve_admissible_tail(table, measured)
-            if tail is None or core_end_pts != tail.end_ticks:
-                raise TemporalHandleRefusal(
-                    TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                    f"core_end_pts={core_end_pts} cannot be derived as admissible stream tail",
-                )
-            resolved_core_end = tail.end_ticks
-            core_end_idx = n_frames
-            core_is_tail = True
-        else:
-            raise TemporalHandleRefusal(
-                INVALID_CORE_SPECIFICATION,
-                f"interior core_end_pts={core_end_pts} is not an observed next-frame PTS",
-            )
-
-    # Resolve leading handle start
-    if handle_start_pts is not None:
-        if handle_start_pts > resolved_core_start:
-            raise TemporalHandleRefusal(
-                INVALID_HANDLE_SPECIFICATION,
-                f"handle_start_pts ({handle_start_pts}) must be <= core_start_pts ({resolved_core_start})",
-            )
-        if handle_start_pts < table.ticks[0]:
-            if out_of_bounds_policy == "REFUSE":
-                raise TemporalHandleRefusal(
-                    HANDLE_OUT_OF_BOUNDS,
-                    f"handle_start_pts={handle_start_pts} precedes first observed PTS {table.ticks[0]}",
-                )
-            resolved_handle_start = table.ticks[0]
-        else:
-            if not table.is_boundary_member(handle_start_pts):
-                raise TemporalHandleRefusal(
-                    INVALID_HANDLE_SPECIFICATION,
-                    f"handle_start_pts={handle_start_pts} is not an observed frame start PTS",
-                )
-            resolved_handle_start = handle_start_pts
-    else:
-        target_start_idx = core_start_idx - head_handle_frames
-        if target_start_idx < 0:
-            if out_of_bounds_policy == "REFUSE":
-                raise TemporalHandleRefusal(
-                    HANDLE_OUT_OF_BOUNDS,
-                    f"head_handle_frames={head_handle_frames} precedes frame 0",
-                )
-            target_start_idx = 0
-        resolved_handle_start = table.ticks[target_start_idx]
-
-    # Resolve trailing handle end (5-way terminal-frame semantics)
-    tail_handle_clipped_reason: str | None = None
-    handle_is_tail = False
-    if core_is_tail:
-        if handle_end_pts is not None:
-            if handle_end_pts < resolved_core_end:
-                raise TemporalHandleRefusal(
-                    INVALID_HANDLE_SPECIFICATION,
-                    f"handle_end_pts ({handle_end_pts}) must be >= core_end_pts ({resolved_core_end})",
-                )
-            if handle_end_pts > resolved_core_end and out_of_bounds_policy == "REFUSE":
-                raise TemporalHandleRefusal(
-                    TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                    f"handle_end_pts ({handle_end_pts}) exceeds derived stream tail ({resolved_core_end})",
-                )
-        elif tail_handle_frames > 0 and out_of_bounds_policy == "REFUSE":
-            raise TemporalHandleRefusal(
-                TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                "cannot extend tail handle past stream-tail core under out_of_bounds_policy='REFUSE'",
-            )
-        resolved_handle_end = resolved_core_end
-        handle_is_tail = True
-    else:
-        if handle_end_pts is not None:
-            if handle_end_pts < resolved_core_end:
-                raise TemporalHandleRefusal(
-                    INVALID_HANDLE_SPECIFICATION,
-                    f"handle_end_pts ({handle_end_pts}) must be >= core_end_pts ({resolved_core_end})",
-                )
-            if handle_end_pts <= last_observed_pts:
-                if not table.is_boundary_member(handle_end_pts):
-                    raise TemporalHandleRefusal(
-                        INVALID_HANDLE_SPECIFICATION,
-                        f"interior handle_end_pts={handle_end_pts} is not an observed next-frame PTS",
-                    )
-                resolved_handle_end = handle_end_pts
-                handle_is_tail = False
-            else:
-                tail = _resolve_admissible_tail(table, measured) if allow_derived_stream_tail else None
-                if tail is not None and (
-                    handle_end_pts == tail.end_ticks
-                    or (handle_end_pts > tail.end_ticks and out_of_bounds_policy == "CLIP_TO_BOUNDARY")
-                ):
-                    resolved_handle_end = tail.end_ticks
-                    handle_is_tail = True
-                elif out_of_bounds_policy == "CLIP_TO_BOUNDARY" and not (
-                    allow_derived_stream_tail and tail is not None
-                ):
-                    resolved_handle_end = last_observed_pts
-                    handle_is_tail = False
-                    tail_handle_clipped_reason = TAIL_HANDLE_CLIPPED_UNCERTAIN_TERMINAL
-                else:
-                    raise TemporalHandleRefusal(
-                        TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                        f"handle_end_pts={handle_end_pts} exceeds observed terminal boundary {last_observed_pts}",
-                    )
-        else:
-            target_end_idx = core_end_idx + tail_handle_frames
-            if target_end_idx < n_frames:
-                resolved_handle_end = table.ticks[target_end_idx]
-                handle_is_tail = False
-            else:
-                tail = _resolve_admissible_tail(table, measured) if allow_derived_stream_tail else None
-                if target_end_idx == n_frames and tail is not None:
-                    resolved_handle_end = tail.end_ticks
-                    handle_is_tail = True
-                elif target_end_idx > n_frames and tail is not None and out_of_bounds_policy == "CLIP_TO_BOUNDARY":
-                    resolved_handle_end = tail.end_ticks
-                    handle_is_tail = True
-                elif out_of_bounds_policy == "CLIP_TO_BOUNDARY" and not (
-                    allow_derived_stream_tail and tail is not None
-                ):
-                    resolved_handle_end = last_observed_pts
-                    handle_is_tail = False
-                    tail_handle_clipped_reason = TAIL_HANDLE_CLIPPED_UNCERTAIN_TERMINAL
-                else:
-                    raise TemporalHandleRefusal(
-                        TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                        "tail handle extends past terminal frame without admissible derived stream tail",
-                    )
-
-    # 8. Duplicate-PTS ambiguity guard across candidate, boundaries, and full handle span
-    for tick in (resolved_handle_start, resolved_core_start, resolved_core_end, resolved_handle_end):
-        if table.is_boundary_member(tick) and table.is_ambiguous(tick):
-            raise TemporalHandleRefusal(
-                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                f"boundary PTS {tick} is retained multiple times in stream",
-            )
-    for tick in table.ticks:
-        if resolved_handle_start <= tick <= resolved_handle_end and table.is_ambiguous(tick):
-            raise TemporalHandleRefusal(
-                DUPLICATE_PTS_BOUNDARY_AMBIGUOUS,
-                f"duplicate PTS {tick} inside handle span [{resolved_handle_start}, {resolved_handle_end}]",
-            )
-
-    # 9. Discontinuity guard across handle span (plus stream-wide check to catch 2-frame blind spot)
-    if detect_discontinuity(table, resolved_handle_start, resolved_handle_end):
-        raise TemporalHandleRefusal(
-            DISCONTINUITY_SPANNED,
-            f"handle span [{resolved_handle_start}, {resolved_handle_end}) spans a PTS discontinuity",
-        )
-    stream_gaps = detect_discontinuity(table, table.ticks[0], table.ticks[-1])
-    for gap_a, gap_b in stream_gaps:
-        if gap_a >= resolved_handle_start and gap_b <= resolved_handle_end:
-            raise TemporalHandleRefusal(
-                DISCONTINUITY_SPANNED,
-                f"handle span [{resolved_handle_start}, {resolved_handle_end}) spans stream discontinuity ({gap_a}, {gap_b})",
-            )
-
-    # 10. Mint separate byte-bound Gate-3 core & handle refinements
-    resolved_clip_id = (
-        clip_id
-        if isinstance(clip_id, str) and clip_id.strip()
-        else (
-            f"clip:{binding.revision_id}:s{verified_stream}:"
-            f"{resolved_core_start}_{resolved_core_end}:"
-            f"{resolved_handle_start}_{resolved_handle_end}"
-        )
+    use_in_memory_probe = _verify_multitrack_probe(snapshot, measured, probe)
+    media_timescale, table = _build_verified_pts_table(
+        candidate_or_binding, measured, expected_timebase
     )
-    req_prefix = request_id_prefix or f"req:{resolved_clip_id}"
-    idem_prefix = idempotency_key_prefix or f"idem:{resolved_clip_id}"
-    cand_ref = f"cand:{binding.revision_id}:row{binding.row_id}"
-    measured_tb = (1, media_timescale)
-
-    eff_source_locator = str(eff_path)
-    normalized_provenance = _with_normalized_source_path(candidate_or_binding, eff_path)
-
-    core_req = RefinementRequest(
-        request_id=f"{req_prefix}:core",
-        candidate_assertion_ref=cand_ref,
-        source_revision_id=binding.revision_id,
-        source_locator=eff_source_locator,
-        expected_source_sha256=sha256_before,
-        selected_stream_index=verified_stream,
-        requested_start_pts=resolved_core_start,
-        requested_end_pts=resolved_core_end,
-        producer_attempt_id=f"{attempt_id}:core",
-        idempotency_key=f"{idem_prefix}:core",
-        expected_timebase=measured_tb,
+    boundaries = _resolve_handle_boundaries(table, measured, candidate_or_binding, spec)
+    _guard_duplicate_pts(table, boundaries)
+    _guard_discontinuities(table, boundaries.handle_start_pts, boundaries.handle_end_pts)
+    mint_config = _RefinementMintConfig(
+        clip_id, attempt_id, request_id_prefix, idempotency_key_prefix,
+        tool_identity, declared_rate, snapshot_evidence,
+        use_in_memory_probe, probe, media_timescale,
     )
-    handle_req = RefinementRequest(
-        request_id=f"{req_prefix}:handle",
-        candidate_assertion_ref=cand_ref,
-        source_revision_id=binding.revision_id,
-        source_locator=eff_source_locator,
-        expected_source_sha256=sha256_before,
-        selected_stream_index=verified_stream,
-        requested_start_pts=resolved_handle_start,
-        requested_end_pts=resolved_handle_end,
-        producer_attempt_id=f"{attempt_id}:handle",
-        idempotency_key=f"{idem_prefix}:handle",
-        expected_timebase=measured_tb,
+    resolved_clip_id, core_req, handle_req = _build_core_and_handle_requests(
+        binding, snapshot, boundaries, mint_config
     )
-
-    if use_in_memory_probe:
-        assert probe_streams is not None and probe_digest is not None
-        core_ref = _refine_with_inmemory_probe(
-            core_req,
-            normalized_provenance,
-            container_bytes=raw_bytes,
-            source_digest_before=sha256_before,
-            probe_streams=probe_streams,
-            probe_digest=probe_digest,
-            probe_provenance=probe_provenance or "in-memory-probe",
-            tool_identity=tool_identity,
-            declared_rate=declared_rate,
-            snapshot_evidence=snapshot_evidence,
-        )
-        handle_ref = _refine_with_inmemory_probe(
-            handle_req,
-            normalized_provenance,
-            container_bytes=raw_bytes,
-            source_digest_before=sha256_before,
-            probe_streams=probe_streams,
-            probe_digest=probe_digest,
-            probe_provenance=probe_provenance or "in-memory-probe",
-            tool_identity=tool_identity,
-            declared_rate=declared_rate,
-            snapshot_evidence=snapshot_evidence,
-        )
-    else:
-        core_res = refine_requested_candidate(
-            core_req,
-            normalized_provenance,
-            tool_identity=tool_identity,
-            declared_rate=declared_rate,
-            snapshot_evidence=snapshot_evidence,
-            probe_artifact_path=probe_artifact_path,
-            probe_digest=probe_digest,
-        )
-        handle_res = refine_requested_candidate(
-            handle_req,
-            normalized_provenance,
-            tool_identity=tool_identity,
-            declared_rate=declared_rate,
-            snapshot_evidence=snapshot_evidence,
-            probe_artifact_path=probe_artifact_path,
-            probe_digest=probe_digest,
-        )
-        core_ref = core_res.measured_refinement
-        handle_ref = handle_res.measured_refinement
-
-    # Verify both refinements independently with Gate-3 authority & binding checks
-    core_dict = dict(core_ref)
-    handle_dict = dict(handle_ref)
-    for label, ref_dict in (("core_refinement", core_dict), ("handle_refinement", handle_dict)):
-        digest_res = assert_evidence_digest(RECORD_KIND_REFINEMENT, ref_dict)
-        if is_refusal(digest_res) or not isinstance(digest_res, str):
-            raise TemporalHandleRefusal(
-                STREAM_IDENTITY_MISMATCH, f"{label} failed Gate-3 authority digest"
-            )
-        if is_binding_eligible(ref_dict) is not True:
-            raise TemporalHandleRefusal(
-                STREAM_IDENTITY_MISMATCH, f"{label} is not Gate-3 binding-eligible"
-            )
-
-    # 11. Post-refinement link & source byte immutability verification
-    _eff_after, sha256_after, _bytes_after, file_ident_after = _read_regular_file_guarded(
-        binding.source_path,
-        expected_sha256=sha256_before,
-        source_root=source_root,
-        max_bytes=max_source_bytes,
-        keep_bytes=False,
+    normalized_provenance = _with_normalized_source_path(candidate_or_binding, snapshot.eff_path)
+    refinements = _execute_refinement_pair(
+        (core_req, handle_req), normalized_provenance, snapshot, mint_config
     )
-    if sha256_after != sha256_before or file_ident_after != file_ident_before:
-        raise TemporalHandleRefusal(
-            SOURCE_BYTES_MUTATED,
-            f"source file mutated during temporal refinement: {binding.source_path}",
-        )
-
-    # 12. Populate 5-way terminal-frame semantics verbatim from Gate-3 handle refinement
-    if handle_is_tail:
-        handle_uncertainty = tuple(handle_dict.get("uncertainty") or ())
-        interval_end_entries = [
-            item
-            for item in handle_uncertainty
-            if isinstance(item, Mapping)
-            and item.get("boundary") == "interval_end"
-            and item.get("state") == "DERIVED_NOT_OBSERVED"
-        ]
-        if len(interval_end_entries) != 1:
-            raise TemporalHandleRefusal(
-                TERMINAL_FRAME_EXTENT_UNCERTAIN,
-                "Gate-3 stream-tail refinement missing unique interval_end uncertainty record",
-            )
-        tail_derivation = str(interval_end_entries[0]["derivation"])
-        return MeasuredClipWithHandles(
-            clip_id=resolved_clip_id,
-            occurrence_binding=binding,
-            core_refinement=core_dict,
-            handle_refinement=handle_dict,
-            end_is_stream_tail=True,
-            end_boundary_evidence="DERIVED_STREAM_TAIL",
-            interval_end_state="DERIVED_NOT_OBSERVED",
-            last_frame_extent_state="UNCERTAIN",
-            tail_derivation=tail_derivation,
-            tail_handle_clipped_reason=None,
-            uncertainty=handle_uncertainty,
-        )
-
-    return MeasuredClipWithHandles(
-        clip_id=resolved_clip_id,
-        occurrence_binding=binding,
-        core_refinement=core_dict,
-        handle_refinement=handle_dict,
-        end_is_stream_tail=False,
-        end_boundary_evidence="OBSERVED_NEXT_FRAME_PTS",
-        interval_end_state="OBSERVED",
-        last_frame_extent_state="OBSERVED",
-        tail_derivation=None,
-        tail_handle_clipped_reason=tail_handle_clipped_reason,
-        uncertainty=(),
-    )
+    _verify_post_refinement_immutability(binding, snapshot, source_root, max_source_bytes)
+    return _assemble_measured_clip(resolved_clip_id, binding, refinements, boundaries)
 
 
 __all__ = [
