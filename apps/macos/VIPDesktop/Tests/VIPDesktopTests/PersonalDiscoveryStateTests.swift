@@ -385,3 +385,15 @@ extension PersonalDiscoveryStateTests {
         XCTAssertNotEqual(ranked[0].id, ranked[1].id)
     }
 }
+
+extension PersonalDiscoveryStateTests {
+    func testOverviewOffsetsCoverEntireSourceWithoutRepeats() {
+        XCTAssertEqual(AllVideosMatch.offsets(0), [])
+        XCTAssertEqual(AllVideosMatch.offsets(3), [0, 1, 2])
+        let offsets = AllVideosMatch.offsets(9000)
+        XCTAssertEqual(offsets.first, 0)
+        XCTAssertEqual(offsets.last, 8999)
+        XCTAssertEqual(Set(offsets).count, 12)
+        XCTAssertEqual(offsets, offsets.sorted())
+    }
+}

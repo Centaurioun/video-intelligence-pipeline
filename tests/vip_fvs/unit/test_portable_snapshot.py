@@ -258,3 +258,16 @@ def test_paired_query_all_reports_partial_coverage(monkeypatch):
     assert "private path" not in str(result)
     with pytest.raises(ValueError, match="NO_AVAILABLE_READERS"):
         reader.query_all(["offline"], "query", None, "VIDEO", 10)
+
+
+def test_contact_sheet_selects_unique_chronological_native_samples():
+    from vip_fvs.portable_previews import choose
+    def sample(pts, digest):
+        return dict(pts=pts, timebase_num=1, timebase_den=30, render_sha256=digest,
+                    sample_id=str(pts), profile="CARD")
+    samples = [sample(n, str(n)) for n in reversed(range(24))]
+    samples += [sample(3, "other"), sample(30, "23")]
+    assert [s["pts"] for s in choose(samples, 12)] == [round(i * 23 / 11) for i in range(12)]
+    assert len(choose(samples[:3], 12)) == 3
+    with pytest.raises(ValueError):
+        choose([], 12)

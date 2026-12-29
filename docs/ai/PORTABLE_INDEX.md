@@ -91,3 +91,13 @@ Repeat --reader on query to search several paired readers in one ranking. Each r
 ## All Videos on the live personal MCP server
 
 Call library_search with query alone to search the session's authorized, registered folders. For example, pass {"query":"ballet dancers at the barre","mode":"VIDEO","top_k":10}. To restrict to one registered folder, obtain its library_id from library_list and include it in the same call. A folder here means an indexed root. Never send an absolute path. Use MOMENT for individual windows. Follow next_cursor with the same query, mode and scope. Restart pagination after a scope or publication change. Check coverage and unavailable before describing completeness. Use each hit's library_id, generation and occurrence_id for follow-up inspection. Do not infer playback, frame or path access from search. Local transfers remain separate until explicitly authorized. In Discover, All Videos is the initial scope. Choose a folder for detailed browsing or select a combined result to inspect it in context.
+
+## Offline visual overview
+
+When the user authorizes local visual export, take the occurrence_id and stream_index from a signed reader result. Choose a fresh private output path outside sync. Run from the checkout with the same PYTHONPATH as above.
+
+```sh
+"$PY" -m vip_fvs.portable_previews --snapshot "$SOURCE" --public "$PUBLIC" --occurrence "$OCCURRENCE" --stream "$STREAM" --destination "$WORK/overview"
+```
+
+Open index.html locally. The sheet and horizontal strip reuse the same cached JPEG files. frames.json records each source sample with native PTS and rational timebase. The default is up to twelve samples evenly distributed by ordinal after removing exact duplicates. Short or partially cached videos may supply fewer. This does not grant MCP image disclosure. In All Videos on desktop choose Filmstrip or Contact sheet after searching. Select a result for its indexed windows, then a sample to inspect it in the source folder. Desktop captions describe indexed window intervals, not exact frame times.

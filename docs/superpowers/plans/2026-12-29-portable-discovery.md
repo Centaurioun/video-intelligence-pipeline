@@ -32,3 +32,7 @@
 ## Local backup and combined CLI increment
 - [x] Per-library macOS watcher, content-addressed SQLite backup objects, transactional three-version rotation, fresh extraction and validation. Shared storage applies inside each vault. No cleanup of standalone directories.
 - [x] Recovered both initial backups on the same Mac. Two paired readers returned the same combined VIDEO ranking as the sandboxed standalone query across 95 occurrences. No desktop or MCP activation implied.
+
+## All Videos increment
+- [x] Default to authorized registered roots, retain one-root filtering and scope-bound MCP pagination. Same-host installed-launcher tests covered 95 VIDEO occurrences and 488 MOMENT windows. Imported directories remain separate.
+- [x] Generate local timestamped visual overviews from verified cached images without source access. Two signed exports yielded 12 samples each. Selection uses ordinal spacing and exact image deduplication, not perceptual similarity.
