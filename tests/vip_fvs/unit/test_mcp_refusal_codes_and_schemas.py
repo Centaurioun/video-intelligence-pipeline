@@ -403,12 +403,13 @@ def test_library_search_rejects_invalid_top_k_values_across_transport_and_runtim
 def test_library_search_missing_unknown_and_limit_bounds() -> None:
     lib_id = "lib_" + "a" * 32
     schema = next(t for t in mcp_server._TOOLS if t.name == "library_search").inputSchema
-    assert schema["required"] == ["library_id", "query"]
+    assert schema["required"] == ["query"]
+    assert mcp_server._valid_arguments("library_search", {"query": "sunset"})
+    jsonschema.validate(instance={"query": "sunset"}, schema=schema)
 
     for bad_args in (
         {},
         {"library_id": lib_id},
-        {"query": "sunset"},
         {"library_id": lib_id, "query": "sunset", "unknown_arg": True},
         {"library_id": lib_id, "query": None},
         {"library_id": None, "query": "sunset"},

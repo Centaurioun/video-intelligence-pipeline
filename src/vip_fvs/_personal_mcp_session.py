@@ -178,6 +178,10 @@ def _validate_operation_targets(
     operation: str,
     args: Mapping[str, object],
 ) -> dict[str, object] | None:
+    if operation == "library_search" and "library_id" not in args:
+        if policy.has_any_library_access():
+            return None
+        return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
     if operation in _PERSONAL_LIBRARY_TARGET_OPS:
         return _validate_target_library(policy, operation, args)
     if operation in _PERSONAL_MULTI_LIBRARY_TARGET_OPS:

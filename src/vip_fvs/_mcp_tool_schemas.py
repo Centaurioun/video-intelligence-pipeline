@@ -228,7 +228,7 @@ _TOOLS: tuple[types.Tool, ...] = (
         description=(
             "Translate the visual intent from any language into concise English before searching. "
             "Preserve names and visual constraints. Reply in the user language. "
-            "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
+            "Use occurrence_id as source_ref for inspection. Omit library_id to search all authorized folders. Pass library_id from library_list to restrict to one folder. Use the returned library_id and generation for follow-up. Use VIDEO for distinct source occurrences or MOMENT "
             "for ranked time windows. Matches are candidates, not verified frames. "
             "On LIBRARY_INDEX_VERIFICATION_FAILED, check library_status and report unavailable "
             "coverage instead of returning no matches."
@@ -250,7 +250,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 },
                 "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"},
             },
-            "required": ["library_id", "query"],
+            "required": ["query"],
             "additionalProperties": False,
         },
         annotations=_READ_ONLY,

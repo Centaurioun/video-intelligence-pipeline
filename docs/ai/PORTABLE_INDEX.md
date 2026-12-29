@@ -87,3 +87,7 @@ backup extract --public "$PUBLIC" --sequence "$SEQ" --destination "$WORK/export-
 Transfer the extracted standalone directory and use managed activation on the recipient. A local backup and its signing key on the same disk do not protect against loss of that disk.
 
 Repeat --reader on query to search several paired readers in one ranking. Each reader uses its own locally pinned key. Missing inputs are reported by one-based argument position in unavailable_readers. Treat a nonempty list as partial coverage. Signature and digest errors stop the query. Single-reader output remains unchanged.
+
+## All Videos on the live personal MCP server
+
+Call library_search with query alone to search the session's authorized, registered folders. For example, pass {"query":"ballet dancers at the barre","mode":"VIDEO","top_k":10}. To restrict to one registered folder, obtain its library_id from library_list and include it in the same call. A folder here means an indexed root. Never send an absolute path. Use MOMENT for individual windows. Follow next_cursor with the same query, mode and scope. Restart pagination after a scope or publication change. Check coverage and unavailable before describing completeness. Use each hit's library_id, generation and occurrence_id for follow-up inspection. Do not infer playback, frame or path access from search. Local transfers remain separate until explicitly authorized. In Discover, All Videos is the initial scope. Choose a folder for detailed browsing or select a combined result to inspect it in context.

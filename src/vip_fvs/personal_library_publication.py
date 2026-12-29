@@ -761,6 +761,7 @@ def search(
     mode: str = "MOMENT",
     offset: int = 0,
     include_relative_path: bool = False,
+    _prefix: int = 0,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
@@ -773,7 +774,7 @@ def search(
     raw_hits = _ranked_windows(
         identity, scores, include_relative_path=include_relative_path
     )
-    hits, total = _select_hits(raw_hits, top_k, mode, offset=offset)
+    hits, total = _select_hits(raw_hits, top_k + _prefix, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(

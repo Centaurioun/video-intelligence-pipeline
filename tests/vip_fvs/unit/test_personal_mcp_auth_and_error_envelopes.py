@@ -250,3 +250,56 @@ def test_unexpected_error_result_per_tool_schema_fallback(
     assert json.loads(bad_content[0].text) == expected_payload
     if tool_name in mcp_server._PERSONAL_LIBRARY_TOOLS:
         assert "candidates" not in json.loads(bad_content[0].text)
+
+
+def test_all_videos_authorization_paging_and_generation(tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs.personal_mcp_search import McpSessionScope, mcp_search
+    from vip_fvs.personal_library_management import LibraryManagement
+    ids = ["lib_" + c * 32 for c in "abc"]
+    rows = [SimpleNamespace(library_id=k) for k in ids]
+    registry = SimpleNamespace(libraries=lambda: rows, get=lambda k: rows[ids.index(k)])
+    service = LibraryManagement(registry, None, tmp_path, [], client=object())
+    scope = McpSessionScope(frozenset(ids[:2]), "test")
+    versions = dict.fromkeys(ids, "g")
+    calls = []
+    def search(index, key, jobs, client, query, **kw):
+        calls.append(key)
+        scores = ([.9, .6] if key == ids[0] else [.8, .7])
+        hits = [dict(rank=i, score=s, relative_path="secret") for i, s in enumerate(scores, 1)]
+        return dict(generation=versions[key], hits=hits, total=2, compatibility_sha256="compatible",
+                    coverage="COMPLETE")
+    args = dict(query="dance", top_k=2)
+    assert mcp_server._valid_arguments("library_search", args)
+    first = mcp_search(service, scope, search, args)
+    assert calls == ids[:2] and first["total"] == 4
+    assert [h["library_id"] for h in first["hits"]] == ids[:2]
+    assert "secret" not in str(first)
+    args["cursor"] = first["next_cursor"]
+    second = mcp_search(service, scope, search, args)
+    assert [h["rank"] for h in second["hits"]] == [3, 4]
+    assert not second["has_more"]
+    versions[ids[0]] = "changed"
+    with pytest.raises(ValueError):
+        mcp_search(service, scope, search, args)
+    with pytest.raises(ValueError):
+        mcp_search(service, McpSessionScope(frozenset(ids[:1]), "test"), search, args)
+
+
+def test_unscoped_search_requires_access_and_rechecks_revocation(tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy, validate_personal_mcp_policy
+    from vip_fvs.personal_mcp_search import McpSessionScope, mcp_search
+    from vip_fvs.personal_library_management import LibraryManagement
+    args = {"query": "dance"}
+    denied = validate_personal_mcp_policy(PersonalMcpSessionPolicy("test"), "library_search", args)
+    assert denied["error_code"] == "LIBRARY_UNAUTHORIZED"
+    key = "lib_" + "a" * 32
+    item = SimpleNamespace(library_id=key)
+    registry = SimpleNamespace(libraries=lambda: [item], get=lambda _: item)
+    service = LibraryManagement(registry, None, tmp_path, [], client=object())
+    service.is_authorized = lambda _: False
+    def search(*a, **kw):
+        return dict(generation="g", hits=[], total=0, compatibility_sha256="c", coverage="COMPLETE")
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        mcp_search(service, McpSessionScope(frozenset([key]), "test"), search, args)
