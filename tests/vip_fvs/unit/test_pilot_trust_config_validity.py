@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
@@ -55,12 +56,15 @@ class _AcceptTestSigVerifier:
         return public_key == PUBLIC_KEY and signature == TEST_SIG_BYTES
 
 
-def _build_v3_trust_config_bytes(
-    *,
-    effective_at: str = WINDOW_START,
-    expires_at: str = WINDOW_END,
-    permitted_roles: list[str] | None = None,
-) -> tuple[bytes, str]:
+@dataclass(frozen=True)
+class _TrustWindow:
+    effective_at: str = WINDOW_START
+    expires_at: str = WINDOW_END
+    permitted_roles: tuple[str, ...] = ("BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL")
+
+
+def _build_v3_trust_config_bytes(*, window: _TrustWindow | None = None) -> tuple[bytes, str]:
+    spec = window or _TrustWindow()
     doc = {
         "schema_id": trust_mod.OWNER_LOCAL_CONFIG_SCHEMA,
         "config_id": "owner-local-cfg-1",
@@ -69,10 +73,10 @@ def _build_v3_trust_config_bytes(
         "public_key_x963": base64.b64encode(PUBLIC_KEY).decode("ascii"),
         "fingerprint_sha256": FINGERPRINT,
         "provenance_ref": "owner-local-prov-1",
-        "effective_at": effective_at,
-        "expires_at": expires_at,
+        "effective_at": spec.effective_at,
+        "expires_at": spec.expires_at,
         "scope_id": trust_mod.ROLE_CONFIG_SCOPE,
-        "permitted_roles": permitted_roles or ["BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"],
+        "permitted_roles": list(spec.permitted_roles),
         "helper": {
             "path": str(trust_mod.HELPER_PATH),
             "bundle_identifier": "com.centaurioun.vip.SourceAuthorityHelper",
@@ -92,20 +96,14 @@ def _install_pinned_trust_files(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     *,
-    effective_at: str = WINDOW_START,
-    expires_at: str = WINDOW_END,
-    permitted_roles: list[str] | None = None,
+    window: _TrustWindow | None = None,
 ) -> str:
     config_file = tmp_path / "operational-trust.json"
     digest_file = tmp_path / "operational-trust.sha256"
     helper_file = tmp_path / "SourceAuthorityHelper"
     helper_file.write_bytes(b"helper")
     monkeypatch.setattr(trust_mod, "HELPER_PATH", helper_file)
-    raw, digest = _build_v3_trust_config_bytes(
-        effective_at=effective_at,
-        expires_at=expires_at,
-        permitted_roles=permitted_roles,
-    )
+    raw, digest = _build_v3_trust_config_bytes(window=window)
     config_file.write_bytes(raw)
     digest_file.write_text(digest + "\n", encoding="ascii")
     monkeypatch.setattr(trust_mod, "CONFIG_PATH", config_file)
@@ -116,11 +114,9 @@ def _install_pinned_trust_files(
 
 
 def _make_sealed_trust_config(
-    *,
-    effective_at: str = WINDOW_START,
-    expires_at: str = WINDOW_END,
+    *, window: _TrustWindow | None = None
 ) -> trust_mod.VerifiedOperationalTrustConfig:
-    raw, digest = _build_v3_trust_config_bytes(effective_at=effective_at, expires_at=expires_at)
+    raw, digest = _build_v3_trust_config_bytes(window=window)
     parsed = trust_mod.parse_operational_trust_config(raw, approved_sha256=digest)
     store = TrustStore(
         {ISSUER_REF: TrustAnchor(ISSUER_REF, FINGERPRINT, PUBLIC_KEY)},
@@ -141,41 +137,38 @@ def _signed_envelope(payload: dict[str, Any]) -> tuple[bytes, str]:
 
 
 def _make_status_envelope(
-    *,
     config_sha256: str,
-    release_sha256: str = HEX_64,
-    attempt_id: str = "attempt-1",
-    issued_at: str = "2026-06-01T10:58:00Z",
-    expires_at: str = "2026-06-01T11:10:00Z",
-    sequence: int = 1,
+    *,
+    overrides: dict[str, Any] | None = None,
 ) -> tuple[bytes, dict[str, Any]]:
-    payload = {
+    payload: dict[str, Any] = {
         "schema_id": status_mod.STATUS_SCHEMA,
         "issuer_ref": ISSUER_REF,
         "fingerprint": FINGERPRINT,
         "config_sha256": config_sha256,
-        "release_sha256": release_sha256,
+        "release_sha256": HEX_64,
         "status_ref": "status-1",
-        "attempt_id": attempt_id,
-        "sequence": sequence,
+        "attempt_id": "attempt-1",
+        "sequence": 1,
         "status": "ACTIVE",
-        "checked_at": issued_at,
-        "issued_at": issued_at,
-        "expires_at": expires_at,
+        "checked_at": "2026-06-01T10:58:00Z",
+        "issued_at": "2026-06-01T10:58:00Z",
+        "expires_at": "2026-06-01T11:10:00Z",
     }
+    extra = overrides or {}
+    payload.update(extra)
+    if "issued_at" in extra and "checked_at" not in extra:
+        payload["checked_at"] = extra["issued_at"]
     raw, _ = _signed_envelope(payload)
     return raw, payload
 
 
 def _make_release_payload(
-    *,
     status_payload: dict[str, Any],
-    issued_at: str = "2026-06-01T10:30:00Z",
-    valid_from: str = "2026-06-01T10:30:00Z",
-    expires_at: str = "2026-06-01T11:30:00Z",
-    build_authority_sha256: str = HEX_64,
+    *,
+    overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema_version": PILOT_OPERATIONAL_RELEASE_SCHEMA,
         "release_id": "release-1",
         "issuer_ref": ISSUER_REF,
@@ -189,7 +182,7 @@ def _make_release_payload(
         "reservation_id": "res-1",
         "evidence_namespace": "/tmp/vip-evidence",
         "operational_scope_sha256": HEX_64,
-        "build_authority_sha256": build_authority_sha256,
+        "build_authority_sha256": HEX_64,
         "workload_sha256": HEX_64,
         "operational_validator_sha256": HEX_64,
         "execution_identity_sha256": HEX_64,
@@ -212,10 +205,13 @@ def _make_release_payload(
             "max_mps_driver_bytes": 1024,
             "max_temp_bytes": 1024,
         },
-        "issued_at": issued_at,
-        "valid_from": valid_from,
-        "expires_at": expires_at,
+        "issued_at": "2026-06-01T10:30:00Z",
+        "valid_from": "2026-06-01T10:30:00Z",
+        "expires_at": "2026-06-01T11:30:00Z",
     }
+    if overrides:
+        payload.update(overrides)
+    return payload
 
 
 def _make_sealed_release(
@@ -364,8 +360,7 @@ def test_loader_allow_inactive_for_audit_loads_expired_and_premature_configs(
     _install_pinned_trust_files(
         monkeypatch,
         tmp_path,
-        effective_at="2020-01-01T00:00:00Z",
-        expires_at="2020-01-02T00:00:00Z",
+        window=_TrustWindow(effective_at="2020-01-01T00:00:00Z", expires_at="2020-01-02T00:00:00Z"),
     )
     loaded = trust_mod.load_pinned_operational_trust_config(allow_inactive_for_audit=True)
     assert loaded.parsed.expires_at == "2020-01-02T00:00:00Z"
@@ -373,8 +368,7 @@ def test_loader_allow_inactive_for_audit_loads_expired_and_premature_configs(
 
 def test_parse_operational_trust_config_remains_clock_free() -> None:
     raw, digest = _build_v3_trust_config_bytes(
-        effective_at="2019-01-01T00:00:00Z",
-        expires_at="2019-01-02T00:00:00Z",
+        window=_TrustWindow(effective_at="2019-01-01T00:00:00Z", expires_at="2019-01-02T00:00:00Z"),
     )
     parsed = trust_mod.parse_operational_trust_config(raw, approved_sha256=digest)
     assert parsed.test_only is True
@@ -396,7 +390,7 @@ def test_load_current_operational_status_enforces_config_window_before_high_wate
     monkeypatch.setattr(status_mod, "HIGH_WATER_PATH", hw_dir)
 
     # Inactive trust config at now_utc -> fails closed at loader
-    raw_ok, _ = _make_status_envelope(config_sha256=config_digest)
+    raw_ok, _ = _make_status_envelope(config_digest)
     status_file.write_bytes(raw_ok)
     with pytest.raises(PilotAuthorityUnavailable, match="validity window"):
         status_mod.load_current_operational_status(
@@ -407,9 +401,8 @@ def test_load_current_operational_status_enforces_config_window_before_high_wate
 
     # Status expires_at exceeds config expires_at -> rejected before high-water write
     raw_exceeds, _ = _make_status_envelope(
-        config_sha256=config_digest,
-        issued_at="2026-06-01T11:55:00Z",
-        expires_at="2026-06-01T12:05:00Z",
+        config_digest,
+        overrides={"issued_at": "2026-06-01T11:55:00Z", "expires_at": "2026-06-01T12:05:00Z"},
     )
     status_file.write_bytes(raw_exceeds)
     with pytest.raises(status_mod.OperationalStatusError, match="exceeds pinned trust"):
@@ -453,13 +446,11 @@ def test_verify_and_revalidate_pinned_release_enforce_trust_window(
         "checked_at": "2026-06-01T10:58:00Z",
         "attempt_id": "attempt-1",
     }
-    release_payload = _make_release_payload(status_payload=dummy_status)
+    release_payload = _make_release_payload(dummy_status)
     release_bytes, release_digest = _signed_envelope(release_payload)
     status_raw, _ = _make_status_envelope(
-        config_sha256=config_digest,
-        release_sha256=release_digest,
-        issued_at="2026-06-01T10:58:00Z",
-        expires_at="2026-06-01T11:10:00Z",
+        config_digest,
+        overrides={"release_sha256": release_digest},
     )
     status_file.write_bytes(status_raw)
 
@@ -478,16 +469,13 @@ def test_verify_and_revalidate_pinned_release_enforce_trust_window(
 
     # Release whose expires_at exceeds pinned trust config window -> rejected
     exceeding_payload = _make_release_payload(
-        status_payload=dummy_status,
-        expires_at="2026-06-01T12:30:00Z",
+        dummy_status,
+        overrides={"expires_at": "2026-06-01T12:30:00Z"},
     )
     exceeding_bytes, exceeding_digest = _signed_envelope(exceeding_payload)
     status_raw_2, _ = _make_status_envelope(
-        config_sha256=config_digest,
-        release_sha256=exceeding_digest,
-        issued_at="2026-06-01T10:58:00Z",
-        expires_at="2026-06-01T11:10:00Z",
-        sequence=2,
+        config_digest,
+        overrides={"release_sha256": exceeding_digest, "sequence": 2},
     )
     status_file.write_bytes(status_raw_2)
     with pytest.raises(PilotAuthorityError, match="exceeds pinned trust"):
@@ -682,8 +670,7 @@ def test_transport_open_without_injected_context_passes_now_utc_to_loader(
     _install_pinned_trust_files(
         monkeypatch,
         tmp_path,
-        effective_at="2020-01-01T00:00:00Z",
-        expires_at="2020-01-02T00:00:00Z",
+        window=_TrustWindow(effective_at="2020-01-01T00:00:00Z", expires_at="2020-01-02T00:00:00Z"),
     )
     fake_config = SimpleNamespace(authority_mode="PILOT_SIGNED")
     with pytest.raises(PilotAuthorityUnavailable, match="validity window"):

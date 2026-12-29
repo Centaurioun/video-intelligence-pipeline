@@ -206,18 +206,35 @@ def _parse_utc_timestamp(value: str) -> datetime:
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+def _normalize_datetime_utc(value: datetime) -> datetime:
+    """Convert a timezone-aware datetime to UTC or fail closed."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise PilotAuthorityUnavailable("operational trust verification time must be timezone-aware")
+    return value.astimezone(timezone.utc)
+
+
+def _parse_verification_time_str(value: str) -> datetime:
+    """Parse a canonical UTC timestamp string or fail closed."""
+    try:
+        return _parse_utc_timestamp(value)
+    except ValueError as exc:
+        raise PilotAuthorityUnavailable("operational trust verification time is invalid") from exc
+
+
 def _normalize_verification_time(now_utc: str | datetime) -> datetime:
     """Convert an aware datetime or canonical UTC string into an aware UTC datetime."""
     if isinstance(now_utc, datetime):
-        if now_utc.tzinfo is None or now_utc.utcoffset() is None:
-            raise PilotAuthorityUnavailable("operational trust verification time must be timezone-aware")
-        return now_utc.astimezone(timezone.utc)
+        return _normalize_datetime_utc(now_utc)
     if type(now_utc) is str:
-        try:
-            return _parse_utc_timestamp(now_utc)
-        except ValueError as exc:
-            raise PilotAuthorityUnavailable("operational trust verification time is invalid") from exc
+        return _parse_verification_time_str(now_utc)
     raise PilotAuthorityUnavailable("operational trust verification time is invalid")
+
+
+def _reject_now_utc_for_audit(now_utc: str | datetime | None) -> None:
+    """Fail closed if audit bypass is combined with an explicit verification timestamp."""
+    if now_utc is not None:
+        raise PilotAuthorityUnavailable("cannot combine now_utc with allow_inactive_for_audit=True")
+    return None
 
 
 def _resolve_loader_verification_time(
@@ -228,16 +245,16 @@ def _resolve_loader_verification_time(
     if type(allow_inactive_for_audit) is not bool:
         raise PilotAuthorityUnavailable("allow_inactive_for_audit must be a boolean")
     if allow_inactive_for_audit:
-        if now_utc is not None:
-            raise PilotAuthorityUnavailable("cannot combine now_utc with allow_inactive_for_audit=True")
-        return None
+        return _reject_now_utc_for_audit(now_utc)
     if now_utc is None:
         raise PilotAuthorityUnavailable("now_utc is required to load pinned operational trust config")
     return _normalize_verification_time(now_utc)
 
 
-def _require_active_trust_window(parsed: ParsedOperationalTrustConfig, now_utc: datetime) -> None:
+def _require_active_trust_window(parsed: ParsedOperationalTrustConfig, now_utc: datetime | None) -> None:
     """Fail closed when the pinned trust config is outside [effective_at, expires_at)."""
+    if now_utc is None:
+        return
     effective_at = _parse_utc_timestamp(parsed.effective_at)
     expires_at = _parse_utc_timestamp(parsed.expires_at)
     if not (effective_at <= now_utc < expires_at):
@@ -266,8 +283,7 @@ def load_pinned_operational_trust_config(
             raise ValueError("operational deployment requires the full v3 helper identity profile")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
-    if effective_now is not None:
-        _require_active_trust_window(parsed, effective_now)
+    _require_active_trust_window(parsed, effective_now)
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
         parsed.issuer_ref, parsed.fingerprint_sha256, parsed.public_key,
     )}, MacOSSignatureVerifier(HelperRuntime(HELPER_PATH, parsed.helper_identity)))
