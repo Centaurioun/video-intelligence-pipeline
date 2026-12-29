@@ -281,15 +281,46 @@ def test_similar_to_returns_frame_evidence_unavailable_when_reference_fails():
     assert calls == ["hit-0"]
 
 
-def test_shortlist_identifies_only_uniform_index_verification_failures():
+@pytest.mark.parametrize(
+    "code",
+    [
+        "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "LIBRARY_OFFLINE",
+        "LIBRARY_MODEL_UNAVAILABLE",
+        "LIBRARY_NOT_INDEXED",
+        "LIBRARY_GENERATION_INVALID",
+        "LIBRARY_UNAUTHORIZED",
+        "LIBRARY_SCOPE_DENIED",
+    ],
+)
+def test_shortlist_preserves_uniform_allowlisted_library_refusals(code):
     from vip_fvs.personal_shortlist import shortlist
 
-    def search(library_id, **_):
+    def search(**_):
+        return dict(status="ERROR", error_code=code)
+
+    result = shortlist(search, ["a", "b"], "dance")
+    assert result == {
+        "status": "ERROR",
+        "error_code": code,
+        "unavailable": [
+            {"library_id": "a", "error_code": code},
+            {"library_id": "b", "error_code": code},
+        ],
+    }
+
+
+def test_shortlist_falls_back_to_discovery_failed_for_mixed_or_unknown_refusals():
+    from vip_fvs.personal_shortlist import shortlist
+
+    def mixed_search(library_id, **_):
         code = "LIBRARY_OFFLINE" if library_id == "offline" else "LIBRARY_INDEX_VERIFICATION_FAILED"
         return dict(status="ERROR", error_code=code)
 
-    assert shortlist(search, ["a", "b"], "dance")["error_code"] == "LIBRARY_INDEX_VERIFICATION_FAILED"
-    assert shortlist(search, ["a", "offline"], "dance")["error_code"] == "DISCOVERY_FAILED"
+    assert shortlist(mixed_search, ["a", "offline"], "dance")["error_code"] == "DISCOVERY_FAILED"
+    assert shortlist(lambda **_: dict(status="ERROR", error_code="UNKNOWN_CODE"), ["a", "b"], "dance")[
+        "error_code"
+    ] == "DISCOVERY_FAILED"
 
 
 def _make_hits(count, seconds=8):

@@ -6,29 +6,19 @@ import sqlite3
 
 from .personal_job_admission import check_job, writer_busy
 from ._personal_folder_visibility import check_folder_request
+from ._personal_mcp_errors import try_pin_folder
 from .personal_desktop_request import desktop_call
 from .personal_folder_access import error, pinned_folder
 from .personal_mcp_cursor import cursor_error_code
 
 
-def _is_offline_pin_error(exc):
-    if isinstance(exc, FileNotFoundError):
-        return True
-    return (type(exc), exc.args) == (ValueError, ("LIBRARY_OFFLINE",))
-
-
 def _try_pin_folder(service, rule):
-    try:
-        return pinned_folder(rule, service.state, service.allowed)
-    except (FileNotFoundError, ValueError) as exc:
-        if _is_offline_pin_error(exc):
-            return None
-        raise
+    return try_pin_folder(pinned_folder, rule, service.state, service.allowed)
 
 
 def _pin_authorized_root(service, item, rule):
     if not service.restore(item):
-        return None
+        return None, "LIBRARY_OFFLINE"
     return _try_pin_folder(service, rule)
 
 
@@ -60,12 +50,15 @@ class FolderManager:
     def _register_existing(self, item, rule):
         if not self._is_authorized_library(item):
             return error("LIBRARY_SCOPE_DENIED")
-        if _pin_authorized_root(self.service, item, rule) is None:
-            return error("LIBRARY_OFFLINE")
+        _root, err_code = _pin_authorized_root(self.service, item, rule)
+        if err_code is not None:
+            return error(err_code)
         return dict(status="OK", library_id=item.library_id, created=False)
 
     def _create_library(self, rule):
-        root = pinned_folder(rule, self.service.state, self.service.allowed)
+        root, err_code = _try_pin_folder(self.service, rule)
+        if err_code is not None:
+            return error(err_code)
         result = desktop_call(self.service.state, "library_create", {"path": str(root)})
         if result["status"] == "OK":
             result.update(created=True, requires_session_refresh=True)
@@ -92,15 +85,17 @@ class FolderManager:
             return False
         return bool(self.service.is_authorized(item))
 
-    def _offline_for_operation(self, operation, item, rule):
+    def _pin_error_for_operation(self, operation, item, rule):
         if operation == "library_cancel":
-            return False
-        return _pin_authorized_root(self.service, item, rule) is None
+            return None
+        _root, err_code = _pin_authorized_root(self.service, item, rule)
+        return err_code
 
     def _dispatch_if_reachable(self, request, item, rule):
         operation, args = request
-        if self._offline_for_operation(operation, item, rule):
-            return error("LIBRARY_OFFLINE")
+        err_code = self._pin_error_for_operation(operation, item, rule)
+        if err_code is not None:
+            return error(err_code)
         return dispatch_job(self.service.state, operation, args)
 
     def _index(self, db, request, folders):

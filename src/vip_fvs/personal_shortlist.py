@@ -3,6 +3,7 @@ import hashlib
 import json
 from itertools import zip_longest
 
+from ._personal_mcp_errors import resolve_uniform_library_error
 from .personal_selection_groups import selection_groups
 from .personal_visual_comparison import _rank_by_card
 from .personal_visual_variety import _card_limit, _diversify
@@ -62,8 +63,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
 
 
 def _unavailable_shortlist(unavailable):
-    codes = {item["error_code"] for item in unavailable}
-    code = "LIBRARY_INDEX_VERIFICATION_FAILED" if codes == {"LIBRARY_INDEX_VERIFICATION_FAILED"} else "DISCOVERY_FAILED"
+    code = resolve_uniform_library_error(unavailable)
     return dict(status="ERROR", error_code=code, unavailable=unavailable)
 
 

@@ -226,17 +226,69 @@ def test_pinned_folder_mismatch_and_unregistered_missing_folder(
             "error_code": "LIBRARY_OFFLINE",
         }
 
+
+@pytest.mark.parametrize("disconnect_mode", ["removed", "inode_replaced"])
+def test_unregistered_approved_offline_folder_returns_library_offline(
+    tmp_path: Path, disconnect_mode: str,
+) -> None:
+    fx = _setup_folder_fixture(tmp_path)
     unregistered = tmp_path / "unregistered_offline"
     unregistered.mkdir()
     _write_folder_config(fx.config, unregistered)
-    unregistered.rmdir()
-    monkeypatch.undo()
-    unreg_service = personal_delivery.DeliveryService(
+    _disconnect_media(unregistered, tmp_path, disconnect_mode)
+    service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
     )
-    unreg_manager = index_control.FolderManager(unreg_service, _allow_policy(fx.lib_id), fx.config)
+    manager = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
     _assert_no_leak(
-        index_control.folder_operation(unreg_manager, "library_register", folder="studio_secret"),
+        index_control.folder_operation(manager, "library_register", folder="studio_secret"),
+        "LIBRARY_OFFLINE",
+        tmp_path,
+    )
+
+
+def test_unregistered_folder_scope_symlink_and_disabled_register_fail_closed(
+    tmp_path: Path,
+) -> None:
+    fx = _setup_folder_fixture(tmp_path)
+    unregistered = tmp_path / "unregistered_scope"
+    unregistered.mkdir()
+    _write_folder_config(fx.config, unregistered)
+    service = personal_delivery.DeliveryService(
+        fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
+    )
+    manager = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
+
+    non_register = json.loads(fx.config.read_text())
+    non_register["folders"]["studio_secret"]["register"] = False
+    fx.config.write_text(json.dumps(non_register))
+    _assert_no_leak(
+        index_control.folder_operation(manager, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    symlink_target = tmp_path / "symlink_target"
+    symlink_target.mkdir()
+    symlink_dir = tmp_path / "symlink_mount"
+    symlink_dir.symlink_to(symlink_target)
+    _write_folder_config(fx.config, symlink_dir)
+    _assert_no_leak(
+        index_control.folder_operation(manager, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    out_of_scope_service = personal_delivery.DeliveryService(
+        fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=fx.media, desktop=False,
+    )
+    out_of_scope_manager = index_control.FolderManager(
+        out_of_scope_service, _allow_policy(fx.lib_id), fx.config,
+    )
+    _assert_no_leak(
+        index_control.folder_operation(
+            out_of_scope_manager, "library_register", folder="studio_secret",
+        ),
         "LIBRARY_SCOPE_DENIED",
         tmp_path,
     )
@@ -321,8 +373,11 @@ def test_collection_save_preserves_domain_errors_and_rolls_back(
         ValueError("LIBRARY_NOT_FOUND"),
         ValueError("LIBRARY_OFFLINE", "/private/secret"),
         _ValueErrorSubclass("LIBRARY_OFFLINE"),
+        _ValueErrorSubclass("COLLECTION_NOT_FOUND"),
+        ValueError("COLLECTION_NOT_FOUND", "/private/secret"),
         OSError("LIBRARY_OFFLINE"),
-        sqlite3.OperationalError("LIBRARY_OFFLINE"),
+        sqlite3.OperationalError("database is locked"),
+        sqlite3.DatabaseError("file is not a database"),
     ],
 )
 def test_collection_call_keeps_non_allowlisted_errors_fail_closed(exc: Exception) -> None:
@@ -335,5 +390,19 @@ def test_collection_call_keeps_non_allowlisted_errors_fail_closed(exc: Exception
     }
     assert personal_management.collection_call(_raise, collection_id="col-1") == {
         "status": "ERROR",
+        "error_code": "COLLECTION_UNAVAILABLE",
+    }
+
+
+def test_collection_call_detail_lookup_preserves_exact_not_found() -> None:
+    def _missing(**_kw):
+        raise ValueError("COLLECTION_NOT_FOUND")
+
+    assert personal_management.collection_call(_missing, collection_id="col-1") == {
+        "status": "ERROR",
         "error_code": "COLLECTION_NOT_FOUND",
+    }
+    assert personal_management.collection_call(_missing, title="Practice") == {
+        "status": "ERROR",
+        "error_code": "COLLECTION_UNAVAILABLE",
     }

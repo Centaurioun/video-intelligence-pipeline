@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 
+from ._personal_mcp_errors import classify_collection_error
 from ._personal_mcp_session import PersonalMcpSessionPolicy
 from .personal_folder_access import discover_registered as discover_registered
 from .personal_folder_access import error, folder_rules, settings
@@ -13,7 +14,6 @@ from .personal_mcp_cursor import (
     DEFAULT_LIST_LIMIT,
     CursorContext,
     collection_list_generation,
-    cursor_error_code,
     paginate_items,
     parse_page_request,
     resolve_client_id,
@@ -166,33 +166,15 @@ class Management:
                 return collection_page(ws.store, allowed, request, context)
             return _collection_detail(ws.store, collection_id, allowed)
 
-_COLLECTION_SAVE_DOMAIN_ERRORS = frozenset({
-    "LIBRARY_OFFLINE",
-    "STALE_GENERATION",
-    "WINDOW_TIMING_MISMATCH",
-})
-
-
-def _domain_save_error(exc):
-    if type(exc) is not ValueError or len(exc.args) != 1:
-        return None
-    code = exc.args[0]
-    if type(code) is not str:
-        return None
-    return code if code in _COLLECTION_SAVE_DOMAIN_ERRORS else None
-
-
-def _collection_error_code(exc):
-    return cursor_error_code(exc) or _domain_save_error(exc) or "COLLECTION_UNAVAILABLE"
-
-
 def collection_call(handler, **args):
     try:
         return handler(**args)
     except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
-        if "collection_id" in args:
-            return error("COLLECTION_NOT_FOUND")
-        return error(_collection_error_code(exc))
+        code = classify_collection_error(
+            exc,
+            detail_lookup=args.get("collection_id") is not None,
+        )
+        return error(code)
 
 
 _FOLDER_MANAGEMENT_OPS = (
