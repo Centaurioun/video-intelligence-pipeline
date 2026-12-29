@@ -85,3 +85,5 @@ backup extract --public "$PUBLIC" --sequence "$SEQ" --destination "$WORK/export-
 ```
 
 Transfer the extracted standalone directory and use managed activation on the recipient. A local backup and its signing key on the same disk do not protect against loss of that disk.
+
+Repeat --reader on query to search several paired readers in one ranking. Each reader uses its own locally pinned key. Missing inputs are reported by one-based argument position in unavailable_readers. Treat a nonempty list as partial coverage. Signature and digest errors stop the query. Single-reader output remains unchanged.

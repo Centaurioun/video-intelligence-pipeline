@@ -28,3 +28,7 @@
 ## Managed reader increment
 - [x] Pair a local reader, activate ordered signed updates and explicitly restore a verified version without lowering the accepted sequence. Manual publisher checkpoints reuse unchanged payloads. Three recovery slots, no physical pruning.
 - [x] Same-host rehearsal with two numbered exports of the same eight-video publication. Corrupting the active signature blocked query. After explicit recovery the sandboxed query output matched byte for byte, including 20 preview references across ten hits. The same model service remained available.
+
+## Local backup and combined CLI increment
+- [x] Per-library macOS watcher, content-addressed SQLite backup objects, transactional three-version rotation, fresh extraction and validation. Shared storage applies inside each vault. No cleanup of standalone directories.
+- [x] Recovered both initial backups on the same Mac. Two paired readers returned the same combined VIDEO ranking as the sandboxed standalone query across 95 occurrences. No desktop or MCP activation implied.

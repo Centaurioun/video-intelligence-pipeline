@@ -47,6 +47,23 @@ def combine(groups, limit):
                 hits=[dict(hit, rank=i) for i, hit in enumerate(hits[:limit], 1)])
 
 
+def query_all(readers, query, socket, mode, limit):
+    """Search explicitly paired readers only. Report offline inputs by position."""
+    from . import portable_store as store
+    groups = []
+    unavailable = []
+    for position, base in enumerate(readers, 1):
+        try:
+            root, public = store.current(base)
+        except FileNotFoundError:
+            unavailable.append(position)
+            continue
+        groups.append(search(root, public, query, socket, mode, limit))
+    if not groups:
+        raise ValueError("NO_AVAILABLE_READERS")
+    return dict(combine(groups, limit), unavailable_readers=unavailable)
+
+
 def _managed(args):
     from . import portable_store as store
     base = args.reader
@@ -63,7 +80,9 @@ def _managed(args):
         return store.recoverable(base)
     if args.action == "restore":
         return str(store.restore(base, args.digest))
-    root, public = store.current(base)
+    if len(base) > 1:
+        return query_all(base, args.query, args.socket, args.mode, args.limit)
+    root, public = store.current(base[0])
     return search(root, public, args.query, args.socket, args.mode, args.limit)
 
 
@@ -79,7 +98,8 @@ def main():
     commands = cli.add_subparsers(dest="action", required=True)
     for name in ("pair", "checkpoint", "activate", "versions", "restore", "query"):
         parser = commands.add_parser(name)
-        parser.add_argument("--reader", type=Path, required=True)
+        parser.add_argument("--reader", type=Path, required=True,
+                            action="append" if name == "query" else "store")
         if name == "pair":
             parser.add_argument("--public", required=True)
             parser.add_argument("--library", required=True)

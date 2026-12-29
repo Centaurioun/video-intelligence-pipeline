@@ -241,3 +241,20 @@ def test_watch_retries_failed_publish_and_ignores_access_times(tmp_path, monkeyp
         yield
     vault.watch(tmp_path, tmp_path, None, "lib", ticks())
     assert calls == ["one", "two", "two"]
+
+
+def test_paired_query_all_reports_partial_coverage(monkeypatch):
+    from vip_fvs import portable_reader as reader, portable_store
+    def current(base):
+        if base == "offline":
+            raise FileNotFoundError("private path")
+        return base, None
+    monkeypatch.setattr(portable_store, "current", current)
+    monkeypatch.setattr(reader, "search", lambda root, *args: dict(
+        library=root, total=1, generation="g", coverage="COMPLETE", hits=[]))
+    result = reader.query_all(["one", "offline"], "query", None, "VIDEO", 10)
+    assert result["unavailable_readers"] == [2]
+    assert result["total"] == 1
+    assert "private path" not in str(result)
+    with pytest.raises(ValueError, match="NO_AVAILABLE_READERS"):
+        reader.query_all(["offline"], "query", None, "VIDEO", 10)
