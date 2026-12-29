@@ -1,0 +1,453 @@
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import plistlib
+import shutil
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import persistent_local_index.model_space as model_space
+import pytest
+import vip_backup_agent
+import vip_runtime.build_release as build_release_mod
+import vip_runtime.launch as launch_mod
+import vip_runtime.runtime_release as runtime_release
+import vip_setup_mac
+
+import vip_fvs.eg2_candidate_identity as eg2_identity
+import vip_fvs.eg2_model_loader as eg2_loader
+import vip_fvs.portable_settings as portable_settings
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+COMMIT = "a" * 40
+TREE = "b" * 40
+MANIFEST_BYTES = json.dumps({"release": "rel-001"}).encode("utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _restore_process_state():
+    saved_path = list(sys.path)
+    saved_env = dict(os.environ)
+    saved_umask = os.umask(0o022)
+    os.umask(saved_umask)
+    try:
+        yield
+    finally:
+        sys.path[:] = saved_path
+        os.environ.clear()
+        os.environ.update(saved_env)
+        os.umask(saved_umask)
+
+
+def _make_fake_tools(base: Path) -> dict[str, str]:
+    tools_dir = base / "bin"
+    tools_dir.mkdir(parents=True, exist_ok=True)
+    resolved = {}
+    for name in ("ffmpeg", "ffprobe", "xcrun", "codesign"):
+        tool = tools_dir / name
+        tool.write_text(f"#!/bin/sh\necho {name}\n", encoding="utf-8")
+        tool.chmod(0o755)
+        resolved[name] = str(tool.resolve(strict=True))
+    return resolved
+
+
+def _patch_preflight_env(monkeypatch, tmp_path: Path):
+    tools = _make_fake_tools(tmp_path)
+    inventory = {"model": "eg2", "files": ["weights.bin"]}
+    expected_sha = hashlib.sha256(
+        model_space.canonical_json(inventory).encode()
+    ).hexdigest()
+    monkeypatch.setattr(vip_setup_mac.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(vip_setup_mac.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(vip_setup_mac.sys, "version_info", (3, 13, 2, "final", 0))
+    monkeypatch.setattr(
+        vip_setup_mac,
+        "git",
+        lambda *args: COMMIT if args == ("rev-parse", "HEAD") else "",
+    )
+    monkeypatch.setattr(runtime_release, "_locked_dependencies", lambda repo: {})
+    monkeypatch.setattr(runtime_release, "_validate_python", lambda *a: None)
+    monkeypatch.setattr(
+        eg2_loader, "verify_eg2_artifact_inventory", lambda m: inventory
+    )
+    monkeypatch.setitem(
+        eg2_identity._PINNED_MODEL, "model_inventory_sha256", expected_sha
+    )
+    monkeypatch.setattr(vip_setup_mac.shutil, "which", lambda name: tools.get(name))
+    return tools
+
+
+def test_preflight_happy_path(monkeypatch, tmp_path):
+    tools = _patch_preflight_env(monkeypatch, tmp_path)
+    commands: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        commands.append(cmd)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(vip_setup_mac.subprocess, "run", fake_run)
+    got_tools, revision = vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+    assert got_tools == tools
+    assert revision == eg2_identity._PINNED_MODEL["model_revision"]
+    assert commands == [
+        [tools["ffmpeg"], "-version"],
+        [tools["ffprobe"], "-version"],
+        [tools["xcrun"], "swift", "--version"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("attr", "value"),
+    [
+        ("system", lambda: "Linux"),
+        ("machine", lambda: "x86_64"),
+        ("version_info", (3, 12, 0, "final", 0)),
+    ],
+)
+def test_preflight_rejects_wrong_platform(monkeypatch, tmp_path, attr, value):
+    _patch_preflight_env(monkeypatch, tmp_path)
+    target = vip_setup_mac.sys if attr == "version_info" else vip_setup_mac.platform
+    monkeypatch.setattr(target, attr, value)
+    with pytest.raises(SystemExit, match="arm64 Python 3.13"):
+        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+
+
+@pytest.mark.parametrize(
+    ("head_sha", "porcelain"),
+    [(COMMIT, " M scripts/vip_setup_mac.py"), ("c" * 40, "")],
+)
+def test_preflight_rejects_dirty_or_mismatched_git(
+    monkeypatch, tmp_path, head_sha, porcelain
+):
+    _patch_preflight_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        vip_setup_mac,
+        "git",
+        lambda *args: head_sha if args == ("rev-parse", "HEAD") else porcelain,
+    )
+    with pytest.raises(SystemExit, match="clean checkout"):
+        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+
+
+def test_preflight_rejects_unverified_inventory(monkeypatch, tmp_path):
+    _patch_preflight_env(monkeypatch, tmp_path)
+    monkeypatch.setitem(eg2_identity._PINNED_MODEL, "model_inventory_sha256", "0" * 64)
+    with pytest.raises(SystemExit, match="UNVERIFIED_EG2_INVENTORY"):
+        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+
+
+def test_preflight_rejects_missing_tool(monkeypatch, tmp_path):
+    tools = _patch_preflight_env(monkeypatch, tmp_path)
+    tools.pop("codesign")
+    with pytest.raises(SystemExit, match="Missing codesign"):
+        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+
+
+def _fake_build_release(repo, commit, tree, stage):
+    stage.mkdir(parents=True, exist_ok=True)
+    (stage / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+
+
+def _fake_activate_release(root, stage, python_executable):
+    release = root / "runtime/releases/rel-001"
+    stage.rename(release)
+    return release
+
+
+def _make_install_runner(probe_result):
+    def fake_run(cmd, **kwargs):
+        if str(cmd[0]) == "/bin/sh":
+            out_dir = Path(cmd[cmd.index("--out") + 1])
+            (out_dir / "VIPDesktop.app").mkdir()
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return probe_result
+
+    return fake_run
+
+
+def _patch_install_deps(monkeypatch, probe_result):
+    monkeypatch.setattr(vip_setup_mac, "git", lambda *args: TREE)
+    monkeypatch.setattr(build_release_mod, "build_release", _fake_build_release)
+    monkeypatch.setattr(runtime_release, "activate_release", _fake_activate_release)
+    monkeypatch.setattr(runtime_release, "resolve_current", lambda root: root / "cur")
+    monkeypatch.setattr(launch_mod, "verify_delivery", lambda root, rel, cur: None)
+    monkeypatch.setattr(
+        vip_setup_mac.subprocess, "run", _make_install_runner(probe_result)
+    )
+    return hashlib.sha256(MANIFEST_BYTES).hexdigest()
+
+
+def test_install_creates_workspace_files_and_permissions(
+    monkeypatch, tmp_path, capsys
+):
+    base = tmp_path.resolve()
+    tools = _make_fake_tools(base)
+    manifest_sha = _patch_install_deps(
+        monkeypatch, SimpleNamespace(returncode=0, stdout='{"readers": []}', stderr="")
+    )
+    workspace = base / "workspace"
+    args = SimpleNamespace(
+        workspace=workspace,
+        commit=COMMIT,
+        model=base / "model",
+        visual=True,
+        collections=True,
+    )
+    vip_setup_mac.install(args, tools, "rev-123")
+
+    runtime_cfg = json.loads((workspace / "config/runtime.json").read_text())
+    assert runtime_cfg["python_executable"] == sys.executable
+    assert runtime_cfg["authority"] == "PERSONAL_LOCAL"
+    assert runtime_cfg["allow_mcp_frame_disclosure"] is True
+    assert runtime_cfg["delivery_pins"]["manifest"] == manifest_sha
+    assert (workspace / "config/python-executable").read_text() == sys.executable + "\n"
+    assert json.loads((workspace / "config/management.json").read_text()) == {
+        "collection_read": True,
+        "session_capabilities": {"allow_collection_read": True},
+    }
+    assert (workspace / "storage/start.py").read_bytes() == (
+        REPO_ROOT / "scripts/vip_storage_start.py"
+    ).read_bytes()
+    assert json.loads((workspace / "storage/release.json").read_text()) == {
+        "directory": "rel-001",
+        "sha256": manifest_sha,
+    }
+    launcher = workspace / "vip-mcp.sh"
+    assert launcher.stat().st_mode & 0o777 == 0o700
+    assert "personal-mcp" in launcher.read_text()
+    assert (workspace / "personal").stat().st_mode & 0o777 == 0o700
+    assert (workspace / "VIP Discovery.app").is_dir()
+    assert json.loads(capsys.readouterr().out) == {
+        "workspace": str(workspace),
+        "release": "rel-001",
+        "mcp": str(launcher),
+        "desktop": str(workspace / "VIP Discovery.app"),
+    }
+
+
+def test_install_rejects_existing_or_symlinked_workspace(tmp_path):
+    base = tmp_path.resolve()
+    existing = base / "existing"
+    existing.mkdir()
+    real_dir = base / "real"
+    real_dir.mkdir()
+    link = base / "link"
+    link.symlink_to(real_dir)
+    for bad_workspace in (existing, link, link / "child"):
+        args = SimpleNamespace(
+            workspace=bad_workspace,
+            commit=COMMIT,
+            model=base / "model",
+            visual=False,
+            collections=False,
+        )
+        with pytest.raises(SystemExit, match="without symlinks"):
+            vip_setup_mac.install(args, {}, "rev-123")
+
+
+def test_install_rejects_failed_storage_probe(monkeypatch, tmp_path):
+    base = tmp_path.resolve()
+    tools = _make_fake_tools(base)
+    _patch_install_deps(
+        monkeypatch, SimpleNamespace(returncode=1, stdout="", stderr="probe boom")
+    )
+    args = SimpleNamespace(
+        workspace=base / "workspace",
+        commit=COMMIT,
+        model=base / "model",
+        visual=False,
+        collections=False,
+    )
+    with pytest.raises(SystemExit, match="Storage probe failed: probe boom"):
+        vip_setup_mac.install(args, tools, "rev-123")
+
+
+def _load_copied_storage_start(workspace: Path, release_dir: str, sha256: str):
+    storage = workspace / "storage"
+    storage.mkdir(parents=True, exist_ok=True)
+    start_py = storage / "start.py"
+    shutil.copyfile(REPO_ROOT / "scripts/vip_storage_start.py", start_py)
+    (storage / "release.json").write_text(
+        json.dumps({"directory": release_dir, "sha256": sha256}), encoding="utf-8"
+    )
+    spec = importlib.util.spec_from_file_location("vip_storage_start_test", start_py)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path):
+    workspace = tmp_path.resolve()
+    releases = workspace / "runtime/releases"
+    releases.mkdir(parents=True)
+    escaped = workspace / "runtime/escaped"
+    escaped.mkdir()
+    manifest = b'{"release": "escaped"}'
+    (escaped / "release-manifest.json").write_bytes(manifest)
+    good_sha = hashlib.sha256(manifest).hexdigest()
+
+    escape_mod = _load_copied_storage_start(workspace, "../escaped", good_sha)
+    with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
+        escape_mod.main()
+
+    rel = releases / "rel-1"
+    rel.mkdir()
+    (rel / "release-manifest.json").write_bytes(manifest)
+    bad_sha_mod = _load_copied_storage_start(workspace, "rel-1", "0" * 64)
+    with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
+        bad_sha_mod.main()
+
+
+def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path):
+    workspace = tmp_path.resolve()
+    rel = workspace / "runtime/releases/rel-1"
+    (rel / "launchers").mkdir(parents=True)
+    manifest = b'{"release": "rel-1"}'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    mod = _load_copied_storage_start(
+        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
+    )
+    server = SimpleNamespace(
+        python_executable=Path("/nonexistent/python3"),
+        application_path=rel / "application",
+    )
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    with pytest.raises(RuntimeError, match="STORAGE_INTERPRETER_MISMATCH"):
+        mod.main()
+
+
+def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path):
+    workspace = tmp_path.resolve()
+    rel = workspace / "runtime/releases/rel-1"
+    (rel / "launchers").mkdir(parents=True)
+    manifest = b'{"release": "rel-1"}'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    mod = _load_copied_storage_start(
+        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
+    )
+    app_path = rel / "application"
+    server = SimpleNamespace(
+        python_executable=Path(sys.executable), application_path=app_path
+    )
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    captured: dict[str, object] = {}
+
+    def fake_storage_main(ws):
+        captured["workspace"] = ws
+        captured["env"] = {
+            k: os.environ.get(k)
+            for k in ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
+        }
+        captured["sys_path_head"] = sys.path[:2]
+
+    monkeypatch.setattr(portable_settings, "main", fake_storage_main)
+    mod.main()
+
+    assert captured["workspace"] == workspace
+    assert captured["env"] == {
+        "VIP_WORKSPACE": str(workspace),
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+    }
+    assert captured["sys_path_head"] == [
+        str(app_path / "src"),
+        str(app_path / "experiments"),
+    ]
+
+
+def _make_backup_agent_inputs(tmp_path: Path):
+    vault = tmp_path / "vault_dir"
+    vault.mkdir()
+    (vault / "vault").write_bytes(b"sqlite-placeholder")
+    state = tmp_path / "state"
+    state.mkdir()
+    key = tmp_path / "publisher.key"
+    key.write_bytes(b"k" * 32)
+    output = tmp_path / "local.vip.backup.home.plist"
+    return vault, state, key, output
+
+
+def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> list[str]:
+    return [
+        "vip_backup_agent.py",
+        "--vault",
+        str(vault),
+        "--state",
+        str(state),
+        "--key",
+        str(key),
+        "--output",
+        str(output),
+    ]
+
+
+def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    vip_backup_agent.main()
+    plist = plistlib.loads(output.read_bytes())
+    assert plist["Label"] == "local.vip.backup.home"
+    assert plist["RunAtLoad"] is True
+    assert plist["KeepAlive"] is True
+    assert plist["ThrottleInterval"] == 60
+    assert plist["ProcessType"] == "Background"
+    assert plist["Umask"] == 0o077
+    assert plist["WorkingDirectory"] == str(REPO_ROOT)
+    assert plist["ProgramArguments"] == [
+        sys.executable,
+        "-B",
+        "-s",
+        "-u",
+        "-m",
+        "vip_fvs.portable_backup",
+        "--vault",
+        str(vault.absolute()),
+        "watch",
+        "--state",
+        str(state.absolute()),
+        "--key",
+        str(key.absolute()),
+    ]
+    assert plist["EnvironmentVariables"]["PYTHONPATH"] == ":".join(
+        str(REPO_ROOT / folder) for folder in ("src", "experiments", "scripts")
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_name", ["wrong.prefix.home.plist", "local.vip.backup.home.xml"]
+)
+def test_backup_agent_rejects_bad_plist_name(monkeypatch, tmp_path, bad_name):
+    vault, state, key, _ = _make_backup_agent_inputs(tmp_path)
+    argv = _backup_agent_argv(vault, state, key, tmp_path / bad_name)
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("missing", ["vault", "state", "key"])
+def test_backup_agent_rejects_missing_paths(monkeypatch, tmp_path, missing):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    removals = {
+        "vault": lambda: (vault / "vault").unlink(),
+        "state": state.rmdir,
+        "key": key.unlink,
+    }
+    removals[missing]()
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
+
+
+def test_backup_agent_rejects_existing_output(monkeypatch, tmp_path):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    output.write_bytes(b"existing")
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(FileExistsError):
+        vip_backup_agent.main()
