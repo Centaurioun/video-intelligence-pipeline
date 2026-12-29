@@ -590,3 +590,18 @@ def test_personal_application_commitment_tracks_split_sources(tmp_path):
         assert digest(tmp_path) != before, name
         path.write_bytes(name.encode())
     assert digest(tmp_path) == before
+
+
+def test_split_runtime_and_session_have_complete_identity_coverage():
+    from vip_fvs._implementation_sources import QUALIFICATION, READ_MODULES
+    from vip_fvs.ordinary_v2_build import _REQUIRED_BUILD_IMPLEMENTATIONS
+    from vip_fvs.personal_local_video import _PERSONAL_LOCAL_IMPLEMENTATION_PATHS
+
+    root = Path(__file__).resolve().parents[3]
+    for group in ("pilot_runtime", "local_v2_session", "personal_local_video"):
+        paths = {p.relative_to(root).as_posix() for p in root.glob(f"src/vip_fvs/_{group}_*.py")}
+        assert paths
+        paths.add(f"src/vip_fvs/{group}.py")
+        assert paths <= _REQUIRED_BUILD_IMPLEMENTATIONS
+        assert paths.issubset(_PERSONAL_LOCAL_IMPLEMENTATION_PATHS)
+        assert paths.issubset(READ_MODULES if group == "personal_local_video" else QUALIFICATION)

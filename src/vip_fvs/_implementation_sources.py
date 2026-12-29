@@ -7,7 +7,34 @@ from pathlib import Path
 
 INVENTORY = "src/vip_fvs/_implementation_sources.py"
 
+PILOT_RUNTIME = (
+    "src/vip_fvs/pilot_runtime.py",
+    "src/vip_fvs/_pilot_runtime_evidence.py",
+    "src/vip_fvs/_pilot_runtime_fake.py",
+    "src/vip_fvs/_pilot_runtime_loader.py",
+    "src/vip_fvs/_pilot_runtime_types.py",
+    "src/vip_fvs/_pilot_runtime_validation.py",
+)
+
+SESSION = (
+    "src/vip_fvs/local_v2_session.py",
+    "src/vip_fvs/_local_v2_session_setup.py",
+    "src/vip_fvs/_local_v2_session_types.py",
+)
+
+PERSONAL_VIDEO = (
+    "src/vip_fvs/personal_local_video.py",
+    "src/vip_fvs/_personal_local_video_attempts.py",
+    "src/vip_fvs/_personal_local_video_fs.py",
+    "src/vip_fvs/_personal_local_video_gates.py",
+    "src/vip_fvs/_personal_local_video_publication.py",
+    "src/vip_fvs/_personal_local_video_records.py",
+    "src/vip_fvs/_personal_local_video_workflow.py",
+)
+
 QUALIFICATION = (
+    *PILOT_RUNTIME,
+    *SESSION,
     "src/vip_fvs/_eg2_qualification_artifacts.py",
     "src/vip_fvs/_eg2_qualification_persistence.py",
     "src/vip_fvs/_eg2_qualification_probes.py",
@@ -40,7 +67,7 @@ PERSISTENCE = (
     "experiments/persistent_local_index/_video_persistence_writes.py",
 )
 
-READ_MODULES = (INVENTORY, *EVIDENCE, *PERSISTENCE)
+READ_MODULES = (INVENTORY, *EVIDENCE, *PERSISTENCE, *PERSONAL_VIDEO)
 BUILD_MODULES = (*READ_MODULES, *QUALIFICATION)
 
 
