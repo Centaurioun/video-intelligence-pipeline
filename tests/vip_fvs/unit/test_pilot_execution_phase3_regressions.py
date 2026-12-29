@@ -273,8 +273,30 @@ def test_defect3_finish_and_checkpoint_reader_never_follow_symlinks_via_path_rea
     assert symlink_reads == []
 
 
+@pytest.fixture
+def supervised_children(monkeypatch):
+    # Keep the actual child alive as a Python object so GC cannot mask a pipe
+    # leak. Other tests may release unrelated descriptors during gc.collect().
+    children = []
+    initialize = subprocess.Popen.__init__
+
+    def capture(child, *args, **kwargs):
+        initialize(child, *args, **kwargs)
+        children.append(child)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", capture)
+    return children
+
+
+def _assert_child_cleanup(children):
+    child, = children
+    assert child.returncode == -signal.SIGKILL
+    assert child.stdout.closed
+    assert child.stderr.closed
+
+
 def test_defect4a_timeout_reaps_killed_child_and_closes_pipes_despite_detached_grandchild(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, supervised_children,
 ) -> None:
     directory = (tmp_path / "ns_gc").resolve()
     runner = pe.PilotAttemptRunner(directory, termination_grace_seconds=0.05)
@@ -293,7 +315,6 @@ def test_defect4a_timeout_reaps_killed_child_and_closes_pipes_despite_detached_g
         "sys.stdout.write('before-kill\\n'); sys.stdout.flush(); "
         "time.sleep(5)",
     ]
-    before_fds = _open_fd_set()
     with warnings.catch_warnings(record=True) as caught_warnings:
         warnings.simplefilter("always")
         result = runner.run(
@@ -305,17 +326,16 @@ def test_defect4a_timeout_reaps_killed_child_and_closes_pipes_despite_detached_g
             timeout_seconds=0.1,
         )
         gc.collect()
-    after_fds = _open_fd_set()
 
     assert result.status == "TIMED_OUT"
     assert result.returncode == -signal.SIGKILL
     assert b"before-kill" in result.stdout
-    assert after_fds == before_fds
+    _assert_child_cleanup(supervised_children)
     assert [w for w in caught_warnings if issubclass(w.category, ResourceWarning)] == []
 
 
 def test_defect4b_interrupt_with_zero_grace_reaps_child_closes_pipes_and_preserves_stdout(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, supervised_children,
 ) -> None:
     directory = (tmp_path / "ns_int").resolve()
     runner = pe.PilotAttemptRunner(directory, termination_grace_seconds=0.0)
@@ -341,7 +361,6 @@ def test_defect4b_interrupt_with_zero_grace_reaps_child_closes_pipes_and_preserv
 
     monkeypatch.setattr(subprocess.Popen, "communicate", interrupt_once)
     gc.collect()
-    before_fds = _open_fd_set()
     with warnings.catch_warnings(record=True) as caught_warnings:
         warnings.simplefilter("always")
         with pytest.raises(KeyboardInterrupt):
@@ -354,14 +373,13 @@ def test_defect4b_interrupt_with_zero_grace_reaps_child_closes_pipes_and_preserv
                 timeout_seconds=5.0,
             )
         gc.collect()
-    after_fds = _open_fd_set()
 
     record = json.loads((directory / "att-int.json").read_text(encoding="utf-8"))
     assert record["status"] == "INTERRUPTED"
     assert record["failure_code"] == "SUPERVISION_INTERRUPTED"
     assert record["returncode"] == -signal.SIGKILL
     assert base64.b64decode(record["stdout_b64"]) == b"ready\n"
-    assert after_fds == before_fds
+    _assert_child_cleanup(supervised_children)
     assert [w for w in caught_warnings if issubclass(w.category, ResourceWarning)] == []
 
 
