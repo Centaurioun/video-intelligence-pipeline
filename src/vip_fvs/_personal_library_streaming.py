@@ -284,20 +284,73 @@ class SidecarRef:
         }
 
 
-def publication_limit_kwargs(source: object) -> dict[str, Any]:
-    """Extract configured publication limit kwargs from a service or view object."""
+def _extract_publication_bounds(source: object) -> tuple[object, object, object]:
     bounds = getattr(source, "publication_bounds", None)
     if isinstance(bounds, PublicationBounds):
-        return {
-            "max_record_bytes": bounds.max_record_bytes,
-            "max_manifest_bytes": bounds.max_manifest_bytes,
-            "max_history_records": bounds.max_history_records,
-        }
-    return {
-        "max_record_bytes": getattr(source, "max_record_bytes", DEFAULT_MAX_RECORD_BYTES),
-        "max_manifest_bytes": getattr(source, "max_manifest_bytes", None),
-        "max_history_records": getattr(source, "max_history_records", DEFAULT_MAX_HISTORY_RECORDS),
-    }
+        return bounds.max_record_bytes, bounds.max_manifest_bytes, bounds.max_history_records
+    return (
+        getattr(source, "max_record_bytes", DEFAULT_MAX_RECORD_BYTES),
+        getattr(source, "max_manifest_bytes", None),
+        getattr(source, "max_history_records", DEFAULT_MAX_HISTORY_RECORDS),
+    )
+
+
+def publication_limit_kwargs(source: object) -> dict[str, Any]:
+    """Extract non-default publication limit kwargs from a service or view object."""
+    max_rec, max_man, max_hist = _extract_publication_bounds(source)
+    result: dict[str, Any] = {}
+    if max_rec != DEFAULT_MAX_RECORD_BYTES:
+        result["max_record_bytes"] = max_rec
+    if max_man is not None:
+        result["max_manifest_bytes"] = max_man
+    if max_hist != DEFAULT_MAX_HISTORY_RECORDS:
+        result["max_history_records"] = max_hist
+    return result
+
+
+_ALLOWED_LIMIT_KEYS = frozenset({"max_record_bytes", "max_manifest_bytes", "max_history_records"})
+
+
+def _resolve_record_bound(value: object, *, allow_none: bool) -> int:
+    if value is None and allow_none:
+        return DEFAULT_MAX_RECORD_BYTES
+    return validate_positive_bound(value, "GENERATION_RECORD_BOUND_INVALID")
+
+
+def _resolve_manifest_bound(record_limit: int, value: object) -> int:
+    if value is not None:
+        return validate_positive_bound(value, "GENERATION_RECORD_BOUND_INVALID")
+    if record_limit > DEFAULT_MAX_RECORD_BYTES:
+        return record_limit
+    return DEFAULT_MAX_MANIFEST_BYTES
+
+
+def parse_publication_bounds(
+    bounds: PublicationBounds | None,
+    kwargs: dict[str, Any],
+    *,
+    caller: str,
+    allow_none_record: bool = True,
+) -> tuple[int, int, int]:
+    """Validate and resolve finite (record, manifest, history) limits from bounds or kwargs."""
+    unknown = set(kwargs) - _ALLOWED_LIMIT_KEYS
+    if unknown:
+        bad_key = sorted(unknown)[0]
+        raise TypeError(f"{caller}() got an unexpected keyword argument {bad_key!r}")
+    base = PublicationBounds() if bounds is None else bounds
+    if type(base) is not PublicationBounds:
+        raise ValueError("GENERATION_RECORD_BOUND_INVALID")
+    rec_limit = _resolve_record_bound(
+        kwargs.get("max_record_bytes", base.max_record_bytes), allow_none=allow_none_record
+    )
+    man_limit = _resolve_manifest_bound(
+        rec_limit, kwargs.get("max_manifest_bytes", base.max_manifest_bytes)
+    )
+    hist_limit = validate_positive_bound(
+        kwargs.get("max_history_records", base.max_history_records),
+        "GENERATION_DIRECTORY_BOUND_INVALID",
+    )
+    return rec_limit, man_limit, hist_limit
 
 
 def _fsync_dir(directory: Path) -> None:

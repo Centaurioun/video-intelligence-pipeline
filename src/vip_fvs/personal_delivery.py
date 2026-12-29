@@ -355,14 +355,12 @@ class DeliveryService(LibraryManagement):
                     self._active_live.pop(key, None)
 
     def _publish_index_generation(self, source, inventory, jobs, key: str, identity, expected_current):
-        limits = self._publication_limit_kwargs()
         try:
             return publish(
                 self.index, source, inventory, jobs, key, identity,
                 expected_current=expected_current,
-                max_record_bytes=limits["max_record_bytes"],
-                max_manifest_bytes=limits["max_manifest_bytes"],
                 allow_sidecars=self.allow_sidecars,
+                **self._publication_limit_kwargs(),
             )
         except Exception as exc:
             code = _bounded_job_error_code(exc, "PUBLICATION_FAILED")

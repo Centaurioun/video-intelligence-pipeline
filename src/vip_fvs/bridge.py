@@ -1257,97 +1257,18 @@ def _personal_identity_playback_response(
     *,
     expected_source_revision_id: str | None = None,
 ) -> dict[str, Any]:
-    unavailable = {
-        "status": "UNAVAILABLE",
-        "availability": "UNAVAILABLE",
-        "source_locator": None,
-        "playback_identity_continuity": "NOT_ESTABLISHED",
-        "error_code": "SOURCE_PLAYBACK_UNAVAILABLE",
-    }
-    try:
-        from ._personal_library_streaming import publication_limit_kwargs
-        from .personal_delivery import _is_synthetic_identity, resolve_playback
-        from .personal_library_inventory import InventoryRoot
-        from .personal_library_publication import completed_generation_with_inventory
-        from .personal_production import validate_identity
+    from ._personal_bridge_playback import (
+        resolve_personal_identity_playback,
+        unavailable_playback_response,
+    )
 
+    try:
         service = library_management or getattr(personal_workspace, "_service", None)
-        if service is None or type(occurrence_id) is not str or not occurrence_id:
-            return unavailable
-        allowed = getattr(service, "allowed", None)
-        matches = []
-        for item in service.registry.libraries():
-            if allowed is not None and Path(item.root_path) != allowed:
-                continue
-            try:
-                _manifest, identity, snapshot = completed_generation_with_inventory(
-                    service.index, item.library_id, service.jobs,
-                    **publication_limit_kwargs(service),
-                )
-            except FileNotFoundError:
-                continue
-            if not _is_synthetic_identity(identity):
-                validate_identity(identity)
-            for entry in snapshot.entries:
-                if entry.occurrence_id != occurrence_id:
-                    continue
-                if expected_source_revision_id is not None and entry.source_revision_id != expected_source_revision_id:
-                    continue
-                matched_window = None
-                for window in identity.expected_coverage:
-                    if any(
-                        b["occurrence_id"] == entry.occurrence_id
-                        and b["source_revision_id"] == entry.source_revision_id
-                        for b in window["occurrence_bindings"]
-                    ):
-                        matched_window = window
-                        break
-                if matched_window is not None:
-                    matches.append((item, entry, matched_window))
-        if len(matches) != 1:
-            return unavailable
-        item, entry, window = matches[0]
-        if not service.restore(item):
-            return unavailable
-        root = InventoryRoot.create(Path(item.root_path), item.library_id)
-        if root.path not in service._roots or not os.path.samestat(root._selected, service._roots[root.path]):
-            return unavailable
-        enriched = dict(window)
-        if enriched.get("relative_path") and enriched["relative_path"] != entry.relative_path:
-            return unavailable
-        enriched["relative_path"] = entry.relative_path
-        if enriched.get("source_sha256") and enriched["source_sha256"] != entry.sha256:
-            return unavailable
-        enriched["source_sha256"] = entry.sha256
-        stage_dir = service.state / "stage"
-        stage_dir.mkdir(exist_ok=True, mode=0o700)
-        playback = resolve_playback(
-            root,
-            entry.occurrence_id,
-            entry.source_revision_id,
-            enriched,
-            stage=stage_dir,
+        return resolve_personal_identity_playback(
+            service, occurrence_id, expected_source_revision_id
         )
-        return {
-            "status": "OK",
-            "availability": "AVAILABLE",
-            "source_locator": playback["source_path"],
-            "source_path": playback["source_path"],
-            "source_pts": playback["source_pts"],
-            "stream_start_pts": playback["stream_start_pts"],
-            "relative_pts": playback["relative_pts"],
-            "stream_index": int(window["stream_index"]),
-            "timebase_num": playback["timebase_num"],
-            "timebase_den": playback["timebase_den"],
-            "occurrence_id": entry.occurrence_id,
-            "occurrence_identity_state": "VERIFIED",
-            "custody_state": "PRESERVED",
-            "source_revision_id": entry.source_revision_id,
-            "playback_identity_continuity": "NOT_ESTABLISHED",
-            "error_code": None,
-        }
     except Exception:
-        return unavailable
+        return unavailable_playback_response()
 
 
 def _identity_preview_response(context: object, occurrence_id: str, preview_kind: str) -> dict[str, Any]:
