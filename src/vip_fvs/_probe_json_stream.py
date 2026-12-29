@@ -230,10 +230,11 @@ class _StreamPtsCollector:
         entry: Mapping[str, Any],
         ids: list[tuple[Any, Any]],
         ticks: list[int],
-        aliases: tuple[str, ...],
         *,
-        first_alias_only: bool,
+        is_frame: bool,
     ) -> None:
+        aliases = FRAME_PRESENTATION_ALIASES if is_frame else PACKET_PRESENTATION_ALIASES
+        first_alias_only = self._first_frame_alias_only if is_frame else True
         ids.append(_row_identity(entry, aliases))
         ticks.extend(
             _extract_row_ticks(entry, self._selected, aliases, first_alias_only=first_alias_only),
@@ -241,15 +242,13 @@ class _StreamPtsCollector:
 
     def consume_legacy(self, reader: _ChunkedJsonReader, key: str) -> None:
         is_frame = key == _LEGACY_FRAME_KEY
-        aliases = FRAME_PRESENTATION_ALIASES if is_frame else PACKET_PRESENTATION_ALIASES
-        first_only = self._first_frame_alias_only if is_frame else True
         ticks = self._legacy_frame_ticks if is_frame else self._legacy_packet_ticks
         ids: list[tuple[Any, Any]] = []
         upper = key.upper()
         for idx, entry in _iter_json_array_items(reader, f"FFPROBE_PAYLOAD_{upper}_NOT_ARRAY"):
             if not isinstance(entry, Mapping):
                 raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_{upper}_ROW_{idx}_NOT_OBJECT")
-            self._record_row(entry, ids, ticks, aliases, first_alias_only=first_only)
+            self._record_row(entry, ids, ticks, is_frame=is_frame)
         if is_frame:
             self._legacy_frame_ids = ids
         else:
@@ -266,16 +265,10 @@ class _StreamPtsCollector:
             raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_NOT_OBJECT")
         kind = entry.get("type")
         if kind == "frame":
-            self._record_row(
-                entry, frame_ids, self._merged_frame_ticks,
-                FRAME_PRESENTATION_ALIASES, first_alias_only=self._first_frame_alias_only,
-            )
+            self._record_row(entry, frame_ids, self._merged_frame_ticks, is_frame=True)
             return
         if kind == "packet":
-            self._record_row(
-                entry, packet_ids, self._merged_packet_ticks,
-                PACKET_PRESENTATION_ALIASES, first_alias_only=True,
-            )
+            self._record_row(entry, packet_ids, self._merged_packet_ticks, is_frame=False)
             return
         raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_KIND_UNPROVEN")
 

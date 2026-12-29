@@ -144,11 +144,10 @@ def _hash_fd_chunks(stream: object) -> tuple[int, str]:
 
 
 def _assert_fd_unchanged(
-    fd: int, pre_identity: tuple[int, int], total: int, target: Path, *, reason: str,
+    fd: int, expected: tuple[int, int, int], target: Path, *, reason: str,
 ) -> None:
     post_stat = os.fstat(fd)
-    post_identity = (post_stat.st_dev, post_stat.st_ino)
-    if post_identity != pre_identity or post_stat.st_size != total:
+    if (post_stat.st_dev, post_stat.st_ino, post_stat.st_size) != expected:
         raise ProbeCustodyError(
             reason, f"file identity or size changed during read: {target}",
         )
@@ -163,7 +162,9 @@ def _stream_hash_fd_with_identity(
         with os.fdopen(fd, "rb") as stream:
             fd = -1
             total, digest = _hash_fd_chunks(stream)
-            _assert_fd_unchanged(stream.fileno(), pre_identity, total, target, reason=reason)
+            _assert_fd_unchanged(
+                stream.fileno(), (*pre_identity, total), target, reason=reason,
+            )
             return total, digest, pre_identity
     finally:
         _close_fd(fd)

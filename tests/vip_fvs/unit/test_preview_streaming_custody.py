@@ -13,6 +13,7 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -68,7 +69,15 @@ def _make_single_preview_fixture(monkeypatch, tmp_path: Path):
     return artifacts, source, output, ffprobe, ffmpeg, authorization
 
 
-def _write_clip_and_probe(tmp_path: Path, label: str) -> tuple[Path, bytes, str, Path, str]:
+class _ClipFixture(NamedTuple):
+    source: Path
+    source_bytes: bytes
+    source_sha: str
+    probe_path: Path
+    probe_digest: str
+
+
+def _write_clip_and_probe(tmp_path: Path, label: str) -> _ClipFixture:
     source = tmp_path / f"{label}.mp4"
     deltas = (40, 40, 40) if label == "clip-a" else (40, 40, 40, 40)
     source_bytes = build_mp4(media_timescale=1000, sample_deltas=deltas)
@@ -87,23 +96,17 @@ def _write_clip_and_probe(tmp_path: Path, label: str) -> tuple[Path, bytes, str,
     ).encode("utf-8")
     probe_path = tmp_path / f"{label}-probe.json"
     probe_path.write_bytes(probe_bytes)
-    return source, source_bytes, source_sha, probe_path, _sha256_bytes(probe_bytes)
+    return _ClipFixture(source, source_bytes, source_sha, probe_path, _sha256_bytes(probe_bytes))
 
 
 def _write_refinement_evidence(
-    tmp_path: Path,
-    label: str,
-    revision_id: str,
-    source: Path,
-    source_sha: str,
-    probe_path: Path,
-    probe_digest: str,
+    tmp_path: Path, label: str, revision_id: str, clip: _ClipFixture,
 ) -> tuple[dict, Path]:
     request_identity = _identity_for_measured_request(
         {},
         source_revision_id=revision_id,
-        source_locator=str(source.resolve()),
-        source_digest=source_sha,
+        source_locator=str(clip.source.resolve()),
+        source_digest=clip.source_sha,
         stream_index=0,
         start_pts=40,
         end_pts=80,
@@ -116,13 +119,13 @@ def _write_refinement_evidence(
         time_domain="source_pts",
         precision="source-pts",
         source_revision_id=revision_id,
-        source_content_digest=source_sha,
+        source_content_digest=clip.source_sha,
         stream_index=0,
-        container_path=str(source),
+        container_path=str(clip.source),
         request_identity=request_identity,
     )
-    refinement["source_probe_artifact_ref"] = str(probe_path)
-    refinement["source_probe_digest"] = probe_digest
+    refinement["source_probe_artifact_ref"] = str(clip.probe_path)
+    refinement["source_probe_digest"] = clip.probe_digest
     refinement["evidence_digest"] = refinement_evidence_digest(RECORD_KIND_REFINEMENT, refinement)
     evidence_path = tmp_path / f"{label}-refinement.json"
     evidence_path.write_text(
@@ -134,19 +137,15 @@ def _write_refinement_evidence(
 def _make_synthetic_selection(
     tmp_path: Path, label: str, revision_id: str, *, target_revision: int,
 ) -> tuple[RealPlanSelection, Path]:
-    source, source_bytes, source_sha, probe_path, probe_digest = _write_clip_and_probe(
-        tmp_path, label,
-    )
-    refinement, evidence_path = _write_refinement_evidence(
-        tmp_path, label, revision_id, source, source_sha, probe_path, probe_digest,
-    )
+    clip = _write_clip_and_probe(tmp_path, label)
+    refinement, evidence_path = _write_refinement_evidence(tmp_path, label, revision_id, clip)
     raw = copy.deepcopy(_review_bundle_payload())
     raw["source"].update({
-        "source_sha256": source_sha,
-        "source_byte_count": len(source_bytes),
+        "source_sha256": clip.source_sha,
+        "source_byte_count": len(clip.source_bytes),
         "source_revision_id": revision_id,
-        "probe_artifact_ref": str(probe_path),
-        "probe_digest": probe_digest,
+        "probe_artifact_ref": str(clip.probe_path),
+        "probe_digest": clip.probe_digest,
         "timebase": {"num": 1, "den": 1000},
     })
     raw["generation"]["attempt_id"] = refinement["attempt_id"]
@@ -177,7 +176,7 @@ def _make_synthetic_selection(
         rationale="Synthetic multi-clip preview test.",
         target_plan_revision=target_revision,
     )
-    return RealPlanSelection(bundle, decision), source
+    return RealPlanSelection(bundle, decision), clip.source
 
 
 def _build_multi_composition(artifacts, checked, pins) -> list[dict]:
