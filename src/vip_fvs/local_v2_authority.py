@@ -291,6 +291,138 @@ def _check_digest(value: object, label: str) -> str:
     return value
 
 
+def _require_local_v2(condition: bool, message: str) -> None:
+    if not condition:
+        raise LocalV2AuthorityDenied(message)
+
+
+def _normalize_snapshot_clock(
+    expected_issuer_ref: str, expected_purpose: str, now_utc: datetime
+) -> datetime:
+    _require_local_v2(
+        type(expected_issuer_ref) is str and bool(expected_issuer_ref),
+        "expected issuer and purpose must be explicit",
+    )
+    _require_local_v2(
+        type(expected_purpose) is str and bool(expected_purpose),
+        "expected issuer and purpose must be explicit",
+    )
+    _require_local_v2(
+        type(now_utc) is datetime and now_utc.tzinfo is not None,
+        "use time must be timezone-aware",
+    )
+    _require_local_v2(now_utc.utcoffset() is not None, "use time must be timezone-aware")
+    return now_utc.astimezone(timezone.utc)
+
+
+def _decode_pinned_trust_documents(
+    raw_config: bytes, raw_status: bytes, config_digest: str, status_digest: str
+) -> tuple[dict[str, object], dict[str, object]]:
+    _require_local_v2(
+        hashlib.sha256(raw_config).hexdigest() == config_digest,
+        "trust config or status digest mismatch",
+    )
+    _require_local_v2(
+        hashlib.sha256(raw_status).hexdigest() == status_digest,
+        "trust config or status digest mismatch",
+    )
+    config = _canonical_document(raw_config, _CONFIG_FIELDS, "trust config")
+    status = _canonical_document(raw_status, _STATUS_FIELDS, "trust status")
+    _require_local_v2(
+        config["schema_id"] == _CONFIG_SCHEMA and status["schema_id"] == _STATUS_SCHEMA,
+        "unsupported local V2 trust schema",
+    )
+    return config, status
+
+
+def _validate_permitted_purposes(purposes: object, expected_purpose: str) -> None:
+    _require_local_v2(
+        type(purposes) is list and bool(purposes),
+        "trust purposes must be canonical unique values",
+    )
+    all_strings = all(type(x) is str for x in purposes)
+    _require_local_v2(
+        all_strings and purposes == sorted(set(purposes)),
+        "trust purposes must be canonical unique values",
+    )
+    _require_local_v2(
+        expected_purpose in purposes,
+        "trust config does not permit the required purpose",
+    )
+
+
+def _validate_trust_config_fields(
+    config: Mapping[str, object],
+    expected_issuer_ref: str,
+    expected_fingerprint: str,
+    expected_purpose: str,
+) -> None:
+    for name in (
+        "config_id", "issuer_ref", "provenance_ref",
+        "helper_path", "helper_bundle_identifier", "helper_team_identifier",
+    ):
+        value = config[name]
+        _require_local_v2(type(value) is str and bool(value), f"trust config {name} is invalid")
+        _require_local_v2("\x00" not in value, f"trust config {name} is invalid")
+    _require_local_v2(config["algorithm"] == "ECDSA_P256_SHA256", "unsupported local V2 trust algorithm")
+    _require_local_v2(
+        config["classification"] in ("TEST_ONLY", "OWNER_CONTROLLED_LOCAL"),
+        "trust classification is invalid",
+    )
+    _validate_permitted_purposes(config["permitted_purposes"], expected_purpose)
+    _require_local_v2(
+        config["issuer_ref"] == expected_issuer_ref and config["fingerprint_sha256"] == expected_fingerprint,
+        "trust issuer or fingerprint pin mismatch",
+    )
+
+
+def _decode_trust_public_key(config: Mapping[str, object]) -> tuple[bytes, str]:
+    try:
+        key = base64.b64decode(config["public_key_x963"], validate=True)
+    except (ValueError, TypeError) as exc:
+        raise LocalV2AuthorityDenied("trust public key encoding is invalid") from exc
+    _require_local_v2(len(key) == 65 and key[0] == 0x04, "trust public key is not canonical P-256 X9.63")
+    _require_local_v2(
+        base64.b64encode(key).decode("ascii") == config["public_key_x963"],
+        "trust public key is not canonical P-256 X9.63",
+    )
+    fingerprint = fingerprint_public_key(key)
+    _require_local_v2(config["fingerprint_sha256"] == fingerprint, "trust public key fingerprint mismatch")
+    return key, fingerprint
+
+
+def _parse_trust_config_window(config: Mapping[str, object], now: datetime) -> tuple[datetime, datetime]:
+    config_start = _parse_time(config["effective_at"], "trust effective_at")
+    config_end = _parse_time(config["expires_at"], "trust expires_at")
+    _require_local_v2(config_start <= now < config_end, "trust config is not currently valid")
+    return config_start, config_end
+
+
+def _validate_trust_status(
+    status: Mapping[str, object],
+    expected_pins: tuple[str, str],
+    now: datetime,
+    config_end: datetime,
+) -> tuple[datetime, tuple[str, ...]]:
+    expected_issuer_ref, fingerprint = expected_pins
+    _require_local_v2(
+        status["issuer_ref"] == expected_issuer_ref and status["fingerprint_sha256"] == fingerprint,
+        "trust status issuer, fingerprint, or status is invalid",
+    )
+    _require_local_v2(status["status"] == "ACTIVE", "trust status issuer, fingerprint, or status is invalid")
+    checked = _parse_time(status["checked_at"], "trust status checked_at")
+    valid_until = _parse_time(status["valid_until"], "trust status valid_until")
+    sequence = status["sequence"]
+    _require_local_v2(checked <= now and now < valid_until, "trust status is stale or invalid")
+    _require_local_v2(valid_until <= config_end, "trust status is stale or invalid")
+    _require_local_v2(type(sequence) is int and sequence > 0, "trust status is stale or invalid")
+    revoked = status["revoked_grant_ids"]
+    _require_local_v2(type(revoked) is list, "revoked grant list is not canonical")
+    valid_revoked = all(type(item) is str and bool(item) for item in revoked)
+    _require_local_v2(valid_revoked and revoked == sorted(set(revoked)), "revoked grant list is not canonical")
+    return valid_until, tuple(revoked)
+
+
 def load_local_v2_trust_snapshot(
     raw_config: bytes,
     raw_status: bytes,
@@ -303,69 +435,28 @@ def load_local_v2_trust_snapshot(
     now_utc: datetime,
 ) -> LocalV2TrustSnapshot:
     """Verify closed local trust/status bytes against independently supplied digest pins."""
-    if type(raw_config) is not bytes or type(raw_status) is not bytes:
-        raise LocalV2AuthorityDenied("trust config and status must be canonical bytes")
+    _require_local_v2(
+        type(raw_config) is bytes and type(raw_status) is bytes,
+        "trust config and status must be canonical bytes",
+    )
     config_digest = _check_digest(expected_config_sha256, "expected trust config digest")
     status_digest = _check_digest(expected_status_sha256, "expected trust status digest")
-    if (type(expected_issuer_ref) is not str or not expected_issuer_ref
-            or type(expected_purpose) is not str or not expected_purpose):
-        raise LocalV2AuthorityDenied("expected issuer and purpose must be explicit")
-    if type(now_utc) is not datetime or now_utc.tzinfo is None or now_utc.utcoffset() is None:
-        raise LocalV2AuthorityDenied("use time must be timezone-aware")
-    now = now_utc.astimezone(timezone.utc)
-    if hashlib.sha256(raw_config).hexdigest() != config_digest or hashlib.sha256(raw_status).hexdigest() != status_digest:
-        raise LocalV2AuthorityDenied("trust config or status digest mismatch")
-    config = _canonical_document(raw_config, _CONFIG_FIELDS, "trust config")
-    status = _canonical_document(raw_status, _STATUS_FIELDS, "trust status")
-    if config["schema_id"] != _CONFIG_SCHEMA or status["schema_id"] != _STATUS_SCHEMA:
-        raise LocalV2AuthorityDenied("unsupported local V2 trust schema")
-    for name in ("config_id", "issuer_ref", "provenance_ref", "helper_path", "helper_bundle_identifier", "helper_team_identifier"):
-        if type(config[name]) is not str or not config[name] or "\x00" in config[name]:
-            raise LocalV2AuthorityDenied(f"trust config {name} is invalid")
-    if config["algorithm"] != "ECDSA_P256_SHA256":
-        raise LocalV2AuthorityDenied("unsupported local V2 trust algorithm")
-    if config["classification"] not in ("TEST_ONLY", "OWNER_CONTROLLED_LOCAL"):
-        raise LocalV2AuthorityDenied("trust classification is invalid")
-    purposes = config["permitted_purposes"]
-    if type(purposes) is not list or not purposes or any(type(x) is not str for x in purposes) or purposes != sorted(set(purposes)):
-        raise LocalV2AuthorityDenied("trust purposes must be canonical unique values")
-    if expected_purpose not in purposes:
-        raise LocalV2AuthorityDenied("trust config does not permit the required purpose")
-    if config["issuer_ref"] != expected_issuer_ref or config["fingerprint_sha256"] != expected_fingerprint:
-        raise LocalV2AuthorityDenied("trust issuer or fingerprint pin mismatch")
-    try:
-        key = base64.b64decode(config["public_key_x963"], validate=True)
-    except (ValueError, TypeError) as exc:
-        raise LocalV2AuthorityDenied("trust public key encoding is invalid") from exc
-    if len(key) != 65 or key[0] != 0x04 or base64.b64encode(key).decode("ascii") != config["public_key_x963"]:
-        raise LocalV2AuthorityDenied("trust public key is not canonical P-256 X9.63")
-    fingerprint = fingerprint_public_key(key)
-    if config["fingerprint_sha256"] != fingerprint:
-        raise LocalV2AuthorityDenied("trust public key fingerprint mismatch")
-    config_start = _parse_time(config["effective_at"], "trust effective_at")
-    config_end = _parse_time(config["expires_at"], "trust expires_at")
-    if not config_start <= now < config_end:
-        raise LocalV2AuthorityDenied("trust config is not currently valid")
-    owner_local_profile = _verify_owner_local_deployment(
-        config, expected_purpose, (config_start, config_end), now
+    now = _normalize_snapshot_clock(expected_issuer_ref, expected_purpose, now_utc)
+    config, status = _decode_pinned_trust_documents(raw_config, raw_status, config_digest, status_digest)
+    _validate_trust_config_fields(config, expected_issuer_ref, expected_fingerprint, expected_purpose)
+    key, fingerprint = _decode_trust_public_key(config)
+    config_window = _parse_trust_config_window(config, now)
+    owner_local_profile = _verify_owner_local_deployment(config, expected_purpose, config_window, now)
+    valid_until, revoked = _validate_trust_status(
+        status, (expected_issuer_ref, fingerprint), now, config_window[1]
     )
-    if status["issuer_ref"] != expected_issuer_ref or status["fingerprint_sha256"] != fingerprint or status["status"] != "ACTIVE":
-        raise LocalV2AuthorityDenied("trust status issuer, fingerprint, or status is invalid")
-    checked = _parse_time(status["checked_at"], "trust status checked_at")
-    valid_until = _parse_time(status["valid_until"], "trust status valid_until")
-    sequence = status["sequence"]
-    revoked = status["revoked_grant_ids"]
-    if checked > now or valid_until <= now or valid_until > config_end or type(sequence) is not int or sequence <= 0:
-        raise LocalV2AuthorityDenied("trust status is stale or invalid")
-    if type(revoked) is not list or any(type(item) is not str or not item for item in revoked) or revoked != sorted(set(revoked)):
-        raise LocalV2AuthorityDenied("revoked grant list is not canonical")
     helper_path, identity = _resolve_local_v2_helper(config, owner_local_profile)
     runtime = HelperRuntime(helper_path, identity, runner=_run_build_budgeted_helper)
     verifier = _build_signature_verifier(runtime)
     store = TrustStore({expected_issuer_ref: TrustAnchor(expected_issuer_ref, fingerprint, key)}, verifier)
     return LocalV2TrustSnapshot(
         expected_issuer_ref, fingerprint, config_digest, status_digest, expected_purpose, config["classification"],
-        valid_until, tuple(revoked), store, _TRUST_SEAL,
+        valid_until, revoked, store, _TRUST_SEAL,
     )
 
 
