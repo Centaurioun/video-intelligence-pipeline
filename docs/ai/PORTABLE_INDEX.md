@@ -115,3 +115,24 @@ For a verified release under WORKSPACE/runtime/releases, install scripts/vip_sto
 ```sh
 printf '%s\n' '{"action":"status"}' | "$(cat "$WORKSPACE/config/python-executable")" -I -B "$WORKSPACE/storage/start.py"
 ```
+
+## Assistant-managed Drive exchange
+
+Use a single publisher. Drive transports opaque ZIPs. Never sync the active workspace, private keys, backup vault, registry, raw media, model files, or access grants. A ZIP contains potentially private previews, relative names and embeddings. Signing does not encrypt them. Confirm the intended account and folder before transferring. Never turn on link sharing implicitly.
+
+Publisher, after the watcher reports a verified backup, set WORKSPACE, OUTBOX and the exact approved library IDs. Keep the outbox private and separate from the workspace databases. Run with the interpreter and PYTHONPATH above.
+
+```sh
+mkdir -p -m 700 "$OUTBOX"
+"$PY" -m vip_fvs.portable_exchange publish "$WORKSPACE/backups" "$OUTBOX" "$LIBRARY_ID"
+```
+
+Transfer only the printed final ZIP, never temporary files. Repeat after updates. An unchanged version reuses its verified file. If the remote name already exists, verify its bytes instead of creating a duplicate. Compare SHA-256 after downloading, record a receipt outside the shared folder, and retry unconfirmed transfers on the next run. Never automatically delete old cloud copies. A locally ready package alone does not mean Drive is current.
+
+Recipient, get the public key independently from the publisher's Settings and download the ZIP into a private folder. Keep the original ZIP intact. Use a fresh destination. Do not use a general-purpose unzipper or execute content from Drive.
+
+```sh
+"$PY" -m vip_fvs.portable_exchange receive "$ARCHIVE" "$NEW_DIRECTORY" --public "$PUBLIC"
+```
+
+Verify the reported library ID, source count and previews against the expected archive. Stop on missing or mismatched evidence. Ask before replacing an active registration. In Settings → Storage & Backup import NEW_DIRECTORY with the same key. Search and visual grants are separate and local. Reuse the same publisher and library on updates. The managed reader enforces sequence order and rejects forks. Do not reset the reader to bypass this check. Test with library_list, filtered and aggregate library_search and a contact sheet. If no originals are available, mark playback unavailable. Keep collections separate.

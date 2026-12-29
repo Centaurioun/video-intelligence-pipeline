@@ -342,3 +342,50 @@ def test_portable_dispatch_enforces_session_and_reader_during_visual_call(tmp_pa
     monkeypatch.setattr(bridge, "overview", revoke)
     with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
         bridge.dispatch(view, [], ctx)
+
+
+def test_exchange_idempotent_signed_and_closed(tmp_path, monkeypatch):
+    import zipfile
+    from vip_fvs import portable_exchange as exchange
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    key = ps.new_key(tmp_path / "key")
+    public = key.public_key()
+    lib = "lib_" + "e" * 32
+    root = tmp_path / "input"
+    root.mkdir()
+    (root / "sample").write_bytes(b"example")
+    ps.seal(root, key, lib, ["sample"])
+    archive = exchange.pack(root, public, tmp_path)
+    before = archive.stat().st_ino
+    assert exchange.pack(root, public, tmp_path).stat().st_ino == before
+    exchange.unpack(archive, public, tmp_path / "received")
+    assert (tmp_path / "received/sample").read_bytes() == b"example"
+    with pytest.raises(ps.InvalidSignature):
+        exchange.unpack(archive, ps.new_key(tmp_path / "other").public_key(), tmp_path / "failed")
+    with zipfile.ZipFile(archive, "a") as z:
+        z.writestr("../outside", b"invalid")
+    with pytest.raises(ValueError):
+        exchange.unpack(archive, public, tmp_path / "failed")
+    assert not (tmp_path / "failed").exists() and not (tmp_path / "outside").exists()
+
+
+def test_exchange_rejects_partial_file_and_preserves_existing_reader(tmp_path, monkeypatch):
+    import zipfile
+    from vip_fvs import portable_exchange as exchange
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    key = ps.new_key(tmp_path / "key")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "matrix").write_bytes(b"matrix")
+    ps.seal(source, key, "lib_" + "1" * 32, ["matrix"])
+    public = key.public_key()
+    archive = exchange.pack(source, public, tmp_path)
+    reader = tmp_path / "reader"
+    exchange.unpack(archive, public, reader)
+    with pytest.raises(FileExistsError):
+        exchange.unpack(archive, public, reader)
+    archive.write_bytes(archive.read_bytes()[:-22])
+    with pytest.raises(zipfile.BadZipFile):
+        exchange.unpack(archive, public, tmp_path / "partial")
+    assert not (tmp_path / "partial").exists()
+    assert (reader / "matrix").read_bytes() == b"matrix"
