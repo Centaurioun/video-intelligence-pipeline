@@ -20,6 +20,7 @@ from pathlib import Path
 import stat
 import subprocess
 import time
+from types import MappingProxyType
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
@@ -71,6 +72,17 @@ _RESERVATION_ROOT_DOMAIN = b"VIP07:LOCAL-V2-RESERVATION-ROOT:v1\x00"
 _ORDINARY_V2_BUILD_HELPER_DEADLINE: ContextVar[float | None] = ContextVar(
     "ordinary_v2_build_helper_deadline", default=None,
 )
+# Closed mapping from local V2 expected_purpose to operational_trust_config.v3
+# OPERATIONAL_ROLES. Note: OWNER_CONTROLLED_LOCAL serving in local_v2_session.py
+# verifies LOCAL_V2_SERVING, ORDINARY_V2_SOURCE_RIGHTS, and
+# ORDINARY_V2_OUTPUT_ATTESTATION, so serving hosts must pin RETRIEVAL, BUILD,
+# and OUTPUT_ATTESTATION in permitted_roles.
+_OWNER_LOCAL_PURPOSE_ROLES: Mapping[str, str] = MappingProxyType({
+    "ORDINARY_V2_BUILD": "BUILD",
+    "ORDINARY_V2_SOURCE_RIGHTS": "BUILD",
+    "ORDINARY_V2_OUTPUT_ATTESTATION": "OUTPUT_ATTESTATION",
+    "LOCAL_V2_SERVING": "RETRIEVAL",
+})
 
 
 class LocalV2AuthorityDenied(ValueError):
@@ -348,10 +360,9 @@ def load_local_v2_trust_snapshot(
         raise LocalV2AuthorityDenied("trust config is not currently valid")
     owner_local_profile = None
     if config["classification"] == "OWNER_CONTROLLED_LOCAL":
-        owner_local_profile = _load_owner_local_deployment_profile()
-        approved = owner_local_profile.parsed
-        if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
-            raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
+        owner_local_profile = _verify_owner_local_deployment(
+            config, expected_purpose, (config_start, config_end),
+        )
     if status["issuer_ref"] != expected_issuer_ref or status["fingerprint_sha256"] != fingerprint or status["status"] != "ACTIVE":
         raise LocalV2AuthorityDenied("trust status issuer, fingerprint, or status is invalid")
     checked = _parse_time(status["checked_at"], "trust status checked_at")
@@ -378,6 +389,53 @@ def load_local_v2_trust_snapshot(
         expected_issuer_ref, fingerprint, config_digest, status_digest, expected_purpose, config["classification"],
         valid_until, tuple(revoked), store, _TRUST_SEAL,
     )
+
+
+def _resolve_owner_local_role(expected_purpose: str) -> str:
+    """Map a local V2 purpose to its required operational role, failing closed."""
+    role = _OWNER_LOCAL_PURPOSE_ROLES.get(expected_purpose)
+    if role is None:
+        raise LocalV2AuthorityDenied(
+            f"owner-controlled local trust does not permit unmapped purpose {expected_purpose!r}"
+        )
+    return role
+
+
+def _require_owner_local_purpose_role(owner_local_profile, role: str, expected_purpose: str) -> None:
+    """Enforce root-pinned permitted_roles for an owner-controlled local trust purpose.
+
+    Serving hosts using OWNER_CONTROLLED_LOCAL in local_v2_session.py verify
+    LOCAL_V2_SERVING, ORDINARY_V2_SOURCE_RIGHTS, and ORDINARY_V2_OUTPUT_ATTESTATION,
+    so permitted_roles must pin RETRIEVAL, BUILD, and OUTPUT_ATTESTATION.
+    """
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+    from vip_fvs.pilot_trust_config import require_pinned_operational_role
+
+    try:
+        require_pinned_operational_role(owner_local_profile, role)
+    except PilotAuthorityUnavailable as exc:
+        raise LocalV2AuthorityDenied(
+            f"pinned operational trust profile does not permit role {role} for {expected_purpose}"
+        ) from exc
+
+
+def _verify_owner_local_deployment(
+    config: Mapping[str, object],
+    expected_purpose: str,
+    validity_window: tuple[datetime, datetime],
+):
+    """Validate owner-controlled local trust against the root-pinned v3 deployment profile."""
+    role = _resolve_owner_local_role(expected_purpose)
+    owner_local_profile = _load_owner_local_deployment_profile()
+    config_start, config_end = validity_window
+    if not _owner_local_profile_matches(
+        config, owner_local_profile.parsed, config_start=config_start, config_end=config_end,
+    ):
+        raise LocalV2AuthorityDenied(
+            "ordinary trust config does not match the independently pinned owner deployment"
+        )
+    _require_owner_local_purpose_role(owner_local_profile, role, expected_purpose)
+    return owner_local_profile
 
 
 def _load_owner_local_deployment_profile():

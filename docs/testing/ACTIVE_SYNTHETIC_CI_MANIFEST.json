@@ -1525,6 +1525,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_local_v2_authority_roles.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_mcp_capability_scoped_session_policy.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
