@@ -25,13 +25,18 @@ from ._preview_auth_validation import (
     load_preview_authorization_file,
     validate_preview_authorization_fields,
 )
+from ._probe_custody_io import (
+    ProbeCustodyError,
+    stream_hash_regular_nofollow,
+    stream_hash_regular_with_identity,
+)
+from ._probe_json_stream import extract_selected_stream_pts_streaming
 from .corpus_admission import (
     AdmissionBinding,
     CorpusAdmissionError,
     SyntheticPreflightContext,
     require_synthetic_preflight,
 )
-from .ffprobe_frame_rows import normalized_frame_rows, normalized_packet_rows
 from .real_plan import (RealPlanArtifacts, RealPlanSelection,
                         rebind_real_plan_selections)
 from .review_bundle import ReviewBundle
@@ -188,10 +193,61 @@ def _tool_identity(path: Path, label: str) -> dict[str, Any]:
     if not path.is_absolute() or not path.is_file():
         raise _refuse("MISSING_TOOL_IDENTITY", label)
     try:
-        data = path.read_bytes()
-    except OSError as exc:
+        resolved = path.resolve(strict=True)
+        _, digest = stream_hash_regular_nofollow(resolved, reason="MISSING_TOOL_IDENTITY")
+    except (ProbeCustodyError, OSError) as exc:
         raise _refuse("MISSING_TOOL_IDENTITY", str(exc)) from exc
-    return {"path": str(path), "sha256": _sha(data), "version": "INJECTED_OR_NOT_OBSERVED"}
+    return {"path": str(path), "sha256": digest, "version": "INJECTED_OR_NOT_OBSERVED"}
+
+
+def _stream_source_before(source: Path) -> tuple[int, str, tuple[int, int]]:
+    try:
+        return stream_hash_regular_with_identity(source, reason="LOCAL_SOURCE_REQUIRED")
+    except (ProbeCustodyError, OSError) as exc:
+        raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
+
+
+def _verify_source_after(
+    source: Path,
+    before_size: int,
+    before_sha: str,
+    pre_identity: tuple[int, int],
+) -> tuple[int, str]:
+    try:
+        after_size, after_sha, post_identity = stream_hash_regular_with_identity(
+            source, reason="SOURCE_DIGEST_MISMATCH",
+        )
+    except (ProbeCustodyError, OSError) as exc:
+        raise _refuse("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
+    if after_sha != before_sha or after_size != before_size or post_identity != pre_identity:
+        raise _refuse("SOURCE_DIGEST_MISMATCH")
+    return after_size, after_sha
+
+
+def _stream_output_digest(temp: Path) -> tuple[int, str]:
+    try:
+        return stream_hash_regular_nofollow(temp, reason="RENDER_FAILED")
+    except (ProbeCustodyError, OSError) as exc:
+        raise _refuse("RENDER_FAILED", str(exc)) from exc
+
+
+def _verify_streaming_evidence_pts(
+    evidence_path: Path,
+    expected_digest: str,
+    selected_stream_index: int,
+    *,
+    first_frame_alias_only: bool,
+) -> tuple[int, ...]:
+    _, actual_digest = stream_hash_regular_nofollow(
+        evidence_path, reason="SOURCE_PTS_EVIDENCE_INVALID",
+    )
+    if actual_digest != expected_digest:
+        raise ValueError("evidence digest mismatch")
+    return extract_selected_stream_pts_streaming(
+        evidence_path,
+        selected_stream_index,
+        first_frame_alias_only=first_frame_alias_only,
+    )
 
 
 def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[str, Any], *,
@@ -588,7 +644,7 @@ class LocalPreviewAdapter:
             raise _refuse("PATH_ESCAPE", "output root is not authorized")
         pins: list[PreviewSourcePin] = []
         source_items: list[dict[str, Any]] = []
-        source_hashes: list[tuple[Path, bytes, str]] = []
+        source_hashes: list[tuple[Path, int, str, tuple[int, int]]] = []
         input_paths: list[Path] = []
         timebase = None
         composition: list[dict[str, Any]] = []
@@ -623,33 +679,19 @@ class LocalPreviewAdapter:
             evidence_ref = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
             evidence_digest = refinement.get("source_probe_digest") if refinement.get("source_probe_artifact_ref") else refinement.get("evidence_digest")
             try:
-                evidence_bytes = Path(evidence_ref).read_bytes()
-                if _sha(evidence_bytes) != evidence_digest:
-                    raise ValueError("evidence digest mismatch")
-                evidence = json.loads(evidence_bytes.decode("utf-8"))
-                # Root G §3.2(7): keep duplicate presentation ticks; membership
-                # checks are defined over the multiset, not a collapsed set.
-                pts: list[int] = []
-                for rows, fields in (
-                        (normalized_frame_rows(evidence), ("best_effort_timestamp", "pts", "pkt_pts")),
-                        (normalized_packet_rows(evidence), ("pts",))):
-                    for frame in rows:
-                        if frame.get("stream_index") is not None and int(frame["stream_index"]) == refinement["selected_stream_index"]:
-                            for field_name in fields:
-                                value = frame.get(field_name)
-                                if type(value) is int: pts.append(value)
-                                elif isinstance(value, str) and value.strip().lstrip("-").isdigit(): pts.append(int(value))
+                pts = _verify_streaming_evidence_pts(
+                    Path(evidence_ref),
+                    evidence_digest,
+                    int(refinement["selected_stream_index"]),
+                    first_frame_alias_only=False,
+                )
                 if interval["start"] not in pts or interval["end"] not in pts:
                     raise ValueError("source PTS endpoints were not observed")
-            except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            except (ProbeCustodyError, OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
-            try:
-                before_bytes = source.read_bytes()
-            except OSError as exc:
-                raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-            source_sha = _sha(before_bytes)
+            before_size, source_sha, pre_identity = _stream_source_before(source)
             if (source_sha != payload["source"]["source_sha256"] or
-                    len(before_bytes) != payload["source"].get("source_byte_count")):
+                    before_size != payload["source"].get("source_byte_count")):
                 raise _refuse("SOURCE_DIGEST_MISMATCH", revision_id)
             source_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source))
             try:
@@ -670,12 +712,12 @@ class LocalPreviewAdapter:
                 raise _refuse("PROBE_MISMATCH", str(exc)) from exc
             if revision_id in {p.source_revision_id for p in pins}:
                 raise _refuse("SOURCE_REVISION_SET_MISMATCH", "duplicate source revision")
-            pins.append(PreviewSourcePin(revision_id, source_sha, len(before_bytes)))
-            source_hashes.append((source, before_bytes, source_sha)); input_paths.append(source)
+            pins.append(PreviewSourcePin(revision_id, source_sha, before_size))
+            source_hashes.append((source, before_size, source_sha, pre_identity)); input_paths.append(source)
             stream_index = refinement["selected_stream_index"]
             source_items.append({"order_index": i, "placement_id": placement.placement_id,
                                  "source_revision_id": revision_id, "source_sha256": source_sha,
-                                 "byte_count": len(before_bytes), "stream_index": stream_index,
+                                 "byte_count": before_size, "stream_index": stream_index,
                                  "source_pts_start": interval["start"], "source_pts_end_exclusive": interval["end"]})
             duration = interval["end"] - interval["start"]
             if placement.timeline_end_ticks - placement.timeline_start_ticks != duration or placement.timeline_start_ticks != total_duration:
@@ -754,16 +796,14 @@ class LocalPreviewAdapter:
                     raise ValueError(f"output stream, timebase, or duration mismatch: {videos}")
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
-            for source, before_bytes, before_sha in source_hashes:
-                after_bytes = source.read_bytes()
-                if _sha(after_bytes) != before_sha or len(after_bytes) != len(before_bytes):
-                    raise _refuse("SOURCE_DIGEST_MISMATCH")
-            output_bytes = temp.read_bytes(); output_sha = _sha(output_bytes)
+            for source, before_size, before_sha, pre_identity in source_hashes:
+                _verify_source_after(source, before_size, before_sha, pre_identity)
+            output_size, output_sha = _stream_output_digest(temp)
             try: os.link(temp, final)
             except FileExistsError as exc: raise _refuse("OUTPUT_EXISTS") from exc
             ordered_inputs = tuple(source_items)
-            return PreviewArtifact(final, len(output_bytes), output_sha, source_hashes[0][2], source_hashes[0][2],
-                len(source_hashes[0][1]), len(source_hashes[0][1]), pins[0].source_revision_id,
+            return PreviewArtifact(final, output_size, output_sha, source_hashes[0][2], source_hashes[0][2],
+                source_hashes[0][1], source_hashes[0][1], pins[0].source_revision_id,
                 composition[0]["stream_index"], timebase[0], timebase[1], composition[0]["source_pts_start"],
                 composition[0]["source_pts_end_exclusive"], artifacts.plan.digest,
                 _digest(placements[0].to_record()), mappings[0].record_digest, authorization.record_digest,
@@ -882,44 +922,19 @@ class LocalPreviewAdapter:
             raise _refuse("SOURCE_PTS_EVIDENCE_REQUIRED")
         if evidence_ref:
             try:
-                evidence_path = Path(evidence_ref)
-                evidence_bytes = evidence_path.read_bytes()
-                if _sha(evidence_bytes) != expected_evidence_digest:
-                    raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", "digest mismatch")
-                evidence = json.loads(evidence_bytes.decode("utf-8"))
-                values: list[int] = []
-                def as_tick(value):
-                    if isinstance(value, int) and not isinstance(value, bool):
-                        return value
-                    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-                        return int(value.strip())
-                    return None
-                for rows, fields in (
-                        (normalized_frame_rows(evidence), ("best_effort_timestamp", "pts", "pkt_pts")),
-                        (normalized_packet_rows(evidence), ("pts",))):
-                    for item in rows:
-                        if item.get("stream_index") is None:
-                            continue
-                        if int(item["stream_index"]) != int(refinement["selected_stream_index"]):
-                            continue
-                        for field in fields:
-                            value = item.get(field)
-                            tick = as_tick(value)
-                            if tick is not None:
-                                values.append(tick)
-                                break
-                measured_pts = tuple(sorted(values))
+                measured_pts = _verify_streaming_evidence_pts(
+                    Path(evidence_ref),
+                    expected_evidence_digest,
+                    int(refinement["selected_stream_index"]),
+                    first_frame_alias_only=True,
+                )
                 if start not in measured_pts or end not in measured_pts:
                     raise _refuse("SOURCE_PTS_NOT_OBSERVED")
             except PreviewRefusal:
                 raise
-            except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            except (ProbeCustodyError, OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
-        try:
-            before_bytes = source.read_bytes()
-        except OSError as exc:
-            raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-        before = _sha(before_bytes)
+        before_size, before, pre_identity = _stream_source_before(source)
         if before != authorization.source_sha256:
             raise _refuse("SOURCE_DIGEST_MISMATCH")
         stream_index = int(refinement["selected_stream_index"])
@@ -992,18 +1007,16 @@ class LocalPreviewAdapter:
                     raise ValueError("output duration mismatch")
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
-            after_bytes = source.read_bytes(); after = _sha(after_bytes)
-            if after != before or len(after_bytes) != len(before_bytes):
-                raise _refuse("SOURCE_DIGEST_MISMATCH")
-            output_bytes = temp.read_bytes(); output_hash = _sha(output_bytes)
+            after_size, after = _verify_source_after(source, before_size, before, pre_identity)
+            output_size, output_hash = _stream_output_digest(temp)
             # Hard-link publication never overwrites an existing authoritative preview.
             try:
                 os.link(temp, final)
             except FileExistsError as exc:
                 raise _refuse("OUTPUT_EXISTS") from exc
             temp.unlink(missing_ok=True)
-            return PreviewArtifact(final, len(output_bytes), output_hash, before, after,
-                                   len(before_bytes), len(after_bytes),
+            return PreviewArtifact(final, output_size, output_hash, before, after,
+                                   before_size, after_size,
                                    authorization.source_revision_id, stream_index, tb["num"], tb["den"],
                                    start, end, artifacts.plan.digest,
                                    authorization.placement_digest, artifacts.mapping.record_digest,

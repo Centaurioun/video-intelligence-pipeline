@@ -2007,6 +2007,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_streaming_custody_and_probe_spool.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_synthetic_recipe.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
