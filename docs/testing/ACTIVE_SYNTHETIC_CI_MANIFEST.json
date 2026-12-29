@@ -944,6 +944,16 @@
       "shard": "vip-controller-and-gate1"
     },
     {
+      "test_path": "tests/vip_controller/test_local_registry_optional_fixes.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_local_registry_transactions.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
       "test_path": "tests/vip_controller/test_protocol.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-controller-and-gate1"
@@ -1063,6 +1073,11 @@
       "test_path": "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_bridge_protocol_staging.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py",
@@ -1373,6 +1388,16 @@
     },
     {
       "test_path": "tests/vip_fvs/test_stream_identity_gate.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_actual_pilot_query_ledgers.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_actual_pilot_transport_contracts.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1818,6 +1843,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_pilot_execution_phase3_regressions.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_pilot_index.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1876,6 +1906,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_preview_receipt_optional_fixes.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -2018,6 +2053,16 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_synthetic_recipe.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_task9_real_preview_receipt_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_task9_real_preview_receipt_lineage.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
