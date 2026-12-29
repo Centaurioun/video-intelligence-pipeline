@@ -182,6 +182,10 @@ def _domain_save_error(exc):
     return code if code in _COLLECTION_SAVE_DOMAIN_ERRORS else None
 
 
+def _is_collection_not_found(exc):
+    return type(exc) is ValueError and exc.args == ("COLLECTION_NOT_FOUND",)
+
+
 def _collection_error_code(exc):
     return cursor_error_code(exc) or _domain_save_error(exc) or "COLLECTION_UNAVAILABLE"
 
@@ -190,7 +194,7 @@ def collection_call(handler, **args):
     try:
         return handler(**args)
     except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
-        if "collection_id" in args:
+        if args.get("collection_id") is not None and _is_collection_not_found(exc):
             return error("COLLECTION_NOT_FOUND")
         return error(_collection_error_code(exc))
 

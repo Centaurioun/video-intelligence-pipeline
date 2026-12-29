@@ -61,10 +61,22 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
                 evidence="UNVERIFIED_CANDIDATES", **visual)
 
 
+_UNIFORM_SHORTLIST_ERROR_CODES = frozenset({
+    "LIBRARY_INDEX_VERIFICATION_FAILED",
+    "LIBRARY_OFFLINE",
+    "LIBRARY_MODEL_UNAVAILABLE",
+    "LIBRARY_NOT_INDEXED",
+    "LIBRARY_GENERATION_INVALID",
+    "LIBRARY_UNAUTHORIZED",
+    "LIBRARY_SCOPE_DENIED",
+})
+
+
 def _unavailable_shortlist(unavailable):
     codes = {item["error_code"] for item in unavailable}
-    code = "LIBRARY_INDEX_VERIFICATION_FAILED" if codes == {"LIBRARY_INDEX_VERIFICATION_FAILED"} else "DISCOVERY_FAILED"
-    return dict(status="ERROR", error_code=code, unavailable=unavailable)
+    uniform = next(iter(codes)) if len(codes) == 1 else None
+    code = uniform if uniform in _UNIFORM_SHORTLIST_ERROR_CODES else "DISCOVERY_FAILED"
+    return {"status": "ERROR", "error_code": code, "unavailable": unavailable}
 
 
 def _fetch_pages(search, library_ids, english_query, top_k):

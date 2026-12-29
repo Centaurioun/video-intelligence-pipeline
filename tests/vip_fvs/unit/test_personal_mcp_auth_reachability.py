@@ -35,13 +35,15 @@ class _ValueErrorSubclass(ValueError):
     """Non-exact ValueError subclass used to prove exact-type matching."""
 
 
-def _write_folder_config(config: Path, media: Path) -> None:
-    stat = media.stat()
+def _write_folder_config(
+    config: Path, media: Path, *, register: bool = True,
+) -> None:
+    stat = media.lstat()
     rule = {
         "path": str(media),
         "device": stat.st_dev,
         "inode": stat.st_ino,
-        "register": True,
+        "register": register,
         "index": True,
     }
     config.write_text(json.dumps({"folders": {"studio_secret": rule}}))
@@ -207,7 +209,28 @@ def test_disconnected_authorized_folder_ops_return_library_offline(
     _assert_folder_ops_error(manager, fx.lib_id, "LIBRARY_OFFLINE")
 
 
-def test_pinned_folder_mismatch_and_unregistered_missing_folder(
+@pytest.mark.parametrize("disconnect_mode", ["removed", "inode_replaced"])
+def test_unregistered_approved_offline_folder_returns_library_offline(
+    tmp_path: Path, disconnect_mode: str,
+) -> None:
+    fx = _setup_folder_fixture(tmp_path)
+    unregistered = tmp_path / "unregistered_offline"
+    unregistered.mkdir()
+    _write_folder_config(fx.config, unregistered)
+    _disconnect_media(unregistered, tmp_path, disconnect_mode)
+
+    service = personal_delivery.DeliveryService(
+        fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
+    )
+    manager = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(manager, "library_register", folder="studio_secret"),
+        "LIBRARY_OFFLINE",
+        tmp_path,
+    )
+
+
+def test_pinned_folder_mismatch_and_unregistered_fail_closed_cases(
     tmp_path: Path, monkeypatch,
 ) -> None:
     fx = _setup_folder_fixture(tmp_path)
@@ -225,16 +248,48 @@ def test_pinned_folder_mismatch_and_unregistered_missing_folder(
             "status": "ERROR",
             "error_code": "LIBRARY_OFFLINE",
         }
-
-    unregistered = tmp_path / "unregistered_offline"
-    unregistered.mkdir()
-    _write_folder_config(fx.config, unregistered)
-    unregistered.rmdir()
     monkeypatch.undo()
+
+    _assert_no_leak(
+        index_control.folder_operation(manager, "library_register", folder="unknown_alias"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    no_mgmt = index_control.FolderManager(fx.service, _empty_policy(), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(no_mgmt, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    unregistered = tmp_path / "unregistered_root"
+    unregistered.mkdir()
+    _write_folder_config(fx.config, unregistered, register=False)
     unreg_service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
     )
     unreg_manager = index_control.FolderManager(unreg_service, _allow_policy(fx.lib_id), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(unreg_manager, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    _write_folder_config(fx.config, unregistered, register=True)
+    scoped_service = personal_delivery.DeliveryService(
+        fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=fx.media, desktop=False,
+    )
+    scoped_manager = index_control.FolderManager(scoped_service, _allow_policy(fx.lib_id), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(scoped_manager, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+
+    symlink_root = tmp_path / "symlink_root"
+    symlink_root.symlink_to(unregistered)
+    _write_folder_config(fx.config, symlink_root, register=True)
     _assert_no_leak(
         index_control.folder_operation(unreg_manager, "library_register", folder="studio_secret"),
         "LIBRARY_SCOPE_DENIED",
@@ -318,11 +373,14 @@ def test_collection_save_preserves_domain_errors_and_rolls_back(
     "exc",
     [
         ValueError("COLLECTION_TITLE_INVALID"),
+        ValueError("COLLECTION_DATABASE_CORRUPT"),
         ValueError("LIBRARY_NOT_FOUND"),
         ValueError("LIBRARY_OFFLINE", "/private/secret"),
+        ValueError("COLLECTION_NOT_FOUND", "/private/secret"),
         _ValueErrorSubclass("LIBRARY_OFFLINE"),
+        _ValueErrorSubclass("COLLECTION_NOT_FOUND"),
         OSError("LIBRARY_OFFLINE"),
-        sqlite3.OperationalError("LIBRARY_OFFLINE"),
+        sqlite3.OperationalError("database is locked"),
     ],
 )
 def test_collection_call_keeps_non_allowlisted_errors_fail_closed(exc: Exception) -> None:
@@ -335,5 +393,34 @@ def test_collection_call_keeps_non_allowlisted_errors_fail_closed(exc: Exception
     }
     assert personal_management.collection_call(_raise, collection_id="col-1") == {
         "status": "ERROR",
+        "error_code": "COLLECTION_UNAVAILABLE",
+    }
+
+
+def test_collection_detail_preserves_not_found_and_storage_unavailable(tmp_path: Path) -> None:
+    def _raise_not_found(**_kw):
+        raise ValueError("COLLECTION_NOT_FOUND")
+
+    assert personal_management.collection_call(_raise_not_found, collection_id="col-1") == {
+        "status": "ERROR",
         "error_code": "COLLECTION_NOT_FOUND",
     }
+    assert personal_management.collection_call(_raise_not_found, title="Practice") == {
+        "status": "ERROR",
+        "error_code": "COLLECTION_UNAVAILABLE",
+    }
+
+    with closing(CollectionStore(tmp_path / "collections.sqlite3")) as store:
+        created = store.create("Hidden")
+        assert personal_management.collection_call(
+            personal_management._collection_detail,
+            store=store,
+            collection_id=created.collection_id,
+            allowed=set(),
+        ) == {"status": "ERROR", "error_code": "COLLECTION_NOT_FOUND"}
+        assert personal_management.collection_call(
+            personal_management._collection_detail,
+            store=store,
+            collection_id="not-a-uuid",
+            allowed=set(),
+        ) == {"status": "ERROR", "error_code": "COLLECTION_NOT_FOUND"}
