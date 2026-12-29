@@ -117,9 +117,15 @@ def _open_nofollow_readonly(target: Path, *, reason: str) -> int:
         raise
 
 
-def _assert_regular_fd(fd: int, target: Path, *, reason: str) -> None:
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
+def _stat_regular_fd(fd: int, target: Path, *, reason: str) -> os.stat_result:
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode):
         raise ProbeCustodyError(reason, f"not a regular file: {target}")
+    return info
+
+
+def _assert_regular_fd(fd: int, target: Path, *, reason: str) -> None:
+    _stat_regular_fd(fd, target, reason=reason)
 
 
 def validate_regular_source(target: Path, *, reason: str = "LOCAL_SOURCE_REQUIRED") -> None:
@@ -141,21 +147,32 @@ def _hash_fd_chunks(stream: object) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
-def _stream_hash_fd(fd: int, target: Path, *, reason: str) -> tuple[int, str]:
+def _stream_hash_fd_with_identity(
+    fd: int, target: Path, *, reason: str,
+) -> tuple[int, str, tuple[int, int]]:
     try:
-        _assert_regular_fd(fd, target, reason=reason)
+        info = _stat_regular_fd(fd, target, reason=reason)
         with os.fdopen(fd, "rb") as stream:
             fd = -1
-            return _hash_fd_chunks(stream)
+            total, digest = _hash_fd_chunks(stream)
+            return total, digest, (info.st_dev, info.st_ino)
     finally:
         _close_fd(fd)
 
 
-def stream_hash_regular_nofollow(target: Path, *, reason: str) -> tuple[int, str]:
-    """Open ``target`` with O_NOFOLLOW | O_NONBLOCK and stream its byte count and SHA-256."""
+def stream_hash_regular_with_identity(
+    target: Path, *, reason: str,
+) -> tuple[int, str, tuple[int, int]]:
+    """Open ``target`` with O_NOFOLLOW | O_NONBLOCK and stream count, SHA-256, and (st_dev, st_ino)."""
     reject_symlink_ancestors(target, reason=reason)
     fd = _open_nofollow_readonly(target, reason=reason)
-    return _stream_hash_fd(fd, target, reason=reason)
+    return _stream_hash_fd_with_identity(fd, target, reason=reason)
+
+
+def stream_hash_regular_nofollow(target: Path, *, reason: str) -> tuple[int, str]:
+    """Open ``target`` with O_NOFOLLOW | O_NONBLOCK and stream its byte count and SHA-256."""
+    total, digest, _ = stream_hash_regular_with_identity(target, reason=reason)
+    return total, digest
 
 
 def _is_inside_or_equal(candidate: Path, parent: Path) -> bool:
@@ -317,4 +334,102 @@ def seal_probe_artifact(target: Path, data: bytes) -> None:
         _link_exclusive_or_verify(temp_path, target, data)
     finally:
         _unlink_quiet(temp_path)
+    _fsync_dir_nofollow(target.parent, reason="PROBE_ARTIFACT_REFUSED")
+
+
+def unlink_quiet(path: Path) -> None:
+    """Best-effort unlink used in cleanup paths."""
+    _unlink_quiet(path)
+
+
+def create_staged_probe_raw_file() -> tuple[int, Path]:
+    """Create a private 0o600 temporary file for streaming raw FFprobe stdout."""
+    fd, raw_name = tempfile.mkstemp(prefix=".vip-fvs-raw-", suffix=".tmp")
+    path = Path(raw_name)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        _close_fd(fd)
+        _unlink_quiet(path)
+        raise
+    return fd, path
+
+
+def _open_regular_stream_nofollow(target: Path, *, reason: str) -> object:
+    fd = _open_nofollow_readonly(target, reason=reason)
+    try:
+        _assert_regular_fd(fd, target, reason=reason)
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        _close_fd(fd)
+        raise
+
+
+def _streams_equal(left: object, right: object) -> bool:
+    while True:
+        chunk_l = left.read(_CHUNK_SIZE)
+        chunk_r = right.read(_CHUNK_SIZE)
+        if chunk_l != chunk_r:
+            return False
+        if not chunk_l:
+            return True
+
+
+def _verify_existing_sealed_file(target: Path, staged_path: Path) -> None:
+    with (
+        _open_regular_stream_nofollow(target, reason="PROBE_ARTIFACT_CONFLICT") as existing,
+        _open_regular_stream_nofollow(staged_path, reason="PROBE_ARTIFACT_REFUSED") as staged,
+    ):
+        if not _streams_equal(existing, staged):
+            raise ProbeCustodyError(
+                "PROBE_ARTIFACT_CONFLICT",
+                f"existing sealed artifact differs: {target}",
+            )
+
+
+def _copy_staged_to_sibling_temp(target: Path, staged_path: Path) -> Path:
+    temp_path = target.parent / f".{target.name}.{uuid.uuid4().hex}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = -1
+    try:
+        fd = os.open(os.fspath(temp_path), flags, 0o600)
+        with _open_regular_stream_nofollow(staged_path, reason="PROBE_ARTIFACT_REFUSED") as src:
+            for chunk in iter(lambda: src.read(_CHUNK_SIZE), b""):
+                view = memoryview(chunk)
+                written = 0
+                while written < len(view):
+                    written += os.write(fd, view[written:])
+        os.fsync(fd)
+    except OSError as exc:
+        _unlink_quiet(temp_path)
+        raise ProbeCustodyError("PROBE_ARTIFACT_REFUSED", str(exc)) from exc
+    finally:
+        _close_fd(fd)
+    return temp_path
+
+
+def _link_from_sibling_or_verify(target: Path, staged_path: Path) -> None:
+    temp_path = _copy_staged_to_sibling_temp(target, staged_path)
+    try:
+        os.link(os.fspath(temp_path), os.fspath(target))
+    except FileExistsError:
+        _verify_existing_sealed_file(target, staged_path)
+    except OSError as exc:
+        raise ProbeCustodyError("PROBE_ARTIFACT_REFUSED", str(exc)) from exc
+    finally:
+        _unlink_quiet(temp_path)
+
+
+def seal_probe_artifact_from_file(target: Path, staged_path: Path) -> None:
+    """Publish a staged regular file to ``target`` via exclusive O_NOFOLLOW os.link."""
+    reject_symlink_ancestors(target, reason="PROBE_ARTIFACT_REFUSED")
+    try:
+        os.link(os.fspath(staged_path), os.fspath(target))
+    except FileExistsError:
+        _verify_existing_sealed_file(target, staged_path)
+    except OSError as exc:
+        if exc.errno == errno.EXDEV:
+            _link_from_sibling_or_verify(target, staged_path)
+        else:
+            raise ProbeCustodyError("PROBE_ARTIFACT_REFUSED", str(exc)) from exc
     _fsync_dir_nofollow(target.parent, reason="PROBE_ARTIFACT_REFUSED")

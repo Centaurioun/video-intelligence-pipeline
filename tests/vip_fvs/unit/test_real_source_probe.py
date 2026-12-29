@@ -58,7 +58,14 @@ def test_real_probe_captures_pinned_ffprobe_evidence_without_mutating_source(tmp
         source, executable=tmp_path / "ffprobe", source_revision_id="rev-unit", policy_identity="policy-unit", runner=runner
     )
 
-    assert result.ffprobe_json == observed
+    assert result.ffprobe_json == {
+        "schema_version": "v2_compact_pts",
+        "streams": observed["streams"],
+        "format": observed["format"],
+        "frame_pts_ticks": {},
+        "packet_pts_ticks": {},
+    }
+    assert json.loads(Path(result.raw_probe_artifact_ref).read_text(encoding="utf-8")) == observed
     assert result.selected_stream_index == 0
     assert result.time_base == (1, 600)
     assert result.probe_ref

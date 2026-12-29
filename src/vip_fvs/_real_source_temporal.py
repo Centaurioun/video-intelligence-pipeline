@@ -6,6 +6,9 @@ from typing import Any, Mapping
 
 from .ffprobe_frame_rows import (
     FfprobePayloadShapeError,
+    extracted_frame_pts_ticks,
+    extracted_packet_pts_ticks,
+    is_compact_pts_payload,
     normalized_frame_rows,
     normalized_packet_rows,
 )
@@ -86,20 +89,16 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     :func:`_frame_presentation_pts`.
     """
     payload = probe.ffprobe_json
+    if is_compact_pts_payload(payload):
+        ticks = set(extracted_frame_pts_ticks(payload, probe.selected_stream_index))
+        ticks.update(extracted_packet_pts_ticks(payload, probe.selected_stream_index))
+        return tuple(sorted(ticks))
     values = _top_level_pts_ticks(payload, probe.selected_stream_index)
     frame_fields = ("best_effort_timestamp", "pts", "pkt_pts")
     values.extend(_collect_row_ticks(normalized_frame_rows(payload), probe.selected_stream_index, frame_fields))
     values.extend(_collect_row_ticks(normalized_packet_rows(payload), probe.selected_stream_index, ("pts",)))
     ticks = sorted({tick for value in values if (tick := _as_pts_tick(value)) is not None})
     return tuple(ticks)
-
-
-def _first_frame_pts_tick(item: Mapping[str, Any]) -> int | None:
-    for field in ("best_effort_timestamp", "pts", "pkt_pts"):
-        tick = _as_pts_tick(item.get(field))
-        if tick is not None:
-            return tick
-    return None
 
 
 def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
@@ -113,16 +112,9 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     ``pts_ticks`` key are never consulted here.
     """
     try:
-        frames = normalized_frame_rows(probe.ffprobe_json)
+        ticks = extracted_frame_pts_ticks(probe.ffprobe_json, probe.selected_stream_index)
     except FfprobePayloadShapeError as exc:
         raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
-    ticks: list[int] = []
-    for item in frames:
-        if not _matches_stream(item, probe.selected_stream_index):
-            continue
-        tick = _first_frame_pts_tick(item)
-        if tick is not None:
-            ticks.append(tick)
     return tuple(sorted(ticks))
 
 

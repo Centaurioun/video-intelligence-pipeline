@@ -17,8 +17,8 @@ from typing import Any, Mapping, Sequence
 
 from .ffprobe_frame_rows import (
     FfprobePayloadShapeError,
-    normalized_frame_rows,
-    normalized_packet_rows,
+    extracted_frame_pts_ticks,
+    extracted_packet_pts_ticks,
 )
 from .local_preview import PreviewArtifact
 
@@ -114,28 +114,10 @@ def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | Non
             raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
         values.extend(v for v in (as_tick(item) for item in payload["pts_ticks"]) if v is not None)
     try:
-        row_groups = (
-            (("best_effort_timestamp", "pts", "pkt_pts"), normalized_frame_rows(payload)),
-            (("pts",), normalized_packet_rows(payload)),
-        )
+        values.extend(extracted_frame_pts_ticks(payload, selected_stream))
+        values.extend(extracted_packet_pts_ticks(payload, selected_stream))
     except FfprobePayloadShapeError as exc:
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
-    for fields, rows in row_groups:
-        for item in rows:
-            # Root G §3.2(1): entries whose stream identity is absent are
-            # excluded, never guessed.  The preview projection applies the same
-            # rule, so render-admitted evidence stays verify-admissible.
-            stream_index = item.get("stream_index")
-            if stream_index is None:
-                continue
-            if selected_stream is not None and stream_index != selected_stream:
-                continue
-            # Root G §3.2(2)(3): the first valid presentation alias contributes
-            # exactly one tick per row; aliases are not additive evidence.
-            tick = next((value for value in (as_tick(item.get(field)) for field in fields)
-                         if value is not None), None)
-            if tick is not None:
-                values.append(tick)
     # Root G §3.2(7): duplicate presentation ticks are preserved with their
     # multiplicity; a value set alone would destroy evidence.
     pts = tuple(sorted(values))

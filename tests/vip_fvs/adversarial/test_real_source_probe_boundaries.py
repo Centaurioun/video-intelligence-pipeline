@@ -27,6 +27,23 @@ from vip_fvs.real_source_probe import (
 )
 
 
+def _compact_canonical_digest(raw_payload: str) -> str:
+    parsed = json.loads(raw_payload)
+    compact: dict[str, object] = {
+        "schema_version": "v2_compact_pts",
+        "frame_pts_ticks": {},
+        "packet_pts_ticks": {},
+    }
+    if "streams" in parsed:
+        compact["streams"] = parsed["streams"]
+    if "format" in parsed:
+        compact["format"] = parsed["format"]
+    canonical = (
+        json.dumps(compact, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def _probe_json(*streams: dict[str, object]) -> str:
     return json.dumps({"streams": list(streams)}, sort_keys=True)
 
@@ -244,8 +261,12 @@ def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypa
         run_dir=tmp_path / "run",
     )
 
-    assert binding.ffprobe_json["frames"][0]["best_effort_timestamp"] == "40"
-    assert binding.ffprobe_json["packets"][0]["pts"] == "80"
+    assert binding.ffprobe_json["schema_version"] == "v2_compact_pts"
+    assert binding.ffprobe_json["frame_pts_ticks"] == {"0": [40]}
+    assert binding.ffprobe_json["packet_pts_ticks"] == {"0": [80]}
+    raw_persisted = json.loads(Path(binding.raw_probe_artifact_ref).read_text(encoding="utf-8"))
+    assert raw_persisted["frames"][0]["best_effort_timestamp"] == "40"
+    assert raw_persisted["packets"][0]["pts"] == "80"
 
 
 def test_probe_rejects_url_like_source_without_invoking_subprocess(tmp_path, monkeypatch):
@@ -525,10 +546,7 @@ def test_probe_refuses_preplaced_output_symlinks_without_modifying_external_targ
 ):
     source = _source(tmp_path)
     payload = _probe_json(_video())
-    canonical = (
-        json.dumps(json.loads(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
-    ).encode("utf-8")
-    probe_digest = hashlib.sha256(canonical).hexdigest()
+    probe_digest = _compact_canonical_digest(payload)
     monkeypatch.setattr(
         "vip_fvs.real_source_probe.subprocess.run",
         lambda *args, **kwargs: _completed(payload),
@@ -572,10 +590,7 @@ def test_probe_refuses_preplaced_output_symlinks_without_modifying_external_targ
 def test_probe_refuses_conflicting_sealed_file_without_truncation(tmp_path, monkeypatch, filename):
     source = _source(tmp_path)
     payload = _probe_json(_video())
-    canonical = (
-        json.dumps(json.loads(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
-    ).encode("utf-8")
-    probe_digest = hashlib.sha256(canonical).hexdigest()
+    probe_digest = _compact_canonical_digest(payload)
     monkeypatch.setattr(
         "vip_fvs.real_source_probe.subprocess.run",
         lambda *args, **kwargs: _completed(payload),

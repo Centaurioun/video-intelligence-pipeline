@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 
 import gate3.authority as _gate3_authority
 
+from ._probe_custody_io import stream_hash_regular_nofollow
 from ._real_source_temporal import (
     RealSourcePreparationRefusal,
     _display_presentation,
@@ -271,7 +272,8 @@ def resume_multi_source_reconciliation(
 
 
 def _source_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    _, digest = stream_hash_regular_nofollow(path, reason="LOCAL_SOURCE_REQUIRED")
+    return digest
 
 
 def _refinement_id_filename(value: Any) -> str:

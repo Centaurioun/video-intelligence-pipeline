@@ -1460,6 +1460,11 @@
       "shard": "linux-synthetic-media"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_ffprobe_stream_parser.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_fixture_preview_plan.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1491,6 +1496,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_local_preview.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_local_preview_stream_hashing.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
