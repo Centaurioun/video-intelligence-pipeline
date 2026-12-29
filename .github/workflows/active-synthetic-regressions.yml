@@ -2,7 +2,8 @@ name: Active synthetic regressions — manifest-driven tiered CI (3.11 / 3.14)
 
 # Finding ID: VIP-EQ-001 (Rank 1 — manifest-driven tiered CI workflow with coverage-drift gate)
 #
-# Enforces 100% classification of active non-parked `tests/**/test_*.py` modules
+# Enforces 100% classification of active non-parked `tests/**/test_*.py` and
+# `experiments/persistent_local_index/tests/test_*.py` modules
 # (excluding parked `tests/gate3/` per project charter) via
 # `docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json`.
 #
@@ -154,6 +155,65 @@ jobs:
             --repo-root . \
             --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
             --shard linux-synthetic-media \
+            --output-file "$shard_list_file"
+          test -s "$shard_list_file"
+          mapfile -t shard_tests < "$shard_list_file"
+          test "${#shard_tests[@]}" -gt 0
+          for test_path in "${shard_tests[@]}"; do
+            test -f "$test_path"
+          done
+          python -m pytest -q -rs "${shard_tests[@]}"
+
+  linux-persistent-local-index:
+    name: Linux persistent local index (runner FFmpeg) / Python ${{ matrix.python-version }}
+    needs: manifest-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - name: Check out repository with preserved history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/ci-synthetic.lock
+
+      - name: Ensure FFmpeg and FFprobe are available
+        uses: ./.github/actions/ensure-ffmpeg
+
+      - name: Log resolved FFmpeg and FFprobe versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install pinned synthetic CI prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/ci-synthetic.lock
+          python -m pip list
+
+      - name: Resolve and validate manifest shard persistent-local-index, then run pytest
+        shell: bash
+        env:
+          PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
+        run: |
+          set -euo pipefail
+          shard_list_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file"' EXIT
+          python scripts/audit_active_synthetic_ci_manifest.py list-shard \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard persistent-local-index \
             --output-file "$shard_list_file"
           test -s "$shard_list_file"
           mapfile -t shard_tests < "$shard_list_file"

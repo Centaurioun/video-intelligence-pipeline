@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import selectors
+import stat
 import subprocess
 import sys
 import time
@@ -15,14 +16,14 @@ from typing import Callable
 
 from .macos_deployment import root_protected_deployment_path
 from .macos_identity import HelperIdentity, check_code_identity
-from .macos_protocol import NativeAuthorityError, NativeErrorCode
+from .macos_protocol import MAX_RESPONSE_BYTES, NativeAuthorityError, NativeErrorCode
 
 DEFAULT_NON_INTERACTIVE_TIMEOUT_SECONDS = 10.0
 DEFAULT_INTERACTIVE_TIMEOUT_SECONDS = 120.0
 DEFAULT_TERMINATION_GRACE_SECONDS = 2.0
 # Public-key lookup may use the helper's authentication context too.
 INTERACTIVE_OPERATIONS = frozenset({"sign", "enroll", "public-key"})
-_MAX_STREAM_BYTES = 4096
+_MAX_STREAM_BYTES = MAX_RESPONSE_BYTES
 
 
 def _require_positive_finite(name: str, value: object) -> None:
@@ -206,17 +207,28 @@ def timeout_for_operation(runtime: HelperRuntime, operation: object) -> float:
 def resolve_helper(runtime: HelperRuntime) -> Path:
     if runtime.platform != "darwin":
         raise NativeAuthorityError(NativeErrorCode.UNSUPPORTED_HOST, "macOS Security.framework is unavailable")
-    resolved = _resolve_executable(runtime.executable)
+    resolved = _resolve_executable(runtime.executable, runtime.identity)
     if runtime.identity is None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_UNCONFIGURED, "native helper identity is not pinned")
     _validate_deployment(runtime, resolved)
     return resolved
 
 
-def _resolve_executable(value: str | os.PathLike[str] | None) -> Path:
+def _resolve_executable(value: str | os.PathLike[str] | None, identity: HelperIdentity | None = None) -> Path:
     if value is None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     executable = Path(value).expanduser().absolute()
+    if identity is not None and identity.signer_profile is not None:
+        if (identity.path != str(executable) or executable.is_symlink()
+                or not executable.is_absolute() or ".." in executable.parts):
+            raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper path is not the pinned deployment path")
+        try:
+            metadata = executable.lstat()
+        except OSError as exc:
+            raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable") from exc
+        if not stat.S_ISREG(metadata.st_mode) or not os.access(executable, os.X_OK):
+            raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
+        return executable
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     try:
@@ -226,8 +238,17 @@ def _resolve_executable(value: str | os.PathLike[str] | None) -> Path:
 
 
 def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
-    path_checker = runtime.deployment_path_checker or root_protected_deployment_path
-    identity_checker = runtime.identity_checker or check_code_identity
+    operational_owner_profile = (
+        runtime.identity is not None
+        and runtime.identity.signer_profile == "APPLE_DEVELOPMENT_LOCAL_V1"
+    )
+    if operational_owner_profile:
+        # Injected seams are reserved for explicit nonproduction legacy fixtures.
+        path_checker = root_protected_deployment_path
+        identity_checker = check_code_identity
+    else:
+        path_checker = runtime.deployment_path_checker or root_protected_deployment_path
+        identity_checker = runtime.identity_checker or check_code_identity
     if not path_checker(resolved):
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper deployment path is writable by an untrusted user")
     if not identity_checker(resolved, runtime.identity):
