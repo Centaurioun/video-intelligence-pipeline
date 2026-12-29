@@ -303,3 +303,77 @@ def test_unscoped_search_requires_access_and_rechecks_revocation(tmp_path):
         return dict(generation="g", hits=[], total=0, compatibility_sha256="c", coverage="COMPLETE")
     with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
         mcp_search(service, McpSessionScope(frozenset([key]), "test"), search, args)
+
+
+def test_overview_schema_and_argument_bounds():
+    from vip_fvs._mcp_arguments import _valid_arguments
+
+    args = dict(library_id="lib", generation="gen", source_ref="occ", stream_index=0)
+    for operation in ("library_filmstrip", "library_contact_sheet"):
+        assert _valid_arguments(operation, args)
+        assert _valid_arguments(operation, dict(args, offset=11))
+        for invalid in (dict(args, offset=12), dict(args, stream_index=True),
+                        dict(args, offset=-1), dict(args, path="/secret")):
+            assert not _valid_arguments(operation, invalid)
+        assert not _valid_arguments(operation, {"library_id": "lib"})
+
+
+def test_overview_pages_native_pts_and_scope(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs import personal_overview as mod
+
+    identity = SimpleNamespace(expected_coverage=[dict(
+        stream_index=2, window_fingerprint="window",
+        occurrence_bindings=[dict(occurrence_id="occ", source_revision_id="rev")])])
+    manifest = SimpleNamespace(sha256="gen")
+    entries = [dict(derivative_id=str(i), profile="CARD", stream_index=2,
+                    window_fingerprint="window", source_revision_id="rev",
+                    pts=i * 100, timebase_num=1, timebase_den=90000,
+                    sample_id=str(i), render_sha256=f"{i:064x}") for i in range(15)]
+    monkeypatch.setattr(mod.pub, "completed_generation", lambda *a: (manifest, identity))
+    monkeypatch.setattr(mod.ps, "preview_entries",
+                        lambda *a, **kw: ((e["derivative_id"], e, b"jpeg") for e in reversed(entries)))
+    view = SimpleNamespace(state=tmp_path, index=tmp_path, jobs=None)
+    args = dict(library_id="lib", generation="gen", source_ref="occ", stream_index=2)
+    pages = [mod.overview(view, ["lib"], "library_contact_sheet", dict(args, offset=o))
+             for o in (0, 4, 8)]
+    assert [p["bundle"]["next_offset"] for p in pages] == [4, 8, None]
+    frames = [f for p in pages for f in p["bundle"]["frames"]]
+    assert len(frames) == 12
+    assert [f["pts"] for f in frames] == sorted(f["pts"] for f in frames)
+    assert all(f["timebase_den"] == 90000 for f in frames)
+    assert all(len(p["images"]) == 4 and p["bundle"]["columns"] == 4 for p in pages)
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        mod.overview(view, [], "library_filmstrip", args)
+    with pytest.raises(ValueError, match="STALE_GENERATION"):
+        mod.overview(view, ["lib"], "library_filmstrip", dict(args, generation="old"))
+    with pytest.raises(ValueError, match="SOURCE_NOT_FOUND"):
+        mod.overview(view, ["lib"], "library_filmstrip", dict(args, source_ref="foreign"))
+
+
+def test_overview_snapshot_uses_alias_and_native_source(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs import personal_overview as mod
+
+    identity = SimpleNamespace(expected_coverage=[dict(
+        stream_index=0, window_fingerprint="w",
+        occurrence_bindings=[dict(occurrence_id="occ", source_revision_id="rev")])])
+    entry = dict(derivative_id="d", profile="CARD", stream_index=0,
+                 window_fingerprint="w", source_revision_id="rev", pts=123,
+                 timebase_num=1, timebase_den=1000, sample_id="s", render_sha256="a" * 64)
+    monkeypatch.setattr(mod.ps, "read", lambda *a: b'{"library":"original"}')
+    monkeypatch.setattr(mod.ps, "inspect", lambda root, lib: (SimpleNamespace(sha256="g"), identity, None))
+
+    def previews(root, lib, manifest, ident, *, exporting):
+        assert root == tmp_path and lib == "original" and not exporting
+        yield "d", entry, b"jpeg"
+
+    monkeypatch.setattr(mod.ps, "preview_entries", previews)
+    result = mod.overview(None, ["alias"], "library_filmstrip",
+                          dict(library_id="alias", generation="g", source_ref="occ", stream_index=0),
+                          snapshot=tmp_path)
+    assert result["bundle"]["library_id"] == "alias"
+    assert result["bundle"]["layout"] == "FILMSTRIP"
+    assert result["bundle"]["frames"][0]["pts"] == 123
+    assert result["bundle"]["next_offset"] is None
+    assert "original" not in json.dumps(result)

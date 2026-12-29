@@ -152,6 +152,8 @@ def _build_argument_validators() -> dict[str, Any]:
         "compact": bool_validator,
         "request_source_context_preview": _valid_type(str),
         "timestamp_ms": _valid_int_range(0, None),
+        "stream_index": _valid_int_range(0),
+        "offset": _valid_int_range(0, 11),
         "motion_peak": bool_validator,
         "motion_offset_ms": _valid_int_range(0, 86400000),
         "max_frames": _valid_int_range(1, 4),

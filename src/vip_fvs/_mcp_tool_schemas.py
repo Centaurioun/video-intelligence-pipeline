@@ -84,6 +84,8 @@ _PERSONAL_LIBRARY_TOOLS = frozenset({
     "library_status",
     "library_search",
     "library_inspect_frame",
+    "library_filmstrip",
+    "library_contact_sheet",
     "library_open_moment",
     "library_shortlist",
     "library_folders",
@@ -367,6 +369,26 @@ _TOOLS: tuple[types.Tool, ...] = (
         },
         annotations=_MUTATING_NON_DESTRUCTIVE,
     ),
+    *(types.Tool(
+        name=name,
+        description=(
+            "Review cached CARD samples for one source in chronological native PTS order. "
+            "Pass library_id and generation from search, occurrence_id as source_ref, and stream_index. "
+            "Returns at most four images per page. Follow next_offset until null."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                **{key: {"type": "string", "minLength": 1}
+                   for key in ("library_id", "generation", "source_ref")},
+                "stream_index": {"type": "integer", "minimum": 0},
+                "offset": {"type": "integer", "minimum": 0, "maximum": 11, "default": 0},
+            },
+            "required": ["library_id", "generation", "source_ref", "stream_index"],
+            "additionalProperties": False,
+        },
+        annotations=_READ_ONLY,
+    ) for name in ("library_filmstrip", "library_contact_sheet")),
     types.Tool(
         name="library_inspect_frame",
         description=(
