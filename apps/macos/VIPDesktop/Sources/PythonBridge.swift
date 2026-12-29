@@ -347,6 +347,11 @@ final class PythonBridge: @unchecked Sendable {
         }
     }
 
+    private var hasHealthyInstalledChild: Bool {
+        guard operationOwnership.currentChildGeneration() != nil else { return false }
+        return operationOwnership.currentUninstalledChildGeneration() == nil && controller.isRunning
+    }
+
     private func reconcileTransitionFailure(
         _ transition: UUID, configuration: BridgeLaunchConfiguration, error: Error
     ) {
@@ -356,7 +361,7 @@ final class PythonBridge: @unchecked Sendable {
             _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
             return
         }
-        if isNonCorruptOperationError(error), controller.isRunning {
+        if isNonCorruptOperationError(error), hasHealthyInstalledChild {
             _ = operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: true, success: true
             )
@@ -524,7 +529,6 @@ final class PythonBridge: @unchecked Sendable {
 
     private func quarantineIfCorrupt(_ error: Error, generation: UUID?, alreadyTerminal: Bool = false) {
         guard !isNonCorruptOperationError(error), generation == currentChildGeneration() else { return }
-        if case BridgeError.staleOperation = error { return }
         guard let generation, let recovery = operationOwnership.beginRecovery(generation: generation) else { return }
         defer { _ = operationOwnership.finishRecovery(recovery) }
         if !alreadyTerminal { operationOwnership.markTransitionUnresolved() }
@@ -550,7 +554,8 @@ final class PythonBridge: @unchecked Sendable {
     private func isNonCorruptOperationError(_ error: Error) -> Bool {
         guard let bridgeError = error as? BridgeError else { return false }
         switch bridgeError {
-        case .requestTooLarge, .transportFailure, .operationFailure:
+        case .requestTooLarge, .unsupportedOperation, .invalidArguments,
+             .transportFailure, .operationFailure, .staleOperation:
             return true
         default:
             return false
