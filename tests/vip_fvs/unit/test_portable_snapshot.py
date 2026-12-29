@@ -117,3 +117,60 @@ def test_all_videos_orders_ties_and_preserves_distinct_occurrences():
     assert out["total"] == 3
     with pytest.raises(ValueError, match="DUPLICATE_LIBRARY"):
         combine([a, a], 2)
+
+
+def test_managed_reader_recovery_and_high_water(tmp_path, monkeypatch):
+    from vip_fvs import portable_store as store
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {"library": library})
+    key = ps.new_key(tmp_path / "key")
+    other = ps.new_key(tmp_path / "other")
+    base = tmp_path / "local"
+    src = tmp_path / "source"
+    src.mkdir()
+    def revision(seq, signer=key, text=""):
+        (src / "payload").write_text(str(seq) + text)
+        ps.seal(src, signer, "library", ["payload"], sequence=seq)
+        return store.activate(base, src)
+    store.pair(base, key.public_key(), "library")
+    with pytest.raises(FileExistsError):
+        store.pair(base, other.public_key(), "library")
+    with pytest.raises(ps.InvalidSignature):
+        revision(1, other)
+    first = revision(1)
+    assert revision(1) == first
+    second = revision(2)
+    with pytest.raises(ValueError, match="ROLLBACK"):
+        revision(2, text="fork")
+    (second / "payload").write_text("bad")
+    with pytest.raises(ValueError):
+        store.current(base)
+    assert store.recoverable(base) == [first.name]
+    with pytest.raises(ValueError):
+        store.restore(base, second.name)
+    store.restore(base, first.name)
+    assert store.current(base)[0] == first
+    with pytest.raises(ValueError, match="ROLLBACK"):
+        revision(2)
+    assert store.current(base)[0] == first
+    assert revision(3) == store.current(base)[0]
+
+
+def test_checkpoint_skips_unchanged_and_keeps_three(tmp_path, monkeypatch):
+    from vip_fvs import portable_store as store
+    key = ps.new_key(tmp_path / "key")
+    base = tmp_path / "local"
+    store.pair(base, key.public_key(), "library")
+
+    def export(state, library, root, signer, *, sequence):
+        root.mkdir()
+        (root / "payload").write_text(state)
+        ps.seal(root, signer, library, ["payload"], sequence=sequence)
+
+    monkeypatch.setattr(ps, "export_snapshot", export)
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    versions = [store.checkpoint(base, value, key) for value in "abbcd"]
+    assert versions[1] == versions[2]
+    assert store.recoverable(base) == [v.name for v in versions[-3:][::-1]]
+    assert ps.verify(versions[-1], key.public_key())["sequence"] == 4
+    with pytest.raises(ValueError, match="WRONG_PUBLISHER"):
+        store.checkpoint(base, "e", ps.new_key(tmp_path / "other"))

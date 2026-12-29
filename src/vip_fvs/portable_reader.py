@@ -47,9 +47,51 @@ def combine(groups, limit):
                 hits=[dict(hit, rank=i) for i, hit in enumerate(hits[:limit], 1)])
 
 
+def _managed(args):
+    from . import portable_store as store
+    base = args.reader
+    if args.action == "pair":
+        public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public))
+        store.pair(base, public, args.library)
+        return {"paired": args.library}
+    if args.action == "checkpoint":
+        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        return str(store.checkpoint(base, args.state, key))
+    if args.action == "activate":
+        return str(store.activate(base, args.snapshot))
+    if args.action == "versions":
+        return store.recoverable(base)
+    if args.action == "restore":
+        return str(store.restore(base, args.digest))
+    root, public = store.current(base)
+    return search(root, public, args.query, args.socket, args.mode, args.limit)
+
+
+def _query_options(p):
+    p.add_argument("--socket", type=Path, required=True)
+    p.add_argument("--query", required=True)
+    p.add_argument("--mode", choices=("VIDEO", "MOMENT"), default="MOMENT")
+    p.add_argument("--limit", default=10, type=int)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="action", required=True)
+    for name in ("pair", "checkpoint", "activate", "versions", "restore", "query"):
+        parser = commands.add_parser(name)
+        parser.add_argument("--reader", type=Path, required=True)
+        if name == "pair":
+            parser.add_argument("--public", required=True)
+            parser.add_argument("--library", required=True)
+        if name == "checkpoint":
+            parser.add_argument("--state", type=Path, required=True)
+            parser.add_argument("--key", type=Path, required=True)
+        if name == "activate":
+            parser.add_argument("--snapshot", type=Path, required=True)
+        if name == "restore":
+            parser.add_argument("--digest", required=True)
+        if name == "query":
+            _query_options(parser)
     for action in ("keygen", "export", "import", "search", "backup", "history"):
         p = commands.add_parser(action)
         if action in ("keygen", "export"):
@@ -64,23 +106,24 @@ def main():
         if action in ("export", "import", "history", "backup"):
             p.add_argument("--library", required=True)
         if action == "export":
+            p.add_argument("--sequence", type=int, default=1)
             p.add_argument("--state", required=True, type=Path)
             p.add_argument("--no-previews", action="store_true")
         if action == "import":
             p.add_argument("--destination", required=True, type=Path)
         if action == "search":
-            p.add_argument("--socket", type=Path, required=True)
-            p.add_argument("--query", required=True)
-            p.add_argument("--mode", choices=("VIDEO", "MOMENT"), default="MOMENT")
-            p.add_argument("--limit", default=10, type=int)
+            _query_options(p)
     args = cli.parse_args()
+    if hasattr(args, "reader"):
+        print(json.dumps(_managed(args)))
+        return
     if args.action == "keygen":
         print(ps.new_key(args.key).public_key().public_bytes_raw().hex())
         return
     if args.action == "export":
         key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
         result = dict(previews=ps.export_snapshot(
-            args.state, args.library, args.snapshot, key, previews=not args.no_previews))
+            args.state, args.library, args.snapshot, key, previews=not args.no_previews, sequence=args.sequence))
     else:
         public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public))
         if args.action == "backup":

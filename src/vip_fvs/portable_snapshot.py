@@ -69,12 +69,14 @@ def transfer(root, name, target=None):
     return digest.hexdigest()
 
 
-def seal(root, key, library, names):
+def seal(root, key, library, names, *, sequence=1):
     names = sorted(names)
     if any(n.casefold() in ("snapshot.json", "signature") for n in names):
         raise ValueError("RESERVED_MEMBER")
     files = {n: transfer(root, n) for n in names}
-    raw = json.dumps({"library": library, "files": files}, sort_keys=True).encode()
+    if type(sequence) is not int or sequence < 1:
+        raise ValueError("INVALID_SEQUENCE")
+    raw = json.dumps({"sequence": sequence, "library": library, "files": files}, sort_keys=True).encode()
     if len(raw) > LIMIT:
         raise ValueError("MANIFEST_LIMIT")
     (root / "signature").write_bytes(key.sign(DOMAIN + raw))
@@ -167,7 +169,7 @@ def preview_entries(root, library, manifest, identity, *, exporting=False):
         yield key, entry, data
 
 
-def export_snapshot(state, library, destination, key, *, previews=True):
+def export_snapshot(state, library, destination, key, *, previews=True, sequence=1):
     from . import personal_library_publication as pub
     from .personal_library_jobs import JobStore
     from .personal_production import validate_identity
@@ -191,14 +193,14 @@ def export_snapshot(state, library, destination, key, *, previews=True):
                 name = directory + "/" + e["rel_path"]
                 (root / name).write_bytes(data)
                 names.add(name)
-                entries[k] = e
+                entries[k] = {field: value for field, value in e.items() if field != "last_access_ns"}
         name = directory + "/manifest.json"
-        (root / name).write_text(json.dumps(entries))
+        (root / name).write_text(json.dumps(entries, sort_keys=True))
         names.add(name)
         copied, _, _ = pub._load(root / "index", library)
         if copied.sha256 != manifest.sha256:
             raise ValueError("GENERATION_CHANGED")
-        seal(root, key, library, names)
+        seal(root, key, library, names, sequence=sequence)
         return len(entries)
 
 
@@ -219,18 +221,22 @@ def import_snapshot(source, destination, public, library):
     with publish(destination) as root:
         if stage(source, root, public) != library:
             raise ValueError("WRONG_LIBRARY")
-        manifest, identity, matrix = inspect(root, library)
-        token = read(root, f"index/{library}/current", 128).decode().strip()
-        expected = payloads(library, token, manifest)
-        expected.add(f"preview-cache/{library}/manifest.json")
-        count = 0
-        for _, entry, _ in preview_entries(root, library, manifest, identity):
-            expected.add(f"preview-cache/{library}/" + entry["rel_path"])
-            count += 1
-        if expected != set(json.loads(read(root, "snapshot.json"))["files"]):
-            raise ValueError("UNEXPECTED_PAYLOAD")
-        return dict(library=library, generation=manifest.sha256, windows=len(matrix),
-                    previews=count, sources=len(identity.declared_inventory))
+        return validate_reader(root, library)
+
+
+def validate_reader(root, library):
+    manifest, identity, matrix = inspect(root, library)
+    token = read(root, f"index/{library}/current", 128).decode().strip()
+    expected = payloads(library, token, manifest)
+    expected.add(f"preview-cache/{library}/manifest.json")
+    count = 0
+    for _, entry, _ in preview_entries(root, library, manifest, identity):
+        expected.add(f"preview-cache/{library}/" + entry["rel_path"])
+        count += 1
+    if expected != set(json.loads(read(root, "snapshot.json"))["files"]):
+        raise ValueError("UNEXPECTED_PAYLOAD")
+    return dict(library=library, generation=manifest.sha256, windows=len(matrix),
+                previews=count, sources=len(identity.declared_inventory))
 
 
 def verify(root, public):

@@ -33,3 +33,30 @@ vip_transfer search --snapshot "$WORK/reader-001" --public "$PUBLIC" --socket "$
 Preview paths are relative to reader-001. Use PTS and rational timebase. Hits are candidates. Report missing previews. For distinct source occurrences use VIDEO. If verification fails keep the previous reader and retry with a verified package. History lists the newest three valid backups and skips corrupted snapshots. This version does not delete older files or schedule exports. Allow disk space for a complete copy per changed snapshot. Do not put a live database in a sync folder.
 
 For an explicit multi-library query, repeat --snapshot on the search command with distinct imported directories from the same paired publisher. Only the active production model profile is accepted. Any invalid input stops the combined query. Each hit carries its library ID. Resolve JPEG paths relative to that library's imported directory. VIDEO totals count source occurrences across libraries, including duplicates. This local CLI is not an MCP grant.
+
+## Managed updates and recovery
+
+Use one private, unsynced reader directory per library on each Mac. Protect the local control file and keep it outside any incoming transfer. Its integrity and continuity are the basis of rollback protection. Never re-pair on an error. Pair once per Mac after verifying the publisher key independently.
+
+```sh
+READER="$WORK/managed-$LIB"
+vip_transfer pair --reader "$READER" --public "$PUBLIC" --library "$LIB"
+```
+
+On the single publisher Mac run the following after each completed index change. It prints the directory to transfer. Copy only that directory. Keep the publisher state and signing key private and backed up separately.
+
+```sh
+vip_transfer checkpoint --reader "$READER" --state "$HOME/VIP-Discovery/personal" --key "$WORK/publisher.key"
+```
+
+The checkpoint assigns the next signed sequence and reuses the current directory for identical content. Use a single sequence authority. Standalone export defaults to sequence 1 and is intended for one-off transfers. Never mix independent counters. Older unnumbered snapshots require standalone import or a fresh publisher checkpoint.
+
+On the recipient set SOURCE to the transferred directory. Verify the first expected version with the publisher. Subsequent activation rejects older or conflicting versions. Query uses the active version. Keep the owning model service running.
+
+```sh
+vip_transfer activate --reader "$READER" --snapshot "$SOURCE"
+vip_transfer query --reader "$READER" --socket "$HOME/VIP-Discovery/personal/owner.sock" --query 'ballet dancer leaping'
+vip_transfer versions --reader "$READER"
+```
+
+Versions lists valid manifest digests from the three most recent recorded slots. If the active version fails validation, obtain confirmation of the exact recovery digest before running `vip_transfer restore --reader "$READER" --digest "$DIGEST"`. Restore preserves the highest accepted sequence. An unreadable control file requires separate recovery. Older directories remain on disk. Allow room for two temporary copies during checkpoint creation. No automatic scheduling or cloud upload.

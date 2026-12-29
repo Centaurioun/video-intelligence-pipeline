@@ -24,3 +24,7 @@
 - [x] Exercise explicit backup, history, import from backup, and no-preview import. Verify damaged snapshot fallback in unit tests.
 - [x] Search two explicitly supplied compatible snapshots. Same-host result 95 source occurrences and 488 windows, 976 JPEGs. No unique-content claim.
 - [ ] Implement protected current-generation activation, signed update ordering, storage retention, automatic scheduled backups, shared preview objects, collections, UI and MCP permissions before rolling out. Rehearse on another Mac. No installed client changes yet.
+
+## Managed reader increment
+- [x] Pair a local reader, activate ordered signed updates and explicitly restore a verified version without lowering the accepted sequence. Manual publisher checkpoints reuse unchanged payloads. Three recovery slots, no physical pruning.
+- [x] Same-host rehearsal with two numbered exports of the same eight-video publication. Corrupting the active signature blocked query. After explicit recovery the sandboxed query output matched byte for byte, including 20 preview references across ten hits. The same model service remained available.
