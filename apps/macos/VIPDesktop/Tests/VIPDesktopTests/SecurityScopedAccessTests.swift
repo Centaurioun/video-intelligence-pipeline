@@ -843,9 +843,9 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertEqual(reloadedStore.state(for: .workspaceRoot), .reauthorizationRequired(reason: wsReason))
     }
 
-    func testMarkReauthorizationRequiredPersistsAcrossStoreInstancesAndClearsOnRemove() throws {
+    func testMarkReauthorizationRequiredPersistsAcrossStoreInstances() throws {
         let codec = MockBookmarkCodec()
-        let suiteName = "org.centaurioun.vip.f12.reauth.persist.remove.\(UUID().uuidString)"
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.mark.\(UUID().uuidString)"
         defer { cleanupIsolatedSuite(suiteName) }
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
 
@@ -858,16 +858,26 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertEqual(reloadedStore.state(for: .sourceDirectory), .reauthorizationRequired(reason: "Source folder revoked."))
         XCTAssertEqual(reloadedStore.state(for: libSlot), .reauthorizationRequired(reason: "Personal library moved."))
         XCTAssertTrue(reloadedStore.allPersonalLibraryIDs().contains("lib-persist"))
+    }
 
-        // removeBookmark clears persisted reauthorization records and unregisters personal libraries.
+    func testRemoveBookmarkClearsPersistedReauthorizationState() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.remove.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let libSlot = SecurityScopedBookmarkSlot.personalLibrary("lib-persist")
+        store.markReauthorizationRequired(for: .sourceDirectory, reason: "Source folder revoked.")
+        store.markReauthorizationRequired(for: libSlot, reason: "Personal library moved.")
+
+        let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
         reloadedStore.removeBookmark(for: .sourceDirectory)
         reloadedStore.removeBookmark(for: libSlot)
 
         let postCleanupStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
-        XCTAssertNil(postCleanupStore.persistedReauthorizationReason(for: .sourceDirectory))
-        XCTAssertEqual(postCleanupStore.state(for: .sourceDirectory), .notConfigured)
-        XCTAssertNil(postCleanupStore.persistedReauthorizationReason(for: libSlot))
-        XCTAssertEqual(postCleanupStore.state(for: libSlot), .notConfigured)
+        assertSlotCleared(in: postCleanupStore, slot: .sourceDirectory)
+        assertSlotCleared(in: postCleanupStore, slot: libSlot)
         XCTAssertFalse(postCleanupStore.allPersonalLibraryIDs().contains("lib-persist"))
     }
 
@@ -962,5 +972,15 @@ final class SecurityScopedAccessTests: XCTestCase {
             XCTFail(message, file: file, line: line)
             return
         }
+    }
+
+    private func assertSlotCleared(
+        in store: SecurityScopedBookmarkStore,
+        slot: SecurityScopedBookmarkSlot,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertNil(store.persistedReauthorizationReason(for: slot), file: file, line: line)
+        XCTAssertEqual(store.state(for: slot), .notConfigured, file: file, line: line)
     }
 }
