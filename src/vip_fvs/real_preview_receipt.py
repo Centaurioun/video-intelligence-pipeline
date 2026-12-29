@@ -125,6 +125,25 @@ def _scan(value: Any, path: str = "receipt") -> None:
             _scan(v, f"{path}[{i}]")
 
 
+_ALLOWED_RECEIPT_STATUSES = frozenset({"SUCCEEDED", "BLOCKED", "REFUSED", "FAILED"})
+_ALLOWED_ATTESTATION_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "NOT_OBSERVED"})
+
+
+def _validated_attestation_status(evidence: Mapping[str, Any], name: str) -> str:
+    status = evidence.get("status")
+    if not isinstance(status, str) or status not in _ALLOWED_ATTESTATION_STATUSES:
+        raise ValueError(f"invalid {name} status: {status!r}")
+    return status
+
+
+def _resolve_preview_receipt_status(verifier_status: str, qc_status: str) -> str:
+    if verifier_status == "PASS" and qc_status == "PASS":
+        return "SUCCEEDED"
+    if verifier_status != "FAIL" and qc_status == "BLOCKED":
+        return "BLOCKED"
+    return "FAILED"
+
+
 class RealPreviewReceipt:
     def __init__(self, record: dict[str, Any], record_digest: str):
         self.record, self.record_digest = record, record_digest
@@ -139,7 +158,7 @@ class RealPreviewReceipt:
         for key in ("receipt_id", "run_id", "attempt_id", "status"):
             if not isinstance(value[key], str) or not value[key].strip():
                 raise ValueError(f"{key} must be non-empty")
-        if value["status"] not in {"SUCCEEDED", "REFUSED", "FAILED"}:
+        if value["status"] not in _ALLOWED_RECEIPT_STATUSES:
             raise ValueError("invalid preview status")
         if value["production_eligible"] is not False or value["export_eligible"] is not False:
             raise ValueError("preview receipt cannot grant production/export authority")
@@ -152,7 +171,7 @@ class RealPreviewReceipt:
         if value["verifier"]["evidence_class"] != "MEASURED" or value["technical_qc"]["evidence_class"] != "MEASURED":
             raise ValueError("preview verifier and QC must be MEASURED evidence")
         for name in ("verifier", "technical_qc"):
-            if value[name]["status"] not in {"PASS", "FAIL", "NOT_OBSERVED"}:
+            if value[name]["status"] not in _ALLOWED_ATTESTATION_STATUSES:
                 raise ValueError(f"{name}.status is not schema-compatible")
         _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
         if value["authorization"]["scope"] != "NON_PRODUCTION_PREVIEW":
@@ -288,9 +307,12 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         "selected_stream_index": preview.selected_stream_index,
         "timebase": {"num": preview.source_timebase_num, "den": preview.source_timebase_den},
     }
+    verifier_status = _validated_attestation_status(verifier, "verifier")
+    qc_status = _validated_attestation_status(technical_qc, "technical_qc")
+    receipt_status = _resolve_preview_receipt_status(verifier_status, qc_status)
     record = {
         "schema": SCHEMA, "receipt_id": f"preview-receipt:{attempt_id}", "run_id": run_id,
-        "attempt_id": attempt_id, "status": "SUCCEEDED" if verifier.get("status") == "PASS" and technical_qc.get("status") == "PASS" else "FAILED",
+        "attempt_id": attempt_id, "status": receipt_status,
         "scope": SCOPE, "source": source,
         "lifecycle": {
             "review_bundle_ref": getattr(authorization, "review_bundle_ref", "review-bundle:sealed"),
@@ -317,9 +339,9 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
                                digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
                                        "plan_digest": plan_artifacts.plan_digest})),
         },
-        "verifier": {"status": verifier.get("status", "FAIL") if verifier.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
+        "verifier": {"status": verifier_status, "attempt_id": attempt_id,
                       "digest": artifact_digest(verifier_ref), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
-        "technical_qc": {"status": technical_qc.get("status", "FAIL") if technical_qc.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
+        "technical_qc": {"status": qc_status, "attempt_id": attempt_id,
                          "digest": artifact_digest(technical_qc_ref), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
                      "configuration_digest": preview.tool_config_digest if is_v2 else
@@ -382,7 +404,7 @@ class FixturePreviewReceipt:
         for key in ("receipt_id", "run_id", "attempt_id", "status"):
             if not isinstance(value[key], str) or not value[key].strip():
                 raise ValueError(f"{key} must be non-empty")
-        if value["status"] not in {"SUCCEEDED", "REFUSED", "FAILED"}:
+        if value["status"] not in _ALLOWED_RECEIPT_STATUSES:
             raise ValueError("invalid fixture preview status")
         if value["production_eligible"] is not False or value["export_eligible"] is not False:
             raise ValueError("fixture preview receipt cannot grant production/export authority")
@@ -431,7 +453,7 @@ class FixturePreviewReceipt:
             _required_map(value[name], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, name)
             if value[name]["evidence_class"] != "MEASURED":
                 raise ValueError(f"fixture preview {name} evidence_class must be MEASURED")
-            if value[name]["status"] not in {"PASS", "FAIL", "NOT_OBSERVED"}:
+            if value[name]["status"] not in _ALLOWED_ATTESTATION_STATUSES:
                 raise ValueError(f"invalid fixture preview {name} status")
             _sha(value[name]["digest"], f"{name}.digest")
         _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
@@ -554,12 +576,15 @@ def build_fixture_preview_receipt(*, plan_artifacts: Any, authorization: Any, pr
             return _file_sha256(path)
         return _digest(dict(evidence))
 
+    verifier_status = _validated_attestation_status(verifier, "verifier")
+    qc_status = _validated_attestation_status(technical_qc, "technical_qc")
+    receipt_status = _resolve_preview_receipt_status(verifier_status, qc_status)
     record = {
         "schema": FIXTURE_SCHEMA,
         "receipt_id": f"fixture-preview-receipt:{attempt_id}",
         "run_id": run_id,
         "attempt_id": attempt_id,
-        "status": "SUCCEEDED" if verifier.get("status") == "PASS" and technical_qc.get("status") == "PASS" else "FAILED",
+        "status": receipt_status,
         "scope": FIXTURE_SCOPE,
         "source": source,
         "lifecycle": lifecycle,
@@ -581,10 +606,10 @@ def build_fixture_preview_receipt(*, plan_artifacts: Any, authorization: Any, pr
                                        "output_bytes": preview.output_bytes,
                                        "plan_digest": plan_artifacts.plan_digest}),
         },
-        "verifier": {"status": verifier.get("status", "FAIL") if verifier.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL",
+        "verifier": {"status": verifier_status,
                      "attempt_id": attempt_id, "digest": artifact_digest(verifier_ref, verifier),
                      "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
-        "technical_qc": {"status": technical_qc.get("status", "FAIL") if technical_qc.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL",
+        "technical_qc": {"status": qc_status,
                          "attempt_id": attempt_id, "digest": artifact_digest(technical_qc_ref, technical_qc),
                          "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"],

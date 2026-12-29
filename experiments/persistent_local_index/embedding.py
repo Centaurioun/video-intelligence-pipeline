@@ -54,6 +54,8 @@ def is_deferred_encoder(value: object) -> bool:
 #: `padding="max_length"` is SigLIP's trained text contract, not a preference.
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
 TEXT_PADDING = "max_length"
+TEXT_MAX_LENGTH = 64
+TEXT_TRUNCATION = True
 
 
 @dataclass
@@ -297,6 +299,47 @@ def build_fake_profile_runtime(profile):
     )
 
 
+def _validated_image_paths(
+    image_paths: Sequence[Path | str | Any], batch_size: int
+) -> list[Any]:
+    items = list(image_paths)
+    if not items:
+        raise ValueError("NO_IMAGES")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    validated: list[Any] = []
+    for item in items:
+        if isinstance(item, (str, Path)):
+            path = Path(item)
+            if not path.is_file():
+                raise ValueError(f"IMAGE_MISSING:{path}")
+            validated.append(path)
+        else:
+            validated.append(item)
+    return validated
+
+
+def _embed_image_batch(session, chunk, *, synchronize: bool = False):
+    from PIL import Image
+
+    images = []
+    for item in chunk:
+        if isinstance(item, (str, Path)):
+            with Image.open(item) as handle:
+                images.append(handle.convert("RGB"))
+        elif hasattr(item, "convert"):
+            images.append(item.convert("RGB"))
+        else:
+            images.append(item)
+    inputs = session.adapter.processor(images=images, return_tensors="pt")
+    output = session.adapter.model.get_image_features(
+        **_to_device(inputs, session.device)
+    )
+    if synchronize:
+        _synchronize(session.device)
+    return _pooled_rows(output)
+
+
 def embed_images(
     session: Any,
     image_paths: Sequence[Path | str | Any],
@@ -310,40 +353,14 @@ def embed_images(
             image_paths, batch_size=batch_size, synchronize=synchronize
         )
 
-    items = list(image_paths)
-    if not items:
-        raise ValueError("NO_IMAGES")
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
-    for item in items:
-        if isinstance(item, (str, Path)):
-            path = Path(item)
-            if not path.is_file():
-                raise ValueError(f"IMAGE_MISSING:{path}")
-
+    items = _validated_image_paths(image_paths, batch_size)
     import torch
-    from PIL import Image
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
         for start in range(0, len(items), batch_size):
             chunk = items[start:start + batch_size]
-            images = []
-            for item in chunk:
-                if isinstance(item, (str, Path)):
-                    with Image.open(item) as handle:
-                        images.append(handle.convert("RGB"))
-                elif hasattr(item, "convert"):
-                    images.append(item.convert("RGB"))
-                else:
-                    images.append(item)
-            inputs = session.adapter.processor(images=images, return_tensors="pt")
-            output = session.adapter.model.get_image_features(
-                **_to_device(inputs, session.device)
-            )
-            if synchronize:
-                _synchronize(session.device)
-            rows.append(_pooled_rows(output))
+            rows.append(_embed_image_batch(session, chunk, synchronize=synchronize))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
     if stacked.shape[0] != len(items):
         raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(items)}")
@@ -367,7 +384,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
     with torch.inference_mode():
         inputs = session.adapter.processor(
-            text=values, padding=TEXT_PADDING, return_tensors="pt"
+            text=values,
+            padding=TEXT_PADDING,
+            max_length=TEXT_MAX_LENGTH,
+            truncation=TEXT_TRUNCATION,
+            return_tensors="pt",
         )
         output = session.adapter.model.get_text_features(
             **_to_device(inputs, session.device)
