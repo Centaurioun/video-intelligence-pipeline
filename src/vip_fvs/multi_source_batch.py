@@ -170,10 +170,15 @@ def _run_serial_entry(entry: Any, ctx: ManifestIndexContext, helpers: dict[str, 
     if rejection is not None:
         return rejection
     entry_result = helpers["entry_result"]
+    invoke = helpers.get("invoke_index_source")
     try:
-        summary = ctx.engine.index_source(
-            Path(entry.source_path), ctx.index_root, ctx.spec, ctx.image_embedder
-        )
+        path = Path(entry.source_path) if ctx.opted_in else entry.source_path
+        if invoke is not None:
+            summary = invoke(ctx.engine, path, ctx.index_root, ctx.spec, ctx.image_embedder, entry)
+        else:
+            summary = ctx.engine.index_source(
+                Path(entry.source_path), ctx.index_root, ctx.spec, ctx.image_embedder
+            )
         indexed = helpers["summary_entry"](summary)
         return _map_indexed_item(entry, indexed, ctx.opted_in, entry_result)
     except Exception as exc:  # noqa: BLE001 - isolate independent source errors
@@ -185,7 +190,7 @@ def execute_manifest_entries(
     ctx: ManifestIndexContext,
     helpers: dict[str, Callable],
 ) -> list[Any]:
-    """Execute manifest entries in one batch commit when supported, else serially."""
-    if engine_supports_batch(ctx.engine):
+    """Execute manifest entries in one batch commit when supported for schema v3, else serially."""
+    if getattr(ctx.spec, "schema_version", None) == 3 and engine_supports_batch(ctx.engine):
         return _run_batch_entries(entries, ctx, helpers)
     return [_run_serial_entry(entry, ctx, helpers) for entry in entries]

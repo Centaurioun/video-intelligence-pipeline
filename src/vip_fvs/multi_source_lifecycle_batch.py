@@ -20,6 +20,7 @@ class ReconcileBatchContext:
     semantic_space: Any
     image_embedder: Any
     authorize_source: Callable[[Any], bool]
+    recovery_context: Any = None
 
 
 def _entry_payload(entry: Any) -> dict[str, Any]:
@@ -72,6 +73,7 @@ def preindex_reconciliation_batch(
         image_embedder=ctx.image_embedder,
         authorize_source=ctx.authorize_source,
         _defer_manifest_binding=True,
+        _recovery_context=ctx.recovery_context,
     )
     if len(batch_outcome.results) != len(batch_entries):
         raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
@@ -102,6 +104,7 @@ def make_reconcile_index_entry(
             one, index_root=Path(ctx.index_root), engine=ctx.engine,
             semantic_space=ctx.semantic_space, image_embedder=ctx.image_embedder,
             authorize_source=ctx.authorize_source, _defer_manifest_binding=True,
+            _recovery_context=ctx.recovery_context,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")

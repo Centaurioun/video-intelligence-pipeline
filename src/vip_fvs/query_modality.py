@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -29,6 +30,81 @@ class ModalityAvailability(str, Enum):
     AVAILABLE = "AVAILABLE"
     NOT_AVAILABLE = "NOT_AVAILABLE"
     NOT_OBSERVED = "NOT_OBSERVED"
+
+
+class TerminologyStatus(str, Enum):
+    CANONICAL = "CANONICAL"
+    ALIAS = "ALIAS"
+    AMBIGUOUS = "AMBIGUOUS"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class TerminologyResolution:
+    """A lookup suggestion that never rewrites the user's query."""
+
+    original_query: str
+    lookup_key: str
+    canonical_terms: tuple[str, ...]
+    status: TerminologyStatus
+    catalog_version: str = "builtin-exploratory-v1"
+    matches: tuple[object, ...] = ()
+    query_variants: tuple[str, ...] = ()
+    variant_provenance: tuple[tuple[str, str], ...] = ()
+    review_state: str = "PENDING_BALLET_SME_REVIEW"
+
+
+def normalize_lookup_text(text: str) -> str:
+    """Normalize only for deterministic lookup; retain the original query."""
+    if not isinstance(text, str):
+        raise TypeError("query must be str")
+    nfc = unicodedata.normalize("NFC", text)
+    turkish_folded = nfc.replace("\u0130", "i").replace("\u0131", "i").casefold()
+    decomposed = unicodedata.normalize("NFD", turkish_folded)
+    without_marks = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+    return " ".join(without_marks.split())
+
+
+_CANONICAL_TERMS = (
+    "arabesque", "attitude", "plié", "tendu", "dégagé", "développé", "pirouette", "relevé",
+)
+_CANONICAL_BY_LOOKUP = {normalize_lookup_text(term): term for term in _CANONICAL_TERMS}
+_ALIASES_BY_LOOKUP = {
+    normalize_lookup_text(alias): canonical
+    for alias, canonical in {
+        "arabesk": "arabesque",
+        "atitüd": "attitude",
+        "pile": "plié",
+        "pliye": "plié",
+        "plie": "plié",
+        "tendo": "tendu",
+        "degaje": "dégagé",
+        "degage": "dégagé",
+        "develope": "développé",
+        "developpe": "développé",
+        "piruet": "pirouette",
+        "pirüet": "pirouette",
+        "röleve": "relevé",
+        "releve": "relevé",
+    }.items()
+}
+
+
+def resolve_terminology(query: str) -> TerminologyResolution:
+    """Resolve bounded catalog suggestions; the submitted query stays searchable."""
+    from .terminology_catalog import resolve_terms
+
+    resolved = resolve_terms(query)
+    key = normalize_lookup_text(query)
+    exact_surface = unicodedata.normalize("NFC", " ".join(query.split())).casefold()
+    status = (TerminologyStatus.AMBIGUOUS if resolved.ambiguous else
+              TerminologyStatus.CANONICAL if (resolved.canonical_terms and
+                  exact_surface == resolved.canonical_terms[0].casefold() and len(resolved.matches) == 1)
+              else TerminologyStatus.ALIAS if resolved.canonical_terms else TerminologyStatus.UNKNOWN)
+    return TerminologyResolution(query, key, resolved.canonical_terms, status,
+                                 resolved.catalog_version, resolved.matches,
+                                 resolved.query_variants, resolved.variant_provenance,
+                                 resolved.review_state)
 
 
 @dataclass(frozen=True)
@@ -125,6 +201,34 @@ class QueryEnvelope:
     ) -> "QueryEnvelope":
         return cls(modality=modality, reference=reference)
 
+    @classmethod
+    def activate_reference(
+        cls,
+        modality: QueryModality,
+        reference: ReferenceQuery,
+        *,
+        gate: "ReferenceCapabilityGate",
+    ) -> "ActivatedReferenceQuery":
+        """Activate a reference query only through a server-owned capability gate (F69-01, F70-01)."""
+        if type(modality) is not QueryModality or modality not in (
+            QueryModality.IMAGE_REFERENCE,
+            QueryModality.VIDEO_REFERENCE,
+        ):
+            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
+        if not isinstance(gate, ReferenceCapabilityGate):
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if not isinstance(reference, ReferenceQuery):
+            raise ValueError("REFERENCE_QUERY_REQUIRED")
+        if modality is QueryModality.IMAGE_REFERENCE and not gate.allow_image_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if modality is QueryModality.VIDEO_REFERENCE and not gate.allow_video_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        return ActivatedReferenceQuery(
+            modality=modality,
+            reference=reference,
+            runtime_identity=gate.runtime_identity,
+        )
+
     @property
     def executable(self) -> bool:
         return self.capability is CapabilityLevel.EXECUTABLE and self.availability is ModalityAvailability.AVAILABLE
@@ -206,4 +310,87 @@ __all__ = [
     "QueryEnvelope",
     "QueryModality",
     "ReferenceQuery",
+    "TerminologyResolution",
+    "TerminologyStatus",
+    "normalize_lookup_text",
+    "resolve_terminology",
 ]
+
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
+
+
+@dataclass(frozen=True)
+class ReferenceCapabilityGate:
+    """Server-owned runtime capability gate for reference modalities (F69-01, F70-01)."""
+
+    allow_image_reference: bool = False
+    allow_video_reference: bool = False
+    runtime_identity: str = ""
+
+    def __post_init__(self) -> None:
+        if type(self.allow_image_reference) is not bool or type(self.allow_video_reference) is not bool:
+            raise ValueError("REFERENCE_CAPABILITY_GATE_INVALID")
+        if not isinstance(self.runtime_identity, str) or _SHA256_RE.fullmatch(self.runtime_identity) is None:
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_INVALID")
+
+
+@dataclass(frozen=True)
+class ActivatedReferenceQuery:
+    """Executable reference query produced only by ReferenceCapabilityGate (F69-01, F70-01)."""
+
+    modality: QueryModality
+    reference: ReferenceQuery
+    runtime_identity: str
+    capability: CapabilityLevel = CapabilityLevel.EXECUTABLE
+    availability: ModalityAvailability = ModalityAvailability.AVAILABLE
+    coarse_interval_is_native_pts: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.modality) is not QueryModality or self.modality not in (
+            QueryModality.IMAGE_REFERENCE,
+            QueryModality.VIDEO_REFERENCE,
+        ):
+            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
+        if not isinstance(self.reference, ReferenceQuery):
+            raise ValueError("REFERENCE_QUERY_REQUIRED")
+        if not isinstance(self.runtime_identity, str) or _SHA256_RE.fullmatch(self.runtime_identity) is None:
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_INVALID")
+        if self.capability is not CapabilityLevel.EXECUTABLE or self.availability is not ModalityAvailability.AVAILABLE:
+            raise ValueError("REFERENCE_MODALITY_NOT_EXECUTABLE")
+        if self.coarse_interval_is_native_pts is not False:
+            raise ValueError("COARSE_INTERVAL_NOT_NATIVE_PTS")
+
+    @property
+    def executable(self) -> bool:
+        return True
+
+
+@dataclass(frozen=True)
+class TrustedReferenceConsumptionContext:
+    """Server-owned runtime consumption context required before any encoder invocation (F71-04, F72-02)."""
+
+    allow_image_reference: bool = False
+    allow_video_reference: bool = False
+    expected_point_runtime_identity: str | None = None
+    expected_video_profile_fingerprint: str | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.allow_image_reference) is not bool or type(self.allow_video_reference) is not bool:
+            raise ValueError("REFERENCE_TRUSTED_CONTEXT_INVALID")
+        for val in (self.expected_point_runtime_identity, self.expected_video_profile_fingerprint):
+            if val is not None and (type(val) is not str or _SHA256_RE.fullmatch(val) is None):
+                raise ValueError("REFERENCE_TRUSTED_CONTEXT_INVALID")
+
+
+def validate_reference_consumption(
+    descriptor: ActivatedReferenceQuery,
+    *,
+    target_representation: str,
+    trusted_context: TrustedReferenceConsumptionContext | None,
+    actual_runtime_identity: str | None = None,
+    actual_profile_fingerprint: str | None = None,
+    admitted_reference: object | None = None,
+) -> None:
+    """Retired detached validator (A83-05): fail-closed; use prepare_and_consume_reference_query."""
+    raise RuntimeError("DETACHED_CONSUMPTION_AUTHORITY_RETIRED")
