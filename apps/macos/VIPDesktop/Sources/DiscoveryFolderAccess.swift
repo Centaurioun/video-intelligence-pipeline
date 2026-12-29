@@ -100,11 +100,20 @@ extension DiscoveryModel {
         ensureBridgeAccessLease()
     }
 
+    func commitStagedPersonalLibraryBookmark(_ data: Data, for url: URL, libraryID: String) {
+        let slot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+        bookmarkStore.commitStagedBookmarkData(data, for: url, slot: slot)
+        resolvedBookmarkURLs[slot] = url
+        slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+        ensureBridgeAccessLease()
+        completeReauthorizationPrompt(for: slot)
+    }
+
     @discardableResult
     func reauthorizePersonalLibrary(
         _ id: String,
         url: URL,
-        onRelinked: (@MainActor (ManagedLibraryReply) -> Void)? = nil
+        onRelinked: (@MainActor (ManagedLibraryReply?) -> Void)? = nil
     ) async -> Bool {
         guard !isReauthorizing else { return false }
         let slot = SecurityScopedBookmarkSlot.personalLibrary(id)
@@ -136,11 +145,7 @@ extension DiscoveryModel {
             return false
         }
 
-        bookmarkStore.commitStagedBookmarkData(stagedBookmarkData, for: url, slot: slot)
-        resolvedBookmarkURLs[slot] = url
-        slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
-        ensureBridgeAccessLease()
-        completeReauthorizationPrompt(for: slot)
+        commitStagedPersonalLibraryBookmark(stagedBookmarkData, for: url, libraryID: id)
 
         do {
             let refreshedStatus = try await manageLibrary(.library_status, [
@@ -151,6 +156,7 @@ extension DiscoveryModel {
             status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
             return true
         } catch {
+            onRelinked?(nil)
             let refreshMessage = personalLibraryErrorMessage(error)
             status = "Reauthorized and relinked \(slot.displayName), but status refresh failed: \(refreshMessage)"
             return true
@@ -159,7 +165,7 @@ extension DiscoveryModel {
 
     func reauthorizeSlot(
         _ slot: SecurityScopedBookmarkSlot,
-        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)? = nil
+        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)? = nil
     ) {
         if let choose = startupPicker(for: slot) {
             choose()
@@ -212,7 +218,7 @@ extension DiscoveryModel {
     }
 
     private func promptForLibraryAccess(
-        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)?
+        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)?
     ) {
         if let url = presentOpenPanel(
             title: "Reauthorize Personal Library Folder",

@@ -12,7 +12,10 @@ extension DiscoveryModel {
         for libraryID in bookmarkStore.allPersonalLibraryIDs() {
             let slot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
             do {
-                guard let url = try bookmarkStore.resolveBookmark(for: slot) else { continue }
+                guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
+                    markMissingPersonalLibraryBookmark(slot)
+                    continue
+                }
                 resolvedBookmarkURLs[slot] = url
                 slotStates[slot] = bookmarkStore.state(for: slot)
             } catch {
@@ -136,6 +139,19 @@ extension DiscoveryModel {
             .pythonRuntime: \.pythonPath, .projectRoot: \.projectRoot,
         ]
         return fields[slot]
+    }
+
+    private func markMissingPersonalLibraryBookmark(_ slot: SecurityScopedBookmarkSlot) {
+        let reason: String
+        if case .reauthorizationRequired(let existingReason) = bookmarkStore.state(for: slot) {
+            reason = existingReason
+        } else {
+            reason = "\(slot.displayName) access expired or target moved; reselect via Open Panel."
+            bookmarkStore.markReauthorizationRequired(for: slot, reason: reason)
+        }
+        resolvedBookmarkURLs.removeValue(forKey: slot)
+        slotStates[slot] = .reauthorizationRequired(reason: reason)
+        enqueueReauthorizationPrompt(slot: slot, message: reason)
     }
 
     private func recordBookmarkFailure(_ slot: SecurityScopedBookmarkSlot) {

@@ -417,6 +417,33 @@ final class PersonalLibraryManagementModel: ObservableObject {
     }
 
     @discardableResult
+    func performStagedRelink(
+        url: URL,
+        discoveryModel: DiscoveryModel,
+        using handler: ManageHandler? = nil
+    ) async -> Bool {
+        guard !busy else { return false }
+        let targetID = selection.isEmpty ? url.standardizedFileURL.path : selection
+        let stagedBookmarkData: Data
+        do {
+            stagedBookmarkData = try discoveryModel.bookmarkStore.createStagedBookmarkData(for: url)
+        } catch {
+            message = "Could not persist access for \(url.lastPathComponent)."
+            return false
+        }
+        let stagedAccessLease = discoveryModel.accessManager.acquire(url: url, requireAccess: false)
+        defer { stagedAccessLease?.release() }
+        let succeeded = await perform(
+            .library_relink,
+            path: url.path,
+            using: handler ?? manageHandler ?? discoveryModel.manageLibrary
+        )
+        guard succeeded else { return false }
+        discoveryModel.commitStagedPersonalLibraryBookmark(stagedBookmarkData, for: url, libraryID: targetID)
+        return true
+    }
+
+    @discardableResult
     func perform(
         _ operation: BridgeOperation,
         path: String? = nil,
@@ -540,6 +567,25 @@ struct PersonalLibraryManagementView: View {
         if !settings.workspaceRoot.isEmpty { return false }
         if generatedQualificationFixture(in: environment) != nil { return false }
         return true
+    }
+
+    @MainActor
+    @discardableResult
+    static func applyGuidedRelinkResult(
+        relinkedID: String,
+        refreshedStatus: ManagedLibraryReply?,
+        libraryModel: PersonalLibraryManagementModel,
+        playbackPermissionDenied: inout Bool
+    ) -> Bool {
+        if libraryModel.selection == relinkedID {
+            playbackPermissionDenied = false
+            if let refreshedStatus {
+                libraryModel.detail = refreshedStatus
+                return false
+            }
+            return !libraryModel.busy
+        }
+        return !libraryModel.busy
     }
 
     private enum Destination: String, CaseIterable, Identifiable {
@@ -910,10 +956,13 @@ struct PersonalLibraryManagementView: View {
                 isReauthorizing: model.isReauthorizing,
                 onReauthorize: {
                     model.reauthorizeSlot(prompt.slot) { relinkedID, refreshedStatus in
-                        if libraryModel.selection == relinkedID {
-                            libraryModel.detail = refreshedStatus
-                            playbackPermissionDenied = false
-                        } else if !libraryModel.busy {
+                        let shouldRefresh = Self.applyGuidedRelinkResult(
+                            relinkedID: relinkedID,
+                            refreshedStatus: refreshedStatus,
+                            libraryModel: libraryModel,
+                            playbackPermissionDenied: &playbackPermissionDenied
+                        )
+                        if shouldRefresh {
                             request(.library_list)
                         }
                     }
@@ -1285,10 +1334,9 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        model.authorizePersonalLibraryURL(
-            url,
-            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
-        )
+        if operation == .library_create {
+            model.authorizePersonalLibraryURL(url, libraryID: nil)
+        }
         request(operation, path: url.path, authorizedURL: url)
     }
 
@@ -1302,6 +1350,14 @@ struct PersonalLibraryManagementView: View {
     private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
+        if operation == .library_relink, let authorizedURL {
+            Task { @MainActor in
+                if await libraryModel.performStagedRelink(url: authorizedURL, discoveryModel: model) {
+                    playbackPermissionDenied = false
+                }
+            }
+            return
+        }
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
         Task { @MainActor in
@@ -1333,9 +1389,6 @@ struct PersonalLibraryManagementView: View {
             }
             if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
                 model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
-            }
-            if succeeded, operation == .library_relink {
-                playbackPermissionDenied = false
             }
         }
     }

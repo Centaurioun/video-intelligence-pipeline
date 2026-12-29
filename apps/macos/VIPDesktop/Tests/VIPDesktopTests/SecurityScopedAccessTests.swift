@@ -555,7 +555,7 @@ final class SecurityScopedAccessTests: XCTestCase {
         let relinkedURL = URL(fileURLWithPath: "/private/tmp/f12-restored-lib-1", isDirectory: true)
         var refreshedAvailability: String?
         let ok = await model.reauthorizePersonalLibrary("lib-1", url: relinkedURL) { refreshed in
-            refreshedAvailability = refreshed.availability
+            refreshedAvailability = refreshed?.availability
         }
 
         XCTAssertTrue(ok)
@@ -682,7 +682,7 @@ final class SecurityScopedAccessTests: XCTestCase {
         var refreshedAvailability: String?
         let retryOK = await model.reauthorizePersonalLibrary("lib-1", url: retryURL) { refreshed in
             relinkCallbackCount += 1
-            refreshedAvailability = refreshed.availability
+            refreshedAvailability = refreshed?.availability
         }
 
         XCTAssertTrue(retryOK)
@@ -739,14 +739,20 @@ final class SecurityScopedAccessTests: XCTestCase {
 
         let replacementURL = URL(fileURLWithPath: "/private/tmp/f12-new-statusfail-lib-1", isDirectory: true)
         var relinkCallbackInvoked = false
-        let ok = await model.reauthorizePersonalLibrary("lib-1", url: replacementURL) { _ in
+        var receivedRefreshedStatus: ManagedLibraryReply? = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","availability":"OFFLINE"}"#.utf8)
+        )
+        let ok = await model.reauthorizePersonalLibrary("lib-1", url: replacementURL) { refreshed in
             relinkCallbackInvoked = true
+            receivedRefreshedStatus = refreshed
         }
 
-        // Relink succeeded so the replacement binding is committed and FIFO queue advances,
-        // while status clearly reports the post-relink status-refresh failure.
+        // Relink succeeded so the replacement binding is committed, onRelinked receives nil,
+        // and FIFO queue advances while status clearly reports the post-relink status-refresh failure.
         XCTAssertTrue(ok)
-        XCTAssertFalse(relinkCallbackInvoked)
+        XCTAssertTrue(relinkCallbackInvoked)
+        XCTAssertNil(receivedRefreshedStatus)
         XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
         XCTAssertEqual(store.state(for: .personalLibrary("lib-1")), .authorized(path: replacementURL.standardizedFileURL.path))
         XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: replacementURL.standardizedFileURL.path))
@@ -811,5 +817,69 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertEqual(model.pythonPath, validVenv.path)
         XCTAssertEqual(codec.createdURLs, [validVenv])
         XCTAssertTrue(model.status.localizedCaseInsensitiveContains("invalid"))
+    }
+
+    @MainActor
+    func testRelaunchRequeuesMissingIndexedPersonalLibraryAndSkipsRemovedLibrary() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.relaunch.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let seedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let expiredURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-expired", isDirectory: true)
+        let healthyURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-healthy", isDirectory: true)
+        _ = try seedStore.saveBookmark(for: expiredURL, slot: .personalLibrary("lib-expired"))
+        _ = try seedStore.saveBookmark(for: healthyURL, slot: .personalLibrary("lib-healthy"))
+        codec.failingSlots.insert(expiredURL.path)
+
+        // First launch fails resolution and clears bookmark payload while retaining ID in personalLibraryIndex.
+        let firstLaunchStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        _ = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: firstLaunchStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertNil(firstLaunchStore.rawBookmarkData(for: .personalLibrary("lib-expired")))
+        XCTAssertEqual(firstLaunchStore.allPersonalLibraryIDs(), ["lib-expired", "lib-healthy"])
+
+        // Second launch (cold restart) sees nil bookmark data for indexed ID and re-enqueues prompt.
+        let relaunchStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let relaunchModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: relaunchStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(relaunchModel.reauthorizationPromptQueue.map(\.slot), [.personalLibrary("lib-expired")])
+        if case .reauthorizationRequired = relaunchModel.slotStates[.personalLibrary("lib-expired")] {
+        } else {
+            XCTFail("Expected .reauthorizationRequired for indexed personal library with nil bookmark payload")
+        }
+        XCTAssertEqual(
+            relaunchModel.slotStates[.personalLibrary("lib-healthy")],
+            .authorized(path: healthyURL.standardizedFileURL.path)
+        )
+
+        // Removing the bookmark unregisters the ID from personalLibraryIndex so future launches do not re-prompt.
+        relaunchStore.removeBookmark(for: .personalLibrary("lib-expired"))
+        XCTAssertEqual(relaunchStore.allPersonalLibraryIDs(), ["lib-healthy"])
+
+        let afterRemovalStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let afterRemovalModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: afterRemovalStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertTrue(afterRemovalModel.reauthorizationPromptQueue.isEmpty)
+        XCTAssertEqual(
+            afterRemovalModel.slotStates[.personalLibrary("lib-healthy")],
+            .authorized(path: healthyURL.standardizedFileURL.path)
+        )
     }
 }

@@ -802,3 +802,124 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
     }
 }
+
+private final class StagedRelinkBookmarkCodec: SecurityScopedBookmarkCodec, @unchecked Sendable {
+    func createBookmarkData(for url: URL) throws -> Data {
+        Data(url.path.utf8)
+    }
+
+    func resolveBookmarkData(_ data: Data) throws -> SecurityScopedResolvedBookmark {
+        let path = String(decoding: data, as: UTF8.self)
+        return SecurityScopedResolvedBookmark(
+            url: URL(fileURLWithPath: path, isDirectory: true),
+            wasStale: false,
+            refreshedData: nil
+        )
+    }
+}
+
+private final class StagedRelinkResourceAccessor: SecurityScopedResourceAccessor, @unchecked Sendable {
+    func startAccessing(_ url: URL) -> Bool { true }
+    func stopAccessing(_ url: URL) {}
+}
+
+extension PersonalLibraryManagementTests {
+    @MainActor
+    func testFailedManualRelinkPreservesExistingBookmarkAndReleasesTemporaryLease() async throws {
+        let priorURL = URL(fileURLWithPath: "/private/tmp/synth-prior-lib-1", isDirectory: true)
+        let refusedURL = URL(fileURLWithPath: "/private/tmp/synth-refused-lib-1", isDirectory: true)
+        let validURL = URL(fileURLWithPath: "/private/tmp/synth-valid-lib-1", isDirectory: true)
+
+        let store = SecurityScopedBookmarkStore(defaults: nil, codec: StagedRelinkBookmarkCodec())
+        let priorData = try store.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+        let accessManager = SecurityScopedAccessManager(accessor: StagedRelinkResourceAccessor())
+        let discoveryModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager
+        )
+
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1"
+        ) { operation, args in
+            switch operation {
+            case .library_relink:
+                if args["path"] as? String == refusedURL.path {
+                    throw BridgeError.operationFailure("RELINK_REFUSED")
+                }
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","library_id":"lib-1"}"#.utf8)
+                )
+            case .library_list:
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8)
+                )
+            case .library_status:
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+                )
+            default:
+                throw BridgeError.unsupportedOperation
+            }
+        }
+
+        let refusedOK = await libraryModel.performStagedRelink(url: refusedURL, discoveryModel: discoveryModel)
+        XCTAssertFalse(refusedOK)
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(discoveryModel.slotStates[.personalLibrary("lib-1")], .authorized(path: priorURL.path))
+        XCTAssertTrue(discoveryModel.authorizedBookmarkURLs().contains(priorURL))
+        XCTAssertFalse(discoveryModel.authorizedBookmarkURLs().contains(refusedURL))
+        XCTAssertEqual(accessManager.activeCount(for: refusedURL), 0)
+
+        let validOK = await libraryModel.performStagedRelink(url: validURL, discoveryModel: discoveryModel)
+        XCTAssertTrue(validOK)
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), Data(validURL.path.utf8))
+        XCTAssertEqual(discoveryModel.slotStates[.personalLibrary("lib-1")], .authorized(path: validURL.path))
+        XCTAssertTrue(discoveryModel.authorizedBookmarkURLs().contains(validURL))
+        XCTAssertFalse(discoveryModel.authorizedBookmarkURLs().contains(priorURL))
+    }
+
+    @MainActor
+    func testGuidedRelinkClearsPlaybackPermissionDeniedOnNilAndRefreshedStatus() throws {
+        let offlineDetail = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"OFFLINE","can_index":true}"#.utf8)
+        )
+        let availableDetail = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+        )
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            detail: offlineDetail
+        )
+
+        var playbackPermissionDenied = true
+        let refreshOnNil = PersonalLibraryManagementView.applyGuidedRelinkResult(
+            relinkedID: "lib-1",
+            refreshedStatus: nil,
+            libraryModel: libraryModel,
+            playbackPermissionDenied: &playbackPermissionDenied
+        )
+        XCTAssertFalse(playbackPermissionDenied)
+        XCTAssertTrue(refreshOnNil)
+        XCTAssertEqual(libraryModel.detail?.availability, "OFFLINE")
+
+        playbackPermissionDenied = true
+        let refreshOnStatus = PersonalLibraryManagementView.applyGuidedRelinkResult(
+            relinkedID: "lib-1",
+            refreshedStatus: availableDetail,
+            libraryModel: libraryModel,
+            playbackPermissionDenied: &playbackPermissionDenied
+        )
+        XCTAssertFalse(playbackPermissionDenied)
+        XCTAssertFalse(refreshOnStatus)
+        XCTAssertEqual(libraryModel.detail?.availability, "AVAILABLE")
+    }
+}
