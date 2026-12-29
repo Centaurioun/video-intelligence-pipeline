@@ -474,100 +474,13 @@ def _scope_matches_window(scope: MediaScope, source_key: SourceKey, row: dict[st
     return False
 
 
-def _build_frame_indexes(
-    authority: VerifiedMediaPresentationAuthority,
-) -> tuple[
-    dict[str, tuple[dict[str, Any], dict[str, Any]]],
-    dict[tuple[str, str], tuple[dict[str, Any], dict[str, Any]]],
-]:
-    by_id: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
-    by_window: dict[tuple[str, str], tuple[dict[str, Any], dict[str, Any]]] = {}
-    for row in authority.workload.manifest["windows"]:
-        window_fp = row["window_fingerprint"]
-        for frame in row["frames"]:
-            by_id.setdefault(frame["frame_id"], (row, frame))
-            by_window.setdefault((window_fp, frame["frame_id"]), (row, frame))
-    return by_id, by_window
-
-
-def _compute_parent_commitment(
-    authority: VerifiedMediaPresentationAuthority,
-    row: dict[str, Any],
-    frame: dict[str, Any],
-    source_dict: dict[str, Any],
-) -> str:
-    return hashlib.sha256(canonical_bytes({
-        "source": source_dict,
-        "window": row["window_fingerprint"],
-        "frame": frame,
-        "workload": authority.workload.sha256,
-        "pts_timebase": authority.workload.pts_timebase_evidence_sha256,
-    })).hexdigest()
-
-
-def _index_catalog_entries(
-    entries: dict[str, Any],
-    source_dict: dict[str, Any],
-) -> dict[tuple[str, str, str, str], list[tuple[str, dict[str, Any]]]]:
-    index: dict[tuple[str, str, str, str], list[tuple[str, dict[str, Any]]]] = {}
-    for key, entry in entries.items():
-        if type(entry) is not dict or entry.get("source") != source_dict:
-            continue
-        lookup_key = (
-            entry.get("window"),
-            entry.get("sample_id"),
-            entry.get("parent_commitment_sha256"),
-            entry.get("profile"),
-        )
-        if all(type(part) is str for part in lookup_key):
-            index.setdefault(lookup_key, []).append((key, entry))
-    return index
-
-
-_REQUIRED_SAMPLE_ENTRY_FIELDS = (
-    "artifact_sha256", "byte_length", "width", "height", "mime", "render",
-    "relative_path", "evidence_domain", "expires_at",
+from ._media_presentation_index import (
+    build_frame_indexes as _build_frame_indexes,
+    build_manifest_samples as _build_manifest_samples,
+    compute_parent_commitment as _compute_parent_commitment,
+    deliver_matched_sample as _deliver_matched_sample,
+    prepare_publish_batch as _prepare_publish_batch,
 )
-
-
-def _is_hex_sha256(value: object) -> bool:
-    return type(value) is str and len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
-
-
-def _entry_dimensions_valid(
-    authority: VerifiedMediaPresentationAuthority,
-    entry: dict[str, Any],
-    profile: str,
-) -> bool:
-    from .media_derivatives import _profile_allows_dimensions
-    width, height = entry["width"], entry["height"]
-    if not _profile_allows_dimensions(profile, width, height):
-        return False
-    return width * height <= authority.max_decoded_pixels
-
-
-def _is_ready_catalog_entry(
-    authority: VerifiedMediaPresentationAuthority,
-    derivative_id: str,
-    entry: dict[str, Any],
-    identity_base: dict[str, Any],
-) -> bool:
-    if not all(key in entry for key in _REQUIRED_SAMPLE_ENTRY_FIELDS):
-        return False
-    render = {key: entry[key] for key in ("mime", "width", "height", "artifact_sha256")}
-    expected_id = hashlib.sha256(canonical_bytes({**identity_base, "render": render})).hexdigest()
-    checks = (
-        _is_hex_sha256(entry["artifact_sha256"]),
-        derivative_id == expected_id,
-        entry["render"] == render,
-        entry["relative_path"] == f"{expected_id}.jpg",
-        entry["evidence_domain"] == authority.evidence_domain,
-        entry["expires_at"] == authority.expires_at,
-        type(entry["byte_length"]) is int and 0 < entry["byte_length"] <= authority.max_encoded_bytes,
-        entry["mime"] == "image/jpeg",
-        _entry_dimensions_valid(authority, entry, identity_base["profile"]),
-    )
-    return all(checks)
 
 
 @dataclass(frozen=True)
@@ -593,45 +506,12 @@ class MediaPresentationService:
             raise MediaPresentationDenied("MEDIA_SCOPE_MISMATCH")
         from .media_derivatives import _catalog
         _path, catalog = _catalog(authority)
-        source_dict = authority.source_key.to_dict()
         by_id, by_window = _build_frame_indexes(authority)
-        catalog_index = _index_catalog_entries(catalog["entries"], source_dict)
         capture = _PROJECTION_CAPTURE.get()
         if capture is not None:
             capture["entries"] = catalog["entries"]
             capture["frame_index"] = by_window
-        samples: list[dict[str, object]] = []
-        for window in authority.workload.manifest["windows"]:
-            if not _scope_matches_window(scope, authority.source_key, window):
-                continue
-            win = window["window"]
-            window_fp = window["window_fingerprint"]
-            for frame in window["frames"]:
-                parent_row, parent_frame = by_id[frame["frame_id"]]
-                parent = _compute_parent_commitment(authority, parent_row, parent_frame, source_dict)
-                for profile in authority.profiles:
-                    matches = catalog_index.get((window_fp, frame["frame_id"], parent, profile), ())
-                    if len(matches) > 1:
-                        raise MediaPresentationDenied("MEDIA_CATALOG_RENDITION_AMBIGUOUS")
-                    derivative_id, entry = matches[0] if matches else (None, None)
-                    identity_base = {
-                        "source": source_dict, "window": window_fp,
-                        "sample_id": frame["frame_id"], "parent_commitment_sha256": parent,
-                        "profile": profile,
-                    }
-                    ready = (entry is not None
-                             and _is_ready_catalog_entry(authority, derivative_id, entry, identity_base))
-                    samples.append(MediaSample(
-                        sample_id=frame["frame_id"], pts=frame["pts"], timebase_num=win["timebase_num"],
-                        timebase_den=win["timebase_den"], timing_basis="SOURCE_NATIVE_PTS",
-                        requested_position=None, media_state=MediaState.READY if ready else MediaState.MISSING,
-                        derivative_id=derivative_id if ready else None,
-                        profile=profile, artifact_sha256=entry["artifact_sha256"] if ready else None,
-                        mime=entry["mime"] if ready else None, byte_length=entry["byte_length"] if ready else None,
-                        width=entry["width"] if ready else None, height=entry["height"] if ready else None,
-                        parent_commitment_sha256=parent,
-                    ).to_dict())
-        samples.sort(key=lambda row: (row["pts"], row["sample_id"], 0 if row["profile"] == "CARD" else 1))
+        samples = _build_manifest_samples(authority, scope, catalog["entries"], by_id)
         commitment = hashlib.sha256(canonical_bytes({"scope": scope.to_dict(), "samples": samples})).hexdigest()
         return samples, commitment
 
@@ -674,29 +554,6 @@ class MediaPresentationService:
             _PROJECTION_CAPTURE.reset(token)
         return rows, commitment, capture
 
-    def _deliver_matched_sample(
-        self,
-        scope: MediaScope,
-        match: dict[str, object],
-        commitment: str,
-        capture: dict[str, Any],
-    ) -> dict[str, object]:
-        from .media_derivatives import ReadDerivativeContext, read_derivative
-        derivative_id = match["derivative_id"]
-        entries = capture.get("entries")
-        context = ReadDerivativeContext(
-            catalog_entry=entries.get(derivative_id) if type(entries) is dict else None,
-            frame_index=capture.get("frame_index"),
-        )
-        raw = read_derivative(self.authority, derivative_id, scope, context)
-        return {
-            "scope": scope.to_dict(),
-            "sample": match,
-            "manifest_commitment_sha256": commitment,
-            "image_bytes": raw,
-            "artifact_sha256": hashlib.sha256(raw).hexdigest(),
-        }
-
     def image(self, scope: MediaScope, sample_id: str, profile: str,
               expected_manifest_commitment_sha256: str) -> dict[str, object]:
         authority = _validate_authority(self.authority, purpose="READ_DERIVATIVE")
@@ -708,7 +565,7 @@ class MediaPresentationService:
         matches = [row for row in rows if row["sample_id"] == sample_id and row["profile"] == profile]
         if len(matches) != 1 or matches[0]["media_state"] != MediaState.READY.value:
             raise MediaPresentationDenied("MEDIA_RENDITION_UNAVAILABLE")
-        return self._deliver_matched_sample(scope, matches[0], commitment, capture)
+        return _deliver_matched_sample(self.authority, scope, matches[0], (commitment, capture))
 
     def image_by_derivative_id(self, scope: MediaScope, derivative_id: str) -> dict[str, object]:
         authority = _validate_authority(self.authority, purpose="READ_DERIVATIVE")
@@ -720,35 +577,16 @@ class MediaPresentationService:
         matches = [row for row in rows if row["derivative_id"] == derivative_id]
         if len(matches) != 1 or matches[0]["media_state"] != MediaState.READY.value:
             raise MediaPresentationDenied("MEDIA_RENDITION_UNAVAILABLE")
-        return self._deliver_matched_sample(scope, matches[0], commitment, capture)
+        return _deliver_matched_sample(self.authority, scope, matches[0], (commitment, capture))
 
     def publish_derivatives(self, items: Sequence[tuple[str, str, bytes]]) -> list[str]:
         authority = _validate_authority(self.authority, purpose="PUBLISH_DERIVATIVE")
         if not items:
             return []
-        from .media_derivatives import DerivativePublishItem, publish_derivatives
-        by_id, _by_window = _build_frame_indexes(authority)
-        source_dict = authority.source_key.to_dict()
-        source_scope = MediaScope("SOURCE", source=authority.source_key)
-        verified_parent_cache: dict[str, bytes] = {}
-        batch: list[DerivativePublishItem] = []
+        from .media_derivatives import publish_derivatives
         token = _ACTIVE_AUTHORITY.set(authority)
         try:
-            for frame_id, profile, raw in items:
-                parent_raw = verified_parent_cache.get(frame_id)
-                if parent_raw is None:
-                    parent_raw = read_verified_prepared_sample(
-                        authority.workload, Path(authority.prepared_root), frame_id, source_scope,
-                    )
-                    verified_parent_cache[frame_id] = parent_raw
-                if raw != parent_raw:
-                    raise MediaPresentationDenied("MEDIA_PARENT_BYTES_MISMATCH")
-                located = by_id.get(frame_id)
-                if located is None:
-                    raise MediaPresentationDenied("MEDIA_SAMPLE_UNKNOWN")
-                row, frame = located
-                parent = _compute_parent_commitment(authority, row, frame, source_dict)
-                batch.append(DerivativePublishItem(frame_id, profile, raw, parent))
+            batch = _prepare_publish_batch(authority, items, read_verified_prepared_sample)
         finally:
             _ACTIVE_AUTHORITY.reset(token)
         return publish_derivatives(authority, batch)
