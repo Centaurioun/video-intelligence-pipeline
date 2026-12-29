@@ -418,3 +418,49 @@ def test_portable_model_location(tmp_path, monkeypatch, path):
             load_production_config_and_settings(tmp_path)
     else:
         assert load_production_config_and_settings(tmp_path)[1].model_root == model
+
+
+def _cached_card(index):
+    import hashlib
+    import io
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 10), (index * 30, 0, 0)).save(buffer, "JPEG")
+    data = buffer.getvalue()
+    entry = dict(derivative_id=str(index), sample_id=str(index), stream_index=0,
+                 profile="CARD", window_fingerprint="window", source_revision_id="revision",
+                 pts=1001 * index, timebase_num=1, timebase_den=30000,
+                 render_sha256=hashlib.sha256(data).hexdigest())
+    return index, entry, data
+
+
+def test_reader_filmstrip_pages_and_sheet_preserve_native_instants(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs.personal_overview import overview
+
+    binding = dict(occurrence_id="source", source_revision_id="revision")
+    window = dict(stream_index=0, window_fingerprint="window", occurrence_bindings=[binding])
+    identity = SimpleNamespace(expected_coverage=[window])
+    manifest = SimpleNamespace(sha256="current")
+    monkeypatch.setattr(ps, "read", lambda *_: b'{"library":"original"}')
+    monkeypatch.setattr(ps, "inspect", lambda *_: (manifest, identity, None))
+    cards = [_cached_card(i) for i in reversed(range(6))]
+    monkeypatch.setattr(ps, "preview_entries", lambda *a, **kw: iter(cards))
+    args = dict(library_id="reader", generation="current", source_ref="source", stream_index=0)
+
+    def render(operation, **options):
+        return overview(None, {"reader"}, operation, {**args, **options}, snapshot=tmp_path)
+
+    first = render("library_filmstrip")["bundle"]
+    assert first["next_offset"] == 4
+    last = render("library_filmstrip", frame_offset=first["next_offset"])["bundle"]
+    assert last["next_offset"] is None
+    sheet = render("library_contact_sheet")
+    assert len(sheet["images"]) == 1
+    assert sheet["bundle"]["columns"] == 4
+    for frames in (first["frames"] + last["frames"], sheet["bundle"]["frames"]):
+        assert [(f["pts"], f["timebase_num"], f["timebase_den"]) for f in frames] == [
+            (i * 1001, 1, 30000) for i in range(6)]
+    with pytest.raises(ValueError, match="STALE_GENERATION"):
+        render("library_filmstrip", generation="expired", frame_offset=4)
