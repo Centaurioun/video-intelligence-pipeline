@@ -51,6 +51,15 @@ _HELPER_FIELDS = frozenset({"path", "bundle_identifier", "team_identifier"})
 _OWNER_LOCAL_HELPER_FIELDS = _HELPER_FIELDS | {
     "signer_profile", "leaf_certificate_sha256", "executable_sha256", "entitlements", "code_signing_options",
 }
+_OWNER_LOCAL_CODE_SIGNING_OPTIONS = ["CS_REQUIRE_LV", "CS_RUNTIME"]
+_SCHEMA_FIELD_SPECS = {
+    CONFIG_SCHEMA: (_CONFIG_FIELDS, "v1 operational trust config must retain its frozen BUILD-only fields"),
+    ROLE_CONFIG_SCHEMA: (_ROLE_CONFIG_FIELDS, "v2 operational trust config requires an explicit closed role policy"),
+    OWNER_LOCAL_CONFIG_SCHEMA: (
+        _ROLE_CONFIG_FIELDS,
+        "v3 owner-local operational trust config requires an explicit closed role policy",
+    ),
+}
 _VERIFIED_CONFIG_SEAL = object()
 
 
@@ -86,89 +95,212 @@ class VerifiedOperationalTrustConfig:
             raise TypeError("verified operational trust config is deployment-loader issued")
 
 
-def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> ParsedOperationalTrustConfig:
-    """Parse closed canonical bytes against a digest; output is always test-only."""
-    if type(raw) is not bytes:
-        raise ValueError("operational trust config must be bytes")
-    if type(approved_sha256) is not str or not _DIGEST.fullmatch(approved_sha256):
-        raise ValueError("approved config digest is invalid")
+def _is_valid_digest(value: object) -> bool:
+    return type(value) is str and _DIGEST.fullmatch(value) is not None
+
+
+def _require_matching_digest(raw: bytes, approved_sha256: str) -> str:
     observed = hashlib.sha256(raw).hexdigest()
     if observed != approved_sha256:
         raise ValueError("operational trust config digest does not match approved digest")
+    return observed
+
+
+def _verify_raw_config_digest(raw: object, approved_sha256: object) -> str:
+    if type(raw) is not bytes:
+        raise ValueError("operational trust config must be bytes")
+    if not _is_valid_digest(approved_sha256):
+        raise ValueError("approved config digest is invalid")
+    return _require_matching_digest(raw, approved_sha256)
+
+
+def _load_utf8_json_document(raw: bytes) -> object:
     try:
-        document = json.loads(raw.decode("utf-8", "strict"))
+        return json.loads(raw.decode("utf-8", "strict"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("operational trust config is not valid UTF-8 JSON") from exc
-    if type(document) is not dict or set(document) not in (_CONFIG_FIELDS, _ROLE_CONFIG_FIELDS):
+
+
+def _is_closed_config_mapping(document: object) -> bool:
+    return type(document) is dict and set(document) in (_CONFIG_FIELDS, _ROLE_CONFIG_FIELDS)
+
+
+def _decode_canonical_config_document(raw: bytes) -> dict[str, object]:
+    document = _load_utf8_json_document(raw)
+    if not _is_closed_config_mapping(document):
         raise ValueError("operational trust config fields are not closed")
     if canonical_bytes(document) != raw:
         raise ValueError("operational trust config must use canonical JSON")
+    return document
+
+
+def _is_nonempty_safe_text(value: object) -> bool:
+    return type(value) is str and bool(value) and "\x00" not in value
+
+
+def _validate_identity_text_fields(document: Mapping[str, object]) -> None:
     for key in ("config_id", "issuer_ref", "provenance_ref"):
-        value = document[key]
-        if type(value) is not str or not value or "\x00" in value:
+        if not _is_nonempty_safe_text(document[key]):
             raise ValueError(f"operational trust config {key} is invalid")
+
+
+def _validate_schema_fields(document: Mapping[str, object]) -> str:
     schema_id = document["schema_id"]
-    if schema_id not in {CONFIG_SCHEMA, ROLE_CONFIG_SCHEMA, OWNER_LOCAL_CONFIG_SCHEMA}:
+    spec = _SCHEMA_FIELD_SPECS.get(schema_id)
+    if spec is None:
         raise ValueError("unsupported operational trust config schema")
-    if schema_id == CONFIG_SCHEMA and set(document) != _CONFIG_FIELDS:
-        raise ValueError("v1 operational trust config must retain its frozen BUILD-only fields")
-    if schema_id == ROLE_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
-        raise ValueError("v2 operational trust config requires an explicit closed role policy")
-    if schema_id == OWNER_LOCAL_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
-        raise ValueError("v3 owner-local operational trust config requires an explicit closed role policy")
-    if document["algorithm"] != "ECDSA_P256_SHA256":
-        raise ValueError("unsupported operational trust signature algorithm")
-    roles = ("BUILD",)
+    expected_fields, error_message = spec
+    if set(document) != expected_fields:
+        raise ValueError(error_message)
+    return schema_id
+
+
+def _is_valid_role_entry(role: object) -> bool:
+    return type(role) is str and role in OPERATIONAL_ROLES
+
+
+def _is_nonempty_list(value: object) -> bool:
+    return type(value) is list and bool(value)
+
+
+def _all_roles_valid(declared_roles: list[object]) -> bool:
+    return all(_is_valid_role_entry(role) for role in declared_roles)
+
+
+def _has_unique_roles(declared_roles: list[object]) -> bool:
+    return len(declared_roles) == len(set(declared_roles))
+
+
+def _validate_declared_roles(declared_roles: object) -> tuple[str, ...]:
+    if not _is_nonempty_list(declared_roles):
+        raise ValueError("operational trust permitted_roles must be a unique closed role list")
+    if not _all_roles_valid(declared_roles):
+        raise ValueError("operational trust permitted_roles must be a unique closed role list")
+    if not _has_unique_roles(declared_roles):
+        raise ValueError("operational trust permitted_roles must be a unique closed role list")
+    return tuple(declared_roles)
+
+
+def _validate_v1_scope(document: Mapping[str, object]) -> tuple[str, ...]:
+    if document["scope_id"] != CONFIG_SCOPE:
+        raise ValueError("operational trust config scope is invalid")
+    return ("BUILD",)
+
+
+def _resolve_scope_and_roles(document: Mapping[str, object], schema_id: str) -> tuple[str, ...]:
     if schema_id == CONFIG_SCHEMA:
-        if document["scope_id"] != CONFIG_SCOPE:
-            raise ValueError("operational trust config scope is invalid")
-    else:
-        if document["scope_id"] != ROLE_CONFIG_SCOPE:
-            raise ValueError("role-enabled operational trust config scope is invalid")
-        declared_roles = document["permitted_roles"]
-        if (type(declared_roles) is not list or not declared_roles
-                or any(type(role) is not str or role not in OPERATIONAL_ROLES for role in declared_roles)
-                or len(declared_roles) != len(set(declared_roles))):
-            raise ValueError("operational trust permitted_roles must be a unique closed role list")
-        roles = tuple(declared_roles)
-    validate_config_validity_interval(document["effective_at"], document["expires_at"])
-    helper = document["helper"]
-    helper_fields = _OWNER_LOCAL_HELPER_FIELDS if schema_id == OWNER_LOCAL_CONFIG_SCHEMA else _HELPER_FIELDS
-    if type(helper) is not dict or set(helper) != helper_fields:
+        return _validate_v1_scope(document)
+    if document["scope_id"] != ROLE_CONFIG_SCOPE:
+        raise ValueError("role-enabled operational trust config scope is invalid")
+    return _validate_declared_roles(document["permitted_roles"])
+
+
+def _has_empty_entitlements(helper: Mapping[str, object]) -> bool:
+    return type(helper["entitlements"]) is dict and helper["entitlements"] == {}
+
+
+def _has_owner_local_signing_options(helper: Mapping[str, object]) -> bool:
+    return (
+        type(helper["code_signing_options"]) is list
+        and helper["code_signing_options"] == _OWNER_LOCAL_CODE_SIGNING_OPTIONS
+    )
+
+
+def _is_valid_owner_local_profile(helper: Mapping[str, object]) -> bool:
+    return (
+        helper["signer_profile"] == "APPLE_DEVELOPMENT_LOCAL_V1"
+        and _has_empty_entitlements(helper)
+        and _has_owner_local_signing_options(helper)
+    )
+
+
+def _build_helper_identity(helper: Mapping[str, object], schema_id: str) -> HelperIdentity:
+    if schema_id != OWNER_LOCAL_CONFIG_SCHEMA:
+        return HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
+    if not _is_valid_owner_local_profile(helper):
+        raise ValueError("owner-local helper profile is invalid")
+    return HelperIdentity(
+        helper["bundle_identifier"],
+        helper["team_identifier"],
+        helper["signer_profile"],
+        helper["leaf_certificate_sha256"],
+        helper["executable_sha256"],
+        MappingProxyType({}),
+        tuple(helper["code_signing_options"]),
+        helper["path"],
+    )
+
+
+def _expected_helper_fields(schema_id: str) -> frozenset[str]:
+    if schema_id == OWNER_LOCAL_CONFIG_SCHEMA:
+        return _OWNER_LOCAL_HELPER_FIELDS
+    return _HELPER_FIELDS
+
+
+def _is_closed_helper_mapping(helper: object, schema_id: str) -> bool:
+    return type(helper) is dict and set(helper) == _expected_helper_fields(schema_id)
+
+
+def _has_string_helper_identifiers(helper: Mapping[str, object]) -> bool:
+    return type(helper["bundle_identifier"]) is str and type(helper["team_identifier"]) is str
+
+
+def _validate_helper_mapping(helper: object, schema_id: str) -> Mapping[str, object]:
+    if not _is_closed_helper_mapping(helper, schema_id):
         raise ValueError("operational trust helper identity fields are not closed")
     if helper["path"] != str(HELPER_PATH):
         raise ValueError("operational trust helper path is not the fixed deployment path")
-    if type(helper["bundle_identifier"]) is not str or type(helper["team_identifier"]) is not str:
+    return helper
+
+
+def _parse_helper_identity(helper: object, schema_id: str) -> HelperIdentity:
+    validated = _validate_helper_mapping(helper, schema_id)
+    if not _has_string_helper_identifiers(validated):
         raise ValueError("operational trust helper identity is invalid")
     try:
-        if schema_id == OWNER_LOCAL_CONFIG_SCHEMA:
-            if (helper["signer_profile"] != "APPLE_DEVELOPMENT_LOCAL_V1"
-                    or type(helper["entitlements"]) is not dict or helper["entitlements"] != {}
-                    or type(helper["code_signing_options"]) is not list
-                    or helper["code_signing_options"] != ["CS_REQUIRE_LV", "CS_RUNTIME"]):
-                raise ValueError("owner-local helper profile is invalid")
-            helper_identity = HelperIdentity(
-                helper["bundle_identifier"], helper["team_identifier"], helper["signer_profile"],
-                helper["leaf_certificate_sha256"], helper["executable_sha256"], MappingProxyType({}),
-                tuple(helper["code_signing_options"]), helper["path"],
-            )
-        else:
-            helper_identity = HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
+        return _build_helper_identity(validated, schema_id)
     except ValueError as exc:
         raise ValueError("operational trust helper identity is invalid") from exc
-    encoded_key = document["public_key_x963"]
+
+
+def _decode_base64_key(encoded_key: object) -> bytes:
     if type(encoded_key) is not str:
         raise ValueError("operational trust public key is invalid")
     try:
-        public_key = base64.b64decode(encoded_key, validate=True)
+        return base64.b64decode(encoded_key, validate=True)
     except (ValueError, base64.binascii.Error) as exc:
         raise ValueError("operational trust public key is invalid") from exc
-    if (len(public_key) != 65 or public_key[0] != 0x04
-            or base64.b64encode(public_key).decode("ascii") != encoded_key):
+
+
+def _is_canonical_p256_x963(public_key: bytes, encoded_key: str) -> bool:
+    if len(public_key) != 65 or public_key[0] != 0x04:
+        return False
+    return base64.b64encode(public_key).decode("ascii") == encoded_key
+
+
+def _parse_verified_public_key(document: Mapping[str, object]) -> tuple[bytes, str]:
+    encoded_key = document["public_key_x963"]
+    public_key = _decode_base64_key(encoded_key)
+    if not _is_canonical_p256_x963(public_key, encoded_key):
         raise ValueError("operational trust public key is not canonical P-256 X9.63")
     fingerprint = fingerprint_public_key(public_key)
     if document["fingerprint_sha256"] != fingerprint:
         raise ValueError("operational trust public-key fingerprint mismatch")
+    return public_key, fingerprint
+
+
+def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> ParsedOperationalTrustConfig:
+    """Parse closed canonical bytes against a digest; output is always test-only."""
+    observed = _verify_raw_config_digest(raw, approved_sha256)
+    document = _decode_canonical_config_document(raw)
+    _validate_identity_text_fields(document)
+    schema_id = _validate_schema_fields(document)
+    if document["algorithm"] != "ECDSA_P256_SHA256":
+        raise ValueError("unsupported operational trust signature algorithm")
+    roles = _resolve_scope_and_roles(document, schema_id)
+    validate_config_validity_interval(document["effective_at"], document["expires_at"])
+    helper_identity = _parse_helper_identity(document["helper"], schema_id)
+    public_key, fingerprint = _parse_verified_public_key(document)
     return ParsedOperationalTrustConfig(
         document["config_id"], document["issuer_ref"], document["algorithm"], public_key,
         fingerprint, document["provenance_ref"], document["effective_at"], document["expires_at"],
@@ -177,12 +309,14 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
     )
 
 
-def _require_sealed_config(config: object) -> VerifiedOperationalTrustConfig:
+def _is_sealed_config(config: object) -> bool:
     if type(config) is not VerifiedOperationalTrustConfig:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
-    if config._seal is not _VERIFIED_CONFIG_SEAL:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
-    if type(config.parsed) is not ParsedOperationalTrustConfig:
+        return False
+    return config._seal is _VERIFIED_CONFIG_SEAL and type(config.parsed) is ParsedOperationalTrustConfig
+
+
+def _require_sealed_config(config: object) -> VerifiedOperationalTrustConfig:
+    if not _is_sealed_config(config):
         raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
     return config
 
@@ -214,27 +348,46 @@ def require_pinned_operational_role(
         require_pinned_operational_trust_active(verified, now_utc)
 
 
+def _is_permitted_role_value(config: ParsedOperationalTrustConfig, role: str) -> bool:
+    return role in OPERATIONAL_ROLES and role in config.permitted_roles
+
+
 def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str) -> bool:
     """Non-authorizing predicate for unit checks; parsed config never mints proof."""
-    return (type(config) is ParsedOperationalTrustConfig and type(role) is str
-            and role in OPERATIONAL_ROLES and role in config.permitted_roles)
+    if type(config) is not ParsedOperationalTrustConfig or type(role) is not str:
+        return False
+    return _is_permitted_role_value(config, role)
+
+
+def _require_root_protected_deployment_paths() -> None:
+    for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
+        if not root_protected_deployment_path(path):
+            raise PilotAuthorityUnavailable("operational trust deployment root or helper is unavailable")
+
+
+def _read_approved_digest() -> str:
+    digest_bytes = APPROVED_DIGEST_PATH.read_bytes()
+    if digest_bytes.endswith(b"\n"):
+        digest_bytes = digest_bytes[:-1]
+    approved_sha256 = digest_bytes.decode("ascii", "strict")
+    if not _DIGEST.fullmatch(approved_sha256):
+        raise ValueError("approved digest record is malformed")
+    return approved_sha256
+
+
+def _load_parsed_deployment_config() -> ParsedOperationalTrustConfig:
+    approved_sha256 = _read_approved_digest()
+    parsed = parse_operational_trust_config(CONFIG_PATH.read_bytes(), approved_sha256=approved_sha256)
+    if parsed.schema_id != OWNER_LOCAL_CONFIG_SCHEMA:
+        raise ValueError("operational deployment requires the full v3 helper identity profile")
+    return parsed
 
 
 def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
     """Load the config only against its separately root-owned approved digest."""
-    for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
-        if not root_protected_deployment_path(path):
-            raise PilotAuthorityUnavailable("operational trust deployment root or helper is unavailable")
+    _require_root_protected_deployment_paths()
     try:
-        digest_bytes = APPROVED_DIGEST_PATH.read_bytes()
-        if digest_bytes.endswith(b"\n"):
-            digest_bytes = digest_bytes[:-1]
-        approved_sha256 = digest_bytes.decode("ascii", "strict")
-        if not _DIGEST.fullmatch(approved_sha256):
-            raise ValueError("approved digest record is malformed")
-        parsed = parse_operational_trust_config(CONFIG_PATH.read_bytes(), approved_sha256=approved_sha256)
-        if parsed.schema_id != OWNER_LOCAL_CONFIG_SCHEMA:
-            raise ValueError("operational deployment requires the full v3 helper identity profile")
+        parsed = _load_parsed_deployment_config()
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
