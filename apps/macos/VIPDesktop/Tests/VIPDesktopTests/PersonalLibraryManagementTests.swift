@@ -870,11 +870,48 @@ extension PersonalLibraryManagementTests {
     }
 
     @MainActor
-    func testObserveStatusRecoversAfterTransientErrorsAndResetsFailureCount() async throws {
+    private func makeStatusObservationModel(
+        pollDelay: Duration = .milliseconds(10),
+        retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)],
+        statusSleep: @escaping PersonalLibraryManagementModel.SleepHandler,
+        statusHandler: @escaping @MainActor (Int) throws -> ManagedLibraryReply
+    ) throws -> PersonalLibraryManagementModel {
         let replies = try decodeStandardListAndIndexReplies()
+        var statusCalls = 0
+        return PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            statusPollDelay: pollDelay,
+            statusRetryDelays: retryDelays,
+            statusSleep: statusSleep
+        ) { operation, _ in
+            switch operation {
+            case .library_index:
+                return replies.index
+            case .library_list:
+                return replies.list
+            case .library_status:
+                statusCalls += 1
+                return try statusHandler(statusCalls)
+            default:
+                throw BridgeError.unsupportedOperation
+            }
+        }
+    }
+
+    @MainActor
+    func testObserveStatusRecoversAfterTransientErrorsAndResetsFailureCount() async throws {
         let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
         let running = try decodeStatusReply(state: "RUNNING", completed: 2, total: 4)
         let complete = try decodeStatusReply(state: "COMPLETE", completed: 4, total: 4, coverage: "COMPLETE")
+        let statusOutcomes: [Result<ManagedLibraryReply, Error>] = [
+            .success(preparing),
+            .failure(BridgeError.operationFailure("BRIDGE_BUSY")),
+            .failure(BridgeError.invalidPayload),
+            .success(running),
+            .failure(BridgeError.processExited),
+            .success(complete)
+        ]
 
         let pollDelay: Duration = .milliseconds(10)
         let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
@@ -883,36 +920,20 @@ extension PersonalLibraryManagementTests {
         var statusCallCount = 0
 
         weak var weakModel: PersonalLibraryManagementModel?
-        let model = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1",
-            statusPollDelay: pollDelay,
-            statusRetryDelays: retryDelays,
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
             statusSleep: { delay in
                 recordedDelays.append(delay)
                 messageDuringRetry.append(weakModel?.message ?? "")
                 await Task.yield()
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                let outcome = statusOutcomes[min(call - 1, statusOutcomes.count - 1)]
+                return try outcome.get()
             }
-        ) { operation, _ in
-            switch operation {
-            case .library_index:
-                return replies.index
-            case .library_list:
-                return replies.list
-            case .library_status:
-                statusCallCount += 1
-                switch statusCallCount {
-                case 1: return preparing
-                case 2: throw BridgeError.operationFailure("BRIDGE_BUSY")
-                case 3: throw BridgeError.invalidPayload
-                case 4: return running
-                case 5: throw BridgeError.processExited
-                default: return complete
-                }
-            default:
-                throw BridgeError.unsupportedOperation
-            }
-        }
+        )
         weakModel = model
 
         let started = await model.perform(.library_index)
@@ -935,7 +956,6 @@ extension PersonalLibraryManagementTests {
 
     @MainActor
     func testObserveStatusSurfacesSanitizedErrorAndStopsAfterRetryLimit() async throws {
-        let replies = try decodeStandardListAndIndexReplies()
         let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
 
         let pollDelay: Duration = .milliseconds(10)
@@ -943,29 +963,19 @@ extension PersonalLibraryManagementTests {
         var recordedDelays: [Duration] = []
         var statusCallCount = 0
 
-        let model = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1",
-            statusPollDelay: pollDelay,
-            statusRetryDelays: retryDelays,
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
             statusSleep: { delay in
                 recordedDelays.append(delay)
                 await Task.yield()
-            }
-        ) { operation, _ in
-            switch operation {
-            case .library_index:
-                return replies.index
-            case .library_list:
-                return replies.list
-            case .library_status:
-                statusCallCount += 1
-                if statusCallCount == 1 { return preparing }
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                if call == 1 { return preparing }
                 throw BridgeError.operationFailure("/private/secret/path")
-            default:
-                throw BridgeError.unsupportedOperation
             }
-        }
+        )
 
         let started = await model.perform(.library_index)
         XCTAssertTrue(started)
@@ -983,7 +993,6 @@ extension PersonalLibraryManagementTests {
 
     @MainActor
     func testObserveStatusCancelsCleanlyOnInvalidation() async throws {
-        let replies = try decodeStandardListAndIndexReplies()
         let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
         let pollDelay: Duration = .milliseconds(10)
         let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
@@ -991,30 +1000,22 @@ extension PersonalLibraryManagementTests {
         var statusCalls = 0
         var recordedDelays: [Duration] = []
         weak var weakModel: PersonalLibraryManagementModel?
-        let model = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1",
-            statusPollDelay: pollDelay,
-            statusRetryDelays: retryDelays,
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
             statusSleep: { delay in
                 recordedDelays.append(delay)
                 if recordedDelays.count == 2 {
                     weakModel?.invalidateStatusObservation()
                 }
                 try Task.checkCancellation()
-            }
-        ) { operation, _ in
-            switch operation {
-            case .library_index: return replies.index
-            case .library_list: return replies.list
-            case .library_status:
-                statusCalls += 1
-                if statusCalls == 1 { return preparing }
+            },
+            statusHandler: { call in
+                statusCalls = call
+                if call == 1 { return preparing }
                 throw BridgeError.processExited
-            default:
-                throw BridgeError.unsupportedOperation
             }
-        }
+        )
         weakModel = model
 
         _ = await model.perform(.library_index)
@@ -1027,31 +1028,20 @@ extension PersonalLibraryManagementTests {
 
     @MainActor
     func testObserveStatusStopsWhenLibrarySelectionChanges() async throws {
-        let replies = try decodeStandardListAndIndexReplies()
         let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
 
         var statusCalls = 0
         weak var weakModel: PersonalLibraryManagementModel?
-        let model = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1",
-            statusPollDelay: .milliseconds(10),
-            statusRetryDelays: [.milliseconds(20), .milliseconds(40), .milliseconds(80)],
+        let model = try makeStatusObservationModel(
             statusSleep: { _ in
                 weakModel?.selection = "lib-2"
                 await Task.yield()
-            }
-        ) { operation, _ in
-            switch operation {
-            case .library_index: return replies.index
-            case .library_list: return replies.list
-            case .library_status:
-                statusCalls += 1
+            },
+            statusHandler: { call in
+                statusCalls = call
                 return preparing
-            default:
-                throw BridgeError.unsupportedOperation
             }
-        }
+        )
         weakModel = model
 
         _ = await model.perform(.library_index)
@@ -1062,30 +1052,19 @@ extension PersonalLibraryManagementTests {
 
     @MainActor
     func testObserveStatusStopsWhenJobIsReplaced() async throws {
-        let replies = try decodeStandardListAndIndexReplies()
         let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
         let replacedJob = try decodeStatusReply(state: "RUNNING", jobID: "job-2", completed: 1, total: 4)
 
         var statusCalls = 0
-        let model = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1",
-            statusPollDelay: .milliseconds(10),
-            statusRetryDelays: [.milliseconds(20), .milliseconds(40), .milliseconds(80)],
+        let model = try makeStatusObservationModel(
             statusSleep: { _ in
                 await Task.yield()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                return call == 1 ? preparing : replacedJob
             }
-        ) { operation, _ in
-            switch operation {
-            case .library_index: return replies.index
-            case .library_list: return replies.list
-            case .library_status:
-                statusCalls += 1
-                return statusCalls == 1 ? preparing : replacedJob
-            default:
-                throw BridgeError.unsupportedOperation
-            }
-        }
+        )
 
         _ = await model.perform(.library_index)
         await model.waitForStatusObservation()
