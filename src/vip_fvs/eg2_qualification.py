@@ -897,7 +897,7 @@ def _run_direct_modality_attempt(args: object) -> int:
         _build_direct_modality_eg2_profiles,
         load_controlled_local_eg2_runtime,
         sample_local_mps_resources,
-        verify_eg2_artifact_inventory,
+        verify_eg2_model_bundle,
     )
     from .eg2_runtime import OrderedVideoFrame
     from .local_semantic import DirectModalityEG2Identity
@@ -1020,9 +1020,9 @@ def _run_direct_modality_attempt(args: object) -> int:
     model_root = Path(args.model_root)
     if model_root.is_symlink() or str(model_root.resolve()) != record["model_root"]:
         raise ValueError("EG2_MODEL_ROOT_BINDING_MISMATCH")
-    artifact_inventory = verify_eg2_artifact_inventory(model_root)
-    inventory_sha = hashlib.sha256(json.dumps(artifact_inventory, sort_keys=True,
-                                     separators=(",", ":")).encode()).hexdigest()
+    verified_bundle = verify_eg2_model_bundle(model_root)
+    artifact_inventory = verified_bundle.inventory_records()
+    inventory_sha = verified_bundle.artifact_inventory_sha256
     if (inventory_sha != record["model_inventory_sha256"]
             or len(artifact_inventory) != 12):
         raise ValueError("EG2_MODEL_INVENTORY_BINDING_MISMATCH")
@@ -1202,6 +1202,7 @@ def _run_direct_modality_attempt(args: object) -> int:
             model_root=model_root, model_revision=PINNED_EG2_MODEL_REVISION,
             weights_sha256=weights_sha, processor_digest=processor_sha,
             processor_observations_out=processor_obs,
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=inventory_sha,
             representation_version="direct-modality-v2",
             direct_modality_identity=identity,
@@ -1239,9 +1240,10 @@ def _main() -> int:
     import sys
     from PIL import Image
     from .eg2_model_loader import (
+        VerifiedEG2ModelBundle,
         load_controlled_local_eg2_runtime,
         sample_local_mps_resources,
-        verify_eg2_artifact_inventory,
+        verify_eg2_model_bundle,
     )
     from .eg2_runtime import OrderedVideoFrame
 
@@ -1391,24 +1393,23 @@ def _main() -> int:
         sampling_policy_version=1,
         frames=tuple(frame_list),
     )
-    inventory_box: list[dict[str, object]] = []
+    bundle_box: list[VerifiedEG2ModelBundle] = []
 
     def _verify():
-        inv = verify_eg2_artifact_inventory(args.model_root)
-        inventory_box.extend(inv)
-        return inv
+        verified_bundle = verify_eg2_model_bundle(args.model_root)
+        bundle_box.append(verified_bundle)
+        return verified_bundle.inventory_records()
 
     def _load():
-        inv_sha = hashlib.sha256(
-            json.dumps(inventory_box, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
+        verified_bundle = bundle_box[0]
         return load_controlled_local_eg2_runtime(
             model_root=args.model_root,
             model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
             weights_sha256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
             processor_digest="168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
             processor_observations_out=processor_obs,
-            artifact_inventory_sha256=inv_sha,
+            verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=verified_bundle.artifact_inventory_sha256,
         )
 
     receipt = run_bounded_eg2_qualification(

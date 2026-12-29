@@ -592,7 +592,11 @@ def _load_personal_local_search_runtime(
     *, startup: Any, authorization: Any, construction_gate: Any,
     direct_modality_identity_path: str,
 ) -> Any:
-    from .eg2_model_loader import _build_direct_modality_eg2_profiles, load_controlled_local_eg2_runtime
+    from .eg2_model_loader import (
+        _build_direct_modality_eg2_profiles,
+        load_controlled_local_eg2_runtime,
+        verify_eg2_model_bundle,
+    )
     from .local_semantic import DirectModalityEG2Identity
     from gate0.canonical_json import canonical_bytes
 
@@ -611,10 +615,12 @@ def _load_personal_local_search_runtime(
         raise ValueError("PERSONAL_LOCAL_SEARCH_MODEL_PROFILE_MISMATCH")
     processor_observations: list[dict[str, object]] = []
     entry_observations: list[dict[str, object]] = []
+    verified_bundle = verify_eg2_model_bundle(startup.model_root)
     _, video_runtime = load_controlled_local_eg2_runtime(
         model_root=startup.model_root, model_revision=tech["model"]["revision"],
         weights_sha256=tech["model"]["weights_sha256"],
         processor_digest=tech["processor"]["artifact_inventory_sha256"],
+        verified_model_bundle=verified_bundle,
         artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
         representation_version="direct-modality-v2", direct_modality_identity=identity,
         expected_profile_fingerprints=(modality["point_fingerprint"], modality["video_fingerprint"]),

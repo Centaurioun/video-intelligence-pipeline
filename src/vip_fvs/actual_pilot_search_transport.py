@@ -1788,7 +1788,7 @@ def _make_local_policy_text_runtime_loader(
     direct_identity: Any,
 ) -> Callable[[], object]:
     def _default_text_runtime_loader() -> object:
-        from .eg2_model_loader import load_controlled_local_eg2_runtime
+        from .eg2_model_loader import load_controlled_local_eg2_runtime, verify_eg2_model_bundle
 
         ident = local_policy.payload["pinned_identities"]
         rep_version = ident["representation_version"]
@@ -1797,6 +1797,7 @@ def _make_local_policy_text_runtime_loader(
             if rep_version == "direct-modality-v2"
             else (None, None, None)
         )
+        verified_bundle = verify_eg2_model_bundle(config.model_root)
         _point_rt, video_rt = load_controlled_local_eg2_runtime(
             model_root=config.model_root,
             model_revision=ident["model_revision"],
@@ -1804,6 +1805,7 @@ def _make_local_policy_text_runtime_loader(
             processor_digest=ident["processor_digest"],
             processor_observations_out=[],
             model_entry_observations_out=[],
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=ident["model_inventory_sha256"],
             representation_version=rep_version,
             direct_modality_identity=direct_identity,

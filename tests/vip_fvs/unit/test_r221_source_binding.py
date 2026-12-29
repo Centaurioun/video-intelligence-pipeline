@@ -234,23 +234,16 @@ def test_b12_authority_mismatch_fails_closed_before_claim_marker(tmp_path: Path)
 
 
 def _direct_modality_loader_fixture(tmp_path: Path):
+    from test_eg2_candidate_identity import _populate_synthetic_eg2_model_root
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     from vip_fvs.local_semantic import DirectModalityEG2Identity
 
     modality = {"text": {"enabled": True}, "message": {"enabled": True}}
     prompt = "task: search result | query: "
-    (tmp_path / "sentence_bert_config.json").write_text(
-        json.dumps({"modality_config": modality}), encoding="utf-8",
+    verified_bundle, tokenizer_sha256 = _populate_synthetic_eg2_model_root(
+        tmp_path, modality=modality, prompt=prompt,
+        tokenizer_bytes=b"generated tokenizer fixture",
     )
-    (tmp_path / "config_sentence_transformers.json").write_text(
-        json.dumps({"prompts": {"Retrieval-query": prompt}}), encoding="utf-8",
-    )
-    tokenizer = tmp_path / "tokenizer.json"
-    tokenizer.write_bytes(b"generated tokenizer fixture")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
-    tokenizer_sha256 = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
     effective_sha256 = hashlib.sha256(json.dumps(
         {"text": modality["text"]}, sort_keys=True, separators=(",", ":"),
         ensure_ascii=True, allow_nan=False,
@@ -259,10 +252,10 @@ def _direct_modality_loader_fixture(tmp_path: Path):
         representation_id="vip07-real-eg2-point-direct-modality-v2",
         representation_version=2,
         model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
-        model_inventory_sha256="a" * 64,
-        weights_sha256="b" * 64,
+        model_inventory_sha256=verified_bundle.artifact_inventory_sha256,
+        weights_sha256=verified_bundle.weights_sha256,
         processor_identity="EmbeddingGemma2Processor",
-        processor_digest="c" * 64,
+        processor_digest=verified_bundle.processor_digest,
         tokenizer_inventory_sha256=tokenizer_sha256,
         effective_modality_config_sha256=effective_sha256,
         runtime_lock_sha256="d" * 64,
@@ -279,7 +272,7 @@ def _direct_modality_loader_fixture(tmp_path: Path):
         capability_kind="POINT",
     )
     profiles = _build_direct_modality_eg2_profiles(identity)
-    return modality, identity, profiles
+    return modality, identity, profiles, verified_bundle
 
 
 def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructor_and_refuses_replay(
@@ -287,7 +280,7 @@ def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructo
 ):
     from vip_fvs.eg2_model_loader import load_controlled_local_eg2_runtime
 
-    modality, identity, profiles = _direct_modality_loader_fixture(tmp_path)
+    modality, identity, profiles, verified_bundle = _direct_modality_loader_fixture(tmp_path)
     observer = Path(__file__).resolve().parents[3] / "scripts/vip-eg2-direct-modality-qualification.py"
     observer_sha256 = hashlib.sha256(observer.read_bytes()).hexdigest()
     binding, authority_path, authority_sha256, runtime = _b12_binding_and_authority(
@@ -330,6 +323,7 @@ def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructo
             weights_sha256=identity.weights_sha256,
             processor_digest=identity.processor_digest,
             processor_observations_out=[],
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2",
             direct_modality_identity=identity,
@@ -355,10 +349,7 @@ def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructo
 
     replay_root = tmp_path / "mismatch"
     replay_root.mkdir()
-    mismatch_modality, mismatch_identity, mismatch_profiles = _direct_modality_loader_fixture(replay_root)
-    (replay_root / "sentence_bert_config.json").write_text(
-        json.dumps({"modality_config": mismatch_modality}), encoding="utf-8",
-    )
+    mismatch_modality, mismatch_identity, mismatch_profiles, mismatch_bundle = _direct_modality_loader_fixture(replay_root)
     mismatch_binding, mismatch_authority_path, mismatch_authority_sha256, _ = _b12_binding_and_authority(
         replay_root,
         model_revision=mismatch_identity.model_revision,
@@ -386,6 +377,7 @@ def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructo
                 weights_sha256=mismatch_identity.weights_sha256,
                 processor_digest=mismatch_identity.processor_digest,
                 processor_observations_out=[],
+                verified_model_bundle=mismatch_bundle,
                 artifact_inventory_sha256=mismatch_identity.model_inventory_sha256,
                 representation_version="direct-modality-v2",
                 direct_modality_identity=mismatch_identity,

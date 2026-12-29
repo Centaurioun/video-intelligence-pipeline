@@ -428,9 +428,13 @@ def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_
             physical_entries.append("constructor")
             raise RuntimeError("physical-entry-observed")
 
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     request = {
         "model_root": model_root, "model_revision": identity.model_revision,
         "weights_sha256": identity.weights_sha256, "processor_digest": identity.processor_digest,
+        "verified_model_bundle": verified_bundle,
         "artifact_inventory_sha256": identity.model_inventory_sha256,
         "representation_version": "direct-modality-v2", "direct_modality_identity": identity,
         "expected_profile_fingerprints": tuple(profile.profile_fingerprint for profile in profiles),

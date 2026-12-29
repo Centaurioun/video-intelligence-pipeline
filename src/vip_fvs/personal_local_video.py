@@ -2633,7 +2633,7 @@ def _acquire_controlled_workflow_runtime(
     req: _WorkflowRunRequest,
     gate: PersonalLocalConstructionGate,
 ) -> Any:
-    from .eg2_model_loader import load_controlled_local_eg2_runtime
+    from .eg2_model_loader import load_controlled_local_eg2_runtime, verify_eg2_model_bundle
     from .local_semantic import CheckedSyntheticEG2Runtime
 
     prev = req.consent_ctx.preview
@@ -2645,11 +2645,13 @@ def _acquire_controlled_workflow_runtime(
         gate.claim_constructor()
         runtime = req.synthetic_test_runtime
     else:
+        verified_bundle = verify_eg2_model_bundle(prev.model_root)
         _, runtime = load_controlled_local_eg2_runtime(
             model_root=prev.model_root,
             model_revision=tech["model"]["revision"],
             weights_sha256=tech["model"]["weights_sha256"],
             processor_digest=tech["processor"]["artifact_inventory_sha256"],
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
             representation_version="direct-modality-v2",
             direct_modality_identity=req.direct_modality_identity,

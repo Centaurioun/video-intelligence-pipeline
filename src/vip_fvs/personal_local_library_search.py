@@ -186,7 +186,10 @@ class PersonalLocalLibrarySearchExecutor:
     def _controlled_library_loader_request(
         self, gate: PersonalLocalLibrarySearchConstructionGate,
     ) -> dict[str, object]:
-        from .eg2_model_loader import _build_direct_modality_eg2_profiles
+        from .eg2_model_loader import (
+            _build_direct_modality_eg2_profiles,
+            verify_eg2_model_bundle,
+        )
         from .local_semantic import DirectModalityEG2Identity
 
         request = dict(self._loader_request)
@@ -204,6 +207,12 @@ class PersonalLocalLibrarySearchExecutor:
         supplied_representation = request.get("representation_version")
         if supplied_representation is not None and supplied_representation != "direct-modality-v2":
             raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_REPRESENTATION_MISMATCH")
+        if (self._runtime_loader is load_controlled_local_eg2_runtime
+                and "verified_model_bundle" not in request):
+            request["verified_model_bundle"] = verify_eg2_model_bundle(
+                request["model_root"],
+                _allow_unpinned_digests_for_test=bool(request.get("_offline_override_for_test")),
+            )
 
         request.update({
             "artifact_inventory_sha256": identity.model_inventory_sha256,

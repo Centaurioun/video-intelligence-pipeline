@@ -205,6 +205,7 @@ def test_default_library_loader_request_binds_direct_modality_contract_without_c
             "weights_sha256": identity.weights_sha256,
             "processor_digest": identity.processor_digest,
             "direct_modality_identity": identity,
+            "_offline_override_for_test": True,
         },
     )
     assert executor._runtime_loader is load_controlled_local_eg2_runtime

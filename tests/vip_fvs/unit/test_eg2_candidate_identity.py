@@ -596,6 +596,46 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
     assert calls == []
 
 
+def _populate_synthetic_eg2_model_root(
+    model_root: Path,
+    *,
+    modality: dict[str, object],
+    prompt: str,
+    tokenizer_bytes: bytes = b"test-only loader tokenizer",
+):
+    from vip_fvs.eg2_model_loader import EG2_REQUIRED_ARTIFACTS, verify_eg2_model_bundle
+
+    model_root.mkdir(parents=True, exist_ok=True)
+    for rel_path, _ in EG2_REQUIRED_ARTIFACTS:
+        target = model_root / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if rel_path == "sentence_bert_config.json":
+            target.write_text(json.dumps({"modality_config": modality}), encoding="utf-8")
+        elif rel_path == "config_sentence_transformers.json":
+            target.write_text(json.dumps({"prompts": {"Retrieval-query": prompt}}), encoding="utf-8")
+        elif rel_path == "tokenizer.json":
+            target.write_bytes(tokenizer_bytes)
+        else:
+            target.write_bytes(f"synthetic-eg2-artifact:{rel_path}\n".encode("utf-8"))
+    tokenizer_names = {
+        "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
+        "spiece.model", "tokenizer.model", "added_tokens.json",
+    }
+    tokenizer_rows = [
+        {
+            "path": path.relative_to(model_root).as_posix(),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+        for path in sorted(model_root.rglob("*"))
+        if path.is_file() and not path.is_symlink() and path.name in tokenizer_names
+    ]
+    tokenizer_sha = hashlib.sha256(json.dumps(
+        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    bundle = verify_eg2_model_bundle(model_root, _allow_unpinned_digests_for_test=True)
+    return bundle, tokenizer_sha
+
+
 def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
     import torch
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
@@ -606,17 +646,9 @@ def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
     modality = {"text": {"enabled": True}, "message": {"enabled": True}}
     prompt = "task: search result | query: "
     model_root = tmp_path / "fixture-model"
-    model_root.mkdir(parents=True, exist_ok=True)
-    (model_root / "sentence_bert_config.json").write_text(json.dumps({"modality_config": modality}))
-    (model_root / "config_sentence_transformers.json").write_text(
-        json.dumps({"prompts": {"Retrieval-query": prompt}})
+    bundle, tokenizer_sha = _populate_synthetic_eg2_model_root(
+        model_root, modality=modality, prompt=prompt,
     )
-    tokenizer = model_root / "tokenizer.json"
-    tokenizer.write_bytes(b"test-only loader tokenizer")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
-    tokenizer_sha = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
     effective_sha = hashlib.sha256(json.dumps(
         {"text": modality["text"]}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
@@ -1091,15 +1123,10 @@ def test_direct_modality_factory_shares_one_physical_model_after_exact_binding(t
 
     modality = {"text": {"enabled": True}, "message": {"enabled": True}}
     prompt = "task: search result | query: "
-    (tmp_path / "sentence_bert_config.json").write_text(json.dumps({"modality_config": modality}))
-    (tmp_path / "config_sentence_transformers.json").write_text(
-        json.dumps({"prompts": {"Retrieval-query": prompt}})
+    verified_bundle, tokenizer_sha = _populate_synthetic_eg2_model_root(
+        tmp_path, modality=modality, prompt=prompt,
+        tokenizer_bytes=b"pinned synthetic tokenizer fixture",
     )
-    tokenizer_file = tmp_path / "tokenizer.json"
-    tokenizer_file.write_bytes(b"pinned synthetic tokenizer fixture")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer_file.read_bytes()).hexdigest()}]
-    tokenizer_sha = hashlib.sha256(json.dumps(tokenizer_rows, sort_keys=True, separators=(",", ":"),
-                                               ensure_ascii=True).encode()).hexdigest()
     effective_sha = hashlib.sha256(json.dumps({"text": modality["text"]}, sort_keys=True,
                                   separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
     record = _record()
@@ -1151,7 +1178,8 @@ def test_direct_modality_factory_shares_one_physical_model_after_exact_binding(t
         load_controlled_local_eg2_runtime(
             model_root=tmp_path, model_revision=record["model_revision"],
             weights_sha256=record["weights_sha256"], processor_digest=record["processor_digest"],
-            processor_observations_out=[], artifact_inventory_sha256=record["model_inventory_sha256"],
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=record["model_inventory_sha256"],
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,

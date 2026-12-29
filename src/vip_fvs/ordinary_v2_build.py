@@ -1664,7 +1664,7 @@ def _load_prepared_video_runtime(
     paths: object, constructor_calls: list[int],
 ):
     from .eg2_candidate_identity import _ordinary_v2_build_test_scope, ordinary_v2_build_loader_scope
-    from .eg2_model_loader import load_controlled_local_eg2_runtime
+    from .eg2_model_loader import load_controlled_local_eg2_runtime, verify_eg2_model_bundle
     from .local_semantic import CheckedRealEG2Runtime
 
     scope = req.expected_scope
@@ -1673,11 +1673,15 @@ def _load_prepared_video_runtime(
     scope_factory = (ordinary_v2_build_loader_scope, _ordinary_v2_build_test_scope)[req.test_fixture]
     # Validate process-owned limits before entering A4, which owns MPS init.
     tracker.sample(paths, include_mps=False)
+    verified_bundle = verify_eg2_model_bundle(
+        req.model_root, _allow_unpinned_digests_for_test=req.test_fixture,
+    )
     with scope_factory(req.release, req.reservation):
         _point_runtime, video_runtime = load_controlled_local_eg2_runtime(
             model_root=req.model_root, model_revision=scope.model_revision,
             weights_sha256=scope.weights_sha256, processor_digest=scope.processor_digest,
             processor_observations_out=processor_observations,
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=scope.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=req.direct_identity,
             expected_profile_fingerprints=(req.profiles[0].profile_fingerprint, req.profiles[1].profile_fingerprint),

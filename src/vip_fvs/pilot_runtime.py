@@ -25,6 +25,7 @@ from .eg2_model_loader import (
     PINNED_EG2_MODEL_REVISION,
     _build_direct_modality_eg2_profiles,
     load_controlled_local_eg2_runtime,
+    verify_eg2_model_bundle,
 )
 from .local_semantic import DirectModalityEG2Identity
 from .pilot_authority import PilotRunBudget
@@ -711,6 +712,9 @@ def run_test_only_operational_fake_constructor(
         reservation_dir=str(reservation_dir),
     )
     try:
+        verified_bundle = verify_eg2_model_bundle(
+            model_root_path, _allow_unpinned_digests_for_test=True,
+        )
         with eg2_candidate_identity.operational_release_scope(
             binding,
             status_revalidator=status_revalidator,
@@ -724,6 +728,7 @@ def run_test_only_operational_fake_constructor(
                 weights_sha256=str(binding.canonical_record()["weights_sha256"]),
                 processor_digest=str(binding.canonical_record()["processor_digest"]),
                 processor_observations_out=processor_observations,
+                verified_model_bundle=verified_bundle,
                 artifact_inventory_sha256=str(binding.canonical_record()["model_inventory_sha256"]),
                 representation_version="direct-modality-v2",
                 direct_modality_identity=direct_modality_identity,
@@ -990,6 +995,7 @@ def _load_actual_pilot_runtime(
         stage_limits, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
     )
     try:
+        verified_bundle = verify_eg2_model_bundle(model_root)
         with eg2_candidate_identity.operational_release_scope(
             binding, status_revalidator=status_revalidator,
             consume_reservation=consume_reservation,
@@ -1001,6 +1007,7 @@ def _load_actual_pilot_runtime(
                 weights_sha256=str(binding_record["weights_sha256"]),
                 processor_digest=str(binding_record["processor_digest"]),
                 processor_observations_out=processor_observations,
+                verified_model_bundle=verified_bundle,
                 artifact_inventory_sha256=str(binding_record["model_inventory_sha256"]),
                 representation_version="direct-modality-v2",
                 direct_modality_identity=direct_modality_identity,

@@ -124,11 +124,15 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
                 def is_available():
                     return True
 
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release, reservation):
         point_runtime, video_runtime = eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -150,7 +154,8 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
             eg2_model_loader.load_controlled_local_eg2_runtime(
                 model_root=model_root, model_revision=identity.model_revision,
                 weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-                processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+                processor_observations_out=[], verified_model_bundle=verified_bundle,
+                artifact_inventory_sha256=identity.model_inventory_sha256,
                 representation_version="direct-modality-v2", direct_modality_identity=identity,
                 expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
                 precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -184,11 +189,15 @@ def test_controlled_mps_initialization_failure_prevents_physical_constructor(mon
         def __new__(cls, *_args, **_kwargs):
             calls.append("constructor")
             raise AssertionError("must not construct")
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release, reservation), pytest.raises(RuntimeError, match="synthetic init failure"):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -228,11 +237,15 @@ def test_initial_resource_guard_fails_closed(monkeypatch, tmp_path, snapshot, ex
                 def is_available(): return True
     class Constructor:
         def __new__(cls, *_args, **_kwargs): events.append("constructor"); raise AssertionError
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release, reservation), pytest.raises((ValueError, TypeError), match=expected):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -258,11 +271,15 @@ def test_invalid_preflight_binding_fails_before_mps(monkeypatch, tmp_path):
             class mps:
                 @staticmethod
                 def is_available(): events.append("available"); return True
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
             precall_binding=binding, expected_binding_digest="0"*64,
@@ -299,10 +316,14 @@ def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, 
                 def is_available(): return True
     class Constructor:
         def __new__(cls,*a,**k): events.append("constructor"); raise AssertionError
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError,match="synthetic final authority expiry"):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision, weights_sha256=identity.weights_sha256,
             processor_digest=identity.processor_digest, processor_observations_out=[],
+            verified_model_bundle=verified_bundle,
             artifact_inventory_sha256=identity.model_inventory_sha256, representation_version="direct-modality-v2",
             direct_modality_identity=identity, expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256, expected_binding_values=scope.to_dict(),
@@ -311,14 +332,22 @@ def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, 
     assert events == ["sync", "sample"]
 
 
-def test_library_gate_rejects_callback_override():
+def test_library_gate_rejects_callback_override(tmp_path):
+    from test_eg2_candidate_identity import _populate_synthetic_eg2_model_root
     from vip_fvs import eg2_model_loader
     from vip_fvs.personal_local_library_session import PersonalLocalLibrarySearchConstructionGate
     gate = object.__new__(PersonalLocalLibrarySearchConstructionGate)
+    verified_bundle, _ = _populate_synthetic_eg2_model_root(
+        tmp_path / "model",
+        modality={"text": {"enabled": True}, "message": {"enabled": True}},
+        prompt="task: search result | query: ",
+    )
     with pytest.raises(ValueError, match="EG2_LIBRARY_SEARCH_CALLBACK_OR_BINDING_OVERRIDE_REFUSED"):
         eg2_model_loader.load_controlled_local_eg2_runtime(
-            model_root="unused", model_revision="r", weights_sha256="a"*64,
-            processor_digest="b"*64, processor_observations_out=[],
+            model_root=verified_bundle.model_root, model_revision="r",
+            weights_sha256=verified_bundle.weights_sha256,
+            processor_digest=verified_bundle.processor_digest, processor_observations_out=[],
+            verified_model_bundle=verified_bundle,
             representation_version="direct-modality-v2", personal_local_library_search_gate=gate,
             _before_physical_load=lambda: None, _offline_override_for_test=True,
             _sentence_transformer_cls=object, _torch_module=object())
@@ -356,26 +385,25 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
         open_personal_local_construction_gate,
     )
 
+    from test_eg2_candidate_identity import _populate_synthetic_eg2_model_root
     model_root = tmp_path / "model"
-    model_root.mkdir()
-    (model_root / "sentence_bert_config.json").write_text(json.dumps(
-        {"modality_config": {"text": {"enabled": True}, "message": {"enabled": True}}}
-    ))
-    (model_root / "config_sentence_transformers.json").write_text(json.dumps(
-        {"prompts": {"Retrieval-query": "task: search result | query: "}}
-    ))
-    tokenizer = model_root / "tokenizer.json"
-    tokenizer.write_bytes(b"test-only loader tokenizer")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
-    tokenizer_sha = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
+    verified_bundle, tokenizer_sha = _populate_synthetic_eg2_model_root(
+        model_root,
+        modality={"text": {"enabled": True}, "message": {"enabled": True}},
+        prompt="task: search result | query: ",
+    )
     effective_sha = hashlib.sha256(json.dumps(
         {"text": {"enabled": True}}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
     record, _model_root, identity, profiles, _window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
-    identity = replace(identity, tokenizer_inventory_sha256=tokenizer_sha,
-                       effective_modality_config_sha256=effective_sha)
+    identity = replace(
+        identity,
+        model_inventory_sha256=verified_bundle.artifact_inventory_sha256,
+        weights_sha256=verified_bundle.weights_sha256,
+        processor_digest=verified_bundle.processor_digest,
+        tokenizer_inventory_sha256=tokenizer_sha,
+        effective_modality_config_sha256=effective_sha,
+    )
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     profiles = _build_direct_modality_eg2_profiles(identity)
     technical = {
@@ -484,7 +512,8 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
     args = dict(
         model_root=model_root, model_revision=identity.model_revision,
         weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-        processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+        processor_observations_out=[], verified_model_bundle=verified_bundle,
+        artifact_inventory_sha256=identity.model_inventory_sha256,
         representation_version="direct-modality-v2", direct_modality_identity=identity,
         expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
         personal_local_gate=gate, model_entry_observations_out=[], _sentence_transformer_cls=Constructor,
@@ -603,11 +632,15 @@ def test_shared_loader_refuses_test_only_build_authority_without_private_fixture
             calls.append(True)
             raise AssertionError("constructor must not be reached")
 
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with pytest.raises(ValueError, match="AUTHORITY_UNAVAILABLE|BUILD_BINDING_REQUIRED|TEST_ONLY"):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=verified_bundle,
+            artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -622,12 +655,16 @@ def test_test_only_build_authority_cannot_select_real_default_constructor(monkey
     from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
 
     model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=True,
+    )
     with _ordinary_v2_build_test_scope(release, reservation):
         with pytest.raises(ValueError, match="EXPLICIT_CONSTRUCTOR_DOUBLES"):
             eg2_model_loader.load_controlled_local_eg2_runtime(
                 model_root=model_root, model_revision=identity.model_revision,
                 weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-                processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+                processor_observations_out=[], verified_model_bundle=verified_bundle,
+                artifact_inventory_sha256=identity.model_inventory_sha256,
                 representation_version="direct-modality-v2", direct_modality_identity=identity,
                 expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
                 precall_binding=binding, expected_binding_digest=binding.sha256,
