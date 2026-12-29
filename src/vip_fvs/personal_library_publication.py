@@ -761,6 +761,7 @@ def search(
     mode: str = "MOMENT",
     offset: int = 0,
     include_relative_path: bool = False,
+    _prefix: int = 0,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
@@ -770,6 +771,11 @@ def search(
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)
+    return rank_publication(library_id, query, manifest, identity, scores, top_k + _prefix,
+                            mode, offset, include_relative_path)
+
+
+def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
     raw_hits = _ranked_windows(
         identity, scores, include_relative_path=include_relative_path
     )

@@ -7,7 +7,7 @@ from typing import Iterable, Mapping
 _PERSONAL_LIBRARY_TARGET_OPS = frozenset({
     "library_status",
     "library_search",
-    "library_inspect_frame",
+    "library_inspect_frame", "library_contact_sheet", "library_filmstrip",
     "library_open_moment",
     "library_index",
     "library_cancel",
@@ -178,6 +178,10 @@ def _validate_operation_targets(
     operation: str,
     args: Mapping[str, object],
 ) -> dict[str, object] | None:
+    if operation == "library_search" and "library_id" not in args:
+        if policy.has_any_library_access():
+            return None
+        return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
     if operation in _PERSONAL_LIBRARY_TARGET_OPS:
         return _validate_target_library(policy, operation, args)
     if operation in _PERSONAL_MULTI_LIBRARY_TARGET_OPS:
