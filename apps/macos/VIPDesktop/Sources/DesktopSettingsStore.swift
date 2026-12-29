@@ -57,6 +57,7 @@ struct DesktopSettingsDocument: Codable, Equatable, Sendable {
 }
 
 struct DesktopSettingsStore: Sendable {
+    static let maxFileBytes = 1_048_576
     let fileURL: URL
 
     init(fileURL: URL) { self.fileURL = fileURL }
@@ -67,40 +68,149 @@ struct DesktopSettingsStore: Sendable {
     }
 
     func load() throws -> DesktopSettingsDocument? {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
-        guard attributes[.type] as? FileAttributeType == .typeRegular else {
-            throw SettingsStoreError.invalidFileType
+        guard try validateExistingDirectory(fileURL.deletingLastPathComponent(), allowMissing: true),
+              let data = try readValidatedFileBytes() else {
+            return nil
         }
-        let data = try Data(contentsOf: fileURL, options: [.mappedIfSafe])
         return try JSONDecoder().decode(DesktopSettingsDocument.self, from: data)
     }
 
-    func save(_ settings: DesktopSettingsDocument) throws {
-        guard settings.schemaVersion == 1 else { throw SettingsStoreError.unsupportedVersion }
-        let directory = fileURL.deletingLastPathComponent()
-        if !FileManager.default.fileExists(atPath: directory.path) {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
+    private func readValidatedFileBytes() throws -> Data? {
+        let fd = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        if fd < 0 {
+            let code = errno
+            if code == ENOENT { return nil }
+            if code == ELOOP { throw SettingsStoreError.invalidFileType }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
-        let directoryAttributes = try FileManager.default.attributesOfItem(atPath: directory.path)
-        guard directoryAttributes[.type] as? FileAttributeType == .typeDirectory else {
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        try validateOpenFileDescriptor(fd)
+        let data = try handle.read(upToCount: Self.maxFileBytes + 1) ?? Data()
+        guard data.count <= Self.maxFileBytes else {
+            throw SettingsStoreError.fileTooLarge
+        }
+        return data
+    }
+
+    private func validateOpenFileDescriptor(_ fd: Int32) throws {
+        var info = stat()
+        guard fstat(fd, &info) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_uid == getuid(),
+              info.st_nlink == 1 else {
             throw SettingsStoreError.invalidFileType
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        var data = try encoder.encode(settings)
-        data.append(0x0a)
-        try data.write(to: fileURL, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        guard info.st_size <= Int64(Self.maxFileBytes) else {
+            throw SettingsStoreError.fileTooLarge
+        }
+    }
+
+    func save(_ settings: DesktopSettingsDocument) throws {
+        try save(settings, beforeRename: nil)
+    }
+
+    func save(_ settings: DesktopSettingsDocument, beforeRename: ((URL) throws -> Void)?) throws {
+        guard settings.schemaVersion == 1 else { throw SettingsStoreError.unsupportedVersion }
+        let data = try encodeSettings(settings)
+        let directory = fileURL.deletingLastPathComponent()
+        try ensureSafeDirectory(directory)
+        try validateTargetForSave()
+
+        let tempURL = directory.appendingPathComponent(".\(fileURL.lastPathComponent).tmp-\(UUID().uuidString)")
+        let fd = open(tempURL.path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var closed = false
+        var renamed = false
+        defer {
+            if !closed { try? handle.close() }
+            if !renamed { unlink(tempURL.path) }
+        }
+        try handle.write(contentsOf: data)
+        try handle.synchronize()
+        try handle.close()
+        closed = true
+        try beforeRename?(tempURL)
+        try validateTargetForSave()
+        guard rename(tempURL.path, fileURL.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        renamed = true
     }
 
     func clear() throws {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        var info = stat()
+        guard lstat(fileURL.path, &info) == 0 else {
+            if errno == ENOENT { return }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        guard (info.st_mode & S_IFMT) != S_IFDIR else {
+            throw SettingsStoreError.invalidFileType
+        }
         guard fileURL.withUnsafeFileSystemRepresentation({ path in path.map { unlink($0) } ?? -1 }) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }
+
+    private func encodeSettings(_ settings: DesktopSettingsDocument) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        var data = try encoder.encode(settings)
+        data.append(0x0a)
+        guard data.count <= Self.maxFileBytes else {
+            throw SettingsStoreError.fileTooLarge
+        }
+        return data
+    }
+
+    private func validateExistingDirectory(_ directory: URL, allowMissing: Bool) throws -> Bool {
+        var info = stat()
+        guard lstat(directory.path, &info) == 0 else {
+            let code = errno
+            if allowMissing && code == ENOENT { return false }
+            if code == ENOENT { throw SettingsStoreError.invalidFileType }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        guard (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == getuid() else {
+            throw SettingsStoreError.invalidFileType
+        }
+        return true
+    }
+
+    private func ensureSafeDirectory(_ directory: URL) throws {
+        var info = stat()
+        if lstat(directory.path, &info) != 0 {
+            let code = errno
+            guard code == ENOENT else {
+                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+            }
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
+        _ = try validateExistingDirectory(directory, allowMissing: false)
+    }
+
+    private func validateTargetForSave() throws {
+        var info = stat()
+        guard lstat(fileURL.path, &info) == 0 else {
+            let code = errno
+            if code == ENOENT { return }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_uid == getuid(),
+              info.st_nlink == 1 else {
+            throw SettingsStoreError.invalidFileType
+        }
+    }
 }
 
-enum SettingsStoreError: Error { case unsupportedVersion, invalidFileType }
+enum SettingsStoreError: Error, Equatable { case unsupportedVersion, invalidFileType, fileTooLarge }
