@@ -248,8 +248,8 @@ extension PersonalLibraryManagementTests {
         let ffmpegPTS = CMTime(value: 0, timescale: 12_288)
 
         let target = PlaybackController.mapPresentationTimeToTarget(ffmpegPTS, trackSegments: segments)
-        XCTAssertNotNil(target)
-        XCTAssertEqual(CMTimeCompare(target!, .zero), 0)
+        let mapped = try XCTUnwrap(target, "No playback target for the first frame")
+        XCTAssertEqual(CMTimeCompare(mapped, .zero), 0)
         XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(ffmpegPTS, trackSegments: segments))
     }
 
@@ -291,8 +291,8 @@ extension PersonalLibraryManagementTests {
         for (pts, colorName) in expected {
             let presentation = CMTime(value: pts, timescale: 16_384)
             let target = PlaybackController.mapPresentationTimeToTarget(presentation, trackSegments: segments)
-            XCTAssertNotNil(target)
-            XCTAssertEqual(CMTimeCompare(target!, presentation), 0)
+            let mapped = try XCTUnwrap(target, "No playback target for PTS \(pts)")
+            XCTAssertEqual(CMTimeCompare(mapped, presentation), 0)
             let color = try XCTUnwrap(observed[pts])
             switch colorName {
             case "red": XCTAssertTrue(color.0 < 40 && color.1 < 40 && color.2 > 200, "Unexpected red frame: \(color)")
