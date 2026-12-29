@@ -70,6 +70,7 @@ def _build_manifest_fixture(tmp_path: Path):
         occurrence_id="occ_1",
         revision_id="rev_1",
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA

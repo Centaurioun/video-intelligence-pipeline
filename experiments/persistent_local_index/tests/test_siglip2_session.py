@@ -518,10 +518,13 @@ def test_open_authentic_session_rejects_non_siglip2_profile(tmp_path: Path):
         open_authentic_siglip2_session(profile=_v1_profile(), model_root=root, device="cpu")
 
 
-def test_open_authentic_session_rejects_unsupported_v2_profile(tmp_path: Path):
+def test_open_authentic_session_rejects_unsupported_v2_profile(monkeypatch, tmp_path: Path):
+    from persistent_local_index import siglip2_native
+
     root = tmp_path / "synthetic-model"
     root.mkdir()
     so400m = _siglip2_profile("vip-v2-siglip2-so400m-384")
+    monkeypatch.setattr(siglip2_native, "_mps_available", lambda: True)
     with pytest.raises(ValueError, match="UNSUPPORTED_SIGLIP2_PROFILE"):
         open_authentic_siglip2_session(profile=so400m, model_root=root, device="mps")
 
@@ -532,6 +535,11 @@ def test_open_authentic_session_enforces_safetensors_and_fp32(monkeypatch, tmp_p
     from persistent_local_index import siglip2_native
 
     calls = {}
+    fake_torch = SimpleNamespace(
+        float32="torch.float32",
+        float16="torch.float16",
+        device=lambda dev: dev,
+    )
 
     class _Loader:
         @staticmethod
@@ -547,10 +555,7 @@ def test_open_authentic_session_enforces_safetensors_and_fp32(monkeypatch, tmp_p
             return self
 
         def parameters(self):
-            import torch
-            from types import SimpleNamespace
-
-            return iter((SimpleNamespace(dtype=torch.float16),))
+            return iter((SimpleNamespace(dtype=fake_torch.float16),))
 
     class _ModelLoader:
         @staticmethod
@@ -571,6 +576,7 @@ def test_open_authentic_session_enforces_safetensors_and_fp32(monkeypatch, tmp_p
         _return_validated_profile,
     )
     monkeypatch.setattr(siglip2_native, "_validate_authentic_local_assets", lambda *_: None)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
     monkeypatch.setitem(
         sys.modules,
         "transformers",
