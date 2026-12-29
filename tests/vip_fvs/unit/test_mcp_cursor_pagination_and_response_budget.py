@@ -418,9 +418,9 @@ def _assert_strict_schema_tree(node: object) -> None:
         _assert_strict_schema_tree(child)
 
 
-def test_all_27_tool_schemas_strict_and_synchronized() -> None:
+def test_all_29_tool_schemas_strict_and_synchronized() -> None:
     tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
-    assert len(tools) == 27
+    assert len(tools) == 29
     for schema in tools.values():
         _assert_strict_schema_tree(schema)
 

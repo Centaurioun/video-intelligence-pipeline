@@ -172,9 +172,196 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert res["hits"][0]["window_fingerprint"] == "wf-1"
         assert res["hits"][1]["window_fingerprint"] == "wf-2"
         hit = res["hits"][0]
-        assert hit["relative_path"] == "b.mp4"
+        assert "relative_path" not in hit
+        assert "relative_path" not in res["hits"][1]
         assert hit["source_sha256"] == "2" * 64
         assert hit["evidence_class"] == "MATCHED"
         assert hit["binding_eligible"] is True
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
+
+        res_with_paths = pub.search(
+            tmp_path, "lib-1", None, TieClient(), "hello", top_k=2, include_relative_path=True
+        )
+        assert [h["relative_path"] for h in res_with_paths["hits"]] == ["b.mp4", "a.mp4"]
+
+
+class _ScopePolicy:
+    def __init__(self, allowed_ids, allow_relative_path):
+        self._ids = frozenset(allowed_ids)
+        self.allow_relative_path = allow_relative_path
+
+    def __contains__(self, item) -> bool:
+        return item in self._ids
+
+
+def _path_gate_manifest_and_identity():
+    from types import SimpleNamespace
+
+    manifest = SimpleNamespace(
+        sha256="c" * 64,
+        coverage_state="COMPLETE",
+        excluded_occurrences=(),
+    )
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-path-1",
+        video_revision_id="rev-path-1",
+        video_space_id="space-path-1",
+        video_policy_id="policy-path-1",
+        runtime_identity="rt-path-1",
+        declared_inventory=(
+            {
+                "occurrence_id": "occ-1",
+                "source_revision_id": "srev-1",
+                "relative_path": "private/family/clip-a.mp4",
+                "source_sha256": "1" * 64,
+            },
+            {
+                "occurrence_id": "occ-2",
+                "source_revision_id": "srev-2",
+                "relative_path": "private/family/clip-b.mp4",
+                "source_sha256": "2" * 64,
+            },
+        ),
+        expected_coverage=(
+            {
+                "window_fingerprint": "wf-1",
+                "expected_ordinal": 0,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 90,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": (
+                    {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+                ),
+            },
+            {
+                "window_fingerprint": "wf-2",
+                "expected_ordinal": 1,
+                "stream_index": 0,
+                "start_pts": 90,
+                "end_pts_exclusive": 180,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": (
+                    {"occurrence_id": "occ-2", "source_revision_id": "srev-2"},
+                ),
+            },
+        ),
+    )
+    return manifest, identity
+
+
+def _path_gate_client():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(client_id="path-gate-client", embed_texts=lambda texts, timeout=10: [[1.0, 0.0]])
+
+
+@pytest.fixture
+def path_gate_service(tmp_path, monkeypatch):
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_management import LibraryManagement
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    manifest, identity = _path_gate_manifest_and_identity()
+    matrix = np.array([[1.0, 0.0], [0.6, 0.8]], dtype="<f4")
+    matrix.setflags(write=False)
+    monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *_a: (manifest, identity, "c" * 64))
+    monkeypatch.setattr(pub, "_matrix", lambda *_a, **_kw: matrix)
+
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    service = LibraryManagement(registry, jobs, tmp_path / "index", (folder,), client=_path_gate_client())
+    lib_id = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    try:
+        yield service, lib_id
+    finally:
+        registry.close()
+        jobs.close()
+
+
+def test_publication_search_path_gate_preserves_pagination_and_rejects_non_bool(tmp_path, monkeypatch):
+    manifest, identity = _path_gate_manifest_and_identity()
+    matrix = np.array([[1.0, 0.0], [0.6, 0.8]], dtype="<f4")
+    matrix.setflags(write=False)
+    client = _path_gate_client()
+
+    with patch.object(pub, "_completed_generation_for_caller", return_value=(manifest, identity, "c" * 64)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        moment_default = pub.search(tmp_path, "lib-1", None, client, "dance", top_k=1, offset=1)
+        video_default = pub.search(tmp_path, "lib-1", None, client, "dance", top_k=2, mode="VIDEO")
+        moment_with_paths = pub.search(
+            tmp_path, "lib-1", None, client, "dance", top_k=1, offset=1, include_relative_path=True
+        )
+
+    assert moment_default["total"] == 2
+    assert len(moment_default["hits"]) == 1
+    assert moment_default["hits"][0]["rank"] == 2
+    assert moment_default["hits"][0]["occurrence_id"] == "occ-2"
+    assert "relative_path" not in moment_default["hits"][0]
+    assert all("relative_path" not in h for h in video_default["hits"])
+
+    assert moment_with_paths["total"] == 2
+    assert moment_with_paths["hits"][0]["rank"] == 2
+    assert moment_with_paths["hits"][0]["relative_path"] == "private/family/clip-b.mp4"
+
+    for bad_value in (1, 0, "true", None, []):
+        with pytest.raises(ValueError, match="LIBRARY_QUERY_INVALID"):
+            pub.search(
+                tmp_path, "lib-1", None, client, "dance", top_k=1, include_relative_path=bad_value
+            )
+
+
+def _assert_hits_omit_relative_path(result):
+    for hit in result["hits"]:
+        assert "relative_path" not in hit
+
+
+def test_library_management_dispatch_desktop_and_mcp_path_gating(path_gate_service):
+    service, lib_id = path_gate_service
+    args = {"library_id": lib_id, "query": "dance", "top_k": 2}
+
+    desktop_res = service.desktop("library_search", args)
+    assert [h["relative_path"] for h in desktop_res["hits"]] == [
+        "private/family/clip-a.mp4",
+        "private/family/clip-b.mp4",
+    ]
+
+    scoped_set = service._dispatch("library_search", args, scope=frozenset({lib_id}))
+    scoped_denied = service._dispatch("library_search", args, scope=_ScopePolicy({lib_id}, False))
+    scoped_non_bool = service._dispatch("library_search", args, scope=_ScopePolicy({lib_id}, "yes"))
+    scoped_allowed = service._dispatch("library_search", args, scope=_ScopePolicy({lib_id}, True))
+
+    _assert_hits_omit_relative_path(scoped_set)
+    _assert_hits_omit_relative_path(scoped_denied)
+    _assert_hits_omit_relative_path(scoped_non_bool)
+    assert [h["relative_path"] for h in scoped_allowed["hits"]] == [
+        "private/family/clip-a.mp4",
+        "private/family/clip-b.mp4",
+    ]
+
+    mcp_default = service.mcp_handlers(frozenset({lib_id}))["library_search"](
+        library_id=lib_id, query="dance", top_k=2, compact=False
+    )
+    mcp_non_bool = service.mcp_handlers(
+        frozenset({lib_id}), allow_relative_path="yes"
+    )["library_search"](library_id=lib_id, query="dance", top_k=2, compact=False)
+    mcp_allowed_verbose = service.mcp_handlers(
+        frozenset({lib_id}), allow_relative_path=True
+    )["library_search"](library_id=lib_id, query="dance", top_k=2, compact=False)
+    mcp_allowed_compact = service.mcp_handlers(
+        frozenset({lib_id}), allow_relative_path=True
+    )["library_search"](library_id=lib_id, query="dance", top_k=2, compact=True)
+
+    _assert_hits_omit_relative_path(mcp_default)
+    _assert_hits_omit_relative_path(mcp_non_bool)
+    assert [h["relative_path"] for h in mcp_allowed_verbose["hits"]] == [
+        "private/family/clip-a.mp4",
+        "private/family/clip-b.mp4",
+    ]
+    _assert_hits_omit_relative_path(mcp_allowed_compact)
