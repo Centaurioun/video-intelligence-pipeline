@@ -332,25 +332,40 @@ class StatusHighWaterStore:
             os.close(lock_fd)
 
 
+def _require_status_within_config_window(status: VerifiedOperationalStatus, trust_config: Any) -> None:
+    issued = _parse_time(status.issued_at, "issued_at")
+    expires = _parse_time(status.expires_at, "expires_at")
+    effective_at = _parse_time(trust_config.parsed.effective_at, "config.effective_at")
+    config_expires = _parse_time(trust_config.parsed.expires_at, "config.expires_at")
+    if issued < effective_at or expires > config_expires:
+        raise OperationalStatusError("operational status validity window exceeds pinned configuration")
+
+
 def load_current_operational_status(
     *,
     expected_release_sha256: str,
     expected_attempt_id: str,
 ) -> VerifiedOperationalStatus:
     """Refresh status from the fixed signed deployment file and user-local high-water."""
-    from vip_fvs.pilot_trust_config import load_pinned_operational_trust_config
+    from vip_fvs.pilot_trust_config import (
+        load_pinned_operational_trust_config,
+        require_pinned_operational_trust_active,
+    )
 
     trust_config = load_pinned_operational_trust_config()
+    now_utc = datetime.now(timezone.utc)
+    require_pinned_operational_trust_active(trust_config, now_utc)
     try:
         raw = STATUS_PATH.read_bytes()
     except OSError as exc:
         raise PilotAuthorityUnavailable("independently authenticated issuer status is unavailable") from exc
     status = _verify_envelope(
-        raw, trust_store=trust_config.trust_store, now_utc=datetime.now(timezone.utc),
+        raw, trust_store=trust_config.trust_store, now_utc=now_utc,
         expected_config_sha256=trust_config.parsed.config_sha256,
         expected_release_sha256=expected_release_sha256,
         expected_attempt_id=expected_attempt_id, test_only=False,
     )
+    _require_status_within_config_window(status, trust_config)
     if status.status != "ACTIVE":
         raise OperationalStatusError("operational issuer status is not active")
     high_water = StatusHighWaterStore(HIGH_WATER_PATH)

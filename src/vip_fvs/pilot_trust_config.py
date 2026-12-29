@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -35,6 +35,7 @@ ROLE_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v2"
 OWNER_LOCAL_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v3"
 ROLE_CONFIG_SCOPE = "VIP07-R193-STAGE2"
 OPERATIONAL_ROLES = frozenset({"BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"})
+_CANONICAL_UTC = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _CONFIG_FIELDS = frozenset({
     "schema_id", "config_id", "issuer_ref", "algorithm", "public_key_x963",
@@ -181,13 +182,64 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
     )
 
 
-def require_pinned_operational_role(config: VerifiedOperationalTrustConfig, role: str) -> None:
+def _require_sealed_config(config: object) -> VerifiedOperationalTrustConfig:
+    if (type(config) is not VerifiedOperationalTrustConfig
+            or config._seal is not _VERIFIED_CONFIG_SEAL
+            or type(config.parsed) is not ParsedOperationalTrustConfig):
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    return config
+
+
+def _parse_canonical_utc(value: object) -> datetime:
+    if type(value) is not str or _CANONICAL_UTC.fullmatch(value) is None:
+        raise ValueError("timestamp must be canonical UTC seconds")
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _coerce_utc_timestamp(now_utc: object) -> datetime:
+    if type(now_utc) is str:
+        try:
+            return _parse_canonical_utc(now_utc)
+        except ValueError as exc:
+            raise PilotAuthorityUnavailable("pinned operational trust verification time is invalid") from exc
+    if not isinstance(now_utc, datetime) or now_utc.tzinfo is None or now_utc.utcoffset() is None:
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    return now_utc.astimezone(timezone.utc)
+
+
+def require_pinned_operational_trust_active(
+    config: VerifiedOperationalTrustConfig,
+    now_utc: str | datetime,
+) -> None:
+    """Require a sealed root-loaded trust config to be active at ``now_utc``."""
+    verified = _require_sealed_config(config)
+    current = _coerce_utc_timestamp(now_utc)
+    try:
+        effective_at = _parse_canonical_utc(verified.parsed.effective_at)
+        expires_at = _parse_canonical_utc(verified.parsed.expires_at)
+    except ValueError as exc:
+        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid") from exc
+    if effective_at >= expires_at:
+        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid")
+    if current < effective_at:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is not yet effective")
+    if current >= expires_at:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is expired")
+
+
+def require_pinned_operational_role(
+    config: VerifiedOperationalTrustConfig,
+    role: str,
+    now_utc: str | datetime | None = None,
+) -> None:
     """Require a role from the root-loaded, independently digest-pinned config."""
     if (type(config) is not VerifiedOperationalTrustConfig or config._seal is not _VERIFIED_CONFIG_SEAL
             or type(role) is not str or role not in OPERATIONAL_ROLES):
         raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
     if not _parsed_config_permits_role(config.parsed, role):
         raise PilotAuthorityUnavailable(f"operational trust configuration does not permit {role}")
+    if now_utc is not None:
+        require_pinned_operational_trust_active(config, now_utc)
 
 
 def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str) -> bool:
@@ -222,5 +274,6 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
 __all__ = [
     "ParsedOperationalTrustConfig", "VerifiedOperationalTrustConfig",
     "load_pinned_operational_trust_config", "parse_operational_trust_config",
-    "require_pinned_operational_role", "OPERATIONAL_ROLES",
+    "require_pinned_operational_role", "require_pinned_operational_trust_active",
+    "OPERATIONAL_ROLES",
 ]
