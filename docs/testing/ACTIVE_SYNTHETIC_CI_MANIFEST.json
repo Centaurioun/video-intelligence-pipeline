@@ -1535,6 +1535,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_media_catalog_sqlite.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_media_presentation.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

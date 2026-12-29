@@ -221,8 +221,9 @@ class BridgeServer:
             self._personal_local_session,
             self._personal_local_library_search_session,
             self._actual_pilot_retrieval_session,
+            self._media_presentation,
         ):
-            if resource is None:
+            if resource is None or not hasattr(resource, "close"):
                 continue
             try:
                 resource.close()
@@ -796,25 +797,12 @@ class BridgeServer:
                 derivative_id = arguments["derivative_id"]
                 if type(derivative_id) is not str or not derivative_id:
                     raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
-                offset, matches, commitment = 0, [], None
-                while True:
-                    page = self._media_presentation.manifest(scope, 8, offset)
-                    if commitment is not None and commitment != page["manifest_commitment_sha256"]:
-                        raise ValueError("MEDIA_MANIFEST_CHANGED")
-                    commitment = page["manifest_commitment_sha256"]
-                    matches.extend(row for row in page["samples"] if row["derivative_id"] == derivative_id)
-                    if page["next_offset"] is None:
-                        break
-                    offset = page["next_offset"]
-                if len(matches) != 1 or matches[0]["media_state"] != "READY":
-                    raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
-                match = matches[0]
-                delivered = self._media_presentation.image(scope, match["sample_id"], match["profile"], commitment)
+                delivered = self._media_presentation.image_by_derivative_id(scope, derivative_id)
                 raw = delivered["image_bytes"]
                 if type(raw) is not bytes or len(raw) > 40 * 1024:
                     raise ValueError("MEDIA_IMAGE_TOO_LARGE")
-                return {"status": "OK", "scope": scope.to_dict(), "sample": match,
-                        "manifest_commitment_sha256": commitment,
+                return {"status": "OK", "scope": scope.to_dict(), "sample": delivered["sample"],
+                        "manifest_commitment_sha256": delivered["manifest_commitment_sha256"],
                         "image_bytes_base64": base64.b64encode(raw).decode("ascii"),
                         "image_byte_length": len(raw)}
             raise ValueError("MEDIA_OPERATION_UNSUPPORTED")

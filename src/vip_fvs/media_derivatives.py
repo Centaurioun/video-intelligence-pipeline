@@ -1,19 +1,28 @@
 """Bounded, content-addressed media derivatives for admitted prepared stills."""
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import io
-import json
 import os
 from contextlib import contextmanager
-import fcntl
+from dataclasses import dataclass
 from pathlib import Path
 import secrets
-from dataclasses import dataclass
+import sqlite3
 import stat
+import time
 
 from PIL import Image, ImageOps
 from gate0.canonical_json import canonical_bytes
+
+from ._media_catalog_sqlite import (
+    _CATALOG_SCHEMA_ID,
+    catalog_head_seal,
+    load_all_catalog_entries,
+    lookup_catalog_entry,
+    upsert_catalog_entry,
+)
 
 
 class DerivativeDenied(ValueError):
@@ -84,24 +93,34 @@ def render_derivative(raw: bytes, profile: str, parent: str, *, max_parent_bytes
                     "parent_commitment_sha256": parent, "profile": profile})
 
 
+_ENTRY_FIELDS = frozenset({
+    "source",
+    "window",
+    "sample_id",
+    "parent_commitment_sha256",
+    "profile",
+    "render",
+    "mime",
+    "width",
+    "height",
+    "byte_length",
+    "artifact_sha256",
+    "relative_path",
+    "evidence_domain",
+    "expires_at",
+})
+_STREAM_CHUNK_BYTES = 65_536
+
+
 def _catalog(authority: object) -> tuple[Path, dict[str, object]]:
     from .media_presentation import _validate_authority
+
     _validate_authority(authority, purpose="MANIFEST")
-    path = Path(authority.cache_root) / "catalog.json"
-    if not os.path.lexists(path):
-        return path, {"schema_id": "vip-ui04-derivative-catalog.v1", "entries": {}}
-    try:
-        raw = _read_cache_file(authority, "catalog.json", max_bytes=16 * 1024 * 1024)
-        value = json.loads(raw)
-        if type(value) is not dict or set(value) != {"schema_id", "entries", "seal_sha256"} or value["schema_id"] != "vip-ui04-derivative-catalog.v1" or type(value["entries"]) is not dict:
-            raise ValueError
-        body = {"schema_id": value["schema_id"], "entries": value["entries"]}
-        expected = hashlib.sha256(canonical_bytes(body)).hexdigest().encode("ascii")
-        if value["seal_sha256"].encode("ascii") != expected or canonical_bytes(value) != raw:
-            raise ValueError
-        return path, body
-    except Exception as exc:
-        raise DerivativeDenied("MEDIA_CATALOG_INVALID") from exc
+    entries, _ = load_all_catalog_entries(authority)
+    return Path(authority.cache_root) / "catalog.sqlite3", {
+        "schema_id": _CATALOG_SCHEMA_ID,
+        "entries": entries,
+    }
 
 
 def _atomic_write(authority: object, name: str, raw: bytes) -> None:
@@ -163,32 +182,48 @@ def _catalog_writer_lock(authority: object):
         os.close(root_fd)
 
 
-def _read_cache_file(authority: object, name: str, *, max_bytes: int) -> bytes:
+def _stat_identity(info: os.stat_result) -> tuple[int, ...]:
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_nlink,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def _stream_read_and_hash(file_fd: int, max_bytes: int) -> tuple[bytes, str]:
+    before = os.fstat(file_fd)
+    if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_INVALID")
+    if before.st_size < 0 or before.st_size > max_bytes:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_INVALID")
+    hasher = hashlib.sha256()
+    chunks = bytearray()
+    while len(chunks) <= max_bytes:
+        block = os.read(file_fd, min(_STREAM_CHUNK_BYTES, max_bytes + 1 - len(chunks)))
+        if not block:
+            break
+        hasher.update(block)
+        chunks.extend(block)
+    after = os.fstat(file_fd)
+    if len(chunks) != before.st_size or _stat_identity(before) != _stat_identity(after):
+        raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_UNSTABLE")
+    return bytes(chunks), hasher.hexdigest()
+
+
+def _read_cache_file_with_digest(authority: object, name: str, *, max_bytes: int) -> tuple[bytes, str]:
     from .media_presentation import _open_admitted_root
+
     if Path(name).name != name:
         raise DerivativeDenied("MEDIA_DERIVATIVE_PATH_INVALID")
     root_fd = file_fd = -1
     try:
         root_fd = _open_admitted_root(authority, "cache")
         file_fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=root_fd)
-        before = os.fstat(file_fd)
-        import stat
-        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size < 0 or before.st_size > max_bytes:
-            raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_INVALID")
-        data = bytearray()
-        while len(data) <= max_bytes:
-            block = os.read(file_fd, min(65_536, max_bytes + 1 - len(data)))
-            if not block:
-                break
-            data.extend(block)
-        after = os.fstat(file_fd)
-        identity_before = (before.st_dev, before.st_ino, before.st_mode, before.st_nlink, before.st_size,
-                           before.st_mtime_ns, before.st_ctime_ns)
-        identity_after = (after.st_dev, after.st_ino, after.st_mode, after.st_nlink, after.st_size,
-                          after.st_mtime_ns, after.st_ctime_ns)
-        if len(data) != before.st_size or identity_before != identity_after:
-            raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_UNSTABLE")
-        return bytes(data)
+        return _stream_read_and_hash(file_fd, max_bytes)
     except OSError as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_FILE_UNAVAILABLE") from exc
     finally:
@@ -198,8 +233,76 @@ def _read_cache_file(authority: object, name: str, *, max_bytes: int) -> bytes:
             os.close(root_fd)
 
 
+def _read_cache_file(authority: object, name: str, *, max_bytes: int) -> bytes:
+    raw, _ = _read_cache_file_with_digest(authority, name, max_bytes=max_bytes)
+    return raw
+
+
+def _verify_jpeg_header(raw: bytes, entry: dict[str, object], authority: object) -> None:
+    if len(raw) < 4 or raw[:2] != b"\xff\xd8" or raw[-2:] != b"\xff\xd9":
+        raise DerivativeDenied("MEDIA_DERIVATIVE_METADATA_MISMATCH")
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            width, height = image.size
+            if image.format != "JPEG" or entry.get("mime") != "image/jpeg":
+                raise ValueError
+            if (width, height) != (entry.get("width"), entry.get("height")):
+                raise ValueError
+            if width * height > authority.max_decoded_pixels:
+                raise ValueError
+            if not _profile_allows_dimensions(entry.get("profile"), width, height):
+                raise ValueError
+    except DerivativeDenied:
+        raise
+    except Exception as exc:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_METADATA_MISMATCH") from exc
+
+
+def _validate_entry_envelope(authority: object, derivative_id: str, entry: object) -> dict[str, object]:
+    if type(entry) is not dict or set(entry) != _ENTRY_FIELDS:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+    if entry.get("evidence_domain") != authority.evidence_domain:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+    expires_at = entry.get("expires_at")
+    if expires_at != authority.expires_at or expires_at <= time.time():
+        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+    if entry.get("source") != authority.source_key.to_dict():
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    render = {k: entry.get(k) for k in ("mime", "width", "height", "artifact_sha256")}
+    identity = {
+        "source": entry.get("source"),
+        "window": entry.get("window"),
+        "sample_id": entry.get("sample_id"),
+        "parent_commitment_sha256": entry.get("parent_commitment_sha256"),
+        "profile": entry.get("profile"),
+        "render": render,
+    }
+    if hashlib.sha256(canonical_bytes(identity)).hexdigest() != derivative_id:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_IDENTITY_MISMATCH")
+    return entry
+
+
+def _validate_entry_binding(authority: object, entry: dict[str, object], scope: object) -> None:
+    from .media_presentation import _frame_index_for_authority
+
+    indexed = _frame_index_for_authority(authority).get(entry.get("sample_id"))
+    if indexed is None:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    row, _frame, expected_parent = indexed
+    if row["window_fingerprint"] != entry.get("window"):
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    if entry.get("parent_commitment_sha256") != expected_parent:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    if entry.get("profile") not in authority.profiles:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+    if scope.kind == "WINDOW":
+        if scope.hit is None or scope.hit.window_fingerprint != entry.get("window"):
+            raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
+
+
 def publish_derivative(authority: object, frame_id: str, profile: str, raw: bytes, parent: str) -> str:
-    from .media_presentation import _validate_authority
+    from .media_presentation import _frame_index_for_authority, _validate_authority
+
     authority = _validate_authority(authority, purpose="PUBLISH_DERIVATIVE")
     if profile not in authority.profiles:
         raise DerivativeDenied("MEDIA_PROFILE_NOT_AUTHORIZED")
@@ -210,26 +313,34 @@ def publish_derivative(authority: object, frame_id: str, profile: str, raw: byte
             max_decoded_pixels=authority.max_decoded_pixels,
         )
     derivative, metadata = rendered.raw, rendered.metadata
-    frame = next((f for row in authority.workload.manifest["windows"] for f in row["frames"]
-                  if f["frame_id"] == frame_id), None)
-    row = next((row for row in authority.workload.manifest["windows"]
-                if frame in row["frames"]), None) if frame else None
-    if frame is None or row is None:
+    indexed = _frame_index_for_authority(authority).get(frame_id)
+    if indexed is None:
         raise DerivativeDenied("MEDIA_SAMPLE_UNKNOWN")
-    identity = {"source": authority.source_key.to_dict(), "window": row["window_fingerprint"],
-                "sample_id": frame_id, "parent_commitment_sha256": parent,
-                "profile": profile, "render": {k: metadata[k] for k in ("mime", "width", "height", "artifact_sha256")}}
+    row = indexed[0]
+    identity = {
+        "source": authority.source_key.to_dict(),
+        "window": row["window_fingerprint"],
+        "sample_id": frame_id,
+        "parent_commitment_sha256": parent,
+        "profile": profile,
+        "render": {k: metadata[k] for k in ("mime", "width", "height", "artifact_sha256")},
+    }
     derivative_id = hashlib.sha256(canonical_bytes(identity)).hexdigest()
+    entry = {
+        **identity,
+        **metadata,
+        "relative_path": f"{derivative_id}.jpg",
+        "evidence_domain": authority.evidence_domain,
+        "expires_at": authority.expires_at,
+    }
     try:
         with _catalog_writer_lock(authority):
             _atomic_write(authority, f"{derivative_id}.jpg", derivative)
-            _, body = _catalog(authority)
-            entries = dict(body["entries"])
-            entries[derivative_id] = {**identity, **metadata, "relative_path": f"{derivative_id}.jpg",
-                "evidence_domain": authority.evidence_domain, "expires_at": authority.expires_at}
-            new_body = {"schema_id": body["schema_id"], "entries": entries}
-            envelope = {**new_body, "seal_sha256": hashlib.sha256(canonical_bytes(new_body)).hexdigest()}
-            _atomic_write(authority, "catalog.json", canonical_bytes(envelope))
+            upsert_catalog_entry(authority, derivative_id, entry)
+    except sqlite3.IntegrityError as exc:
+        raise DerivativeDenied("MEDIA_CATALOG_RENDITION_AMBIGUOUS") from exc
+    except DerivativeDenied:
+        raise
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
     return derivative_id
@@ -237,73 +348,46 @@ def publish_derivative(authority: object, frame_id: str, profile: str, raw: byte
 
 def read_derivative(authority: object, derivative_id: str, scope: object) -> bytes:
     from .media_presentation import _scope_matches_any, _validate_authority
+
     authority = _validate_authority(authority, purpose="READ_DERIVATIVE")
     if not _scope_matches_any(scope, authority):
         raise DerivativeDenied("MEDIA_SCOPE_MISMATCH")
-    path, body = _catalog(authority)
-    entry = body["entries"].get(derivative_id)
-    entry_fields = {"source", "window", "sample_id", "parent_commitment_sha256", "profile", "render",
-                    "mime", "width", "height", "byte_length", "artifact_sha256", "relative_path",
-                    "evidence_domain", "expires_at"}
-    if (type(entry) is not dict or set(entry) != entry_fields
-            or entry.get("evidence_domain") != authority.evidence_domain
-            or entry.get("expires_at") != authority.expires_at
-            or entry.get("expires_at", 0) <= __import__("time").time()):
-        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
-    if entry.get("source") != authority.source_key.to_dict():
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
-    expected_id = hashlib.sha256(canonical_bytes({"source": entry.get("source"), "window": entry.get("window"),
-        "sample_id": entry.get("sample_id"), "parent_commitment_sha256": entry.get("parent_commitment_sha256"),
-        "profile": entry.get("profile"), "render": {k: entry.get(k) for k in ("mime", "width", "height", "artifact_sha256")}})).hexdigest()
-    if expected_id != derivative_id:
-        raise DerivativeDenied("MEDIA_DERIVATIVE_IDENTITY_MISMATCH")
-    frame = next((frame for row in authority.workload.manifest["windows"]
-                  if row["window_fingerprint"] == entry.get("window")
-                  for frame in row["frames"] if frame["frame_id"] == entry.get("sample_id")), None)
-    row = next((row for row in authority.workload.manifest["windows"]
-                if row["window_fingerprint"] == entry.get("window")), None)
-    expected_parent = hashlib.sha256(canonical_bytes({"source": authority.source_key.to_dict(),
-        "window": row["window_fingerprint"], "frame": frame, "workload": authority.workload.sha256,
-        "pts_timebase": authority.workload.pts_timebase_evidence_sha256})).hexdigest() if frame and row else None
-    if (expected_parent is None or entry.get("parent_commitment_sha256") != expected_parent
-            or entry.get("profile") not in authority.profiles
-            or (scope.kind == "WINDOW" and (scope.hit is None or scope.hit.window_fingerprint != entry.get("window")))):
-        raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
-    target_name = entry.get("relative_path")
-    if (type(target_name) is not str or Path(target_name).name != target_name
-            or target_name != f"{derivative_id}.jpg"):
+    entry, _ = lookup_catalog_entry(authority, derivative_id)
+    verified_entry = _validate_entry_envelope(authority, derivative_id, entry)
+    _validate_entry_binding(authority, verified_entry, scope)
+    target_name = verified_entry.get("relative_path")
+    if type(target_name) is not str or target_name != f"{derivative_id}.jpg":
         raise DerivativeDenied("MEDIA_DERIVATIVE_PATH_INVALID")
     try:
-        raw = _read_cache_file(authority, target_name, max_bytes=authority.max_encoded_bytes)
+        raw, digest = _read_cache_file_with_digest(
+            authority, target_name, max_bytes=authority.max_encoded_bytes,
+        )
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE") from exc
-    if (len(raw) != entry.get("byte_length") or len(raw) > authority.max_encoded_bytes
-            or hashlib.sha256(raw).hexdigest() != entry.get("artifact_sha256")):
+    if len(raw) != verified_entry.get("byte_length") or digest != verified_entry.get("artifact_sha256"):
         raise DerivativeDenied("MEDIA_DERIVATIVE_DIGEST_MISMATCH")
-    try:
-        with _decode_slot(authority):
-            with Image.open(io.BytesIO(raw)) as image:
-                if (image.format != "JPEG" or entry.get("mime") != "image/jpeg"
-                        or image.size != (entry.get("width"), entry.get("height"))
-                        or image.width * image.height > authority.max_decoded_pixels
-                        or not _profile_allows_dimensions(entry.get("profile"), image.width, image.height)):
-                    raise ValueError
-                image.load()
-    except Exception as exc:
-        raise DerivativeDenied("MEDIA_DERIVATIVE_METADATA_MISMATCH") from exc
+    _verify_jpeg_header(raw, verified_entry, authority)
     _validate_authority(authority, purpose="READ_DERIVATIVE")
     return raw
 
 
 def catalog_bytes(authority: object) -> bytes:
-    path, _ = _catalog(authority)
-    if not os.path.lexists(path):
+    from .media_presentation import _validate_authority
+
+    _validate_authority(authority, purpose="MANIFEST")
+    entries, head_seal = load_all_catalog_entries(authority)
+    if not head_seal:
         return b""
-    return _read_cache_file(authority, path.name, max_bytes=16 * 1024 * 1024)
+    body = {"schema_id": _CATALOG_SCHEMA_ID, "entries": entries}
+    envelope = {**body, "seal_sha256": hashlib.sha256(canonical_bytes(body)).hexdigest()}
+    return canonical_bytes(envelope)
 
 
 def catalog_seal_bytes(authority: object) -> bytes:
-    raw = catalog_bytes(authority)
-    if not raw:
+    from .media_presentation import _validate_authority
+
+    _validate_authority(authority, purpose="MANIFEST")
+    head_seal = catalog_head_seal(authority)
+    if not head_seal:
         return b""
-    return json.loads(raw)["seal_sha256"].encode("ascii")
+    return head_seal.encode("ascii")

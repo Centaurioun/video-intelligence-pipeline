@@ -19,6 +19,9 @@ def _image(service, scope, sample_id, profile="CARD"):
 
 def _publish_committed_jpeg(service, tmp_path, profile, size):
     """Replace a rendition with valid JPEG bytes and recompute every catalog commitment."""
+    import sqlite3
+    from vip_fvs._media_catalog_sqlite import compute_head_seal, compute_row_seal, _xor_hex_digests
+
     service.publish_derivative("frame-0", profile,
                                Path(service.prepared_artifact_root, "frames/frame-0.png").read_bytes())
     catalog = json.loads(service.catalog_bytes())
@@ -36,12 +39,29 @@ def _publish_committed_jpeg(service, tmp_path, profile, size):
     entry.update(identity)
     entry.update({"mime": "image/jpeg", "width": size[0], "height": size[1], "byte_length": len(raw),
                   "artifact_sha256": render["artifact_sha256"], "relative_path": f"{derivative_id}.jpg"})
-    del catalog["entries"][old_id]
-    catalog["entries"][derivative_id] = entry
-    body = {"schema_id": catalog["schema_id"], "entries": catalog["entries"]}
-    catalog["seal_sha256"] = hashlib.sha256(canonical_bytes(body)).hexdigest()
     (tmp_path / "derivatives" / f"{derivative_id}.jpg").write_bytes(raw)
-    (tmp_path / "derivatives" / "catalog.json").write_bytes(canonical_bytes(catalog))
+    new_seal = compute_row_seal(derivative_id, entry)
+    with sqlite3.connect(tmp_path / "derivatives" / "catalog.sqlite3") as conn:
+        old_seal = conn.execute(
+            "SELECT row_seal_sha256 FROM derivatives WHERE derivative_id = ?", (old_id,),
+        ).fetchone()[0]
+        meta = dict(conn.execute("SELECT key, value FROM catalog_meta").fetchall())
+        new_xor = _xor_hex_digests(_xor_hex_digests(meta["row_seals_xor_sha256"], old_seal), new_seal)
+        new_head = compute_head_seal(int(meta["entry_count"]), new_xor)
+        conn.execute("DELETE FROM derivatives WHERE derivative_id = ?", (old_id,))
+        conn.execute(
+            """INSERT INTO derivatives (
+                derivative_id, window, sample_id, parent_commitment_sha256,
+                profile, entry_json, row_seal_sha256
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (derivative_id, entry["window"], entry["sample_id"], entry["parent_commitment_sha256"],
+             profile, sqlite3.Binary(canonical_bytes(entry)), new_seal),
+        )
+        conn.executemany(
+            "UPDATE catalog_meta SET value = ? WHERE key = ?",
+            ((new_xor, "row_seals_xor_sha256"), (new_head, "catalog_head_seal_sha256")),
+        )
+        conn.commit()
     return derivative_id
 
 
@@ -600,22 +620,21 @@ def test_derivative_bytes_and_metadata_are_bounded_and_parent_bound(tmp_path):
 
 
 def test_failed_derivative_publication_preserves_previous_catalog_and_seal(tmp_path, monkeypatch):
-    from vip_fvs import media_derivatives
+    from vip_fvs import _media_catalog_sqlite, media_derivatives
 
     service, _, _, _, payload, *_ = _fixture(tmp_path)
     service.publish_derivative("frame-0", "CARD", payload)
     before = service.catalog_bytes()
     seal = service.catalog_seal_bytes()
-    original_rename = media_derivatives.os.rename
 
-    def fail_catalog(source, target, *, src_dir_fd, dst_dir_fd):
-        if target == "catalog.json":
-            raise OSError("injected catalog publication failure")
-        return original_rename(source, target, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+    def fail_commit(conn, derivative_id, entry):
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM derivatives")
+        raise OSError("injected catalog publication failure")
 
-    monkeypatch.setattr(media_derivatives.os, "rename", fail_catalog)
+    monkeypatch.setattr(_media_catalog_sqlite, "_commit_upsert", fail_commit)
     with pytest.raises(media_derivatives.DerivativeDenied):
-        service.publish_derivative("frame-0", "CARD", payload)
+        service.publish_derivative("frame-0", "SELECTED", payload)
     assert service.catalog_bytes() == before
     assert service.catalog_seal_bytes() == seal
 
