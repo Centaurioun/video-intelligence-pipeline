@@ -186,6 +186,317 @@ def test_writer_lock_excludes_a_separate_process(paths: GenerationPaths):
     assert "CONCURRENT_WRITER" in result.stdout
 
 
+def test_writer_lock_rejects_existing_symlink_without_modifying_sentinel(tmp_path: Path):
+    sentinel = tmp_path / "sentinel.txt"
+    sentinel.write_bytes(b"untouched-sentinel")
+    before_bytes = sentinel.read_bytes()
+    before_mtime_ns = sentinel.stat().st_mtime_ns
+
+    lock_link = tmp_path / "writer.lock"
+    lock_link.symlink_to(sentinel)
+
+    for factory in (
+        WriterLock,
+        WriterLock.blocking_exclusive,
+        WriterLock.existing_shared,
+        WriterLock.existing_exclusive,
+    ):
+        with pytest.raises(ValueError, match="WRITER_LOCK_SYMLINK_REFUSED"):
+            with factory(lock_link):
+                pass
+
+    assert sentinel.read_bytes() == before_bytes
+    assert sentinel.stat().st_mtime_ns == before_mtime_ns
+
+
+def test_writer_lock_rejects_dangling_symlink_without_creating_target(tmp_path: Path):
+    missing_target = tmp_path / "missing_target.txt"
+    lock_link = tmp_path / "writer.lock"
+    lock_link.symlink_to(missing_target)
+
+    for factory in (
+        WriterLock,
+        WriterLock.blocking_exclusive,
+        WriterLock.existing_shared,
+        WriterLock.existing_exclusive,
+    ):
+        with pytest.raises(ValueError, match="WRITER_LOCK_SYMLINK_REFUSED"):
+            with factory(lock_link):
+                pass
+
+    assert not missing_target.exists()
+    assert not missing_target.is_symlink()
+
+
+def test_writer_lock_rejects_symlink_parent_directory(tmp_path: Path):
+    real_dir = tmp_path / "real_dir"
+    real_dir.mkdir()
+    sentinel = real_dir / "writer.lock"
+    sentinel.write_bytes(b"parent-sentinel")
+
+    sym_dir = tmp_path / "sym_dir"
+    sym_dir.symlink_to(real_dir, target_is_directory=True)
+    for factory in (WriterLock, WriterLock.existing_shared, WriterLock.existing_exclusive):
+        with pytest.raises(ValueError, match="WRITER_LOCK_SYMLINK_PARENT"):
+            with factory(sym_dir / "writer.lock"):
+                pass
+    assert sentinel.read_bytes() == b"parent-sentinel"
+
+    dangling_parent = tmp_path / "dangling_parent"
+    missing_dir = tmp_path / "nonexistent_dir"
+    dangling_parent.symlink_to(missing_dir)
+    with pytest.raises(ValueError, match="WRITER_LOCK_SYMLINK_PARENT"):
+        with WriterLock(dangling_parent / "writer.lock"):
+            pass
+    assert not missing_dir.exists()
+
+    file_parent = tmp_path / "not_a_dir"
+    file_parent.write_bytes(b"file")
+    for factory in (WriterLock, WriterLock.existing_shared):
+        with pytest.raises(ValueError, match="WRITER_LOCK_PARENT_NOT_DIRECTORY"):
+            with factory(file_parent / "writer.lock"):
+                pass
+
+
+def test_writer_lock_rejects_nonregular_targets_fifo_and_directory(tmp_path: Path):
+    import os
+
+    dir_target = tmp_path / "lock_dir"
+    dir_target.mkdir()
+    for factory in (WriterLock, WriterLock.existing_shared, WriterLock.existing_exclusive):
+        with pytest.raises(ValueError, match="WRITER_LOCK_NOT_REGULAR"):
+            with factory(dir_target):
+                pass
+
+    fifo_target = tmp_path / "lock_fifo"
+    os.mkfifo(fifo_target)
+    for factory in (WriterLock, WriterLock.existing_shared, WriterLock.existing_exclusive):
+        with pytest.raises(ValueError, match="WRITER_LOCK_NOT_REGULAR"):
+            with factory(fifo_target):
+                pass
+
+    for bad_path in (Path("/"), Path("."), Path("bad\x00lock")):
+        with pytest.raises(ValueError, match="WRITER_LOCK_NOT_REGULAR"):
+            with WriterLock(bad_path):
+                pass
+
+
+def test_writer_lock_rejects_hardlink_target(tmp_path: Path):
+    import os
+
+    original = tmp_path / "original.lock"
+    original.write_bytes(b"orig")
+    hardlink = tmp_path / "writer.lock"
+    os.link(original, hardlink)
+
+    for factory in (WriterLock, WriterLock.existing_shared, WriterLock.existing_exclusive):
+        with pytest.raises(ValueError, match="WRITER_LOCK_HARDLINK_REFUSED"):
+            with factory(hardlink):
+                pass
+
+
+def test_writer_lock_fails_explicitly_when_o_nofollow_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import persistent_local_index.storage as storage_module
+
+    lock_path = tmp_path / "writer.lock"
+    monkeypatch.delattr(storage_module.os, "O_NOFOLLOW", raising=False)
+    with pytest.raises(RuntimeError, match="WRITER_LOCK_O_NOFOLLOW_UNAVAILABLE"):
+        with WriterLock(lock_path):
+            pass
+    assert not lock_path.exists()
+
+    monkeypatch.setattr(storage_module.os, "O_NOFOLLOW", 0, raising=False)
+    with pytest.raises(RuntimeError, match="WRITER_LOCK_O_NOFOLLOW_UNAVAILABLE"):
+        with WriterLock(lock_path):
+            pass
+    assert not lock_path.exists()
+
+
+def test_writer_lock_releases_opened_fd_on_all_enter_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import errno
+    import os
+    import stat
+    from types import SimpleNamespace
+    import persistent_local_index.storage as storage_module
+
+    lock_path = tmp_path / "writer.lock"
+    lock_path.touch()
+
+    real_open = os.open
+    real_close = os.close
+    real_fstat = os.fstat
+    real_flock = storage_module.fcntl.flock
+
+    def run_and_check_no_leaks(setup_fn, exc_type, match_regex):
+        opened_fds: list[int] = []
+        closed_fds: list[int] = []
+
+        def tracked_open(*args, **kwargs):
+            fd = real_open(*args, **kwargs)
+            opened_fds.append(fd)
+            return fd
+
+        def tracked_close(fd):
+            closed_fds.append(fd)
+            return real_close(fd)
+
+        with monkeypatch.context() as m:
+            m.setattr(storage_module.os, "open", tracked_open)
+            m.setattr(storage_module.os, "close", tracked_close)
+            setup_fn(m)
+            lock = WriterLock(lock_path)
+            with pytest.raises(exc_type, match=match_regex):
+                lock.__enter__()
+            assert lock._fd is None
+        assert len(opened_fds) >= 1
+        assert sorted(opened_fds) == sorted(closed_fds)
+
+    # 1) fstat failure on target fd -> closes fd, flock not called
+    def setup_fstat_error(m):
+        m.setattr(
+            storage_module.fcntl,
+            "flock",
+            lambda *a, **k: pytest.fail("flock must not run when fstat fails"),
+        )
+
+        def failing_fstat(fd):
+            info = real_fstat(fd)
+            if not stat.S_ISDIR(info.st_mode):
+                raise OSError(errno.EIO, "fstat boom")
+            return info
+
+        m.setattr(storage_module.os, "fstat", failing_fstat)
+
+    run_and_check_no_leaks(setup_fstat_error, OSError, "fstat boom")
+
+    # 2) S_ISREG failure on target fd -> closes fd, flock not called
+    def setup_non_regular_fstat(m):
+        m.setattr(
+            storage_module.fcntl,
+            "flock",
+            lambda *a, **k: pytest.fail("flock must not run on non-regular fd"),
+        )
+
+        def non_regular_fstat(fd):
+            info = real_fstat(fd)
+            if not stat.S_ISDIR(info.st_mode):
+                return SimpleNamespace(st_mode=stat.S_IFIFO | 0o644, st_nlink=1)
+            return info
+
+        m.setattr(storage_module.os, "fstat", non_regular_fstat)
+
+    run_and_check_no_leaks(setup_non_regular_fstat, ValueError, "WRITER_LOCK_NOT_REGULAR")
+
+    # 3) st_nlink != 1 hardlink on target fd -> closes fd, flock not called
+    def setup_hardlink_fstat(m):
+        m.setattr(
+            storage_module.fcntl,
+            "flock",
+            lambda *a, **k: pytest.fail("flock must not run on hardlinked fd"),
+        )
+
+        def hardlink_fstat(fd):
+            info = real_fstat(fd)
+            if not stat.S_ISDIR(info.st_mode):
+                return SimpleNamespace(st_mode=info.st_mode, st_nlink=2)
+            return info
+
+        m.setattr(storage_module.os, "fstat", hardlink_fstat)
+
+    run_and_check_no_leaks(setup_hardlink_fstat, ValueError, "WRITER_LOCK_HARDLINK_REFUSED")
+
+    # 4) flock BlockingIOError -> closes fd, raises RuntimeError("CONCURRENT_WRITER")
+    def setup_blocking_io(m):
+        def raise_blocking(_fd, _op):
+            raise BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable")
+
+        m.setattr(storage_module.fcntl, "flock", raise_blocking)
+
+    run_and_check_no_leaks(setup_blocking_io, RuntimeError, "^CONCURRENT_WRITER$")
+
+    # 5) flock unexpected OSError -> closes fd, propagates OSError (not CONCURRENT_WRITER)
+    def setup_unexpected_oserror(m):
+        def raise_eio(_fd, _op):
+            raise OSError(errno.EIO, "unexpected flock io error")
+
+        m.setattr(storage_module.fcntl, "flock", raise_eio)
+
+    run_and_check_no_leaks(setup_unexpected_oserror, OSError, "unexpected flock io error")
+
+    # Sanity check: real flock still works afterwards
+    m_check = real_flock
+    assert m_check is storage_module.fcntl.flock
+    with WriterLock(lock_path):
+        pass
+
+
+def test_writer_lock_missing_create_false_blocking_mode_and_reentry(tmp_path: Path):
+    import threading
+    import time
+
+    missing_lock = tmp_path / "missing_dir" / "writer.lock"
+    with pytest.raises(ValueError, match="GENERATION_LOCK_MISSING"):
+        with WriterLock.existing_shared(missing_lock):
+            pass
+    with pytest.raises(ValueError, match="GENERATION_LOCK_MISSING"):
+        with WriterLock.existing_exclusive(missing_lock):
+            pass
+    assert not missing_lock.parent.exists()
+
+    existing_dir_missing_lock = tmp_path / "existing" / "writer.lock"
+    existing_dir_missing_lock.parent.mkdir()
+    with pytest.raises(ValueError, match="GENERATION_LOCK_MISSING"):
+        with WriterLock.existing_shared(existing_dir_missing_lock):
+            pass
+    with pytest.raises(ValueError, match="GENERATION_LOCK_MISSING"):
+        with WriterLock.existing_exclusive(existing_dir_missing_lock):
+            pass
+    assert not existing_dir_missing_lock.exists()
+
+    # Blocking exclusive waits for competing writer and succeeds upon release
+    blocking_path = tmp_path / "blocking.lock"
+    entered = threading.Event()
+    blocked_entered = threading.Event()
+    release_first = threading.Event()
+
+    def holder():
+        with WriterLock(blocking_path):
+            entered.set()
+            release_first.wait(timeout=2)
+
+    def waiter():
+        assert entered.wait(timeout=2)
+        with WriterLock.blocking_exclusive(blocking_path):
+            blocked_entered.set()
+
+    t1 = threading.Thread(target=holder)
+    t2 = threading.Thread(target=waiter)
+    t1.start()
+    t2.start()
+    assert entered.wait(timeout=2)
+    time.sleep(0.05)
+    assert not blocked_entered.is_set()
+    release_first.set()
+    t1.join(timeout=2)
+    t2.join(timeout=2)
+    assert blocked_entered.is_set()
+
+    # Legitimate re-entry on same instance after __exit__ and normal restart
+    reusable = WriterLock(blocking_path)
+    with reusable:
+        pass
+    with reusable:
+        pass
+    with WriterLock.existing_exclusive(blocking_path):
+        pass
+    with WriterLock.existing_shared(blocking_path):
+        pass
+
+
 # --- append + commit authority --------------------------------------------
 
 
