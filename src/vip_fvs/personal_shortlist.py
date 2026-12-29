@@ -1,6 +1,7 @@
 """Bounded, read-only candidate pools across independently authorized searches."""
 import hashlib
 import json
+import re
 from itertools import zip_longest
 
 from .personal_selection_groups import selection_groups
@@ -61,10 +62,28 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
                 evidence="UNVERIFIED_CANDIDATES", **visual)
 
 
+_UNIFORM_SHORTLIST_ERROR_CODES = frozenset({
+    "LIBRARY_INDEX_VERIFICATION_FAILED",
+    "LIBRARY_OFFLINE",
+    "LIBRARY_MODEL_UNAVAILABLE",
+    "LIBRARY_NOT_INDEXED",
+    "LIBRARY_GENERATION_INVALID",
+    "LIBRARY_UNAUTHORIZED",
+    "LIBRARY_SCOPE_DENIED",
+})
+
+
 def _unavailable_shortlist(unavailable):
     codes = {item["error_code"] for item in unavailable}
-    code = "LIBRARY_INDEX_VERIFICATION_FAILED" if codes == {"LIBRARY_INDEX_VERIFICATION_FAILED"} else "DISCOVERY_FAILED"
-    return dict(status="ERROR", error_code=code, unavailable=unavailable)
+    uniform = next(iter(codes)) if len(codes) == 1 else None
+    code = uniform if uniform in _UNIFORM_SHORTLIST_ERROR_CODES else "DISCOVERY_FAILED"
+    return {"status": "ERROR", "error_code": code, "unavailable": unavailable}
+
+
+def _safe_library_error(code):
+    if type(code) is str and re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code):
+        return code
+    return "DISCOVERY_FAILED"
 
 
 def _fetch_pages(search, library_ids, english_query, top_k):
@@ -73,7 +92,7 @@ def _fetch_pages(search, library_ids, english_query, top_k):
         result = search(library_id=key, query=english_query, mode="VIDEO",
                         top_k=top_k)
         if result.get("status") != "OK":
-            unavailable.append(dict(library_id=key, error_code=result.get("error_code", "DISCOVERY_FAILED")))
+            unavailable.append(dict(library_id=key, error_code=_safe_library_error(result.get("error_code"))))
             continue
         pages.append([(key, result["generation"], h) for h in result["hits"]])
     return pages, unavailable
