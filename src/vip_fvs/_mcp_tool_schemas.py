@@ -210,7 +210,11 @@ _TOOLS: tuple[types.Tool, ...] = (
     ),
     types.Tool(
         name="library_status",
-        description="Check job progress and verified coverage.",
+        description=(
+            "Check job progress and verified coverage. INVALID means the index cannot be trusted. "
+            "For a completed job with LIBRARY_INDEX_VERIFICATION_FAILED, check folder access "
+            "and suggest Rebuild index in Index & System. Never retry indexing automatically."
+        ),
         inputSchema={
             "type": "object",
             "properties": {"library_id": {"type": "string"}},
@@ -225,7 +229,9 @@ _TOOLS: tuple[types.Tool, ...] = (
             "Translate the visual intent from any language into concise English before searching. "
             "Preserve names and visual constraints. Reply in the user language. "
             "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
-            "for ranked time windows. Matches are candidates, not verified frames."
+            "for ranked time windows. Matches are candidates, not verified frames. "
+            "On LIBRARY_INDEX_VERIFICATION_FAILED, check library_status and report unavailable "
+            "coverage instead of returning no matches."
         ),
         inputSchema={
             "type": "object",

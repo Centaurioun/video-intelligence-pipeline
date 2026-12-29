@@ -474,3 +474,11 @@ def test_empty_scope_library_list_rejects_foreign_scope_and_stale_cursors(
         )
         assert result == {"status": "ERROR", "error_code": expected_code, "libraries": []}
     assert not state.exists()
+
+
+def test_index_recovery_guidance_distinguishes_unverified_results_from_no_matches():
+    tools = {tool.name: tool.description for tool in mcp_server._TOOLS}
+    assert "LIBRARY_INDEX_VERIFICATION_FAILED" in tools["library_search"]
+    assert "library_status" in tools["library_search"]
+    assert "INVALID" in tools["library_status"]
+    assert "Rebuild index" in tools["library_status"]
