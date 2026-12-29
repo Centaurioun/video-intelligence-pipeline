@@ -32,14 +32,38 @@ enum VIPFontWeight: String, Equatable, Hashable, Sendable {
     }
 }
 
+/// Platform-independent Dynamic Type text style token for deterministic testing and SwiftUI mapping.
+enum VIPTextStyle: String, Equatable, Hashable, Sendable {
+    case title3
+    case callout
+    case subheadline
+    case footnote
+    case caption
+
+    var swiftUITextStyle: Font.TextStyle {
+        switch self {
+        case .title3: return .title3
+        case .callout: return .callout
+        case .subheadline: return .subheadline
+        case .footnote: return .footnote
+        case .caption: return .caption
+        }
+    }
+}
+
 /// Dynamic-Type-friendly typography token aligned with Figma v1.4 Inter scale mapped to SF Pro.
 struct VIPTypographyToken: Equatable, Hashable, Sendable {
     let size: Double
     let weight: VIPFontWeight
     let role: String
+    let textStyle: VIPTextStyle
+
+    var swiftUITextStyle: Font.TextStyle {
+        textStyle.swiftUITextStyle
+    }
 
     var font: Font {
-        .system(size: CGFloat(size), weight: weight.swiftUIWeight, design: .default)
+        .system(swiftUITextStyle, design: .default, weight: weight.swiftUIWeight)
     }
 }
 
@@ -90,13 +114,13 @@ enum VIPSpacingTokens {
 
 /// Typography scale matching Figma v1.4 (`Inter` -> macOS SF Pro / system sans).
 enum VIPTypographyScale {
-    static let brandWide = VIPTypographyToken(size: 19, weight: .semibold, role: "brandWide")
-    static let brandCompact = VIPTypographyToken(size: 18, weight: .semibold, role: "brandCompact")
-    static let navTab = VIPTypographyToken(size: 12, weight: .medium, role: "navTab")
-    static let statusPill = VIPTypographyToken(size: 11, weight: .medium, role: "statusPill")
-    static let cardTitle = VIPTypographyToken(size: 13, weight: .medium, role: "cardTitle")
-    static let cardDescription = VIPTypographyToken(size: 12, weight: .medium, role: "cardDescription")
-    static let cardMetadata = VIPTypographyToken(size: 11, weight: .medium, role: "cardMetadata")
+    static let brandWide = VIPTypographyToken(size: 19, weight: .semibold, role: "brandWide", textStyle: .title3)
+    static let brandCompact = VIPTypographyToken(size: 18, weight: .semibold, role: "brandCompact", textStyle: .title3)
+    static let navTab = VIPTypographyToken(size: 12, weight: .medium, role: "navTab", textStyle: .subheadline)
+    static let statusPill = VIPTypographyToken(size: 11, weight: .medium, role: "statusPill", textStyle: .footnote)
+    static let cardTitle = VIPTypographyToken(size: 13, weight: .medium, role: "cardTitle", textStyle: .callout)
+    static let cardDescription = VIPTypographyToken(size: 12, weight: .medium, role: "cardDescription", textStyle: .subheadline)
+    static let cardMetadata = VIPTypographyToken(size: 11, weight: .medium, role: "cardMetadata", textStyle: .caption)
 }
 
 /// Top-level Figma v1.4 design token namespace.

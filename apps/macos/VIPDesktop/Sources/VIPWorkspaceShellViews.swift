@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // MARK: - Persistent Header Bar (Wide 78pt / Compact 72pt)
@@ -48,8 +49,65 @@ struct VIPShellHeaderBar<Tabs: View, ContextMeta: View>: View {
             VIPStatusPill(label: configuration.statusLabel, tone: configuration.statusTone)
         }
         .padding(.horizontal, CGFloat(widthClass.panelGap))
-        .frame(maxWidth: .infinity, minHeight: CGFloat(widthClass.headerHeight), maxHeight: CGFloat(widthClass.headerHeight))
+        .padding(.vertical, CGFloat(VIPSpacingTokens.componentGap))
+        .frame(maxWidth: .infinity, minHeight: CGFloat(widthClass.headerHeight))
         .background(VIPThemeColors.surfacePanel.color)
+    }
+}
+
+struct VIPEvidenceInfoCardSemantics: Equatable, Sendable {
+    let title: String
+    let subtitle: String
+    let isInteractive: Bool
+    let combinesAccessibilityChildren: Bool
+    let exposesButtonTrait: Bool
+
+    var accessibilitySummary: String {
+        "\(title). \(subtitle)"
+    }
+
+    static func readOnly(title: String, subtitle: String) -> VIPEvidenceInfoCardSemantics {
+        VIPEvidenceInfoCardSemantics(
+            title: title,
+            subtitle: subtitle,
+            isInteractive: false,
+            combinesAccessibilityChildren: true,
+            exposesButtonTrait: false
+        )
+    }
+}
+
+struct VIPEvidenceInfoCard: View {
+    let title: String
+    let subtitle: String
+
+    private var style: VIPProposalListItemStyle {
+        VIPProposalListItemStyle.resolve(isSelected: false)
+    }
+
+    var semantics: VIPEvidenceInfoCardSemantics {
+        .readOnly(title: title, subtitle: subtitle)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(style.verticalSpacing)) {
+            Text(title)
+                .font(style.titleTypography.font)
+                .foregroundStyle(style.titleColor.color)
+                .lineLimit(2)
+            Text(subtitle)
+                .font(style.subtitleTypography.font)
+                .foregroundStyle(style.subtitleColor.color)
+                .lineLimit(3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CGFloat(style.verticalPadding))
+        .padding(.horizontal, CGFloat(style.horizontalPadding))
+        .background(
+            RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius))
+                .fill(style.background.color)
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -59,7 +117,24 @@ struct VIPEvidenceDrawerPanel: View {
     let activeSelectionLabel: String
     let onClose: () -> Void
 
+    nonisolated static func infoCardSemantics(
+        environmentLabel: String,
+        activeSelectionLabel: String,
+        statusSummary: String
+    ) -> [VIPEvidenceInfoCardSemantics] {
+        [
+            .readOnly(title: "Environment Provenance", subtitle: environmentLabel),
+            .readOnly(title: "Active Selection Continuity", subtitle: activeSelectionLabel),
+            .readOnly(title: "Process & Authority State", subtitle: statusSummary),
+        ]
+    }
+
     var body: some View {
+        let infoCards = Self.infoCardSemantics(
+            environmentLabel: environmentLabel,
+            activeSelectionLabel: activeSelectionLabel,
+            statusSummary: statusSummary
+        )
         VStack(alignment: .leading, spacing: CGFloat(VIPSpacingTokens.panelGapCompact)) {
             HStack {
                 Text("Evidence & Receipts")
@@ -67,23 +142,12 @@ struct VIPEvidenceDrawerPanel: View {
                     .foregroundStyle(VIPThemeColors.primaryText.color)
                 Spacer()
                 VIPNavigationTab(title: "Close", isActive: false, action: onClose)
+                    .keyboardShortcut(.cancelAction)
             }
             VIPStatusPill(label: "EXPORT: FALSE", tone: .info)
-            VIPProposalListItem(
-                title: "Environment Provenance",
-                subtitle: environmentLabel,
-                action: {}
-            )
-            VIPProposalListItem(
-                title: "Active Selection Continuity",
-                subtitle: activeSelectionLabel,
-                action: {}
-            )
-            VIPProposalListItem(
-                title: "Process & Authority State",
-                subtitle: statusSummary,
-                action: {}
-            )
+            ForEach(infoCards, id: \.title) { card in
+                VIPEvidenceInfoCard(title: card.title, subtitle: card.subtitle)
+            }
             Text("Progress is never fabricated. Review state does not equal HUMAN_ACCEPTED.")
                 .font(VIPTypographyScale.cardMetadata.font)
                 .foregroundStyle(VIPThemeColors.secondaryText.color)
@@ -124,7 +188,8 @@ struct VIPShellStatusFooter: View {
             VIPStatusPill(label: footer.exportLockLabel, tone: footer.tone)
         }
         .padding(.horizontal, CGFloat(widthClass.panelGap))
-        .frame(maxWidth: .infinity, minHeight: CGFloat(widthClass.footerHeight), maxHeight: CGFloat(widthClass.footerHeight))
+        .padding(.vertical, CGFloat(VIPSpacingTokens.componentGap))
+        .frame(maxWidth: .infinity, minHeight: CGFloat(widthClass.footerHeight))
         .background(VIPThemeColors.surfacePanel.color)
     }
 }
@@ -282,6 +347,10 @@ struct VIPEvidenceDrawerOverlay<Content: View, Drawer: View>: View {
     private let content: Content
     private let drawer: Drawer
 
+    @FocusState private var isDismissScrimFocused: Bool
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     init(
         isOpen: Bool,
         onDismiss: @escaping () -> Void,
@@ -294,6 +363,18 @@ struct VIPEvidenceDrawerOverlay<Content: View, Drawer: View>: View {
         self.drawer = drawer()
     }
 
+    private var dismissScrimFocusRingWidth: CGFloat {
+        PersonalSelectableSurfaceStyle.resolve(
+            .init(
+                isSelected: false,
+                isFocused: isDismissScrimFocused,
+                increasedContrast: colorSchemeContrast == .increased,
+                reduceTransparency: reduceTransparency,
+                badgeStyle: .none
+            )
+        ).focusRingWidth
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let layout = VIPEvidenceDrawerGeometry.make(availableWidth: Double(proxy.size.width))
@@ -302,12 +383,28 @@ struct VIPEvidenceDrawerOverlay<Content: View, Drawer: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .opacity(isOpen ? (1.0 - layout.contextDimmingOpacity) : 1.0)
                     .allowsHitTesting(!isOpen)
+                    .accessibilityHidden(isOpen)
                 if isOpen {
                     HStack(spacing: 0) {
-                        Color.clear
-                            .frame(width: CGFloat(layout.dimmedContextWidth))
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: onDismiss)
+                        Button(action: onDismiss) {
+                            Color.clear
+                                .frame(width: CGFloat(layout.dimmedContextWidth))
+                                .frame(maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .focused($isDismissScrimFocused)
+                        .overlay {
+                            if dismissScrimFocusRingWidth > 0 {
+                                Rectangle()
+                                    .strokeBorder(
+                                        Color(nsColor: .keyboardFocusIndicatorColor),
+                                        lineWidth: dismissScrimFocusRingWidth
+                                    )
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .accessibilityLabel("Dismiss evidence drawer")
                         drawer
                             .frame(width: CGFloat(layout.drawerWidth))
                             .frame(maxHeight: .infinity, alignment: .topLeading)

@@ -152,4 +152,72 @@ final class PersonalAccessibilityControlsTests: XCTestCase {
         XCTAssertFalse(emptyFallback.isIndexed)
         XCTAssertEqual(emptyFallback.labelText, "EXCLUDED")
     }
+
+    func testCardsKeyboardScrubberStepsAndClampsSampleIDs() {
+        let sampleIDs = ["win-0", "win-1", "win-2"]
+
+        XCTAssertEqual(PersonalKeyboardSampleScrubberLogic.cardScrubIndex(sampleIDs: sampleIDs, scrubID: nil), 0)
+        XCTAssertEqual(PersonalKeyboardSampleScrubberLogic.cardScrubIndex(sampleIDs: sampleIDs, scrubID: "win-1"), 1)
+        XCTAssertEqual(PersonalKeyboardSampleScrubberLogic.cardScrubIndex(sampleIDs: sampleIDs, scrubID: "stale"), 0)
+
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.steppedCardSampleID(
+                sampleIDs: sampleIDs,
+                currentScrubID: nil,
+                direction: .right
+            ),
+            "win-1"
+        )
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.steppedCardSampleID(
+                sampleIDs: sampleIDs,
+                currentScrubID: "win-1",
+                direction: .left
+            ),
+            "win-0"
+        )
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.steppedCardSampleID(
+                sampleIDs: sampleIDs,
+                currentScrubID: "win-2",
+                direction: .right
+            ),
+            "win-2"
+        )
+        XCTAssertNil(
+            PersonalKeyboardSampleScrubberLogic.steppedCardSampleID(
+                sampleIDs: sampleIDs,
+                currentScrubID: "win-1",
+                direction: .up
+            )
+        )
+        XCTAssertNil(
+            PersonalKeyboardSampleScrubberLogic.steppedCardSampleID(
+                sampleIDs: [],
+                currentScrubID: nil,
+                direction: .right
+            )
+        )
+    }
+
+    func testEvidenceDrawerInfoCardSemanticsAreReadOnlyWithoutButtonTrait() {
+        let cards = VIPEvidenceDrawerPanel.infoCardSemantics(
+            environmentLabel: "LOCAL · SYNTHETIC",
+            activeSelectionLabel: "cand-42",
+            statusSummary: "Ready · EXPORT: FALSE"
+        )
+
+        XCTAssertEqual(cards.count, 3)
+        XCTAssertEqual(cards.map(\.title), [
+            "Environment Provenance",
+            "Active Selection Continuity",
+            "Process & Authority State",
+        ])
+        for card in cards {
+            XCTAssertFalse(card.isInteractive)
+            XCTAssertFalse(card.exposesButtonTrait)
+            XCTAssertTrue(card.combinesAccessibilityChildren)
+            XCTAssertEqual(card.accessibilitySummary, "\(card.title). \(card.subtitle)")
+        }
+    }
 }

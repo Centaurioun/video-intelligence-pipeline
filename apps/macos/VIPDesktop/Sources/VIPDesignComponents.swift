@@ -97,6 +97,7 @@ struct VIPNavigationTab: View {
     let isActive: Bool
     var isDisabled: Bool = false
     let action: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     private var style: VIPNavigationTabStyle {
         VIPNavigationTabStyle.resolve(isActive: isActive)
@@ -111,13 +112,18 @@ struct VIPNavigationTab: View {
                 .padding(.vertical, CGFloat(style.verticalPadding))
                 .padding(.horizontal, CGFloat(style.horizontalPadding))
                 .frame(minHeight: CGFloat(style.minHeight))
-                .background(
-                    RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius))
-                        .fill(style.background.color)
-                )
                 .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isActive,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: CGFloat(style.cornerRadius),
+            badgeStyle: .none,
+            unselectedFill: VIPThemeColors.surfacePanel.color,
+            selectedFill: VIPThemeColors.accentSurface.color
+        )
         .disabled(isDisabled)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -165,6 +171,7 @@ struct VIPCandidateResultCard: View {
     let isSelected: Bool
     var isDisabled: Bool = false
     let action: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     private var style: VIPCandidateResultCardStyle {
         VIPCandidateResultCardStyle.resolve(isSelected: isSelected)
@@ -189,13 +196,18 @@ struct VIPCandidateResultCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CGFloat(style.verticalPadding))
             .padding(.horizontal, CGFloat(style.horizontalPadding))
-            .background(
-                RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius))
-                    .fill(style.background.color)
-            )
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: CGFloat(style.cornerRadius),
+            badgeStyle: .topTrailing,
+            unselectedFill: VIPThemeColors.elevatedCard.color,
+            selectedFill: VIPThemeColors.accentSurface.color
+        )
         .disabled(isDisabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -237,6 +249,7 @@ struct VIPProposalListItem: View {
     var isSelected: Bool = false
     var isDisabled: Bool = false
     let action: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     private var style: VIPProposalListItemStyle {
         VIPProposalListItemStyle.resolve(isSelected: isSelected)
@@ -257,13 +270,18 @@ struct VIPProposalListItem: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CGFloat(style.verticalPadding))
             .padding(.horizontal, CGFloat(style.horizontalPadding))
-            .background(
-                RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius))
-                    .fill(style.background.color)
-            )
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: CGFloat(style.cornerRadius),
+            badgeStyle: .inlineTrailing,
+            unselectedFill: VIPThemeColors.elevatedCard.color,
+            selectedFill: VIPThemeColors.accentSurface.color
+        )
         .disabled(isDisabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import VIPDesktop
 
@@ -192,5 +193,24 @@ final class VIPFigmaAlignmentTests: XCTestCase {
         XCTAssertEqual(footer.tone, .warning)
         XCTAssertEqual(footer.exportLockLabel, "EXPORT: FALSE")
         XCTAssertTrue(footer.isExportLocked)
+    }
+
+    func testTypographyTokensMapToDynamicTypeTextStylesWhilePreservingFigmaScale() {
+        let expectedMappings: [(VIPTypographyToken, VIPTextStyle, Font.TextStyle, Double, VIPFontWeight)] = [
+            (VIPTypographyScale.brandWide, .title3, .title3, 19, .semibold),
+            (VIPTypographyScale.brandCompact, .title3, .title3, 18, .semibold),
+            (VIPTypographyScale.navTab, .subheadline, .subheadline, 12, .medium),
+            (VIPTypographyScale.statusPill, .footnote, .footnote, 11, .medium),
+            (VIPTypographyScale.cardTitle, .callout, .callout, 13, .medium),
+            (VIPTypographyScale.cardDescription, .subheadline, .subheadline, 12, .medium),
+            (VIPTypographyScale.cardMetadata, .caption, .caption, 11, .medium),
+        ]
+
+        for (token, expectedStyle, expectedSwiftUIStyle, expectedSize, expectedWeight) in expectedMappings {
+            XCTAssertEqual(token.textStyle, expectedStyle)
+            XCTAssertEqual(token.swiftUITextStyle, expectedSwiftUIStyle)
+            XCTAssertEqual(token.size, expectedSize)
+            XCTAssertEqual(token.weight, expectedWeight)
+        }
     }
 }

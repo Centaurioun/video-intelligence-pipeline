@@ -216,6 +216,22 @@ enum PersonalKeyboardSampleScrubberLogic {
         }
         return 0
     }
+
+    static func cardScrubIndex(sampleIDs: [String], scrubID: String?) -> Int {
+        activeSampleIndex(sampleIDs: sampleIDs, focusedID: scrubID, selectedID: nil, hoveredID: nil) ?? 0
+    }
+
+    static func steppedCardSampleID(
+        sampleIDs: [String],
+        currentScrubID: String?,
+        direction: MoveCommandDirection
+    ) -> String? {
+        let currentIndex = cardScrubIndex(sampleIDs: sampleIDs, scrubID: currentScrubID)
+        guard let nextIndex = steppedIndex(current: currentIndex, direction: direction, count: sampleIDs.count) else {
+            return nil
+        }
+        return sampleIDs[nextIndex]
+    }
 }
 
 struct PersonalKeyboardSampleScrubber<Content: View>: View {

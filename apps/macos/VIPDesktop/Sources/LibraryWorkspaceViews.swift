@@ -11,6 +11,8 @@ enum LibraryCatalogPageProjection {
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var filter = LibraryPageFilter()
+    @FocusState private var focusedCatalogRowID: Int?
+    @FocusState private var focusedSampleIdentity: LibrarySourceSamplePresentationIdentity?
     private var filteredCatalogRows: [LibraryCatalogRow] {
         LibraryCatalogPageProjection.visibleRows(model.libraryCatalogItems)
     }
@@ -127,7 +129,8 @@ struct LibraryWorkspaceView: View {
     }
 
     private func catalogRowPresentation(_ row: LibraryCatalogRow) -> some View {
-        Button {
+        let isSelected = row.source_key == model.selectedLibraryCatalogKey
+        return Button {
             model.selectLibraryCatalogRow(row)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -152,13 +155,20 @@ struct LibraryWorkspaceView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .overlay(RoundedRectangle(cornerRadius: 8)
-                .stroke(row.source_key == model.selectedLibraryCatalogKey ? Color.accentColor : Color.clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: row.id,
+            focused: $focusedCatalogRowID,
+            cornerRadius: 8,
+            badgeStyle: .topTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.12)
+        )
         .disabled(!row.isActionable || model.isWorking)
-        .accessibilityAddTraits(row.source_key == model.selectedLibraryCatalogKey ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
@@ -222,6 +232,7 @@ struct LibraryWorkspaceView: View {
                                     selectedIdentity: LibrarySourceSamplePresentationIdentity?, groupIndex: Int,
                                     groupRevision: UInt64, interactionRevision: UInt64) -> some View {
         let sample = tile.sample
+        let isSelected = tile.identity == selectedIdentity
         return Button { model.selectSourceMediaSample(tile, for: source) } label: {
             VStack(spacing: 4) {
                 if let image = model.sourceMediaThumbnail(for: source, sample: sample) {
@@ -237,12 +248,19 @@ struct LibraryWorkspaceView: View {
                     .font(.caption2.monospacedDigit())
             }
             .padding(5)
-            .overlay(RoundedRectangle(cornerRadius: 5)
-                .stroke(tile.identity == selectedIdentity ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: tile.identity,
+            focused: $focusedSampleIdentity,
+            cornerRadius: 5,
+            badgeStyle: .topTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.12)
+        )
         .accessibilityLabel("SOURCE sample PTS \(sample.pts), timebase \(sample.timebaseNum) over \(sample.timebaseDen)")
-        .accessibilityAddTraits(tile.identity == selectedIdentity ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .disabled(sample.mediaState != .ready || model.isWorking)
         .onHover {
             model.setHoveredSourceSample($0 ? tile : nil, groupIndex: groupIndex,
@@ -265,6 +283,7 @@ struct LibraryWorkspaceView: View {
 
 struct CollectionsWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
+    @FocusState private var focusedCollectionID: String?
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
@@ -279,6 +298,7 @@ struct CollectionsWorkspaceView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(model.collections) { item in
+                            let isSelected = model.selectedCollection?.collection_id == item.collection_id
                             Button {
                                 model.openCollection(item)
                             } label: {
@@ -288,8 +308,16 @@ struct CollectionsWorkspaceView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .background(model.selectedCollection?.collection_id == item.collection_id
-                                ? Color.accentColor.opacity(0.15) : Color.clear)
+                            .personalSelectableSurface(
+                                isSelected: isSelected,
+                                focusValue: item.collection_id,
+                                focused: $focusedCollectionID,
+                                cornerRadius: 8,
+                                badgeStyle: .inlineTrailing,
+                                unselectedFill: .clear,
+                                selectedFill: Color.accentColor.opacity(0.15)
+                            )
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .disabled(model.isWorking)
                         }
                     }

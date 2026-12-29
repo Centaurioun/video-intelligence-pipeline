@@ -8,6 +8,7 @@ struct PersonalLocalHitPresentation: View {
     let isSelected: Bool
     let isWorking: Bool
     let onSelect: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     var body: some View {
         Button(action: onSelect) {
@@ -45,14 +46,18 @@ struct PersonalLocalHitPresentation: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(display == .cards ? 10 : 4)
-            .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
-                    .accessibilityHidden(true)
-            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: 10,
+            badgeStyle: .topTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.12)
+        )
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

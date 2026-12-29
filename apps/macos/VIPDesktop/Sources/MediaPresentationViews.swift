@@ -5,6 +5,7 @@ struct MediaHitCardView: View {
     let isSelected: Bool
     let image: CGImage?
     let onSelect: () -> Void
+    @FocusState private var focusedControl: Bool?
     private var rankLabel: String { String(format: "Rank %d · %.3f", hit.rank, hit.score) }
     var body: some View {
         Button(action: onSelect) {
@@ -20,9 +21,18 @@ struct MediaHitCardView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-            .background(isSelected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: 10,
+            badgeStyle: .topTrailing,
+            unselectedFill: Color.secondary.opacity(0.08),
+            selectedFill: Color.accentColor.opacity(0.14)
+        )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -32,6 +42,7 @@ struct MediaHitListRow: View {
     let isSelected: Bool
     let image: CGImage?
     let onSelect: () -> Void
+    @FocusState private var focusedControl: Bool?
     private var rankLabel: String { String(format: "Rank %d · %.3f", hit.rank, hit.score) }
     var body: some View {
         Button(action: onSelect) {
@@ -46,8 +57,20 @@ struct MediaHitListRow: View {
                 }
                 Spacer()
             }
-            .padding(8).background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-        }.buttonStyle(.plain)
+            .padding(8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: 8,
+            badgeStyle: .inlineTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.14)
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

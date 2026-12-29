@@ -374,23 +374,36 @@ struct PersonalSourceSamples: View {
     private var sampleCollectionContent: some View {
         if display == .cards {
             if let first = samples.first {
-                let current = samples.first(where: { $0.id == scrubID }) ?? first
-                ZStack { card(current).id(current.id) }
-                    .overlay {
-                        GeometryReader { bounds in
-                            Color.clear
-                                .contentShape(Rectangle())
-                                .onContinuousHover { phase in
-                                    switch phase {
-                                    case .active(let point):
-                                        let index = LoadedWindow.index(x: point.x, width: bounds.size.width, count: samples.count)
-                                        scrubID = index.map { samples[$0].id }
-                                    case .ended: scrubID = nil
+                let currentIndex = PersonalKeyboardSampleScrubberLogic.cardScrubIndex(
+                    sampleIDs: samples.map(\.id),
+                    scrubID: scrubID
+                )
+                let current = samples.indices.contains(currentIndex) ? samples[currentIndex] : first
+                PersonalKeyboardSampleScrubber(
+                    sampleCount: samples.count,
+                    activeIndex: currentIndex,
+                    accessibilityLabel: "Cached source samples for \(source.relative_path)",
+                    onStepIndex: stepCardScrubSample(at:),
+                    onFocusActivate: activateCardScrubSample
+                ) {
+                    ZStack { card(current).id(current.id) }
+                        .overlay {
+                            GeometryReader { bounds in
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .onContinuousHover { phase in
+                                        switch phase {
+                                        case .active(let point):
+                                            let index = LoadedWindow.index(x: point.x, width: bounds.size.width, count: samples.count)
+                                            scrubID = index.map { samples[$0].id }
+                                        case .ended: scrubID = nil
+                                        }
                                     }
-                                }
+                            }
                         }
-                    }
-                    .help("Move across the card to preview loaded windows")
+                }
+                .accessibilityValue("Sample \(currentIndex + 1) of \(samples.count), \(hit(for: current).windowTiming)")
+                .help("Move across the card or use Left and Right arrow keys to preview loaded windows")
             }
         } else {
             PersonalKeyboardSampleScrubber(
@@ -442,6 +455,24 @@ struct PersonalSourceSamples: View {
         let sample = samples[activeSampleIndex]
         hoveredSampleID = nil
         onSelect(sample)
+    }
+
+    private func stepCardScrubSample(at index: Int) {
+        guard samples.indices.contains(index) else { return }
+        let sample = samples[index]
+        scrubID = sample.id
+        onVisible(hit(for: sample))
+    }
+
+    private func activateCardScrubSample() {
+        guard let first = samples.first else { return }
+        let currentIndex = PersonalKeyboardSampleScrubberLogic.cardScrubIndex(
+            sampleIDs: samples.map(\.id),
+            scrubID: scrubID
+        )
+        let sample = samples.indices.contains(currentIndex) ? samples[currentIndex] : first
+        scrubID = sample.id
+        onVisible(hit(for: sample))
     }
 
     private var matchingSelection: PersonalSourceSampleSelection.Identity? {

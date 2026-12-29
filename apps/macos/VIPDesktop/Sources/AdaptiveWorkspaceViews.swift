@@ -20,6 +20,7 @@ struct PersonalSettingsContent: View {
     let coverage: String?
     let completedWindows: Int?
     let totalWindows: Int?
+    @FocusState private var focusedPreset: WorkspaceLayout?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -80,11 +81,18 @@ struct PersonalSettingsContent: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(active ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
-                        in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: active,
+            focusValue: layout,
+            focused: $focusedPreset,
+            cornerRadius: 10,
+            badgeStyle: .none,
+            unselectedFill: Color.primary.opacity(0.04),
+            selectedFill: Color.accentColor.opacity(0.12)
+        )
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -370,6 +378,7 @@ struct LibrarySourcePresentation: View {
     let onSelect: () -> Void
     let onPreview: () -> Void
     let onPlay: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -399,16 +408,18 @@ struct LibrarySourcePresentation: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(display == .cards ? 10 : 4)
-                .overlay {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.accentColor, lineWidth: 2)
-                            .accessibilityHidden(true)
-                    }
-                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .personalSelectableSurface(
+                isSelected: isSelected,
+                focusValue: true,
+                focused: $focusedControl,
+                cornerRadius: 10,
+                badgeStyle: .topTrailing,
+                unselectedFill: .clear,
+                selectedFill: Color.accentColor.opacity(0.12)
+            )
             .disabled(isWorking)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
@@ -437,6 +448,7 @@ struct CandidatePresentation: View {
     let display: WorkspaceDisplay
     let isWorking: Bool
     let onSelect: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     private var cardStyle: VIPCandidateResultCardStyle {
         VIPCandidateResultCardStyle.resolve(isSelected: isSelected)
@@ -460,18 +472,18 @@ struct CandidatePresentation: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CGFloat(cardStyle.verticalPadding))
             .padding(.horizontal, CGFloat(cardStyle.horizontalPadding))
-            .background(
-                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
-                    .fill(cardStyle.background.color)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
-                    .stroke(isSelected ? VIPThemeColors.accentForeground.color : Color.clear, lineWidth: 1.5)
-                    .accessibilityHidden(true)
-            }
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: CGFloat(cardStyle.cornerRadius),
+            badgeStyle: .topTrailing,
+            unselectedFill: VIPThemeColors.elevatedCard.color,
+            selectedFill: VIPThemeColors.accentSurface.color
+        )
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -483,6 +495,7 @@ struct VideoHitPresentation: View {
     let isWorking: Bool
     var preview: NSImage? = nil
     let onSelect: () -> Void
+    @FocusState private var focusedControl: Bool?
 
     private var cardStyle: VIPCandidateResultCardStyle {
         VIPCandidateResultCardStyle.resolve(isSelected: isSelected)
@@ -509,18 +522,18 @@ struct VideoHitPresentation: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CGFloat(cardStyle.verticalPadding))
             .padding(.horizontal, CGFloat(cardStyle.horizontalPadding))
-            .background(
-                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
-                    .fill(cardStyle.background.color)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius))
-                    .stroke(isSelected ? VIPThemeColors.accentForeground.color : Color.clear, lineWidth: 1.5)
-                    .accessibilityHidden(true)
-            }
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: isSelected,
+            focusValue: true,
+            focused: $focusedControl,
+            cornerRadius: CGFloat(cardStyle.cornerRadius),
+            badgeStyle: .topTrailing,
+            unselectedFill: VIPThemeColors.elevatedCard.color,
+            selectedFill: VIPThemeColors.accentSurface.color
+        )
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
