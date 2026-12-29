@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +17,11 @@ from types import MappingProxyType
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
+from vip_fvs._pilot_trust_window import (
+    require_active_window,
+    require_valid_role,
+    validate_config_validity_interval,
+)
 from vip_fvs.pilot_authority import PilotAuthorityUnavailable
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.macos_deployment import root_protected_deployment_path
@@ -35,7 +40,6 @@ ROLE_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v2"
 OWNER_LOCAL_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v3"
 ROLE_CONFIG_SCOPE = "VIP07-R193-STAGE2"
 OPERATIONAL_ROLES = frozenset({"BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"})
-_CANONICAL_UTC = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _CONFIG_FIELDS = frozenset({
     "schema_id", "config_id", "issuer_ref", "algorithm", "public_key_x963",
@@ -127,16 +131,7 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
                 or len(declared_roles) != len(set(declared_roles))):
             raise ValueError("operational trust permitted_roles must be a unique closed role list")
         roles = tuple(declared_roles)
-    for field_name in ("effective_at", "expires_at"):
-        value = document[field_name]
-        if type(value) is not str or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
-            raise ValueError(f"operational trust config {field_name} is invalid")
-        try:
-            datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
-        except ValueError as exc:
-            raise ValueError(f"operational trust config {field_name} is invalid") from exc
-    if document["effective_at"] >= document["expires_at"]:
-        raise ValueError("operational trust config validity interval is invalid")
+    validate_config_validity_interval(document["effective_at"], document["expires_at"])
     helper = document["helper"]
     helper_fields = _OWNER_LOCAL_HELPER_FIELDS if schema_id == OWNER_LOCAL_CONFIG_SCHEMA else _HELPER_FIELDS
     if type(helper) is not dict or set(helper) != helper_fields:
@@ -192,66 +187,17 @@ def _require_sealed_config(config: object) -> VerifiedOperationalTrustConfig:
     return config
 
 
-def _parse_canonical_utc(value: object) -> datetime:
-    if type(value) is not str:
-        raise ValueError("timestamp must be canonical UTC seconds")
-    if _CANONICAL_UTC.fullmatch(value) is None:
-        raise ValueError("timestamp must be canonical UTC seconds")
-    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-
-
-def _coerce_utc_datetime(value: object) -> datetime:
-    if not isinstance(value, datetime):
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
-    if value.tzinfo is None:
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
-    if value.utcoffset() is None:
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
-    return value.astimezone(timezone.utc)
-
-
-def _coerce_utc_timestamp(now_utc: object) -> datetime:
-    if type(now_utc) is str:
-        try:
-            return _parse_canonical_utc(now_utc)
-        except ValueError as exc:
-            raise PilotAuthorityUnavailable("pinned operational trust verification time is invalid") from exc
-    return _coerce_utc_datetime(now_utc)
-
-
-def _parse_config_validity_window(
-    parsed: ParsedOperationalTrustConfig,
-) -> tuple[datetime, datetime]:
-    try:
-        effective_at = _parse_canonical_utc(parsed.effective_at)
-        expires_at = _parse_canonical_utc(parsed.expires_at)
-    except ValueError as exc:
-        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid") from exc
-    if effective_at >= expires_at:
-        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid")
-    return effective_at, expires_at
-
-
-def _require_valid_role(role: object) -> str:
-    if type(role) is not str:
-        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
-    if role not in OPERATIONAL_ROLES:
-        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
-    return role
-
-
 def require_pinned_operational_trust_active(
     config: VerifiedOperationalTrustConfig,
     now_utc: str | datetime,
 ) -> None:
     """Require a sealed root-loaded trust config to be active at ``now_utc``."""
     verified = _require_sealed_config(config)
-    current = _coerce_utc_timestamp(now_utc)
-    effective_at, expires_at = _parse_config_validity_window(verified.parsed)
-    if current < effective_at:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is not yet effective")
-    if current >= expires_at:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is expired")
+    require_active_window(
+        verified.parsed.effective_at,
+        verified.parsed.expires_at,
+        now_utc,
+    )
 
 
 def require_pinned_operational_role(
@@ -261,7 +207,7 @@ def require_pinned_operational_role(
 ) -> None:
     """Require a role from the root-loaded, independently digest-pinned config."""
     verified = _require_sealed_config(config)
-    valid_role = _require_valid_role(role)
+    valid_role = require_valid_role(role, OPERATIONAL_ROLES)
     if not _parsed_config_permits_role(verified.parsed, valid_role):
         raise PilotAuthorityUnavailable(f"operational trust configuration does not permit {valid_role}")
     if now_utc is not None:
