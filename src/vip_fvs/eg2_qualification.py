@@ -96,39 +96,32 @@ from ._eg2_qualification_types import (
 from .eg2_runtime import EG2ResourceLimits
 
 
-def _run_direct_modality_attempt(args: object) -> int:
-    """Validate a mode-bound R223 release before either preflight or execution."""
-    from .eg2_candidate_identity import (
-        b12_synthetic_qualification_loader_scope,
-        validate_qualification_candidate,
-    )
-    from .eg2_model_loader import (
-        PINNED_EG2_MODEL_REVISION,
-        load_controlled_local_eg2_runtime,
-        sample_local_mps_resources,
-    )
-
+def _load_and_verify_candidate_release(
+    args: object,
+) -> tuple[Path, tuple[object, dict[str, object], dict[str, object]], tuple[str, str, dict[str, str]]]:
     _validate_restricted_offline_env()
     _validate_b12_mode_arguments(args)
     repo = Path(__file__).resolve().parents[2]
     binding, release, record = _load_and_validate_execution_release(args)
-
     observed_commit = _verify_candidate_git_identity(repo, release, record)
     observed_tree = str(record["source_tree"])
     source_digests = _verify_candidate_source_implementation_digests(
         repo, record["source_implementation_digests"],
     )
-    if args.execution_mode == "actual-qualification":
-        b12_binding = _load_trusted_b12_qualification_binding(
-            args.b12_qualification_binding, args.expected_b12_binding_sha256,
-        )
-        _validate_candidate_bound_b12_harness(b12_binding, source_digests["observer"])
-        _validate_b12_attempt_and_authority(args, b12_binding, record)
-    else:
-        b12_binding = None
+    return repo, (binding, release, record), (observed_commit, observed_tree, source_digests)
 
+
+def _prepare_direct_modality_attempt_context(
+    repo: Path,
+    model_root: Path,
+    release_state: tuple[object, dict[str, object], dict[str, object]],
+    observed_git: tuple[str, str, dict[str, str]],
+) -> tuple[object, object, tuple[str, str], _SyntheticMediaFixture, tuple[object, ...], dict[str, object]]:
+    from .eg2_candidate_identity import validate_qualification_candidate
+
+    binding, release, record = release_state
+    source_digests = observed_git[2]
     runtime_env = _verify_v2_runtime_and_packages(repo, record)
-    model_root = Path(args.model_root)
     artifacts = _verify_direct_modality_model_artifacts(model_root, record)
     identity, point_profile, video_profile = _build_and_verify_direct_modality_profiles(
         artifacts, runtime_env, source_digests, record,
@@ -145,8 +138,6 @@ def _run_direct_modality_attempt(args: object) -> int:
         window=media.window,
         video_revision_id=record["video_revision_id"],
     )
-    point_spec, _video_spec, video_identity = prepared
-    observed_git = (observed_commit, observed_tree, source_digests)
     live = _build_live_candidate_record(
         record,
         observed_git,
@@ -157,12 +148,71 @@ def _run_direct_modality_attempt(args: object) -> int:
         binding, expected_digest=release["binding_sha256"], expected_values=live,
     )
     _verify_execution_release_command(release, record)
+    profile_fingerprints = (point_profile.profile_fingerprint, video_profile.profile_fingerprint)
+    return artifacts, identity, profile_fingerprints, media, prepared, live
 
+
+def _direct_modality_qualification_kwargs(
+    context: tuple[object, object, tuple[str, str], _SyntheticMediaFixture, tuple[object, ...], dict[str, object]],
+    release: dict[str, object],
+    observers: tuple[list[dict[str, object]], list[dict[str, object]]],
+    started_work_root: tuple[float, Path],
+) -> dict[str, object]:
+    from .eg2_model_loader import sample_local_mps_resources
+
+    artifacts, _identity, _profile_fps, media, prepared, live = context
+    point_spec, _video_spec, video_identity = prepared
+    processor_obs, model_entry_obs = observers
+    started, work_root = started_work_root
+    return {
+        "artifact_verifier": lambda: artifacts.artifact_inventory,
+        "queries": (_DIRECT_MODALITY_QUERY,),
+        "images": (media.image,),
+        "image_bytes": media.image_bytes,
+        "windows": (media.window,),
+        "processor_observer": lambda: processor_obs,
+        "resource_sampler": lambda: sample_local_mps_resources(started, work_root),
+        "limits": EG2ResourceLimits(),
+        "expected_point_generation_id": point_spec.generation_id,
+        "expected_video_revision_id": video_identity.video_revision_id,
+        "expected_binding_digest": release["binding_sha256"],
+        "expected_binding_values": live,
+        "precomputed_index_identities": prepared,
+        "model_entry_observations": model_entry_obs,
+    }
+
+
+def _write_direct_modality_receipt(work_root: Path, receipt: dict[str, object]) -> int:
+    output = work_root / "eg2_direct_modality_qualification_receipt.json"
+    output.write_text(json.dumps(receipt, indent=2, sort_keys=True), encoding="utf-8")
+    print(str(output))
+    return 0
+
+
+def _run_direct_modality_attempt(args: object) -> int:
+    """Validate a mode-bound R223 release before either preflight or execution."""
+    from .eg2_candidate_identity import b12_synthetic_qualification_loader_scope
+    from .eg2_model_loader import PINNED_EG2_MODEL_REVISION, load_controlled_local_eg2_runtime
+
+    repo, release_state, observed_git = _load_and_verify_candidate_release(args)
+    binding, release, record = release_state
+    if args.execution_mode == "actual-qualification":
+        b12_binding = _load_trusted_b12_qualification_binding(
+            args.b12_qualification_binding, args.expected_b12_binding_sha256,
+        )
+        _validate_candidate_bound_b12_harness(b12_binding, observed_git[2]["observer"])
+        _validate_b12_attempt_and_authority(args, b12_binding, record)
+    else:
+        b12_binding = None
+
+    model_root = Path(args.model_root)
+    context = _prepare_direct_modality_attempt_context(repo, model_root, release_state, observed_git)
     if args.execution_mode == "preflight-only":
         # Reached only after every trusted identity, source, artifact, profile,
         # fixture and command check; precedes model load and work-root creation.
         return _write_preflight_result(binding, record, observed_git)
 
+    artifacts, identity, profile_fingerprints, _media, _prepared, _live = context
     processor_obs: list[dict[str, object]] = []
     model_entry_obs: list[dict[str, object]] = []
     started = time.monotonic()
@@ -178,11 +228,15 @@ def _run_direct_modality_attempt(args: object) -> int:
             artifact_inventory_sha256=artifacts.inventory_sha,
             representation_version="direct-modality-v2",
             direct_modality_identity=identity,
-            expected_profile_fingerprints=(point_profile.profile_fingerprint, video_profile.profile_fingerprint),
+            expected_profile_fingerprints=profile_fingerprints,
             b12_qualification_binding=b12_binding,
             model_entry_observations_out=model_entry_obs,
         )
 
+    work_root = Path(args.work_root)
+    qual_kwargs = _direct_modality_qualification_kwargs(
+        context, release, (processor_obs, model_entry_obs), (started, work_root),
+    )
     with b12_synthetic_qualification_loader_scope(
         binding=b12_binding,
         authority_binding_path=args.b12_authority_binding,
@@ -190,28 +244,12 @@ def _run_direct_modality_attempt(args: object) -> int:
     ):
         receipt = run_bounded_eg2_qualification(
             campaign_id=binding.campaign_id,
-            work_root=Path(args.work_root),
-            artifact_verifier=lambda: artifacts.artifact_inventory,
+            work_root=work_root,
             loader=load,
-            queries=(_DIRECT_MODALITY_QUERY,),
-            images=(media.image,),
-            image_bytes=media.image_bytes,
-            windows=(media.window,),
-            processor_observer=lambda: processor_obs,
-            resource_sampler=lambda: sample_local_mps_resources(started, Path(args.work_root)),
-            limits=EG2ResourceLimits(),
-            expected_point_generation_id=point_spec.generation_id,
-            expected_video_revision_id=video_identity.video_revision_id,
             precall_binding=binding,
-            expected_binding_digest=release["binding_sha256"],
-            expected_binding_values=live,
-            precomputed_index_identities=prepared,
-            model_entry_observations=model_entry_obs,
+            **qual_kwargs,
         )
-    output = Path(args.work_root) / "eg2_direct_modality_qualification_receipt.json"
-    output.write_text(json.dumps(receipt, indent=2, sort_keys=True), encoding="utf-8")
-    print(str(output))
-    return 0
+    return _write_direct_modality_receipt(work_root, receipt)
 
 
 def _build_cli_parser():
