@@ -9,6 +9,27 @@ from . import portable_previews, portable_snapshot as ps
 from ._mcp_tool_schemas import DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES
 
 
+def _render_frames(entries, selected, offset, grid):
+    columns = 1
+    frames, images = [], []
+    for index, entry in enumerate(selected[offset:offset + (12 if grid else 4)], offset):
+        _, data = entries[entry["derivative_id"]]
+        ref = f"image_content[{len(images)}]"
+        frames.append({key: entry[key] for key in
+                       ("pts", "timebase_num", "timebase_den", "sample_id", "window_fingerprint")})
+        frames[-1].update(image_ref=ref, index=index)
+        images.append(dict(image_ref=ref, artifact_sha256=entry["render_sha256"],
+                           mime_type="image/jpeg", data_base64=base64.b64encode(data).decode("ascii")))
+    if grid:
+        columns = min(4, len(selected))
+        jpeg = _compose([entries[e["derivative_id"]][1] for e in selected], columns)
+        images = [dict(image_ref="image_content[0]", artifact_sha256=hashlib.sha256(jpeg).hexdigest(),
+                       mime_type="image/jpeg", data_base64=base64.b64encode(jpeg).decode("ascii"))]
+        for index, frame in enumerate(frames):
+            frame.update(image_ref="image_content[0]", row=index // columns, column=index % columns)
+    return frames, images, columns
+
+
 def overview(view, ids, operation, args, *, snapshot=None):
     """Return a page of cached images. Snapshot must already be verified by the caller."""
     layouts = {"library_filmstrip": "FILMSTRIP", "library_contact_sheet": "CONTACT_SHEET"}
@@ -45,22 +66,7 @@ def overview(view, ids, operation, args, *, snapshot=None):
     if type(offset) is not int or not 0 <= offset < len(selected):
         raise ValueError("INVALID_ARGUMENTS")
     grid = operation == "library_contact_sheet" and "frame_offset" not in args
-    frames, images = [], []
-    for index, entry in enumerate(selected[offset:offset + (12 if grid else 4)], offset):
-        _, data = entries[entry["derivative_id"]]
-        ref = f"image_content[{len(images)}]"
-        frames.append({key: entry[key] for key in
-                       ("pts", "timebase_num", "timebase_den", "sample_id", "window_fingerprint")})
-        frames[-1].update(image_ref=ref, index=index)
-        images.append(dict(image_ref=ref, artifact_sha256=entry["render_sha256"],
-                           mime_type="image/jpeg", data_base64=base64.b64encode(data).decode("ascii")))
-    if grid:
-        columns = min(4, len(selected))
-        jpeg = _compose([entries[e["derivative_id"]][1] for e in selected], columns)
-        images = [dict(image_ref="image_content[0]", artifact_sha256=hashlib.sha256(jpeg).hexdigest(),
-                       mime_type="image/jpeg", data_base64=base64.b64encode(jpeg).decode("ascii"))]
-        for index, frame in enumerate(frames):
-            frame.update(image_ref="image_content[0]", row=index // columns, column=index % columns)
+    frames, images, columns = _render_frames(entries, selected, offset, grid)
     end = offset + len(frames)
     bundle = dict(status="OK", budget=dict(max_serialized_response_bytes=DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES),
                   library_id=alias, generation=manifest.sha256, source_ref=occurrence,

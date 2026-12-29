@@ -133,6 +133,20 @@ def _collection_detail(store, collection_id, allowed):
     return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
 
 
+def _checked_detail(result, readers, root):
+    from . import portable_catalog as pc
+    snapshots = {}
+    for hit in result.get("hits", []):
+        alias = hit["library_id"]
+        if alias in readers:
+            if alias not in snapshots:
+                path = pc.open_reader(root.parent, alias, mcp=True)
+                snapshots[alias] = pc.inspect(path)[0].sha256
+            if snapshots[alias] != hit["generation"]:
+                return error("STALE_LIBRARY_GENERATION")
+    return result
+
+
 @dataclass(frozen=True)
 class Management:
     service: object
@@ -176,15 +190,7 @@ class Management:
                 result = collection_page(ws.store, allowed, request, context)
             else:
                 result = _collection_detail(ws.store, collection_id, allowed)
-                snapshots = {}
-                for hit in result.get("hits", []):
-                    alias = hit["library_id"]
-                    if alias in readers:
-                        if alias not in snapshots:
-                            path = pc.open_reader(root.parent, alias, mcp=True)
-                            snapshots[alias] = pc.inspect(path)[0].sha256
-                        if snapshots[alias] != hit["generation"]:
-                            return error("STALE_LIBRARY_GENERATION")
+                result = _checked_detail(result, readers, root)
             if readers != permitted_readers() or not self.permitted("collection_read"):
                 return error("COLLECTION_ACCESS_DENIED")
             return result

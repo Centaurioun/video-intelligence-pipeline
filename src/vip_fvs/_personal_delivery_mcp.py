@@ -106,6 +106,14 @@ def check_personal_mcp_preconditions(ctx: McpDispatchContext) -> dict | None:
     return None
 
 
+def _portable_result(view, ids, ctx):
+    if isinstance(getattr(view, "state", None), Path):
+        from .portable_mcp import dispatch
+        result = dispatch(view, ids, ctx)
+        if result is not None:
+            return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+
+
 def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
     if ctx.operation == "library_open_moment":
         if ctx.moment_opener is None:
@@ -113,11 +121,9 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
         return ctx.moment_opener.open(view, ids, ctx.args)
     if ctx.operation == "library_inspect_frame":
         return inspect_personal_frame_evidence(view, ids, ctx.args, ctx.effective_policy)
-    if isinstance(getattr(view, "state", None), Path):
-        from .portable_mcp import dispatch
-        result = dispatch(view, ids, ctx)
-        if result is not None:
-            return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    result = _portable_result(view, ids, ctx)
+    if result is not None:
+        return result
     result = view.mcp_handlers(
         ids,
         client_id=ctx.session_policy.session_id,

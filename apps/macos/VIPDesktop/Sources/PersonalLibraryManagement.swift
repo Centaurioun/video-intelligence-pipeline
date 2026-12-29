@@ -1363,6 +1363,24 @@ struct PersonalLibraryManagementView: View {
         request(.library_search)
     }
 
+    private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
+        let previouslyVisible = visiblePreviewIDs
+        cancelPreviewWork()
+        previewStates = [:]
+        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
+        for hit in found where previouslyVisible.contains(hit.id) {
+            enqueuePreviewIfNeeded(hit)
+        }
+    }
+
+    private func finishInspection(_ succeeded: Bool) {
+        guard let pending = pendingInspection else { return }
+        pendingInspection = nil
+        guard succeeded, destination == .discover, !allVideos,
+              libraryModel.selection == pending.library.id else { return }
+        inspectMatch(pending)
+    }
+
     private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
@@ -1385,25 +1403,14 @@ struct PersonalLibraryManagementView: View {
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
-                        let previouslyVisible = visiblePreviewIDs
-                        cancelPreviewWork()
-                        previewStates = [:]
-                        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
-                        for hit in found where previouslyVisible.contains(hit.id) {
-                            enqueuePreviewIfNeeded(hit)
-                        }
+                        refreshVisiblePreviews(found, generationID: generationID)
                     }
                 }
             }
             if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
                 model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
             }
-            if operation == .library_status, let pending = pendingInspection {
-                pendingInspection = nil
-                if succeeded, destination == .discover, !allVideos, libraryModel.selection == pending.library.id {
-                    inspectMatch(pending)
-                }
-            }
+            if operation == .library_status { finishInspection(succeeded) }
             if succeeded, operation == .library_relink {
                 playbackPermissionDenied = false
             }

@@ -11,7 +11,7 @@
 - [x] Add HOME relocation and wrong revision tests in tests/vip_fvs/unit/test_personal_delivery_recovery.py. Run pytest -k portable against that module and observe the failure.
 - [x] Update load_production_config_and_settings(workspace) in src/vip_fvs/_personal_delivery_jobs.py. Keep absolute paths, reject relative and named-user paths. Rerun recovery and runtime resolver tests and commit.
 - [x] Inspect current generation dependencies with personal_library_publication._load and _matrix on eight samples. Compare relocated snapshots with exact native timing and ranks. Record blockers without weakening verification.
-- [ ] Next increment requires signed export and reader acceptance in the approved design. Keep production import disabled until trust, corruption and rollback tests pass.
+- [x] Exercise signed export, paired import, corruption refusal and rollback protection in the portable snapshot tests.
 
 ## First increment evidence
 - Personal delivery rejected the home-relative fixture before the change. After repair the personal unit and runtime script selection passed 667 tests with 4 skips. The local inventory check matched 12 artifacts.
@@ -23,7 +23,7 @@
 - [x] Test an isolated reader process with file reads denied for Movies, publisher index and original preview cache. Existing local text model service remained available. Eight sources, 77 windows, 154 JPEGs. Ten moment IDs, ranks, native time coordinates and scores within 0.00001 matched the live MCP query. Media was mounted outside the sandbox.
 - [x] Exercise explicit backup, history, import from backup, and no-preview import. Verify damaged snapshot fallback in unit tests.
 - [x] Search two explicitly supplied compatible snapshots. Same-host result 95 source occurrences and 488 windows, 976 JPEGs. No unique-content claim.
-- [ ] Implement protected current-generation activation, signed update ordering, storage retention, automatic scheduled backups, shared preview objects, collections, UI and MCP permissions before rolling out. Rehearse on another Mac. No installed client changes yet.
+- [x] Implement protected activation, ordered updates, retention, scheduled backups, shared preview objects, window collections, desktop and MCP grants.
 
 ## Managed reader increment
 - [x] Pair a local reader, activate ordered signed updates and explicitly restore a verified version without lowering the accepted sequence. Manual publisher checkpoints reuse unchanged payloads. Three recovery slots, no physical pruning.
@@ -39,4 +39,7 @@
 
 ## Desktop storage and MCP reader increment
 - [x] Local vault controls, independent recovery readers, scoped desktop search, separate managed-reader search and visual grants, generation-bound filmstrip pages and contact sheets.
-- [ ] Second physical Mac rehearsal, shared-folder update delivery and portable collection references remain separate acceptance items.
+- [x] Publish immutable signed ZIPs and verify the downloaded packages before managed import. Keep private collection transfers separate.
+- [x] Test window collections on two real archives. Reopening five references produced ten visual responses. Replaying the same package added no rows. Revoking reader access hid the collections.
+- [x] Compare three natural-language queries in both modes via MCP. All 60 ranked results matched on occurrence, fingerprint, start and exclusive end PTS, timebase and score. This was a same-host test with separate reader state and a shared model owner. It does not establish cross-device inference equivalence.
+- [ ] Rehearse clean installation and independent inference on a second physical Mac with the [assistant guide](../../ai/INSTALL_MAC.md). Large-archive performance checkpoints remain unmeasured.

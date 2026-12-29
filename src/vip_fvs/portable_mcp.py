@@ -20,6 +20,41 @@ class _ReadRegistry:
         return self.readers.get(key) or self.live.get(key)
 
 
+def _live_visual(view, ids, op, args):
+    key = args["library_id"]
+    result = overview(view, ids, op, args)
+    if not view.is_authorized(view.registry.get(key)):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
+        raise ValueError("STALE_GENERATION")
+    return result
+
+
+def _reader_detail(view, readers, op, args):
+    key = args["library_id"]
+    root = catalog.open_reader(view.state.parent, key, mcp=True, visual=op in _VISUAL)
+    if op in _VISUAL:
+        result = overview(view, readers, op, args, snapshot=root)
+    else:
+        manifest, identity, _ = catalog.inspect(root)
+        result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
+                      generation=manifest.sha256, portable=True, total=len(identity.expected_coverage))
+    return result
+
+
+def _combined_search(workspace, readers, policy):
+    def combined(index, alias, jobs, client, query, **options):
+        if alias in readers:
+            try:
+                root = catalog.open_reader(workspace, alias, mcp=True)
+            except (OSError, ValueError, catalog.ps.InvalidSignature, KeyError) as exc:
+                raise PublicationDigestMismatch("LIBRARY_INDEX_VERIFICATION_FAILED") from exc
+            return catalog.search(root, alias, client, query, **options)
+        return search(index, alias, jobs, client, query, include_relative_path=policy.allow_relative_path, **options)
+
+    return combined
+
+
 def dispatch(view, ids, ctx):
     op, args, policy = ctx.operation, ctx.args, ctx.session_policy
     if op not in (*_VISUAL, "library_list", "library_status", "library_search"):
@@ -29,12 +64,7 @@ def dispatch(view, ids, ctx):
                if v.search and policy.allows_library(k)}
     key = args.get("library_id")
     if key in ids and op in _VISUAL:
-        result = overview(view, ids, op, args)
-        if not view.is_authorized(view.registry.get(key)):
-            raise ValueError("LIBRARY_SCOPE_DENIED")
-        if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
-            raise ValueError("STALE_GENERATION")
-        return result
+        return _live_visual(view, ids, op, args)
     if not readers or (key is not None and key not in readers):
         if op in _VISUAL:
             raise ValueError("LIBRARY_SCOPE_DENIED")
@@ -45,15 +75,6 @@ def dispatch(view, ids, ctx):
             return catalog.listing(workspace).get(item.library_id) == item
         return view.is_authorized(item)
 
-    def combined(index, alias, jobs, client, query, **options):
-        if alias in readers:
-            try:
-                root = catalog.open_reader(workspace, alias, mcp=True)
-            except (OSError, ValueError, catalog.ps.InvalidSignature, KeyError) as exc:
-                raise PublicationDigestMismatch("LIBRARY_INDEX_VERIFICATION_FAILED") from exc
-            return catalog.search(root, alias, client, query, **options)
-        return search(index, alias, jobs, client, query, include_relative_path=policy.allow_relative_path, **options)
-
     service = copy(view)
     service.registry = _ReadRegistry(view.registry, readers)
     service.is_authorized = authorized
@@ -61,15 +82,9 @@ def dispatch(view, ids, ctx):
     if op == "library_list":
         result = mcp_list_libraries(service, scope, args)
     elif op == "library_search":
-        result = mcp_search(service, scope, combined, args)
+        result = mcp_search(service, scope, _combined_search(workspace, readers, policy), args)
     else:
-        root = catalog.open_reader(workspace, key, mcp=True, visual=op in _VISUAL)
-        if op in _VISUAL:
-            result = overview(view, readers, op, args, snapshot=root)
-        else:
-            manifest, identity, _ = catalog.inspect(root)
-            result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
-                          generation=manifest.sha256, portable=True, total=len(identity.expected_coverage))
+        result = _reader_detail(view, readers, op, args)
     if not all(authorized(item) for item in readers.values()):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     return result

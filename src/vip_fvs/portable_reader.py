@@ -93,9 +93,7 @@ def _query_options(p):
     p.add_argument("--limit", default=10, type=int)
 
 
-def main():
-    cli = argparse.ArgumentParser(description=__doc__)
-    commands = cli.add_subparsers(dest="action", required=True)
+def _reader_commands(commands):
     for name in ("pair", "checkpoint", "activate", "versions", "restore", "query"):
         parser = commands.add_parser(name)
         parser.add_argument("--reader", type=Path, required=True,
@@ -112,6 +110,9 @@ def main():
             parser.add_argument("--digest", required=True)
         if name == "query":
             _query_options(parser)
+
+
+def _snapshot_commands(commands):
     for action in ("keygen", "export", "import", "search", "backup", "history"):
         p = commands.add_parser(action)
         if action in ("keygen", "export"):
@@ -133,6 +134,28 @@ def main():
             p.add_argument("--destination", required=True, type=Path)
         if action == "search":
             _query_options(p)
+
+
+def _read_snapshot(args):
+    public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public))
+    if args.action == "backup":
+        result = str(ps.backup(args.snapshot, args.store, public, args.library))
+    elif args.action == "history":
+        result = [str(p) for p in ps.history(args.store, public, args.library)]
+    elif args.action == "import":
+        result = ps.import_snapshot(args.snapshot, args.destination, public, args.library)
+    else:
+        groups = [search(root, public, args.query, args.socket, args.mode, args.limit)
+                  for root in args.snapshot]
+        result = groups[0] if len(groups) == 1 else combine(groups, args.limit)
+    return result
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="action", required=True)
+    _reader_commands(commands)
+    _snapshot_commands(commands)
     args = cli.parse_args()
     if hasattr(args, "reader"):
         print(json.dumps(_managed(args)))
@@ -145,17 +168,7 @@ def main():
         result = dict(previews=ps.export_snapshot(
             args.state, args.library, args.snapshot, key, previews=not args.no_previews, sequence=args.sequence))
     else:
-        public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public))
-        if args.action == "backup":
-            result = str(ps.backup(args.snapshot, args.store, public, args.library))
-        elif args.action == "history":
-            result = [str(p) for p in ps.history(args.store, public, args.library)]
-        elif args.action == "import":
-            result = ps.import_snapshot(args.snapshot, args.destination, public, args.library)
-        else:
-            groups = [search(root, public, args.query, args.socket, args.mode, args.limit)
-                      for root in args.snapshot]
-            result = groups[0] if len(groups) == 1 else combine(groups, args.limit)
+        result = _read_snapshot(args)
     print(json.dumps(result))
 
 

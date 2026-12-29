@@ -1,3 +1,4 @@
+import json
 import pytest
 from vip_fvs import portable_snapshot as ps
 
@@ -389,3 +390,31 @@ def test_exchange_rejects_partial_file_and_preserves_existing_reader(tmp_path, m
         exchange.unpack(archive, public, tmp_path / "partial")
     assert not (tmp_path / "partial").exists()
     assert (reader / "matrix").read_bytes() == b"matrix"
+
+
+@pytest.mark.parametrize("path", ["~/models/eg2", "absolute", "relative", "~root", "wrong-revision"])
+def test_portable_model_location(tmp_path, monkeypatch, path):
+    from vip_fvs._personal_delivery_jobs import load_production_config_and_settings
+    from vip_fvs.eg2_candidate_identity import _PINNED_MODEL
+
+    home = tmp_path / "second user"
+    model = home / "models/eg2"
+    model.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    revision = _PINNED_MODEL["model_revision"]
+    if path == "wrong-revision":
+        revision, path = "other", str(model)
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "runtime.json").write_text(json.dumps({
+        "models": [{"path": str(model) if path == "absolute" else path, "revision": revision}],
+        "authority": "PERSONAL_LOCAL", "allowed_root": None,
+    }))
+    if revision == "other":
+        with pytest.raises(ValueError, match="MODEL_REVISION_MISMATCH"):
+            load_production_config_and_settings(tmp_path)
+    elif path in ("relative", "~root"):
+        with pytest.raises(ValueError, match="LOCAL_MODEL_DIRECTORY_REQUIRED"):
+            load_production_config_and_settings(tmp_path)
+    else:
+        assert load_production_config_and_settings(tmp_path)[1].model_root == model

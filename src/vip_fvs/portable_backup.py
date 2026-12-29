@@ -172,10 +172,7 @@ def _ticks(seconds):
         time.sleep(seconds)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vault", type=Path, required=True)
-    commands = parser.add_subparsers(dest="action", required=True)
+def _vault_commands(commands):
     for name in ("init", "save", "watch", "status", "extract"):
         cmd = commands.add_parser(name)
         if name in ("save", "watch"):
@@ -190,6 +187,13 @@ def main():
             cmd.add_argument("--destination", type=Path, required=True)
         if name == "watch":
             cmd.add_argument("--interval", type=int, default=60)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--vault", type=Path, required=True)
+    commands = parser.add_subparsers(dest="action", required=True)
+    _vault_commands(commands)
     args = parser.parse_args()
     base = args.vault
     if args.action in ("save", "watch"):

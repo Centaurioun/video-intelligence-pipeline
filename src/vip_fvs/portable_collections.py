@@ -56,11 +56,39 @@ def _rows(db):
         yield sid, cid, hit, query, rank, score, evidence, created
 
 
-def repair(state, backup, *, apply=False):
+def _prepare_changes(db, state, jobs, registry):
     from .personal_library_inventory import InventoryRoot, verify_source_revision
-    from .personal_library_jobs import JobStore
     from .personal_library_publication import completed_generation_with_inventory
     from .personal_production import validate_identity
+    changes, generations = [], {}
+    for sid, _, hit, *_ in _rows(db):
+        lib = _library(hit)
+        if lib not in generations:
+            generations[lib] = completed_generation_with_inventory(state / "index", lib, jobs)
+        manifest, identity, inventory = generations[lib]
+        validate_identity(identity)
+        new = rebind(hit, lib, manifest.sha256, identity)
+        entry, = [e for e in inventory.entries if e.occurrence_id == new.occurrence_id
+                  and e.source_revision_id == new.source_revision_id and e.sha256 == new.source_sha256]
+        verify_source_revision(InventoryRoot.create(registry.get(lib).root_path, lib), entry)
+        if new != hit:
+            changes.append((_encode(new.to_dict()).decode(), sid))
+    return changes, generations
+
+
+def _backup_before_repair(path, backup, db):
+    with backup.open("xb"):
+        pass
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as src, \
+            closing(sqlite3.connect(backup)) as dst:
+        src.backup(dst)
+        if dst.execute("PRAGMA integrity_check").fetchone() != ("ok",) or list(_rows(dst)) != list(_rows(db)):
+            raise ValueError("BACKUP_INVALID")
+
+
+def repair(state, backup, *, apply=False):
+    from .personal_library_jobs import JobStore
+    from .personal_library_publication import completed_generation_with_inventory
     path = state / "collections.sqlite3"
     if not path.is_file():
         raise ValueError("NO_COLLECTIONS")
@@ -68,27 +96,9 @@ def repair(state, backup, *, apply=False):
             closing(PersonalLibraryRegistry(state / "registry")) as registry:
         db = store._db
         with store.atomic_batch():
-            changes, generations = [], {}
-            for sid, _, hit, *_ in _rows(db):
-                lib = _library(hit)
-                if lib not in generations:
-                    generations[lib] = completed_generation_with_inventory(state / "index", lib, jobs)
-                manifest, identity, inventory = generations[lib]
-                validate_identity(identity)
-                new = rebind(hit, lib, manifest.sha256, identity)
-                entry, = [e for e in inventory.entries if e.occurrence_id == new.occurrence_id
-                          and e.source_revision_id == new.source_revision_id and e.sha256 == new.source_sha256]
-                verify_source_revision(InventoryRoot.create(registry.get(lib).root_path, lib), entry)
-                if new != hit:
-                    changes.append((_encode(new.to_dict()).decode(), sid))
+            changes, generations = _prepare_changes(db, state, jobs, registry)
             if apply and changes:
-                with backup.open("xb"):
-                    pass
-                with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as src, \
-                        closing(sqlite3.connect(backup)) as dst:
-                    src.backup(dst)
-                    if dst.execute("PRAGMA integrity_check").fetchone() != ("ok",) or list(_rows(dst)) != list(_rows(db)):
-                        raise ValueError("BACKUP_INVALID")
+                _backup_before_repair(path, backup, db)
                 for lib, (manifest, _, _) in generations.items():
                     if completed_generation_with_inventory(state / "index", lib, jobs)[0].sha256 != manifest.sha256:
                         raise ValueError("STALE_GENERATION")
@@ -124,18 +134,24 @@ def _insert(db, table, row):
     return 0
 
 
-def import_file(workspace, public, source):
-    data = ps.read(source.parent, source.name)
-    public.verify(data[:64], DOMAIN + data[64:])
-    doc = json.loads(data[64:])
-    namespace = uuid5(UUID(int=0), public.public_bytes_raw().hex())
+def _collection_rows(doc, namespace):
     ids = {}
-    collections, refs, readers = [], [], {}
+    collections = []
     for cid, title, created, updated in doc["collections"]:
         if cid in ids:
             raise ValueError("DUPLICATE_COLLECTION")
         ids[cid] = str(uuid5(namespace, str(UUID(cid))))
         collections.append((ids[cid], _title(title), created, updated))
+    return ids, collections
+
+
+def import_file(workspace, public, source):
+    data = ps.read(source.parent, source.name)
+    public.verify(data[:64], DOMAIN + data[64:])
+    doc = json.loads(data[64:])
+    namespace = uuid5(UUID(int=0), public.public_bytes_raw().hex())
+    ids, collections = _collection_rows(doc, namespace)
+    refs, readers = [], {}
     for sid, cid, record, query, rank, score, evidence, created in doc["references"]:
         hit = HitKey.from_dict(record)
         _validate_window_reference_fields(hit, query, rank, score, evidence)
