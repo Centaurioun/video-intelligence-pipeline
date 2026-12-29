@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
 import hmac
+import itertools
 import math
 import re
 import unicodedata
 from types import MappingProxyType
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 
 @dataclass(frozen=True)
@@ -314,6 +315,27 @@ def _is_nonempty_str(value: Any) -> bool:
     return type(value) is str and bool(value.strip())
 
 
+def _is_nonempty_exact_str(value: Any) -> bool:
+    return type(value) is str and bool(value)
+
+
+def _is_mapping(value: Any) -> bool:
+    return isinstance(value, Mapping)
+
+
+def _require(condition: bool, error_code: str) -> None:
+    if not condition:
+        raise ValueError(error_code)
+
+
+def _all_nonempty_strs(values: Iterable[Any]) -> bool:
+    return all(map(_is_nonempty_str, values))
+
+
+def _all_in_set(values: Iterable[Any], allowed: frozenset[Any]) -> bool:
+    return all(item in allowed for item in values)
+
+
 def _is_valid_score(score: Any) -> bool:
     if score is None:
         return True
@@ -385,6 +407,12 @@ def _pair_overlap_ratio(
     return Fraction(intersection, shorter)
 
 
+def _within_cluster_span_bound(combined: Sequence[TemporalCandidate]) -> bool:
+    span = max(item.end_pts_exclusive for item in combined) - min(item.start_pts for item in combined)
+    longest = max(item.end_pts_exclusive - item.start_pts for item in combined)
+    return 2 * span <= 3 * longest
+
+
 def _complete_link_merge_ratio(
     left: tuple[TemporalCandidate, ...],
     right: tuple[TemporalCandidate, ...],
@@ -396,17 +424,14 @@ def _complete_link_merge_ratio(
             if pair_ratio is None:
                 return None
             cross_ratios.append(pair_ratio)
-    combined = left + right
-    span = max(item.end_pts_exclusive for item in combined) - min(item.start_pts for item in combined)
-    longest = max(item.end_pts_exclusive - item.start_pts for item in combined)
-    if 2 * span > 3 * longest:
+    if not _within_cluster_span_bound(left + right):
         return None
     return min(cross_ratios)
 
 
-def _find_best_merge(
+def _collect_eligible_merges(
     clusters: Sequence[tuple[TemporalCandidate, ...]],
-) -> tuple[int, int] | None:
+) -> list[tuple[Fraction, tuple[str, ...], int, int]]:
     eligible: list[tuple[Fraction, tuple[str, ...], int, int]] = []
     for left_index in range(len(clusters)):
         for right_index in range(left_index + 1, len(clusters)):
@@ -416,6 +441,13 @@ def _find_best_merge(
             combined = clusters[left_index] + clusters[right_index]
             member_ids = tuple(sorted(item.candidate_id for item in combined))
             eligible.append((merge_ratio, member_ids, left_index, right_index))
+    return eligible
+
+
+def _find_best_merge(
+    clusters: Sequence[tuple[TemporalCandidate, ...]],
+) -> tuple[int, int] | None:
+    eligible = _collect_eligible_merges(clusters)
     if not eligible:
         return None
     best_ratio = max(row[0] for row in eligible)
@@ -444,15 +476,49 @@ def _merge_identity_clusters(
         clusters.sort(key=lambda group: tuple(item.candidate_id for item in group))
 
 
+@dataclass(frozen=True)
+class _ClusterRawFields:
+    member_ids: tuple[str, ...]
+    raw_ranks: tuple[tuple[str, int], ...]
+    raw_arms: tuple[tuple[str, str], ...]
+    raw_scores: tuple[tuple[str, float | None], ...]
+    raw_locators: tuple[tuple[str, str], ...]
+    raw_intervals: tuple[tuple[str, int, int], ...]
+
+
+def _extract_cluster_raw_fields(members: Sequence[TemporalCandidate]) -> _ClusterRawFields:
+    member_ids: list[str] = []
+    raw_ranks: list[tuple[str, int]] = []
+    raw_arms: list[tuple[str, str]] = []
+    raw_scores: list[tuple[str, float | None]] = []
+    raw_locators: list[tuple[str, str]] = []
+    raw_intervals: list[tuple[str, int, int]] = []
+    for item in sorted(members, key=lambda member: member.candidate_id):
+        member_ids.append(item.candidate_id)
+        raw_ranks.append((item.candidate_id, item.rank))
+        raw_arms.append((item.candidate_id, item.arm_id))
+        raw_scores.append((item.candidate_id, item.score))
+        raw_locators.append((item.candidate_id, item.locator))
+        raw_intervals.append((item.candidate_id, item.start_pts, item.end_pts_exclusive))
+    return _ClusterRawFields(
+        member_ids=tuple(member_ids),
+        raw_ranks=tuple(raw_ranks),
+        raw_arms=tuple(raw_arms),
+        raw_scores=tuple(raw_scores),
+        raw_locators=tuple(raw_locators),
+        raw_intervals=tuple(raw_intervals),
+    )
+
+
 def _finalize_moment_cluster(
     identity: tuple[Any, ...],
     members: tuple[TemporalCandidate, ...],
 ) -> MomentCluster:
-    member_ids = tuple(sorted(item.candidate_id for item in members))
+    raw = _extract_cluster_raw_fields(members)
     start = min(item.start_pts for item in members)
     end = max(item.end_pts_exclusive for item in members)
     representative = min(members, key=lambda item: (item.rank, item.candidate_id, item.arm_id))
-    cluster_material = (*identity, start, end, *member_ids)
+    cluster_material = (*identity, start, end, *raw.member_ids)
     digest = hashlib.sha256("\0".join(map(str, cluster_material)).encode("utf-8")).hexdigest()
     return MomentCluster(
         cluster_id=f"cluster:{digest}",
@@ -465,15 +531,13 @@ def _finalize_moment_cluster(
         timebase_den=identity[6],
         start_pts=start,
         end_pts_exclusive=end,
-        member_ids=member_ids,
+        member_ids=raw.member_ids,
         representative_id=representative.candidate_id,
-        raw_ranks=tuple(sorted((item.candidate_id, item.rank) for item in members)),
-        raw_arms=tuple(sorted((item.candidate_id, item.arm_id) for item in members)),
-        raw_scores=tuple(sorted((item.candidate_id, item.score) for item in members)),
-        raw_locators=tuple(sorted((item.candidate_id, item.locator) for item in members)),
-        raw_intervals=tuple(
-            sorted((item.candidate_id, item.start_pts, item.end_pts_exclusive) for item in members)
-        ),
+        raw_ranks=raw.raw_ranks,
+        raw_arms=raw.raw_arms,
+        raw_scores=raw.raw_scores,
+        raw_locators=raw.raw_locators,
+        raw_intervals=raw.raw_intervals,
         duplicate_burden=len(members) - 1,
     )
 
@@ -512,32 +576,25 @@ def _hmac_public_id(seed: bytes, identity: str) -> str:
 
 
 def _validate_bundle_context(query: StudyQuery, run_seed: str) -> _BundleContext:
-    if not isinstance(query, StudyQuery):
-        raise ValueError("INVALID_STUDY_QUERY")
+    _require(isinstance(query, StudyQuery), "INVALID_STUDY_QUERY")
     query_id = _required_text(query.query_id, "query_id")
     query_text = _required_text(query.text, "query_text")
-    if type(query.confirmed_no_match) is not bool:
-        raise ValueError("INVALID_NO_MATCH_STATUS")
-    if type(run_seed) is not str or len(run_seed.encode("utf-8")) < 32:
-        raise ValueError("INVALID_RUN_SEED")
+    _require(type(query.confirmed_no_match) is bool, "INVALID_NO_MATCH_STATUS")
+    _require(type(run_seed) is str and len(run_seed.encode("utf-8")) >= 32, "INVALID_RUN_SEED")
     return _BundleContext(query_id=query_id, query_text=query_text, seed=run_seed.encode("utf-8"))
 
 
 def _validate_video_candidate(video: Any, query_id: str) -> tuple[str, str]:
-    if not isinstance(video, VideoCandidate):
-        raise ValueError("INVALID_VIDEO_CANDIDATE")
-    if video.query_id != query_id:
-        raise ValueError("JUDGMENT_QUERY_MISMATCH")
+    _require(isinstance(video, VideoCandidate), "INVALID_VIDEO_CANDIDATE")
+    _require(video.query_id == query_id, "JUDGMENT_QUERY_MISMATCH")
     _required_text(video.candidate_id, "candidate_id")
     _required_text(video.arm_id, "arm_id")
     video_identity = (
         _required_text(video.video_id, "video_id"),
         _required_text(video.source_revision_id, "source_revision_id"),
     )
-    if not _positive_int(video.rank):
-        raise ValueError("INVALID_VIDEO_RANK")
-    if not _is_valid_score(video.score):
-        raise ValueError("INVALID_VIDEO_SCORE")
+    _require(_positive_int(video.rank), "INVALID_VIDEO_RANK")
+    _require(_is_valid_score(video.score), "INVALID_VIDEO_SCORE")
     return video_identity
 
 
@@ -691,6 +748,22 @@ def _extract_judgeability_pair(label: Mapping[str, Any]) -> tuple[str, str] | No
     return str(pair[0]), str(pair[1])
 
 
+def _validate_partial_judgeability_ordinal_pair(
+    judgeability_pair: tuple[str, str],
+    usefulness: Sequence[Any],
+) -> None:
+    for state, value in zip(judgeability_pair, usefulness):
+        _require(
+            state != "CANNOT_JUDGE" or value is None,
+            "ORDINAL_LABEL_ON_UNJUDGEABLE_PAIR",
+        )
+    for state, value in zip(judgeability_pair, usefulness):
+        _require(
+            state != "JUDGEABLE" or value in _ORDINAL_MAP,
+            "INVALID_THREE_LEVEL_ORDINAL_LABEL",
+        )
+
+
 def _extract_ordinal_pair(
     label: Mapping[str, Any],
     judgeability_pair: tuple[str, str] | None,
@@ -698,16 +771,11 @@ def _extract_ordinal_pair(
     usefulness = label.get("usefulness_labels")
     if not isinstance(usefulness, (tuple, list)) or len(usefulness) != 2:
         return None
-    if judgeability_pair is None:
-        raise ValueError("ORDINAL_LABEL_WITHOUT_JUDGEABILITY_PAIR")
+    _require(judgeability_pair is not None, "ORDINAL_LABEL_WITHOUT_JUDGEABILITY_PAIR")
     if judgeability_pair == ("JUDGEABLE", "JUDGEABLE"):
-        if not all(item in _ORDINAL_MAP for item in usefulness):
-            raise ValueError("INVALID_THREE_LEVEL_ORDINAL_LABEL")
+        _require(_all_in_set(usefulness, _VALID_USEFULNESS), "INVALID_THREE_LEVEL_ORDINAL_LABEL")
         return _ORDINAL_MAP[usefulness[0]], _ORDINAL_MAP[usefulness[1]]
-    if any(state == "CANNOT_JUDGE" and value is not None for state, value in zip(judgeability_pair, usefulness)):
-        raise ValueError("ORDINAL_LABEL_ON_UNJUDGEABLE_PAIR")
-    if any(state == "JUDGEABLE" and value not in _ORDINAL_MAP for state, value in zip(judgeability_pair, usefulness)):
-        raise ValueError("INVALID_THREE_LEVEL_ORDINAL_LABEL")
+    _validate_partial_judgeability_ordinal_pair(judgeability_pair, usefulness)
     return None
 
 
@@ -716,6 +784,28 @@ def _kappa_weight(method: str, left_cat: int, right_cat: int) -> Fraction:
     if method == "LINEAR":
         return Fraction(1) - Fraction(abs(left_cat - right_cat), span)
     return Fraction(1) - Fraction((left_cat - right_cat) ** 2, span * span)
+
+
+def _marginal_counts(ordinal_pairs: Sequence[tuple[int, int]]) -> tuple[list[int], list[int]]:
+    left = [0, 0, 0]
+    right = [0, 0, 0]
+    for left_cat, right_cat in ordinal_pairs:
+        left[left_cat] += 1
+        right[right_cat] += 1
+    return left, right
+
+
+def _expected_weighted_agreement(
+    method: str,
+    ordinal_pairs: Sequence[tuple[int, int]],
+) -> Fraction:
+    count = len(ordinal_pairs)
+    left_counts, right_counts = _marginal_counts(ordinal_pairs)
+    total = Fraction()
+    for i in range(3):
+        for j in range(3):
+            total += _kappa_weight(method, i, j) * left_counts[i] * right_counts[j]
+    return total / (count * count)
 
 
 def _compute_weighted_kappa(
@@ -734,37 +824,53 @@ def _compute_weighted_kappa(
         }
     count = len(ordinal_pairs)
     observed = sum((_kappa_weight(method, a, b) for a, b in ordinal_pairs), Fraction()) / count
-    left_counts = [sum(a == idx for a, _ in ordinal_pairs) for idx in range(3)]
-    right_counts = [sum(b == idx for _, b in ordinal_pairs) for idx in range(3)]
-    expected = sum(
-        (
-            _kappa_weight(method, i, j) * left_counts[i] * right_counts[j]
-            for i in range(3)
-            for j in range(3)
-        ),
-        Fraction(),
-    ) / (count * count)
-    kappa = None if expected == 1 else (observed - expected) / (1 - expected)
-    is_evaluable = kappa is not None
+    expected = _expected_weighted_agreement(method, ordinal_pairs)
+    if expected == 1:
+        return {
+            "status": "NOT_EVALUABLE",
+            "reason": "DEGENERATE_KAPPA_DENOMINATOR",
+            "weighting": method,
+            "numerator": count,
+            "denominator": count,
+            "observed_weighted_agreement": observed,
+            "expected_weighted_agreement": expected,
+            "weighted_kappa": None,
+        }
     return {
-        "status": "EVALUABLE" if is_evaluable else "NOT_EVALUABLE",
-        "reason": None if is_evaluable else "DEGENERATE_KAPPA_DENOMINATOR",
+        "status": "EVALUABLE",
+        "reason": None,
         "weighting": method,
         "numerator": count,
         "denominator": count,
         "observed_weighted_agreement": observed,
         "expected_weighted_agreement": expected,
-        "weighted_kappa": kappa,
+        "weighted_kappa": (observed - expected) / (1 - expected),
     }
 
 
-def _compute_ordinal_agreement(
-    label_rows: Sequence[Mapping[str, Any]],
+def _build_ordinal_agreement_counts(
+    ordinal_contingency: Sequence[Sequence[int]],
+    valid_pair_count: int,
+    excluded_pair_count: int,
 ) -> Mapping[str, Any]:
-    """Compute judgeability, exact, and linear/quadratic weighted kappa over label pairs."""
+    return MappingProxyType({
+        "categories": ("NOT_USEFUL", "PARTLY_USEFUL", "USEFUL"),
+        "contingency_3x3": tuple(tuple(row) for row in ordinal_contingency),
+        "left_marginals": tuple(sum(row) for row in ordinal_contingency),
+        "right_marginals": tuple(
+            sum(ordinal_contingency[i][j] for i in range(3)) for j in range(3)
+        ),
+        "valid_pair_count": valid_pair_count,
+        "excluded_pair_count": excluded_pair_count,
+    })
+
+
+def _collect_agreement_pairs(
+    label_rows: Sequence[Mapping[str, Any]],
+) -> tuple[list[tuple[str, str]], list[tuple[int, int]], list[list[int]], int]:
     judgeability_pairs: list[tuple[str, str]] = []
     ordinal_pairs: list[tuple[int, int]] = []
-    ordinal_contingency = [[0, 0, 0] for _ in range(3)]
+    ordinal_contingency = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
     ordinal_excluded_count = 0
     for label in label_rows:
         j_pair = _extract_judgeability_pair(label)
@@ -776,6 +882,16 @@ def _compute_ordinal_agreement(
         else:
             ordinal_pairs.append(o_pair)
             ordinal_contingency[o_pair[0]][o_pair[1]] += 1
+    return judgeability_pairs, ordinal_pairs, ordinal_contingency, ordinal_excluded_count
+
+
+def _compute_ordinal_agreement(
+    label_rows: Sequence[Mapping[str, Any]],
+) -> Mapping[str, Any]:
+    """Compute judgeability, exact, and linear/quadratic weighted kappa over label pairs."""
+    judgeability_pairs, ordinal_pairs, ordinal_contingency, excluded_count = (
+        _collect_agreement_pairs(label_rows)
+    )
     agreement_weights = {
         method: _compute_weighted_kappa(method, ordinal_pairs)
         for method in ("LINEAR", "QUADRATIC")
@@ -787,16 +903,9 @@ def _compute_ordinal_agreement(
         "ordinal_exact_agreement": _ratio(
             sum(a == b for a, b in ordinal_pairs), len(ordinal_pairs)
         ),
-        "ordinal_agreement_counts": MappingProxyType({
-            "categories": ("NOT_USEFUL", "PARTLY_USEFUL", "USEFUL"),
-            "contingency_3x3": tuple(tuple(row) for row in ordinal_contingency),
-            "left_marginals": tuple(sum(row) for row in ordinal_contingency),
-            "right_marginals": tuple(
-                sum(ordinal_contingency[i][j] for i in range(3)) for j in range(3)
-            ),
-            "valid_pair_count": len(ordinal_pairs),
-            "excluded_pair_count": ordinal_excluded_count,
-        }),
+        "ordinal_agreement_counts": _build_ordinal_agreement_counts(
+            ordinal_contingency, len(ordinal_pairs), excluded_count
+        ),
         "ordinal_weighted_agreement": MappingProxyType(agreement_weights),
         "ordinal_agreement_designation": MappingProxyType({
             "primary": "LINEAR", "sensitivity": ("QUADRATIC",),
@@ -905,32 +1014,36 @@ def _validate_study_queries(queries: Sequence[StudyQuery]) -> tuple[set[str], se
     frozen_query_ids: set[str] = set()
     query_no_match: set[str] = set()
     for query in queries:
-        if not isinstance(query, StudyQuery):
-            raise ValueError("INVALID_STUDY_QUERY")
+        _require(isinstance(query, StudyQuery), "INVALID_STUDY_QUERY")
         _required_text(query.query_id, "query_id")
         _required_text(query.text, "query_text")
-        if type(query.confirmed_no_match) is not bool or query.query_id in frozen_query_ids:
-            raise ValueError("INVALID_OR_DUPLICATE_STUDY_QUERY")
+        _require(
+            type(query.confirmed_no_match) is bool and query.query_id not in frozen_query_ids,
+            "INVALID_OR_DUPLICATE_STUDY_QUERY",
+        )
         frozen_query_ids.add(query.query_id)
         if query.confirmed_no_match:
             query_no_match.add(query.query_id)
     return frozen_query_ids, query_no_match
 
 
+def _validate_result_record_shapes(req: _MetricsRequest) -> None:
+    _require(all(map(_is_mapping, req.slots)), "INVALID_RESULT_RECORD")
+    _require(all(map(_is_mapping, req.video_rankings)), "INVALID_RESULT_RECORD")
+    _require(
+        all(row.get("kind") == "video" for row in req.video_rankings),
+        "INVALID_VIDEO_RANKING_KIND",
+    )
+
+
 def _validate_result_records_and_arms(req: _MetricsRequest) -> tuple[str, ...]:
-    if any(not isinstance(slot, Mapping) for slot in req.slots):
-        raise ValueError("INVALID_RESULT_RECORD")
-    if any(not isinstance(row, Mapping) for row in req.video_rankings):
-        raise ValueError("INVALID_RESULT_RECORD")
-    if any(row.get("kind") != "video" for row in req.video_rankings):
-        raise ValueError("INVALID_VIDEO_RANKING_KIND")
+    _validate_result_record_shapes(req)
     observed_arms = {slot.get("arm_id") for slot in req.slots}
     observed_arms.update(row.get("arm_id") for row in req.video_rankings)
-    if any(not _is_nonempty_str(arm) for arm in observed_arms):
-        raise ValueError("INVALID_OBSERVED_ARM_ID")
+    _require(_all_nonempty_strs(observed_arms), "INVALID_OBSERVED_ARM_ID")
     arm_ids = tuple(req.arms) if req.arms else tuple(sorted(observed_arms))
-    if any(not _is_nonempty_str(arm) for arm in arm_ids) or len(set(arm_ids)) != len(arm_ids):
-        raise ValueError("INVALID_OR_DUPLICATE_ARM_UNIVERSE")
+    _require(_all_nonempty_strs(arm_ids), "INVALID_OR_DUPLICATE_ARM_UNIVERSE")
+    _require(len(set(arm_ids)) == len(arm_ids), "INVALID_OR_DUPLICATE_ARM_UNIVERSE")
     return arm_ids
 
 
@@ -941,8 +1054,7 @@ def _resolve_query_universe(
     confirmed_no_match = frozenset(set(req.confirmed_no_match_queries) | query_no_match)
     merged_query_ids = frozenset(set(req.query_ids) | frozen_query_ids)
     all_seed_ids = confirmed_no_match | req.abstained_queries | merged_query_ids
-    if any(not _is_nonempty_str(qid) for qid in all_seed_ids):
-        raise ValueError("INVALID_QUERY_SET")
+    _require(_all_nonempty_strs(all_seed_ids), "INVALID_QUERY_SET")
     return confirmed_no_match, merged_query_ids
 
 
@@ -955,16 +1067,23 @@ def _finalize_query_universe(
     frozen_query_ids = set(merged_query_ids) | set(req.abstained_queries)
     result_query_ids = [row.get("query_id") for row in req.video_rankings]
     result_query_ids.extend(slot.get("query_id") for slot in req.slots)
-    if any(not _is_nonempty_str(qid) for qid in result_query_ids):
-        raise ValueError("INVALID_RESULT_QUERY_ID")
+    _require(_all_nonempty_strs(result_query_ids), "INVALID_RESULT_QUERY_ID")
     frozen_query_ids.update(result_query_ids)
-    if any(qid not in frozen_query_ids for qid in confirmed_no_match):
-        raise ValueError("NO_MATCH_UNKNOWN_QUERY")
-    if arm_ids and not frozen_query_ids:
-        raise ValueError("EMPTY_OR_INVALID_QUERY_UNIVERSE")
-    if any(not _is_nonempty_str(qid) for qid in frozen_query_ids):
-        raise ValueError("EMPTY_OR_INVALID_QUERY_UNIVERSE")
+    _require(confirmed_no_match.issubset(frozen_query_ids), "NO_MATCH_UNKNOWN_QUERY")
+    _require(not arm_ids or bool(frozen_query_ids), "EMPTY_OR_INVALID_QUERY_UNIVERSE")
+    _require(_all_nonempty_strs(frozen_query_ids), "EMPTY_OR_INVALID_QUERY_UNIVERSE")
     return frozenset(frozen_query_ids)
+
+
+def _extract_slot_pair(
+    slot: Mapping[str, Any],
+    pairs: frozenset[tuple[str, str]],
+) -> tuple[str, str]:
+    qid, arm = slot.get("query_id"), slot.get("arm_id")
+    _require(type(qid) is str and type(arm) is str, "INVALID_SLOT_IDENTITY")
+    pair = (qid, arm)
+    _require(pair in pairs, "INVALID_SLOT_IDENTITY")
+    return pair
 
 
 def _group_and_validate_slots(
@@ -974,14 +1093,8 @@ def _group_and_validate_slots(
 ) -> Mapping[tuple[str, str], tuple[Mapping[str, Any], ...]]:
     grouped: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for slot in slots:
-        qid, arm = slot.get("query_id"), slot.get("arm_id")
-        if type(qid) is not str or type(arm) is not str:
-            raise ValueError("INVALID_SLOT_IDENTITY")
-        if (qid, arm) not in pairs:
-            raise ValueError("INVALID_SLOT_IDENTITY")
-        grouped.setdefault((qid, arm), []).append(slot)
-    if any(len(rows) > top_k for rows in grouped.values()):
-        raise ValueError("MORE_THAN_FIXED_K_SLOTS")
+        grouped.setdefault(_extract_slot_pair(slot, pairs), []).append(slot)
+    _require(all(len(rows) <= top_k for rows in grouped.values()), "MORE_THAN_FIXED_K_SLOTS")
     return {pair: tuple(rows) for pair, rows in grouped.items()}
 
 
@@ -995,6 +1108,14 @@ def _index_video_rankings_by_pair(
     return {pair: tuple(rows) for pair, rows in by_pair.items()}
 
 
+def _all_pairs_with_rows_completed(
+    rows_by_pair: Mapping[tuple[str, str], tuple[Mapping[str, Any], ...]],
+    statuses: Mapping[tuple[str, str], str],
+    pairs: frozenset[tuple[str, str]],
+) -> bool:
+    return all(statuses[pair] == "COMPLETED" for pair in pairs if rows_by_pair.get(pair))
+
+
 def _resolve_execution_statuses(
     execution_statuses: Mapping[tuple[str, str], str] | None,
     pairs: frozenset[tuple[str, str]],
@@ -1002,18 +1123,39 @@ def _resolve_execution_statuses(
     video_by_pair: Mapping[tuple[str, str], tuple[Mapping[str, Any], ...]],
 ) -> dict[tuple[str, str], str]:
     statuses = dict(execution_statuses or {})
-    if execution_statuses is not None and set(statuses) != pairs:
-        raise ValueError("INCOMPLETE_EXECUTION_UNIVERSE")
+    _require(
+        execution_statuses is None or set(statuses) == pairs,
+        "INCOMPLETE_EXECUTION_UNIVERSE",
+    )
     for pair in pairs:
         has_rows = bool(grouped_slots.get(pair)) or bool(video_by_pair.get(pair))
         statuses.setdefault(pair, "COMPLETED" if has_rows else "MISSING")
-    if any(state not in _VALID_EXECUTION_STATUSES for state in statuses.values()):
-        raise ValueError("INVALID_EXECUTION_STATUS")
-    if any(grouped_slots.get(pair) and statuses[pair] != "COMPLETED" for pair in pairs):
-        raise ValueError("RESULTS_WITH_INCOMPLETE_EXECUTION")
-    if any(video_by_pair.get(pair) and statuses[pair] != "COMPLETED" for pair in pairs):
-        raise ValueError("VIDEO_RESULTS_WITH_INCOMPLETE_EXECUTION")
+    _require(_all_in_set(statuses.values(), _VALID_EXECUTION_STATUSES), "INVALID_EXECUTION_STATUS")
+    _require(
+        _all_pairs_with_rows_completed(grouped_slots, statuses, pairs),
+        "RESULTS_WITH_INCOMPLETE_EXECUTION",
+    )
+    _require(
+        _all_pairs_with_rows_completed(video_by_pair, statuses, pairs),
+        "VIDEO_RESULTS_WITH_INCOMPLETE_EXECUTION",
+    )
     return statuses
+
+
+def _validate_raw_answerability(
+    req: _MetricsRequest,
+    frozen_query_ids: frozenset[str],
+) -> tuple[dict[str, str], bool]:
+    raw_answerability = dict(req.query_answerability or {})
+    _require(set(raw_answerability).issubset(frozen_query_ids), "ANSWERABILITY_UNKNOWN_QUERY")
+    _require(
+        _all_in_set(raw_answerability.values(), _VALID_ANSWERABILITY),
+        "INVALID_QUERY_ANSWERABILITY",
+    )
+    answerability_complete = set(raw_answerability) == set(frozen_query_ids)
+    requires_complete = req.require_complete_query_answerability or bool(raw_answerability)
+    _require(not requires_complete or answerability_complete, "INCOMPLETE_QUERY_ANSWERABILITY")
+    return raw_answerability, answerability_complete
 
 
 def _resolve_query_answerability(
@@ -1021,26 +1163,18 @@ def _resolve_query_answerability(
     frozen_query_ids: frozenset[str],
     confirmed_no_match: frozenset[str],
 ) -> tuple[dict[str, str], frozenset[str], bool]:
-    raw_answerability = dict(req.query_answerability or {})
-    if any(qid not in frozen_query_ids for qid in raw_answerability):
-        raise ValueError("ANSWERABILITY_UNKNOWN_QUERY")
-    if any(value not in _VALID_ANSWERABILITY for value in raw_answerability.values()):
-        raise ValueError("INVALID_QUERY_ANSWERABILITY")
-    requires_complete = req.require_complete_query_answerability or bool(raw_answerability)
-    if requires_complete and set(raw_answerability) != set(frozen_query_ids):
-        raise ValueError("INCOMPLETE_QUERY_ANSWERABILITY")
-    answerability = dict(raw_answerability)
+    answerability, answerability_complete = _validate_raw_answerability(req, frozen_query_ids)
     for qid in confirmed_no_match:
         answerability.setdefault(qid, "CONFIRMED_NO_MATCH")
-    if any(answerability.get(qid) not in (None, "CONFIRMED_NO_MATCH") for qid in confirmed_no_match):
-        raise ValueError("CONFLICTING_QUERY_ANSWERABILITY")
+    _require(
+        all(answerability.get(qid) in (None, "CONFIRMED_NO_MATCH") for qid in confirmed_no_match),
+        "CONFLICTING_QUERY_ANSWERABILITY",
+    )
     updated_no_match = frozenset(
         set(confirmed_no_match)
         | {qid for qid, state in answerability.items() if state == "CONFIRMED_NO_MATCH"}
     )
-    if any(qid not in frozen_query_ids for qid in updated_no_match):
-        raise ValueError("NO_MATCH_UNKNOWN_QUERY")
-    answerability_complete = set(raw_answerability) == set(frozen_query_ids)
+    _require(updated_no_match.issubset(frozen_query_ids), "NO_MATCH_UNKNOWN_QUERY")
     return answerability, updated_no_match, answerability_complete
 
 
@@ -1052,27 +1186,30 @@ def _resolve_abstentions(
 ) -> frozenset[tuple[str, str]]:
     abstain_pairs = set(req.abstentions)
     if req.abstained_queries:
-        if len(arm_ids) != 1:
-            raise ValueError("AMBIGUOUS_LEGACY_ABSTENTION_ARM")
+        _require(len(arm_ids) == 1, "AMBIGUOUS_LEGACY_ABSTENTION_ARM")
         abstain_pairs.update((qid, arm_ids[0]) for qid in req.abstained_queries)
-    if any(pair not in pairs for pair in abstain_pairs):
-        raise ValueError("ABSTENTION_UNKNOWN_QUERY_ARM")
-    if any(statuses[pair] != "COMPLETED" for pair in abstain_pairs):
-        raise ValueError("INVALID_ABSTENTION_EXECUTION_STATE")
+    _require(abstain_pairs.issubset(pairs), "ABSTENTION_UNKNOWN_QUERY_ARM")
+    _require(
+        all(statuses[pair] == "COMPLETED" for pair in abstain_pairs),
+        "INVALID_ABSTENTION_EXECUTION_STATE",
+    )
     return frozenset(abstain_pairs)
 
 
 def _build_metrics_universe(req: _MetricsRequest) -> _MetricsUniverse:
-    if not _positive_int(req.top_k):
-        raise ValueError("INVALID_TOP_K")
-    if req.gallery_size is not None and not _positive_int(req.gallery_size):
-        raise ValueError("INVALID_GALLERY_SIZE")
-    if type(req.require_complete_query_answerability) is not bool:
-        raise ValueError("INVALID_QUERY_ANSWERABILITY_FLAG")
+    _require(_positive_int(req.top_k), "INVALID_TOP_K")
+    _require(
+        req.gallery_size is None or _positive_int(req.gallery_size),
+        "INVALID_GALLERY_SIZE",
+    )
+    _require(
+        type(req.require_complete_query_answerability) is bool,
+        "INVALID_QUERY_ANSWERABILITY_FLAG",
+    )
     confirmed_no_match, merged_query_ids = _resolve_query_universe(req)
     arm_ids = _validate_result_records_and_arms(req)
     frozen_query_ids = _finalize_query_universe(req, arm_ids, confirmed_no_match, merged_query_ids)
-    pairs = frozenset((qid, arm) for qid in frozen_query_ids for arm in arm_ids)
+    pairs = frozenset(itertools.product(frozen_query_ids, arm_ids))
     grouped_slots = _group_and_validate_slots(req.slots, pairs, req.top_k)
     video_by_pair = _index_video_rankings_by_pair(req.video_rankings)
     statuses = _resolve_execution_statuses(
@@ -1099,24 +1236,24 @@ def _build_metrics_universe(req: _MetricsRequest) -> _MetricsUniverse:
         video_judgments=req.video_judgments,
         metadata_has_moment_localization=req.metadata_has_moment_localization,
     )
-    if any(universe.has_any_result(pair) for pair in abstain_pairs):
-        raise ValueError("INVALID_ABSTENTION_EXECUTION_STATE")
+    _require(
+        not any(map(universe.has_any_result, abstain_pairs)),
+        "INVALID_ABSTENTION_EXECUTION_STATE",
+    )
     return universe
 
 
 def _validate_pooled_video_judgment(relevance: Any) -> Mapping[str, Any] | None:
     if relevance is None:
         return None
-    if not isinstance(relevance, Mapping):
-        raise ValueError("INVALID_POOLED_VIDEO_JUDGMENT")
+    _require(isinstance(relevance, Mapping), "INVALID_POOLED_VIDEO_JUDGMENT")
     judgeability = relevance.get("judgeability")
     usefulness = relevance.get("usefulness")
-    if judgeability not in _VALID_JUDGEABILITY:
-        raise ValueError("INVALID_POOLED_VIDEO_JUDGEABILITY")
-    if judgeability == "JUDGEABLE" and usefulness not in _VALID_USEFULNESS:
-        raise ValueError("INVALID_POOLED_VIDEO_USEFULNESS")
-    if judgeability == "CANNOT_JUDGE" and usefulness is not None:
-        raise ValueError("INVALID_POOLED_VIDEO_USEFULNESS")
+    _require(judgeability in _VALID_JUDGEABILITY, "INVALID_POOLED_VIDEO_JUDGEABILITY")
+    valid_usefulness = (
+        usefulness in _VALID_USEFULNESS if judgeability == "JUDGEABLE" else usefulness is None
+    )
+    _require(valid_usefulness, "INVALID_POOLED_VIDEO_USEFULNESS")
     return MappingProxyType(dict(relevance))
 
 
@@ -1125,52 +1262,83 @@ def _validate_video_ranking_fields(
     universe: _MetricsUniverse,
 ) -> tuple[str, str, tuple[str, str], str, int]:
     qid, arm = ranking.get("query_id"), ranking.get("arm_id")
-    video_identity = (ranking.get("video_id"), ranking.get("source_revision_id"))
+    video_id, revision_id = ranking.get("video_id"), ranking.get("source_revision_id")
     judge_id = ranking.get("judge_id")
     rank = ranking.get("rank")
-    if type(qid) is not str or type(arm) is not str:
-        raise ValueError("INVALID_VIDEO_RANKING")
-    if (qid, arm) not in universe.pairs or not all(type(v) is str and bool(v) for v in video_identity):
-        raise ValueError("INVALID_VIDEO_RANKING")
-    if type(judge_id) is not str or not _positive_int(rank):
-        raise ValueError("INVALID_VIDEO_RANKING")
-    if rank > universe.top_k:
-        raise ValueError("INVALID_VIDEO_RANKING")
-    return qid, arm, (video_identity[0], video_identity[1]), judge_id, rank
+    _require(type(qid) is str and type(arm) is str, "INVALID_VIDEO_RANKING")
+    _require((qid, arm) in universe.pairs, "INVALID_VIDEO_RANKING")
+    _require(
+        _is_nonempty_exact_str(video_id) and _is_nonempty_exact_str(revision_id),
+        "INVALID_VIDEO_RANKING",
+    )
+    _require(type(judge_id) is str and _positive_int(rank), "INVALID_VIDEO_RANKING")
+    _require(rank <= universe.top_k, "INVALID_VIDEO_RANKING")
+    return qid, arm, (video_id, revision_id), judge_id, rank
+
+
+@dataclass
+class _VideoRankingState:
+    video_results: dict[tuple[str, str], dict[tuple[str, str], Mapping[str, Any] | None]]
+    pooled_video_labels: dict[tuple[str, str, str], Mapping[str, Any] | None]
+    video_ranks: set[tuple[str, str, int]]
+    video_candidate_ids: set[tuple[str, str, str]]
+
+
+def _record_consistent_mapping(
+    table: dict[Any, Mapping[str, Any] | None],
+    key: Any,
+    value: Mapping[str, Any] | None,
+) -> None:
+    if key in table:
+        _require(table[key] == value, "CONFLICTING_POOLED_VIDEO_LABELS")
+    table[key] = value
+
+
+def _record_video_ranking_entry(
+    ranking: Mapping[str, Any],
+    universe: _MetricsUniverse,
+    state: _VideoRankingState,
+) -> None:
+    qid, arm, video_identity, judge_id, rank = _validate_video_ranking_fields(ranking, universe)
+    candidate_id = ranking.get("candidate_id")
+    if candidate_id is not None:
+        _required_text(candidate_id, "candidate_id")
+        candidate_key = (qid, arm, candidate_id)
+        _require(candidate_key not in state.video_candidate_ids, "DUPLICATE_VIDEO_CANDIDATE_ID")
+        state.video_candidate_ids.add(candidate_key)
+    rank_key = (qid, arm, rank)
+    _require(rank_key not in state.video_ranks, "DUPLICATE_VIDEO_RANK_SLOT")
+    state.video_ranks.add(rank_key)
+    canonical_relevance = _validate_pooled_video_judgment(universe.video_judgments.get(judge_id))
+    _record_consistent_mapping(
+        state.pooled_video_labels, (qid, video_identity[0], video_identity[1]), canonical_relevance
+    )
+    arm_results = state.video_results.setdefault((qid, arm), {})
+    _record_consistent_mapping(arm_results, video_identity, canonical_relevance)
 
 
 def _validate_video_rankings(
     video_rankings: Sequence[Mapping[str, Any]],
     universe: _MetricsUniverse,
 ) -> None:
-    video_results: dict[tuple[str, str], dict[tuple[str, str], Mapping[str, Any] | None]] = {}
-    pooled_video_labels: dict[tuple[str, str, str], Mapping[str, Any] | None] = {}
-    video_ranks: set[tuple[str, str, int]] = set()
-    video_candidate_ids: set[tuple[str, str, str]] = set()
+    state = _VideoRankingState(
+        video_results={},
+        pooled_video_labels={},
+        video_ranks=set(),
+        video_candidate_ids=set(),
+    )
     for ranking in video_rankings:
-        if ranking.get("kind") != "video":
-            continue
-        qid, arm, video_identity, judge_id, rank = _validate_video_ranking_fields(ranking, universe)
-        candidate_id = ranking.get("candidate_id")
-        if candidate_id is not None:
-            _required_text(candidate_id, "candidate_id")
-            candidate_key = (qid, arm, candidate_id)
-            if candidate_key in video_candidate_ids:
-                raise ValueError("DUPLICATE_VIDEO_CANDIDATE_ID")
-            video_candidate_ids.add(candidate_key)
-        rank_key = (qid, arm, rank)
-        if rank_key in video_ranks:
-            raise ValueError("DUPLICATE_VIDEO_RANK_SLOT")
-        video_ranks.add(rank_key)
-        canonical_relevance = _validate_pooled_video_judgment(universe.video_judgments.get(judge_id))
-        pooled_key = (qid, video_identity[0], video_identity[1])
-        if pooled_key in pooled_video_labels and pooled_video_labels[pooled_key] != canonical_relevance:
-            raise ValueError("CONFLICTING_POOLED_VIDEO_LABELS")
-        pooled_video_labels[pooled_key] = canonical_relevance
-        arm_results = video_results.setdefault((qid, arm), {})
-        if video_identity in arm_results and arm_results[video_identity] != canonical_relevance:
-            raise ValueError("CONFLICTING_POOLED_VIDEO_LABELS")
-        arm_results[video_identity] = canonical_relevance
+        if ranking.get("kind") == "video":
+            _record_video_ranking_entry(ranking, universe, state)
+
+
+def _classify_paired_video_judgment(judgment: Mapping[str, Any] | None) -> tuple[bool, bool]:
+    if not judgment or judgment.get("judgeability") == "CANNOT_JUDGE":
+        return False, True
+    is_useful = (
+        judgment.get("judgeability") == "JUDGEABLE" and judgment.get("usefulness") == "USEFUL"
+    )
+    return is_useful, False
 
 
 def _score_paired_arm_videos(
@@ -1187,12 +1355,48 @@ def _score_paired_arm_videos(
         if identity in distinct:
             continue
         distinct.add(identity)
-        judgment = universe.video_judgments.get(row["judge_id"])
-        if not judgment or judgment.get("judgeability") == "CANNOT_JUDGE":
-            uncertain_found = True
-        elif judgment.get("judgeability") == "JUDGEABLE" and judgment.get("usefulness") == "USEFUL":
-            useful_found = True
+        is_useful, is_uncertain = _classify_paired_video_judgment(
+            universe.video_judgments.get(row["judge_id"])
+        )
+        useful_found |= is_useful
+        uncertain_found |= is_uncertain
     return int(useful_found), int(useful_found or uncertain_found), uncertain_found
+
+
+def _build_paired_query_comparison_row(
+    universe: _MetricsUniverse,
+    qid: str,
+) -> tuple[Mapping[str, Any], tuple[int, int, int, bool] | None]:
+    both_done = (
+        universe.statuses[(qid, "semantic")] == "COMPLETED"
+        and universe.statuses[(qid, "metadata")] == "COMPLETED"
+    )
+    if not both_done:
+        return MappingProxyType({
+            "status": "NOT_EVALUABLE",
+            "reason": "INCOMPLETE_PAIRED_EXECUTION",
+            "semantic_success": None,
+            "metadata_success": None,
+            "difference": None,
+        }), None
+    sem_succ, sem_upper, sem_unc = _score_paired_arm_videos(universe, qid, "semantic")
+    meta_succ, meta_upper, meta_unc = _score_paired_arm_videos(universe, qid, "metadata")
+    query_uncertain = sem_unc or meta_unc
+    delta = sem_succ - meta_succ
+    d_lower = sem_succ - meta_upper
+    d_upper = sem_upper - meta_succ
+    row = MappingProxyType({
+        "status": "EVALUABLE_WITH_UNCERTAINTY" if query_uncertain else "EVALUABLE",
+        "semantic_success": sem_succ,
+        "metadata_success": meta_succ,
+        "difference": delta,
+        "difference_lower": d_lower,
+        "difference_upper": d_upper,
+        "semantic_success_upper": sem_upper,
+        "metadata_success_upper": meta_upper,
+        "judgment_incomplete": query_uncertain,
+    })
+    return row, (delta, d_lower, d_upper, query_uncertain)
 
 
 def _compute_paired_video_comparison(universe: _MetricsUniverse) -> _PairedVideoComparison:
@@ -1204,40 +1408,14 @@ def _compute_paired_video_comparison(universe: _MetricsUniverse) -> _PairedVideo
     delta_uppers: list[int] = []
     paired_uncertain = False
     for qid in sorted(universe.frozen_query_ids):
-        both_done = (
-            universe.statuses[(qid, "semantic")] == "COMPLETED"
-            and universe.statuses[(qid, "metadata")] == "COMPLETED"
-        )
-        if not both_done:
-            paired_rows[qid] = MappingProxyType({
-                "status": "NOT_EVALUABLE",
-                "reason": "INCOMPLETE_PAIRED_EXECUTION",
-                "semantic_success": None,
-                "metadata_success": None,
-                "difference": None,
-            })
-            continue
-        sem_succ, sem_upper, sem_unc = _score_paired_arm_videos(universe, qid, "semantic")
-        meta_succ, meta_upper, meta_unc = _score_paired_arm_videos(universe, qid, "metadata")
-        query_uncertain = sem_unc or meta_unc
-        paired_uncertain = paired_uncertain or query_uncertain
-        delta = sem_succ - meta_succ
-        d_lower = sem_succ - meta_upper
-        d_upper = sem_upper - meta_succ
-        deltas.append(delta)
-        delta_lowers.append(d_lower)
-        delta_uppers.append(d_upper)
-        paired_rows[qid] = MappingProxyType({
-            "status": "EVALUABLE_WITH_UNCERTAINTY" if query_uncertain else "EVALUABLE",
-            "semantic_success": sem_succ,
-            "metadata_success": meta_succ,
-            "difference": delta,
-            "difference_lower": d_lower,
-            "difference_upper": d_upper,
-            "semantic_success_upper": sem_upper,
-            "metadata_success_upper": meta_upper,
-            "judgment_incomplete": query_uncertain,
-        })
+        row, delta_entry = _build_paired_query_comparison_row(universe, qid)
+        paired_rows[qid] = row
+        if delta_entry is not None:
+            delta, d_lower, d_upper, query_uncertain = delta_entry
+            deltas.append(delta)
+            delta_lowers.append(d_lower)
+            delta_uppers.append(d_upper)
+            paired_uncertain |= query_uncertain
     return _PairedVideoComparison(
         MappingProxyType(paired_rows),
         tuple(deltas),
@@ -1253,21 +1431,28 @@ def _has_agreement_pair_keys(row: Any) -> bool:
     return "judgeability_labels" in row or "usefulness_labels" in row
 
 
+def _default_video_agreement_rows(
+    video_judgments: Mapping[str, Mapping[str, Any]],
+) -> tuple[Mapping[str, Any], ...]:
+    return tuple(filter(_has_agreement_pair_keys, video_judgments.values()))
+
+
 def _compute_agreement_bundle(
     req: _MetricsRequest,
 ) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]:
     labels_agreement = _compute_ordinal_agreement(tuple(req.labels.values()))
-    if req.independent_moment_labels is not None:
-        moment_agreement = _compute_ordinal_agreement(tuple(req.independent_moment_labels.values()))
-    else:
-        moment_agreement = labels_agreement
-    if req.independent_video_labels is not None:
-        video_agreement = _compute_ordinal_agreement(tuple(req.independent_video_labels.values()))
-    else:
-        video_agreement = _compute_ordinal_agreement(
-            tuple(row for row in req.video_judgments.values() if _has_agreement_pair_keys(row))
-        )
-    has_legacy_label_pairs = any(_has_agreement_pair_keys(row) for row in req.labels.values())
+    moment_agreement = (
+        _compute_ordinal_agreement(tuple(req.independent_moment_labels.values()))
+        if req.independent_moment_labels is not None
+        else labels_agreement
+    )
+    video_rows = (
+        tuple(req.independent_video_labels.values())
+        if req.independent_video_labels is not None
+        else _default_video_agreement_rows(req.video_judgments)
+    )
+    video_agreement = _compute_ordinal_agreement(video_rows)
+    has_legacy_label_pairs = any(map(_has_agreement_pair_keys, req.labels.values()))
     use_labels = has_legacy_label_pairs or req.independent_moment_labels is None
     primary_agreement = labels_agreement if use_labels else moment_agreement
     return primary_agreement, moment_agreement, video_agreement
@@ -1287,20 +1472,33 @@ def _score_slot_label(
         return 0, 1, False, True
     score = _parse_ordinal_score(label.get("moment_usefulness"))
     useful_label = label.get("useful")
-    if state != "JUDGEABLE" or type(useful_label) is not bool:
-        raise ValueError("INVALID_USEFULNESS_LABEL")
-    if score is None:
-        raise ValueError("INVALID_USEFULNESS_LABEL")
+    _require(state == "JUDGEABLE" and type(useful_label) is bool, "INVALID_USEFULNESS_LABEL")
+    _require(score is not None, "INVALID_USEFULNESS_LABEL")
     expected_useful = score == 2
     acc.partial_useful_count += int(score == 1)
     acc.inclusive_useful_count += int(score >= 1)
-    if useful_label != expected_useful:
-        raise ValueError("CONFLICTING_USEFULNESS_BOOLEAN_AND_ORDINAL")
+    _require(useful_label == expected_useful, "CONFLICTING_USEFULNESS_BOOLEAN_AND_ORDINAL")
     acc.judgeable_count += 1
-    if is_no_match_query and expected_useful:
-        acc.no_match_judged_useful += 1
+    acc.no_match_judged_useful += int(is_no_match_query and expected_useful)
     useful_int = int(expected_useful)
     return useful_int, useful_int, expected_useful, False
+
+
+def _validate_slot_rank_and_candidate(
+    slot: Mapping[str, Any],
+    default_rank: int,
+    top_k: int,
+) -> tuple[str, int]:
+    cid = _required_text(slot.get("candidate_id"), "candidate_id")
+    rank = slot.get("rank", default_rank)
+    _require(_positive_int(rank) and rank <= top_k, "DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE")
+    return cid, rank
+
+
+def _slot_duplicate_burden(slot: Mapping[str, Any]) -> int:
+    burden = slot.get("duplicate_burden", 0)
+    _require(type(burden) is int and burden >= 0, "INVALID_DUPLICATE_BURDEN")
+    return burden
 
 
 def _score_query_slots(
@@ -1308,7 +1506,6 @@ def _score_query_slots(
     pair: tuple[str, str],
     acc: _ArmAccumulator,
 ) -> _QuerySlotStats:
-    qid = pair[0]
     rows = universe.grouped_slots.get(pair, ())
     acc.filled_count += len(rows)
     q_lower = 0
@@ -1317,14 +1514,13 @@ def _score_query_slots(
     q_has_uncertain = False
     seen_candidate: set[str] = set()
     seen_rank: set[int] = set()
-    is_no_match = qid in universe.confirmed_no_match_queries
+    is_no_match = pair[0] in universe.confirmed_no_match_queries
     for index, slot in enumerate(rows):
-        cid = _required_text(slot.get("candidate_id"), "candidate_id")
-        rank = slot.get("rank", index + 1)
-        if not _positive_int(rank) or rank > universe.top_k:
-            raise ValueError("DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE")
-        if rank in seen_rank or cid in seen_candidate:
-            raise ValueError("DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE")
+        cid, rank = _validate_slot_rank_and_candidate(slot, index + 1, universe.top_k)
+        _require(
+            rank not in seen_rank and cid not in seen_candidate,
+            "DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE",
+        )
         seen_rank.add(rank)
         seen_candidate.add(cid)
         s_lower, s_upper, s_useful, s_uncertain = _score_slot_label(
@@ -1332,12 +1528,9 @@ def _score_query_slots(
         )
         q_lower += s_lower
         q_upper += s_upper
-        q_has_known_useful = q_has_known_useful or s_useful
-        q_has_uncertain = q_has_uncertain or s_uncertain
-        burden = slot.get("duplicate_burden", 0)
-        if type(burden) is not int or burden < 0:
-            raise ValueError("INVALID_DUPLICATE_BURDEN")
-        acc.duplicate_burden += burden
+        q_has_known_useful |= s_useful
+        q_has_uncertain |= s_uncertain
+        acc.duplicate_burden += _slot_duplicate_burden(slot)
     return _QuerySlotStats(q_lower, q_upper, q_has_known_useful, q_has_uncertain)
 
 
@@ -1467,21 +1660,23 @@ class _ArmRateContext:
     no_match_complete: bool
 
 
+def _completed_pairs_for_queries(
+    universe: _MetricsUniverse,
+    query_ids: Iterable[str],
+    arm: str,
+) -> tuple[tuple[str, str], ...]:
+    return tuple((qid, arm) for qid in query_ids if universe.statuses[(qid, arm)] == "COMPLETED")
+
+
 def _build_arm_rate_context(universe: _MetricsUniverse, arm: str) -> _ArmRateContext:
     expected_pairs = tuple((qid, arm) for qid in universe.frozen_query_ids)
-    completed_pairs = tuple(p for p in expected_pairs if universe.statuses[p] == "COMPLETED")
+    completed_pairs = _completed_pairs_for_queries(universe, universe.frozen_query_ids, arm)
     answerable_universe = tuple(
         qid for qid in universe.frozen_query_ids if universe.answerability.get(qid) == "ANSWERABLE"
     )
-    no_match_universe = tuple(
-        qid for qid in universe.frozen_query_ids if qid in universe.confirmed_no_match_queries
-    )
-    answerable_pairs = tuple(
-        (qid, arm) for qid in answerable_universe if universe.statuses[(qid, arm)] == "COMPLETED"
-    )
-    completed_no_match_pairs = tuple(
-        (qid, arm) for qid in no_match_universe if universe.statuses[(qid, arm)] == "COMPLETED"
-    )
+    no_match_universe = tuple(universe.frozen_query_ids & universe.confirmed_no_match_queries)
+    answerable_pairs = _completed_pairs_for_queries(universe, answerable_universe, arm)
+    completed_no_match_pairs = _completed_pairs_for_queries(universe, no_match_universe, arm)
     denominator = len(expected_pairs) * universe.top_k
     all_complete = len(completed_pairs) == len(expected_pairs)
     return _ArmRateContext(
@@ -1684,39 +1879,48 @@ def _build_paired_video_summary(paired: _PairedVideoComparison) -> dict[str, Any
     }
 
 
+def _paired_moment_differences(
+    universe: _MetricsUniverse,
+    arm_metrics: Mapping[str, Mapping[str, Any]],
+) -> list[Fraction]:
+    semantic_pq = arm_metrics["semantic"]["per_query"]
+    metadata_pq = arm_metrics["metadata"]["per_query"]
+    return [
+        Fraction(semantic_pq[qid]["useful_lower"] - metadata_pq[qid]["useful_lower"], universe.top_k)
+        for qid in sorted(universe.frozen_query_ids)
+        if universe.statuses[(qid, "semantic")] == "COMPLETED"
+        and universe.statuses[(qid, "metadata")] == "COMPLETED"
+    ]
+
+
 def _compute_paired_moment_metric(
     universe: _MetricsUniverse,
     arm_metrics: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    if universe.metadata_has_moment_localization:
-        if not {"semantic", "metadata"}.issubset(set(universe.arm_ids)):
-            raise ValueError("MOMENT_LOCALIZATION_REQUIRES_PAIRED_ARMS")
-        moment_differences = [
-            Fraction(
-                arm_metrics["semantic"]["per_query"][qid]["useful_lower"]
-                - arm_metrics["metadata"]["per_query"][qid]["useful_lower"],
-                universe.top_k,
-            )
-            for qid in sorted(universe.frozen_query_ids)
-            if universe.statuses[(qid, "semantic")] == "COMPLETED"
-            and universe.statuses[(qid, "metadata")] == "COMPLETED"
-        ]
-        total = sum(moment_differences, Fraction())
-        count = len(moment_differences)
+    if not universe.metadata_has_moment_localization:
+        has_metadata = "metadata" in universe.arm_ids
         return {
-            "status": "EVALUABLE" if count else "NOT_EVALUABLE",
-            "numerator": total,
-            "denominator": count,
-            "denominator_unit": "queries_with_both_arms_completed",
-            "value": total / count if count else None,
+            "status": "NOT_APPLICABLE" if has_metadata else "NOT_EVALUABLE",
+            "reason": (
+                "METADATA_HAS_NO_MOMENT_LOCALIZATION" if has_metadata else "PAIRED_ARMS_NOT_AVAILABLE"
+            ),
+            "numerator": None,
+            "denominator": None,
+            "value": None,
         }
-    has_metadata = "metadata" in universe.arm_ids
+    _require(
+        {"semantic", "metadata"}.issubset(set(universe.arm_ids)),
+        "MOMENT_LOCALIZATION_REQUIRES_PAIRED_ARMS",
+    )
+    moment_differences = _paired_moment_differences(universe, arm_metrics)
+    total = sum(moment_differences, Fraction())
+    count = len(moment_differences)
     return {
-        "status": "NOT_APPLICABLE" if has_metadata else "NOT_EVALUABLE",
-        "reason": "METADATA_HAS_NO_MOMENT_LOCALIZATION" if has_metadata else "PAIRED_ARMS_NOT_AVAILABLE",
-        "numerator": None,
-        "denominator": None,
-        "value": None,
+        "status": "EVALUABLE" if count else "NOT_EVALUABLE",
+        "numerator": total,
+        "denominator": count,
+        "denominator_unit": "queries_with_both_arms_completed",
+        "value": total / count if count else None,
     }
 
 
