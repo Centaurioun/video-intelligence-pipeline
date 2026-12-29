@@ -1849,6 +1849,16 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_pinned_trust_validity_verifiers.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_pinned_trust_validity_windows.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_preview_cache.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

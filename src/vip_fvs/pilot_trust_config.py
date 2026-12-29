@@ -183,17 +183,31 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
 
 
 def _require_sealed_config(config: object) -> VerifiedOperationalTrustConfig:
-    if (type(config) is not VerifiedOperationalTrustConfig
-            or config._seal is not _VERIFIED_CONFIG_SEAL
-            or type(config.parsed) is not ParsedOperationalTrustConfig):
+    if type(config) is not VerifiedOperationalTrustConfig:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    if config._seal is not _VERIFIED_CONFIG_SEAL:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    if type(config.parsed) is not ParsedOperationalTrustConfig:
         raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
     return config
 
 
 def _parse_canonical_utc(value: object) -> datetime:
-    if type(value) is not str or _CANONICAL_UTC.fullmatch(value) is None:
+    if type(value) is not str:
+        raise ValueError("timestamp must be canonical UTC seconds")
+    if _CANONICAL_UTC.fullmatch(value) is None:
         raise ValueError("timestamp must be canonical UTC seconds")
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _coerce_utc_datetime(value: object) -> datetime:
+    if not isinstance(value, datetime):
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    if value.tzinfo is None:
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    if value.utcoffset() is None:
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    return value.astimezone(timezone.utc)
 
 
 def _coerce_utc_timestamp(now_utc: object) -> datetime:
@@ -202,9 +216,28 @@ def _coerce_utc_timestamp(now_utc: object) -> datetime:
             return _parse_canonical_utc(now_utc)
         except ValueError as exc:
             raise PilotAuthorityUnavailable("pinned operational trust verification time is invalid") from exc
-    if not isinstance(now_utc, datetime) or now_utc.tzinfo is None or now_utc.utcoffset() is None:
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
-    return now_utc.astimezone(timezone.utc)
+    return _coerce_utc_datetime(now_utc)
+
+
+def _parse_config_validity_window(
+    parsed: ParsedOperationalTrustConfig,
+) -> tuple[datetime, datetime]:
+    try:
+        effective_at = _parse_canonical_utc(parsed.effective_at)
+        expires_at = _parse_canonical_utc(parsed.expires_at)
+    except ValueError as exc:
+        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid") from exc
+    if effective_at >= expires_at:
+        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid")
+    return effective_at, expires_at
+
+
+def _require_valid_role(role: object) -> str:
+    if type(role) is not str:
+        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
+    if role not in OPERATIONAL_ROLES:
+        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
+    return role
 
 
 def require_pinned_operational_trust_active(
@@ -214,13 +247,7 @@ def require_pinned_operational_trust_active(
     """Require a sealed root-loaded trust config to be active at ``now_utc``."""
     verified = _require_sealed_config(config)
     current = _coerce_utc_timestamp(now_utc)
-    try:
-        effective_at = _parse_canonical_utc(verified.parsed.effective_at)
-        expires_at = _parse_canonical_utc(verified.parsed.expires_at)
-    except ValueError as exc:
-        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid") from exc
-    if effective_at >= expires_at:
-        raise PilotAuthorityUnavailable("pinned operational trust validity window is invalid")
+    effective_at, expires_at = _parse_config_validity_window(verified.parsed)
     if current < effective_at:
         raise PilotAuthorityUnavailable("pinned operational trust configuration is not yet effective")
     if current >= expires_at:
@@ -233,13 +260,12 @@ def require_pinned_operational_role(
     now_utc: str | datetime | None = None,
 ) -> None:
     """Require a role from the root-loaded, independently digest-pinned config."""
-    if (type(config) is not VerifiedOperationalTrustConfig or config._seal is not _VERIFIED_CONFIG_SEAL
-            or type(role) is not str or role not in OPERATIONAL_ROLES):
-        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
-    if not _parsed_config_permits_role(config.parsed, role):
-        raise PilotAuthorityUnavailable(f"operational trust configuration does not permit {role}")
+    verified = _require_sealed_config(config)
+    valid_role = _require_valid_role(role)
+    if not _parsed_config_permits_role(verified.parsed, valid_role):
+        raise PilotAuthorityUnavailable(f"operational trust configuration does not permit {valid_role}")
     if now_utc is not None:
-        require_pinned_operational_trust_active(config, now_utc)
+        require_pinned_operational_trust_active(verified, now_utc)
 
 
 def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str) -> bool:

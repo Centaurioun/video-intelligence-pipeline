@@ -398,22 +398,12 @@ def _make_pinned_status_refresher(config: Any, digest: str, attempt_id: str) -> 
     return _PinnedStatusRefresher(config, digest, attempt_id)
 
 
-def verify_pinned_pilot_operational_release(
-    envelope_bytes: bytes,
-    *,
-    expected_digest: str,
-    now: str | datetime,
-    expected_payload: Mapping[str, Any],
-) -> VerifiedPilotOperationalRelease:
-    """Verify a release using only fixed deployment trust and signed status inputs."""
-    from vip_fvs.pilot_operational_status import load_current_operational_status
+def _load_active_pinned_build_config(now: str | datetime) -> Any:
     from vip_fvs.pilot_trust_config import (
-        VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
-        require_pinned_operational_role, require_pinned_operational_trust_active,
-    )
-    _require(
-        isinstance(expected_payload, Mapping),
-        "operational release digest or independent scope mismatch",
+        VerifiedOperationalTrustConfig,
+        load_pinned_operational_trust_config,
+        require_pinned_operational_role,
+        require_pinned_operational_trust_active,
     )
 
     config = load_pinned_operational_trust_config()
@@ -429,6 +419,39 @@ def verify_pinned_pilot_operational_release(
     )
     require_pinned_operational_trust_active(config, now)
     require_pinned_operational_role(config, "BUILD")
+    return config
+
+
+def _verify_release_matches_pinned_config(payload: Mapping[str, Any], config: Any) -> None:
+    _require(
+        payload["issuer_ref"] == config.parsed.issuer_ref,
+        "operational release issuer does not match pinned configuration",
+    )
+    _require(
+        payload["issuer_fingerprint"] == config.parsed.fingerprint_sha256,
+        "operational release issuer does not match pinned configuration",
+    )
+    _require(
+        _release_within_config_window(payload, config),
+        "operational release validity window exceeds pinned configuration",
+    )
+
+
+def verify_pinned_pilot_operational_release(
+    envelope_bytes: bytes,
+    *,
+    expected_digest: str,
+    now: str | datetime,
+    expected_payload: Mapping[str, Any],
+) -> VerifiedPilotOperationalRelease:
+    """Verify a release using only fixed deployment trust and signed status inputs."""
+    from vip_fvs.pilot_operational_status import load_current_operational_status
+
+    _require(
+        isinstance(expected_payload, Mapping),
+        "operational release digest or independent scope mismatch",
+    )
+    config = _load_active_pinned_build_config(now)
     initial_status = load_current_operational_status(
         expected_release_sha256=expected_digest,
         expected_attempt_id=str(expected_payload.get("attempt_id", "")),
@@ -450,18 +473,7 @@ def verify_pinned_pilot_operational_release(
         now=now,
         expected_payload=expected_payload,
     )
-    _require(
-        payload["issuer_ref"] == config.parsed.issuer_ref,
-        "operational release issuer does not match pinned configuration",
-    )
-    _require(
-        payload["issuer_fingerprint"] == config.parsed.fingerprint_sha256,
-        "operational release issuer does not match pinned configuration",
-    )
-    _require(
-        _release_within_config_window(payload, config),
-        "operational release validity window exceeds pinned configuration",
-    )
+    _verify_release_matches_pinned_config(payload, config)
     refresher = _make_pinned_status_refresher(config, digest, payload["attempt_id"])
     return VerifiedPilotOperationalRelease(
         payload["release_id"],
