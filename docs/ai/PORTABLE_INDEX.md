@@ -31,3 +31,5 @@ vip_transfer search --snapshot "$WORK/reader-001" --public "$PUBLIC" --socket "$
 ```
 
 Preview paths are relative to reader-001. Use PTS and rational timebase. Hits are candidates. Report missing previews. For distinct source occurrences use VIDEO. If verification fails keep the previous reader and retry with a verified package. History lists the newest three valid backups and skips corrupted snapshots. This version does not delete older files or schedule exports. Allow disk space for a complete copy per changed snapshot. Do not put a live database in a sync folder.
+
+For an explicit multi-library query, repeat --snapshot on the search command with distinct imported directories from the same paired publisher. Only the active production model profile is accepted. Any invalid input stops the combined query. Each hit carries its library ID. Resolve JPEG paths relative to that library's imported directory. VIDEO totals count source occurrences across libraries, including duplicates. This local CLI is not an MCP grant.

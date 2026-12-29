@@ -17,3 +17,10 @@
 - Personal delivery rejected the home-relative fixture before the change. After repair the personal unit and runtime script selection passed 667 tests with 4 skips. The local inventory check matched 12 artifacts.
 - Same-host rehearsal copied only the current publication record, pointer and manifest artifacts to an isolated index under a temporary HOME. Reopening 8 inventory entries yielded an identical 77 by 768 matrix. Using each row as a probe preserved all 77 top-ten moment lists including native timing. A one-byte vector mutation on the copy failed with VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH.
 - Original media remained mounted. No second Mac, offline-source text inference, signed delivery, client installation or restoration claim follows from this rehearsal.
+
+## CLI increment
+- [x] Sign and export completed personal publications with optional cached JPEGs. Stage and verify into a new directory using an independently supplied public key. Verify full matrix and decode previews.
+- [x] Test an isolated reader process with file reads denied for Movies, publisher index and original preview cache. Existing local text model service remained available. Eight sources, 77 windows, 154 JPEGs. Ten moment IDs, ranks, native time coordinates and scores within 0.00001 matched the live MCP query. Media was mounted outside the sandbox.
+- [x] Exercise explicit backup, history, import from backup, and no-preview import. Verify damaged snapshot fallback in unit tests.
+- [x] Search two explicitly supplied compatible snapshots. Same-host result 95 source occurrences and 488 windows, 976 JPEGs. No unique-content claim.
+- [ ] Implement protected current-generation activation, signed update ordering, storage retention, automatic scheduled backups, shared preview objects, collections, UI and MCP permissions before rolling out. Rehearse on another Mac. No installed client changes yet.

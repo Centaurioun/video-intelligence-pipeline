@@ -32,6 +32,21 @@ def search(root, public, query, socket_path, mode="MOMENT", top_k=10):
                 total=total, hits=hits)
 
 
+def combine(groups, limit):
+    """Each reader already enforced the same production embedding and window profile."""
+    libraries = {}
+    hits = []
+    for group in groups:
+        library = group["library"]
+        if library in libraries:
+            raise ValueError("DUPLICATE_LIBRARY")
+        libraries[library] = {k: group[k] for k in ("generation", "coverage", "total")}
+        hits.extend(dict(hit, library=library) for hit in group["hits"])
+    hits.sort(key=lambda h: (-h["score"], h["library"], h["window_fingerprint"], h["occurrence_id"]))
+    return dict(libraries=libraries, total=sum(item["total"] for item in libraries.values()),
+                hits=[dict(hit, rank=i) for i, hit in enumerate(hits[:limit], 1)])
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="action", required=True)
@@ -42,7 +57,8 @@ def main():
         else:
             p.add_argument("--public", required=True, help="Independently paired public key hex")
         if action not in ("keygen", "history"):
-            p.add_argument("--snapshot", type=Path, required=True)
+            p.add_argument("--snapshot", type=Path, required=True,
+                           action="append" if action == "search" else "store")
         if action in ("history", "backup"):
             p.add_argument("--store", required=True, type=Path)
         if action in ("export", "import", "history", "backup"):
@@ -74,7 +90,9 @@ def main():
         elif args.action == "import":
             result = ps.import_snapshot(args.snapshot, args.destination, public, args.library)
         else:
-            result = search(args.snapshot, public, args.query, args.socket, args.mode, args.limit)
+            groups = [search(root, public, args.query, args.socket, args.mode, args.limit)
+                      for root in args.snapshot]
+            result = groups[0] if len(groups) == 1 else combine(groups, args.limit)
     print(json.dumps(result))
 
 

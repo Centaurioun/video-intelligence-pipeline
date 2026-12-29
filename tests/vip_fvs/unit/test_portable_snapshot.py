@@ -104,3 +104,16 @@ def test_envelope_members_reserved(tmp_path, name):
     with pytest.raises(ValueError, match="RESERVED"):
         ps.seal(tmp_path, ps.new_key(tmp_path / "key"), "library", [name])
     assert (tmp_path / name).read_bytes() == b"existing"
+
+
+def test_all_videos_orders_ties_and_preserves_distinct_occurrences():
+    from vip_fvs.portable_reader import combine
+    def group(lib, score):
+        return dict(library=lib, total=1, generation="g", coverage="COMPLETE",
+                    hits=[dict(score=score, window_fingerprint="w", occurrence_id="occ", rank=1)])
+    a, b, c = group("a", .8), group("b", .8), group("c", .9)
+    out = combine([b, c, a], 3)
+    assert [(x["library"], x["rank"]) for x in out["hits"]] == [("c", 1), ("a", 2), ("b", 3)]
+    assert out["total"] == 3
+    with pytest.raises(ValueError, match="DUPLICATE_LIBRARY"):
+        combine([a, a], 2)
