@@ -1,6 +1,8 @@
 """Query-only search over one completed sealed Personal Local generation."""
 from __future__ import annotations
 
+from ._implementation_sources import READ_MODULES
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -28,6 +30,7 @@ _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 _AUTH_SEAL = object()
 _CONSTRUCTION_GATE_SEAL = object()
 _QUERY_IMPLEMENTATION_MODULES = (
+    *READ_MODULES,
     "src/vip_fvs/cli.py", "src/vip_fvs/eg2_model_loader.py", "src/vip_fvs/local_semantic.py",
     "src/vip_fvs/ordinary_v2_output_evidence.py", "src/vip_fvs/personal_local_search.py",
     "src/vip_fvs/video_retrieval.py",

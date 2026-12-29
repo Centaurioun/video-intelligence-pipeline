@@ -34,6 +34,9 @@ def test_library_search_implementation_digest_is_stable_sha256():
 
     root = Path(__file__).resolve().parents[3]
     paths = (
+        root / "src/vip_fvs/_implementation_sources.py",
+        *sorted(root.glob("src/vip_fvs/_ordinary_v2_evidence_*.py")),
+        *sorted(root.glob("experiments/persistent_local_index/_video_persistence_*.py")),
         root / "src" / "vip_fvs" / "personal_local_library_search.py",
         root / "src" / "vip_fvs" / "eg2_model_loader.py",
         root / "src" / "vip_fvs" / "ordinary_v2_output_evidence.py",

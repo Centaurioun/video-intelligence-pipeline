@@ -1,6 +1,8 @@
 """Authorized, bounded multi-member Personal Local VIDEO_WINDOW retrieval."""
 from __future__ import annotations
 
+from ._implementation_sources import READ_MODULES
+
 from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
@@ -86,6 +88,7 @@ def current_personal_local_library_search_implementation_sha256() -> str:
 def current_personal_local_library_implementation_sha256() -> str:
     root = Path(__file__).resolve().parents[2]
     paths = (
+        *(root / relative for relative in READ_MODULES),
         Path(__file__), root / "src" / "vip_fvs" / "eg2_model_loader.py",
         root / "src" / "vip_fvs" / "ordinary_v2_output_evidence.py",
         root / "src" / "vip_fvs" / "personal_local_library_artifacts.py",

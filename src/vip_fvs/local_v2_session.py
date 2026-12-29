@@ -6,6 +6,8 @@ belong to the spawned child; no authority objects are sent over IPC.
 """
 from __future__ import annotations
 
+from ._implementation_sources import qualification_digest
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -403,6 +405,12 @@ def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
     }
     observed: dict[str, str] = {}
     for name, path in paths.items():
+        if name == "qualification":
+            try:
+                observed[name] = qualification_digest(root)
+            except OSError as exc:
+                raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_UNAVAILABLE") from exc
+            continue
         if path.is_symlink() or not path.is_file():
             raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_UNAVAILABLE")
         observed[name] = hashlib.sha256(path.read_bytes()).hexdigest()

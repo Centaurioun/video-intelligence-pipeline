@@ -5,6 +5,8 @@ separate from Strict Authority proof, grant, capability and trust contracts.
 """
 from __future__ import annotations
 
+from ._implementation_sources import BUILD_MODULES
+
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -77,6 +79,7 @@ _ALLOWED_FAILURE_CLASSIFICATIONS = frozenset({
 PERSONAL_LOCAL_APPLICATION_IDENTITY = "video-intelligence-pipeline"
 PERSONAL_LOCAL_APPLICATION_VERSION = "1"
 _PERSONAL_LOCAL_IMPLEMENTATION_PATHS = (
+    *BUILD_MODULES,
     "src/vip_fvs/personal_local_video.py",
     "src/vip_fvs/cli.py",
     "src/vip_fvs/eg2_model_loader.py",

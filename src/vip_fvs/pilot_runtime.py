@@ -7,6 +7,8 @@ production construction seam.
 """
 from __future__ import annotations
 
+from ._implementation_sources import INVENTORY, PERSISTENCE
+
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import partial
@@ -802,6 +804,7 @@ def pilot_schema_compatibility_digest() -> str:
     repo_root = Path(__file__).resolve().parents[2]
     paths = {
         "authenticated_reader": repo_root / "experiments/persistent_local_index/video_persistence.py",
+        **{name: repo_root / name for name in (INVENTORY, *PERSISTENCE)},
         "shared_ranker": Path(__file__).with_name("video_retrieval.py"),
     }
     source_digests: dict[str, str] = {}

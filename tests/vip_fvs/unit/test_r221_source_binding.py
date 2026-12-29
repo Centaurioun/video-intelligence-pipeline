@@ -37,8 +37,24 @@ def test_candidate_source_digest_binding_accepts_exact_bytes_and_rejects_mutatio
         source.write_bytes(data)
         expected[name] = hashlib.sha256(data).hexdigest()
 
+    from vip_fvs._implementation_sources import INVENTORY, QUALIFICATION
+
+    rows = [(paths["qualification"], expected["qualification"])]
+    for relative in (INVENTORY, *QUALIFICATION):
+        data = relative.encode()
+        (tmp_path / relative).write_bytes(data)
+        rows.append((relative, hashlib.sha256(data).hexdigest()))
+    payload = json.dumps(rows, separators=(",", ":")).encode("ascii")
+    expected["qualification"] = hashlib.sha256(b"vip:eg2-qualification:v2\0" + payload).hexdigest()
     observed = _verify_candidate_source_implementation_digests(tmp_path, expected)
     assert observed == expected
+
+    for relative in QUALIFICATION:
+        helper = tmp_path / relative
+        helper.write_bytes(b"changed helper")
+        with pytest.raises(ValueError, match="EG2_CANDIDATE_IMPLEMENTATION_DIGEST_MISMATCH"):
+            _verify_candidate_source_implementation_digests(tmp_path, expected)
+        helper.write_bytes(relative.encode())
 
     observer = tmp_path / paths["observer"]
     observer.write_bytes(b"changed observer\n")
@@ -538,3 +554,39 @@ def test_candidate_git_identity_bounds_subprocesses_and_fails_on_timeout(
     )
     with pytest.raises(ValueError, match="EG2_CANDIDATE_GIT_TIMEOUT"):
         eq._verify_candidate_git_identity(tmp_path, release, record, timeout=0.05)
+
+
+def test_split_modules_are_bound_to_build_and_personal_identities():
+    from vip_fvs.ordinary_v2_build import _REQUIRED_BUILD_IMPLEMENTATIONS
+    from vip_fvs.personal_local_video import _PERSONAL_LOCAL_IMPLEMENTATION_PATHS
+    from vip_fvs.personal_local_search import _QUERY_IMPLEMENTATION_MODULES
+
+    root = Path(__file__).resolve().parents[3]
+    for prefix in ("src/vip_fvs/_eg2_qualification_", "src/vip_fvs/_ordinary_v2_evidence_",
+                   "experiments/persistent_local_index/_video_persistence_"):
+        modules = {p.relative_to(root).as_posix() for p in root.glob(prefix + "*.py")}
+        assert modules
+        assert modules <= _REQUIRED_BUILD_IMPLEMENTATIONS
+        assert modules.issubset(_PERSONAL_LOCAL_IMPLEMENTATION_PATHS)
+        if "_eg2_" not in prefix:
+            assert modules.issubset(_QUERY_IMPLEMENTATION_MODULES)
+
+
+def test_personal_application_commitment_tracks_split_sources(tmp_path):
+    from vip_fvs.personal_local_video import (
+        _PERSONAL_LOCAL_IMPLEMENTATION_PATHS,
+        current_personal_local_application_implementation_sha256 as digest,
+    )
+    from vip_fvs._implementation_sources import BUILD_MODULES
+
+    for name in _PERSONAL_LOCAL_IMPLEMENTATION_PATHS:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(name.encode())
+    before = digest(tmp_path)
+    for name in BUILD_MODULES:
+        path = tmp_path / name
+        path.write_bytes(b"mutation")
+        assert digest(tmp_path) != before, name
+        path.write_bytes(name.encode())
+    assert digest(tmp_path) == before
