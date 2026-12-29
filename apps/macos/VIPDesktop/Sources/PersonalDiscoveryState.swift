@@ -140,6 +140,9 @@ func personalPlaybackErrorMessage(_ error: Error) -> String {
     case BridgeError.operationFailure("PLAYBACK_NOT_FOUND"):
         return "This moment is no longer available. Refresh the library and search again."
     default:
+        if PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(error) {
+            return "Folder access is required to play this media. Use Relink folder to restore access."
+        }
         return "Could not verify or play this source. Refresh the library and search again."
     }
 }
