@@ -366,14 +366,18 @@ def _locate_window_frame(
     return None, None
 
 
-def _check_entry_envelope(authority: object, entry: object) -> dict[str, Any]:
-    if type(entry) is not dict or set(entry) != _CATALOG_ENTRY_FIELDS:
-        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+def _check_entry_freshness(authority: object, entry: dict[str, Any]) -> None:
     if entry.get("evidence_domain") != authority.evidence_domain:
         raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
     expires_at = entry.get("expires_at")
     if expires_at != authority.expires_at or expires_at <= time.time():
         raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+
+
+def _check_entry_envelope(authority: object, entry: object) -> dict[str, Any]:
+    if type(entry) is not dict or set(entry) != _CATALOG_ENTRY_FIELDS:
+        raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE")
+    _check_entry_freshness(authority, entry)
     if entry.get("source") != authority.source_key.to_dict():
         raise DerivativeDenied("MEDIA_DERIVATIVE_PARENT_MISMATCH")
     return entry

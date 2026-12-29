@@ -10,7 +10,7 @@ from gate0.canonical_json import canonical_bytes
 
 from .media_presentation_contracts import MediaSample, MediaScope, MediaState
 
-_READY_ENTRY_REQUIRED_KEYS = (
+_READY_ENTRY_REQUIRED_KEYS = frozenset({
     "artifact_sha256",
     "byte_length",
     "width",
@@ -20,7 +20,7 @@ _READY_ENTRY_REQUIRED_KEYS = (
     "relative_path",
     "evidence_domain",
     "expires_at",
-)
+})
 _HEX_CHARS = frozenset("0123456789abcdef")
 
 
@@ -66,14 +66,7 @@ def compute_parent_commitment(
     ).hexdigest()
 
 
-def _catalog_entry_key(
-    entry: object,
-    source_dict: dict[str, Any],
-) -> tuple[str, str, str, str] | None:
-    if type(entry) is not dict:
-        return None
-    if entry.get("source") != source_dict:
-        return None
+def _extract_str_key(entry: dict[str, Any]) -> tuple[str, str, str, str] | None:
     key = (
         entry.get("window"),
         entry.get("sample_id"),
@@ -83,6 +76,15 @@ def _catalog_entry_key(
     if not all(type(part) is str for part in key):
         return None
     return key
+
+
+def _catalog_entry_key(
+    entry: object,
+    source_dict: dict[str, Any],
+) -> tuple[str, str, str, str] | None:
+    if type(entry) is not dict or entry.get("source") != source_dict:
+        return None
+    return _extract_str_key(entry)
 
 
 def index_catalog_entries(
@@ -98,11 +100,13 @@ def index_catalog_entries(
 
 
 def _is_valid_sha256_hex(value: object) -> bool:
-    if type(value) is not str:
+    if type(value) is not str or len(value) != 64:
         return False
-    if len(value) != 64:
-        return False
-    return all(char in _HEX_CHARS for char in value)
+    return set(value).issubset(_HEX_CHARS)
+
+
+def _is_valid_byte_length(value: object, max_encoded_bytes: int) -> bool:
+    return type(value) is int and 0 < value <= max_encoded_bytes
 
 
 def _has_valid_entry_dimensions(
@@ -114,13 +118,9 @@ def _has_valid_entry_dimensions(
 
     width = entry["width"]
     height = entry["height"]
-    if type(width) is not int or type(height) is not int:
+    if not _profile_allows_dimensions(profile, width, height):
         return False
-    if width <= 0 or height <= 0:
-        return False
-    if width * height > authority.max_decoded_pixels:
-        return False
-    return _profile_allows_dimensions(profile, width, height)
+    return width * height <= authority.max_decoded_pixels
 
 
 def _has_valid_entry_metadata(
@@ -129,33 +129,33 @@ def _has_valid_entry_metadata(
     expected_id: str,
     render: dict[str, Any],
 ) -> bool:
-    if entry["render"] != render:
+    expected_fields = (
+        render,
+        authority.evidence_domain,
+        authority.expires_at,
+        "image/jpeg",
+        f"{expected_id}.jpg",
+    )
+    actual_fields = (
+        entry["render"],
+        entry["evidence_domain"],
+        entry["expires_at"],
+        entry["mime"],
+        entry["relative_path"],
+    )
+    if actual_fields != expected_fields:
         return False
     if not _is_valid_sha256_hex(entry["artifact_sha256"]):
         return False
-    if entry["evidence_domain"] != authority.evidence_domain:
-        return False
-    if entry["expires_at"] != authority.expires_at:
-        return False
-    byte_length = entry["byte_length"]
-    if type(byte_length) is not int or not 0 < byte_length <= authority.max_encoded_bytes:
-        return False
-    if entry["mime"] != "image/jpeg":
-        return False
-    return entry["relative_path"] == f"{expected_id}.jpg"
+    return _is_valid_byte_length(entry["byte_length"], authority.max_encoded_bytes)
 
 
-def is_ready_catalog_entry(
-    authority: Any,
+def _expected_derivative_id(
     target: tuple[dict[str, Any], str, str, str, str],
-    derivative_id: str,
-    entry: dict[str, Any],
-) -> bool:
-    if not all(key in entry for key in _READY_ENTRY_REQUIRED_KEYS):
-        return False
+    render: dict[str, Any],
+) -> str:
     source_dict, window_fp, frame_id, parent, profile = target
-    render = {key: entry[key] for key in ("mime", "width", "height", "artifact_sha256")}
-    expected_id = hashlib.sha256(
+    return hashlib.sha256(
         canonical_bytes({
             "source": source_dict,
             "window": window_fp,
@@ -165,11 +165,28 @@ def is_ready_catalog_entry(
             "render": render,
         })
     ).hexdigest()
+
+
+def is_ready_catalog_entry(
+    authority: Any,
+    target: tuple[dict[str, Any], str, str, str, str],
+    derivative_id: str,
+    entry: dict[str, Any],
+) -> bool:
+    if not _READY_ENTRY_REQUIRED_KEYS.issubset(entry):
+        return False
+    render = {
+        "mime": entry["mime"],
+        "width": entry["width"],
+        "height": entry["height"],
+        "artifact_sha256": entry["artifact_sha256"],
+    }
+    expected_id = _expected_derivative_id(target, render)
     if derivative_id != expected_id:
         return False
     if not _has_valid_entry_metadata(authority, entry, expected_id, render):
         return False
-    return _has_valid_entry_dimensions(authority, profile, entry)
+    return _has_valid_entry_dimensions(authority, target[4], entry)
 
 
 def _build_sample_dict(
@@ -206,6 +223,22 @@ def _build_sample_dict(
     ).to_dict()
 
 
+def _resolve_profile_rendition(
+    authority: Any,
+    context: _ProjectionContext,
+    target: tuple[dict[str, Any], str, str, str, str],
+) -> tuple[str, bool, str | None, dict[str, Any] | None]:
+    _source_dict, window_fp, frame_id, parent, profile = target
+    matches = context.catalog_index.get((window_fp, frame_id, parent, profile))
+    if not matches:
+        return profile, False, None, None
+    if len(matches) > 1:
+        raise context.denied_cls("MEDIA_CATALOG_RENDITION_AMBIGUOUS")
+    derivative_id, entry = matches[0]
+    ready = is_ready_catalog_entry(authority, target, derivative_id, entry)
+    return profile, ready, derivative_id, entry
+
+
 def _project_frame_samples(
     authority: Any,
     context: _ProjectionContext,
@@ -219,18 +252,14 @@ def _project_frame_samples(
     parent = compute_parent_commitment(authority, parent_row, parent_frame, context.source_dict)
     rows: list[dict[str, object]] = []
     for profile in authority.profiles:
-        matches = context.catalog_index.get((window_fp, frame_id, parent, profile))
-        if matches is not None and len(matches) > 1:
-            raise context.denied_cls("MEDIA_CATALOG_RENDITION_AMBIGUOUS")
-        derivative_id, entry = matches[0] if matches else (None, None)
         target = (context.source_dict, window_fp, frame_id, parent, profile)
-        ready = (
-            entry is not None
-            and derivative_id is not None
-            and is_ready_catalog_entry(authority, target, derivative_id, entry)
-        )
-        rows.append(_build_sample_dict(frame, win, parent, (profile, ready, derivative_id, entry)))
+        rendition = _resolve_profile_rendition(authority, context, target)
+        rows.append(_build_sample_dict(frame, win, parent, rendition))
     return rows
+
+
+def _sample_sort_key(row: dict[str, object]) -> tuple[Any, Any, int]:
+    return (row["pts"], row["sample_id"], 0 if row["profile"] == "CARD" else 1)
 
 
 def project_manifest_samples(
@@ -258,9 +287,7 @@ def project_manifest_samples(
             continue
         for frame in window["frames"]:
             samples.extend(_project_frame_samples(authority, context, window, frame))
-    samples.sort(
-        key=lambda row: (row["pts"], row["sample_id"], 0 if row["profile"] == "CARD" else 1)
-    )
+    samples.sort(key=_sample_sort_key)
     commitment = hashlib.sha256(
         canonical_bytes({"scope": scope.to_dict(), "samples": samples})
     ).hexdigest()
