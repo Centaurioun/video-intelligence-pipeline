@@ -36,6 +36,14 @@ def _is_non_empty_str(value: object) -> bool:
     return isinstance(value, str) and bool(value)
 
 
+def _is_optional_non_empty_str(value: object) -> bool:
+    return value is None or _is_non_empty_str(value)
+
+
+def _is_positive_int(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
 def _stat_or_create_private_file(database: str) -> os.stat_result:
     try:
         return os.lstat(database)
@@ -210,7 +218,10 @@ class JobStore:
         if not _EXPECTED_TABLES.issubset(tables):
             raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
         meta = self._db.execute("PRAGMA table_info(job_store_meta)").fetchall()
-        if len(meta) != 1 or meta[0][1] != "schema_version" or meta[0][3] != 1 or meta[0][2].upper() != "INTEGER":
+        if len(meta) != 1:
+            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
+        col = meta[0]
+        if (col[1], col[2].upper(), col[3]) != ("schema_version", "INTEGER", 1):
             raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
         self._validate_meta()
         if self._schema_fingerprint(self._db) != self._canonical_schema():
@@ -246,11 +257,11 @@ class JobStore:
             LibraryId(library_id)
         except ValueError as exc:
             raise JobError("JOB_STORE_DATA_INVALID") from exc
-        if state not in _STATES or type(total_units) is not int or total_units <= 0:
+        if state not in _STATES:
             raise JobError("JOB_STORE_DATA_INVALID")
-        if execution_id is not None and not _is_non_empty_str(execution_id):
+        if not _is_positive_int(total_units):
             raise JobError("JOB_STORE_DATA_INVALID")
-        if error_code is not None and not _is_non_empty_str(error_code):
+        if not all(_is_optional_non_empty_str(v) for v in (execution_id, error_code)):
             raise JobError("JOB_STORE_DATA_INVALID")
         return job_id, (state, total_units)
 
