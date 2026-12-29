@@ -40,6 +40,49 @@ def digest_real_processor_assets(
         ) from exc
 
 
+def build_real_semantic_space(
+    args: Any,
+    root: Path,
+    *,
+    is_siglip2: bool,
+    processor_digest: str,
+) -> Any:
+    """Build SemanticSpace via canonical SigLIP2 profile space or V1 raw digest."""
+    if is_siglip2:
+        from persistent_local_index.siglip2_profile_space import (
+            Siglip2SpaceOptions,
+            siglip2_profile_semantic_space,
+        )
+
+        return siglip2_profile_semantic_space(
+            root,
+            device=args.device,
+            options=Siglip2SpaceOptions(
+                expected_weights_sha256=args.weights_sha256,
+                frozen_revision=args.model_revision,
+            ),
+        )
+    from persistent_local_index.model_space import (
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        TEXT_PREPROCESSING_CONTRACT,
+        SemanticSpace,
+        digest_image_preprocessing_assets,
+    )
+
+    return SemanticSpace(
+        args.model_identity,
+        args.model_revision,
+        args.weights_sha256,
+        processor_digest,
+        digest_image_preprocessing_assets(root),
+        TEXT_PREPROCESSING_CONTRACT,
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        "l2",
+    )
+
+
 def _reject_synthetic_prepare_admission(
     output_root: Path,
     synthetic_preflight: SyntheticPreflightContext | None,
