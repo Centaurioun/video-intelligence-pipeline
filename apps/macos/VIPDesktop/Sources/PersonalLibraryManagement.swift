@@ -560,12 +560,31 @@ struct PersonalLibraryManagementView: View {
 
     @State private var pendingInspection: AllVideosMatch?
     @State private var allVideos = true
-    private var showingAll: Bool { destination == .discover && allVideos }
+    @State private var readers: [ManagedLibraryReply.Item] = []
+    @State private var readerSelection = ""
+    @State private var storageRevision = 0
+    private var storageURL: URL? { discoveryWorkspace.map { URL(fileURLWithPath: $0) } }
+    private var showingAll: Bool { destination == .discover && (allVideos || !readerSelection.isEmpty) }
+
+    private func refreshReaders() async {
+        guard let url = storageURL, let data = try? await VIPStorage.request(url, ["action":"status"]),
+              let status = try? JSONDecoder().decode(StorageBackupStatus.self, from: data),
+              !Task.isCancelled else { return }
+        readers = status.readers.map { .init(library_id: $0.library_id, name: $0.name) }
+        if !readerSelection.isEmpty && !readers.contains(where: { $0.id == readerSelection }) {
+            readerSelection = ""
+            allVideos = true
+        }
+    }
 
     private var folderSelection: Binding<String> {
-        Binding(get: { showingAll ? "" : libraryModel.selection }, set: { key in
+        Binding(get: { showingAll ? readerSelection : libraryModel.selection }, set: { key in
             pendingInspection = nil
-            if destination == .discover { allVideos = key.isEmpty }
+            if destination == .discover {
+                readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
+                allVideos = key.isEmpty
+                if !readerSelection.isEmpty { stopPlayback(); return }
+            }
             if !key.isEmpty { libraryModel.selection = key }
             stopPlayback()
         })
@@ -573,6 +592,7 @@ struct PersonalLibraryManagementView: View {
 
     private func inspectMatch(_ match: AllVideosMatch) {
         stopPlayback()
+        readerSelection = ""
         allVideos = false
         if libraryModel.selection != match.library.id {
             pendingInspection = match
@@ -630,6 +650,9 @@ struct PersonalLibraryManagementView: View {
                             coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
                             totalWindows: libraryModel.detail?.total)
                         if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
+                        if let url = storageURL {
+                            StorageBackupView(workspace: url, libraries: libraryModel.libraries) { storageRevision += 1 }
+                        }
                         DisclosureGroup("Advanced settings file") {
                             DesktopSettingsFileControls(model: model)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -647,9 +670,11 @@ struct PersonalLibraryManagementView: View {
                         }
                         Button("Refresh libraries", systemImage: "arrow.clockwise") { request(.library_list) }
                             .labelStyle(.iconOnly).help("Refresh libraries")
-                        if !libraryModel.libraries.isEmpty {
+                        if !libraryModel.libraries.isEmpty || (destination == .discover && !readers.isEmpty) {
                             Picker("Library", selection: folderSelection) {
-                                if destination == .discover { Text("All Videos").tag("") }
+                                if destination == .discover { Text("All Videos").tag("")
+                                    ForEach(readers) { Text("Portable · " + $0.name).tag($0.id) }
+                                }
                                 ForEach(libraryModel.libraries) { Text($0.name).tag($0.id) }
                             }.frame(maxWidth: 360).onChange(of: libraryModel.selection) { _, _ in
                                 libraryModel.invalidateStatusObservation()
@@ -664,7 +689,7 @@ struct PersonalLibraryManagementView: View {
                         }
                     }.disabled(libraryModel.busy || model.isWorking)
                 }
-                if destination == .discover && libraryModel.libraries.isEmpty && !libraryModel.busy {
+                if destination == .discover && libraryModel.libraries.isEmpty && readers.isEmpty && !libraryModel.busy {
                     VStack(alignment: .leading, spacing: 20) {
                         Image(systemName: "film.stack").font(.system(size: 38)).foregroundStyle(Color.accentColor)
                         Text("Find moments in your videos").font(.largeTitle.bold())
@@ -687,11 +712,12 @@ struct PersonalLibraryManagementView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
                 }
-                if showingAll && !libraryModel.libraries.isEmpty {
-                    AllVideosView(model: model, libraries: libraryModel.libraries,
+                if showingAll && (!libraryModel.libraries.isEmpty || !readers.isEmpty) {
+                    AllVideosView(model: model, libraries: readerSelection.isEmpty ? libraryModel.libraries : [],
+                        workspace: storageURL, portable: readers.filter { readerSelection.isEmpty || $0.id == readerSelection },
                         query: Binding(get: { presentationState.query }, set: { presentationState.setQuery($0) }),
                         inspect: inspectMatch)
-                        .id(libraryModel.libraries.map(\.id))
+                        .id((libraryModel.libraries + readers).map(\.id) + [readerSelection, String(storageRevision)])
                         .disabled(libraryModel.busy || model.isWorking)
                 } else if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
                     if destination == .discover && !["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
@@ -982,6 +1008,7 @@ struct PersonalLibraryManagementView: View {
             stopPlayback()
             if target == .collections { model.loadCollections() }
         }
+        .task(id: storageRevision) { await refreshReaders() }
         .onAppear {
             model.restorePersonalLibraryBookmarks()
             if Self.shouldEagerlyLoadPersonalLibraries(

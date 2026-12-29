@@ -374,7 +374,7 @@ _TOOLS: tuple[types.Tool, ...] = (
         description=(
             "Review cached CARD samples for one source in chronological native PTS order. "
             "Pass library_id and generation from search, occurrence_id as source_ref, and stream_index. "
-            "Returns at most four images per page. Follow next_offset until null."
+            "Contact sheet without frame_offset returns one grid. Otherwise up to four images per page. Pass next_offset as frame_offset until null."
         ),
         inputSchema={
             "type": "object",
@@ -382,7 +382,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 **{key: {"type": "string", "minLength": 1}
                    for key in ("library_id", "generation", "source_ref")},
                 "stream_index": {"type": "integer", "minimum": 0},
-                "offset": {"type": "integer", "minimum": 0, "maximum": 11, "default": 0},
+                "frame_offset": {"type": "integer", "minimum": 0, "maximum": 11, "default": 0},
             },
             "required": ["library_id", "generation", "source_ref", "stream_index"],
             "additionalProperties": False,

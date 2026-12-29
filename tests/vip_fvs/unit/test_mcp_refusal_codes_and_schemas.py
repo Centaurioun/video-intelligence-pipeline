@@ -540,13 +540,13 @@ def _assert_strict_schema_node(node: object, path: str) -> None:
 
 
 def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
-    assert len(mcp_server._TOOLS) == 27
+    assert len(mcp_server._TOOLS) == 29
     for tool in mcp_server._TOOLS:
         _assert_strict_schema_node(tool.inputSchema, tool.name)
 
 
 def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() -> None:
-    assert len(mcp_server._TOOLS) == 27
+    assert len(mcp_server._TOOLS) == 29
     minimal_valid_args = {
         "library_folders": {},
         "library_register": dict(folder="studio"),
@@ -563,6 +563,8 @@ def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() 
         "library_status": {"library_id": "lib_" + "a" * 32},
         "library_search": {"library_id": "lib_" + "a" * 32, "query": "sunset"},
         "library_inspect_frame": {"library_id": "lib_" + "a" * 32, "source_ref": "occ-1"},
+        **{op: dict(library_id="lib_" + "a" * 32, source_ref="occ-1", generation="g", stream_index=0)
+           for op in ("library_filmstrip", "library_contact_sheet")},
         "search": {"query": "sunset"},
         "search_intelligence": {"query": "sunset"},
         "similarity": {"candidate_ref": "cand-1", "mode": "MOMENT"},

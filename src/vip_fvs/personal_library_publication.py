@@ -771,10 +771,15 @@ def search(
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)
+    return rank_publication(library_id, query, manifest, identity, scores, top_k + _prefix,
+                            mode, offset, include_relative_path)
+
+
+def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
     raw_hits = _ranked_windows(
         identity, scores, include_relative_path=include_relative_path
     )
-    hits, total = _select_hits(raw_hits, top_k + _prefix, mode, offset=offset)
+    hits, total = _select_hits(raw_hits, top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(

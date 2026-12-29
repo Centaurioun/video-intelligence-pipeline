@@ -18,6 +18,7 @@ struct StorageBackupStatus: Decodable {
     }
     let backups: [Backup]
     let readers: [Reader]
+    let publisher_public: String?
     let free_bytes: Int
 }
 
@@ -47,7 +48,7 @@ struct StorageBackupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("Storage & Backups", systemImage: "externaldrive")
+                Label("Storage & Backup", systemImage: "externaldrive")
                     .font(.title2.bold())
                 Spacer()
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
@@ -57,6 +58,13 @@ struct StorageBackupView: View {
             if let status {
                 Text("\(Self.size(status.free_bytes)) available")
                     .font(.callout).foregroundStyle(.secondary)
+                if let key = status.publisher_public {
+                    DisclosureGroup("Publisher public key") {
+                        Text(key).font(.caption.monospaced()).textSelection(.enabled)
+                        Text("Confirm this key separately on the receiving Mac. Never send publisher.key.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 ForEach(status.backups, id: \.library_id) { backup in
                     backupCard(backup)
                 }
@@ -140,7 +148,7 @@ struct StorageBackupView: View {
             }))
             Toggle("Allow visual previews", isOn: Binding(get: { reader.visual }, set: {
                 permissions(reader, search: reader.search, visual: $0)
-            }))
+            })).disabled(!reader.search)
             Button("Unregister", role: .destructive) {
                 pendingRemoval = reader
             }
@@ -164,7 +172,7 @@ struct StorageBackupView: View {
             TextField("Library name", text: $importName)
             TextField("Public key (hex)", text: $publicKey)
             Toggle("Allow search", isOn: $importSearch)
-            Toggle("Allow visual previews", isOn: $importVisual)
+            Toggle("Allow visual previews", isOn: $importVisual).disabled(!importSearch)
             HStack {
                 Button("Cancel") { importing = false }
                 Spacer()
@@ -225,7 +233,7 @@ struct StorageBackupView: View {
                 _ = try await VIPStorage.request(workspace, args)
                 onChange()
                 try await loadStatus()
-                message = "Storage updated."
+                message = args["action"] == "verify" ? "Latest backup restored and verified in temporary storage." : "Storage updated."
             } catch {
                 message = error.localizedDescription
             }

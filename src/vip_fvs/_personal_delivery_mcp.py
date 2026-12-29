@@ -99,7 +99,7 @@ def check_personal_mcp_preconditions(ctx: McpDispatchContext) -> dict | None:
         return denied
     if ctx.operation == "library_list" and not ctx.session_policy.has_any_library_access():
         return _empty_library_list_response(ctx)
-    if ctx.operation == "library_inspect_frame" and not _frame_disclosure_allowed(
+    if ctx.operation in ("library_inspect_frame", "library_filmstrip", "library_contact_sheet") and not _frame_disclosure_allowed(
         ctx.session_policy, ctx.effective_policy,
     ):
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
@@ -113,6 +113,11 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
         return ctx.moment_opener.open(view, ids, ctx.args)
     if ctx.operation == "library_inspect_frame":
         return inspect_personal_frame_evidence(view, ids, ctx.args, ctx.effective_policy)
+    if isinstance(getattr(view, "state", None), Path):
+        from .portable_mcp import dispatch
+        result = dispatch(view, ids, ctx)
+        if result is not None:
+            return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
     result = view.mcp_handlers(
         ids,
         client_id=ctx.session_policy.session_id,
@@ -156,7 +161,7 @@ def personal_mcp_operations(
 ) -> tuple[str, ...]:
     ops = tuple(service.mcp_handlers([]))
     if personal_mcp_allows_frame_inspect(policy, frame_policy):
-        ops += ("library_inspect_frame",)
+        ops += ("library_inspect_frame", "library_filmstrip", "library_contact_sheet")
     if personal_mcp_allows_moment_open(policy, moment_opener):
         ops += ("library_open_moment",)
     return ops

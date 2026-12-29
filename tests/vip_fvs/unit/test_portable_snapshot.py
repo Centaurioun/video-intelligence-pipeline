@@ -271,3 +271,74 @@ def test_contact_sheet_selects_unique_chronological_native_samples():
     assert len(choose(samples[:3], 12)) == 3
     with pytest.raises(ValueError):
         choose([], 12)
+
+
+def test_registration_permissions_and_removal(tmp_path, monkeypatch):
+    from vip_fvs import portable_catalog as pc
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    key = ps.new_key(tmp_path / "key")
+    source = tmp_path / "incoming"
+    source.mkdir()
+    (source / "payload").write_bytes(b"example")
+    lib = "lib_" + "f"*32
+    ps.seal(source, key, lib, ["payload"])
+    alias = pc.register(tmp_path, source, key.public_key(), "Studio", False, False)
+    assert alias != lib and pc.listing(tmp_path)[alias].name == "Studio"
+    assert not pc.grants(tmp_path)
+    pc.set_permissions(tmp_path, alias, True, False)
+    assert alias in pc.grants(tmp_path)
+    with pytest.raises(ValueError):
+        pc.open_reader(tmp_path, alias, mcp=True, visual=True)
+    pc.set_permissions(tmp_path, alias, True, True)
+    root = pc.open_reader(tmp_path, alias, mcp=True, visual=True)
+    assert (root / "payload").read_bytes() == b"example"
+    pc.set_permissions(tmp_path, alias, False, False, remove=True)
+    assert not pc.listing(tmp_path) and root.exists()
+    with pytest.raises(ValueError):
+        pc.open_reader(tmp_path, alias)
+    assert pc.register(tmp_path, source, key.public_key(), "New", False, False) == alias
+    assert not pc.grants(tmp_path)
+
+
+def test_storage_import_and_recovery_have_independent_permissions(tmp_path, monkeypatch):
+    from vip_fvs import portable_catalog as pc, portable_settings as settings
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    key = ps.new_key(tmp_path / "key")
+    source = tmp_path / "snapshot"
+    source.mkdir()
+    (source / "payload").write_bytes(b"example")
+    ps.seal(source, key, "lib_" + "e" * 32, ["payload"])
+    public = key.public_key()
+    alias = settings.request(tmp_path, dict(action="import", source=str(source), name="Imported",
+                             public=public.public_bytes_raw().hex(), search="true"))["library_id"]
+    recovery = pc.register(tmp_path, source, public, "Recovered", restore=True)
+    assert recovery != alias and pc.grants(tmp_path) == {alias}
+    settings.request(tmp_path, dict(action="permissions", library_id=alias, visual="true"))
+    assert not pc.grants(tmp_path) and not pc.listing(tmp_path)[alias].visual
+    settings.request(tmp_path, dict(action="remove", library_id=alias))
+    assert list(pc.listing(tmp_path)) == [recovery]
+
+
+def test_portable_dispatch_enforces_session_and_reader_during_visual_call(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from vip_fvs import portable_catalog as pc, portable_mcp as bridge
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+    key = "lib_" + "1" * 32
+    item = pc.Reader(key, "Remote", True, True, "digest")
+    grants = {key: item}
+    monkeypatch.setattr(pc, "listing", lambda workspace: grants)
+    monkeypatch.setattr(pc, "open_reader", lambda *args, **kw: tmp_path)
+    view = SimpleNamespace(state=tmp_path / "personal", registry=None)
+    ctx = SimpleNamespace(operation="library_filmstrip", args={"library_id": key},
+                          session_policy=PersonalMcpSessionPolicy("test"))
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        bridge.dispatch(view, [], ctx)
+    ctx.session_policy = PersonalMcpSessionPolicy("test", allowed_library_ids=frozenset({key}), allow_frame_bytes=True)
+
+    def revoke(*args, **kwargs):
+        grants.clear()
+        return {"images": ["hidden"]}
+
+    monkeypatch.setattr(bridge, "overview", revoke)
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        bridge.dispatch(view, [], ctx)

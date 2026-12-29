@@ -7,7 +7,7 @@ from typing import Iterable, Mapping
 _PERSONAL_LIBRARY_TARGET_OPS = frozenset({
     "library_status",
     "library_search",
-    "library_inspect_frame",
+    "library_inspect_frame", "library_contact_sheet", "library_filmstrip",
     "library_open_moment",
     "library_index",
     "library_cancel",

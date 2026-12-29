@@ -101,3 +101,17 @@ When the user authorizes local visual export, take the occurrence_id and stream_
 ```
 
 Open index.html locally. The sheet and horizontal strip reuse the same cached JPEG files. frames.json records each source sample with native PTS and rational timebase. The default is up to twelve samples evenly distributed by ordinal after removing exact duplicates. Short or partially cached videos may supply fewer. This does not grant MCP image disclosure. In All Videos on desktop choose Filmstrip or Contact sheet after searching. Select a result for its indexed windows, then a sample to inspect it in the source folder. Desktop captions describe indexed window intervals, not exact frame times.
+
+## Desktop storage and MCP
+
+Settings → Storage & Backup shows local vault versions, deduplicated payload bytes (excluding SQLite overhead), available disk space and the publisher public key. Verify latest extracts and validates a temporary reader. Restore creates a separate read-only registration with MCP off. It never replaces the publishing folder. Export to a new directory, transfer that signed directory only, and check the public key with the publisher separately. Keep the private key, live databases and reader control files off shared storage.
+
+Import library creates a managed copy. Updates from the same key and library must advance the signed sequence. Unregister hides a copy and revokes access but retains its local data and rollback protection. A restored copy and its live original count as separate occurrences in All Videos. Use the folder picker for one library. Source playback, indexing and editing are unavailable for readers. Keep the local compatible query model running.
+
+Grant search per reader and optionally visual access. Reconnect the MCP client after grants. Global visual disclosure must also be enabled. Restricted launchers may include explicitly approved reader IDs from portable_catalog.grants(workspace) in their session allowlist. Each call rechecks reader permissions. Never add readers to the writable registry. Use library_list, then library_search without library_id for all permitted libraries or with one ID to filter. For library_filmstrip and library_contact_sheet pass library_id, generation, source_ref (occurrence_id), and stream_index from the hit. In a scoped search take generation from the response. Filmstrip returns up to four JPEGs per page. Pass next_offset as frame_offset until null. Contact Sheet without frame_offset returns a single labeled-by-metadata grid of up to twelve samples. Explicit frame_offset requests individual images. Native PTS and timebase belong to cached samples. Missing preview data does not authorize reading originals.
+
+For a verified release under WORKSPACE/runtime/releases, install scripts/vip_storage_start.py as WORKSPACE/storage/start.py. Beside it write release.json containing directory (one release basename) and sha256 (independently verified release-manifest.json hash). Keep this folder private. Test with the configured interpreter before opening Settings.
+
+```sh
+printf '%s\n' '{"action":"status"}' | "$(cat "$WORKSPACE/config/python-executable")" -I -B "$WORKSPACE/storage/start.py"
+```

@@ -36,3 +36,7 @@
 ## All Videos increment
 - [x] Default to authorized registered roots, retain one-root filtering and scope-bound MCP pagination. Same-host installed-launcher tests covered 95 VIDEO occurrences and 488 MOMENT windows. Imported directories remain separate.
 - [x] Generate local timestamped visual overviews from verified cached images without source access. Two signed exports yielded 12 samples each. Selection uses ordinal spacing and exact image deduplication, not perceptual similarity.
+
+## Desktop storage and MCP reader increment
+- [x] Local vault controls, independent recovery readers, scoped desktop search, separate managed-reader search and visual grants, generation-bound filmstrip pages and contact sheets.
+- [ ] Second physical Mac rehearsal, shared-folder update delivery and portable collection references remain separate acceptance items.

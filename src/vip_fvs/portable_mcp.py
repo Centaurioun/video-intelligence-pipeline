@@ -1,0 +1,75 @@
+"""Compose read capabilities without extending the writable library registry."""
+from copy import copy
+
+from . import portable_catalog as catalog
+from .personal_library_publication import PublicationDigestMismatch, completed_generation, search
+from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
+from .personal_overview import overview
+
+_VISUAL = ("library_filmstrip", "library_contact_sheet")
+
+
+class _ReadRegistry:
+    def __init__(self, live, readers):
+        self.live, self.readers = live, readers
+
+    def libraries(self):
+        return [*self.live.libraries(), *self.readers.values()]
+
+    def get(self, key):
+        return self.readers.get(key) or self.live.get(key)
+
+
+def dispatch(view, ids, ctx):
+    op, args, policy = ctx.operation, ctx.args, ctx.session_policy
+    if op not in (*_VISUAL, "library_list", "library_status", "library_search"):
+        return None
+    workspace = view.state.parent
+    readers = {k: v for k, v in catalog.listing(workspace).items()
+               if v.search and policy.allows_library(k)}
+    key = args.get("library_id")
+    if key in ids and op in _VISUAL:
+        result = overview(view, ids, op, args)
+        if not view.is_authorized(view.registry.get(key)):
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
+            raise ValueError("STALE_GENERATION")
+        return result
+    if not readers or (key is not None and key not in readers):
+        if op in _VISUAL:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        return None
+
+    def authorized(item):
+        if isinstance(item, catalog.Reader):
+            return catalog.listing(workspace).get(item.library_id) == item
+        return view.is_authorized(item)
+
+    def combined(index, alias, jobs, client, query, **options):
+        if alias in readers:
+            try:
+                root = catalog.open_reader(workspace, alias, mcp=True)
+            except (OSError, ValueError, catalog.ps.InvalidSignature, KeyError) as exc:
+                raise PublicationDigestMismatch("LIBRARY_INDEX_VERIFICATION_FAILED") from exc
+            return catalog.search(root, alias, client, query, **options)
+        return search(index, alias, jobs, client, query, include_relative_path=policy.allow_relative_path, **options)
+
+    service = copy(view)
+    service.registry = _ReadRegistry(view.registry, readers)
+    service.is_authorized = authorized
+    scope = McpSessionScope(frozenset(ids).union(readers), policy.session_id, policy.allow_relative_path)
+    if op == "library_list":
+        result = mcp_list_libraries(service, scope, args)
+    elif op == "library_search":
+        result = mcp_search(service, scope, combined, args)
+    else:
+        root = catalog.open_reader(workspace, key, mcp=True, visual=op in _VISUAL)
+        if op in _VISUAL:
+            result = overview(view, readers, op, args, snapshot=root)
+        else:
+            manifest, identity, _ = catalog.inspect(root)
+            result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
+                          generation=manifest.sha256, portable=True, total=len(identity.expected_coverage))
+    if not all(authorized(item) for item in readers.values()):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    return result

@@ -311,9 +311,9 @@ def test_overview_schema_and_argument_bounds():
     args = dict(library_id="lib", generation="gen", source_ref="occ", stream_index=0)
     for operation in ("library_filmstrip", "library_contact_sheet"):
         assert _valid_arguments(operation, args)
-        assert _valid_arguments(operation, dict(args, offset=11))
-        for invalid in (dict(args, offset=12), dict(args, stream_index=True),
-                        dict(args, offset=-1), dict(args, path="/secret")):
+        assert _valid_arguments(operation, dict(args, frame_offset=11))
+        for invalid in (dict(args, frame_offset=12), dict(args, stream_index=True),
+                        dict(args, frame_offset=-1), dict(args, path="/secret")):
             assert not _valid_arguments(operation, invalid)
         assert not _valid_arguments(operation, {"library_id": "lib"})
 
@@ -335,7 +335,7 @@ def test_overview_pages_native_pts_and_scope(monkeypatch, tmp_path):
                         lambda *a, **kw: ((e["derivative_id"], e, b"jpeg") for e in reversed(entries)))
     view = SimpleNamespace(state=tmp_path, index=tmp_path, jobs=None)
     args = dict(library_id="lib", generation="gen", source_ref="occ", stream_index=2)
-    pages = [mod.overview(view, ["lib"], "library_contact_sheet", dict(args, offset=o))
+    pages = [mod.overview(view, ["lib"], "library_contact_sheet", dict(args, frame_offset=o))
              for o in (0, 4, 8)]
     assert [p["bundle"]["next_offset"] for p in pages] == [4, 8, None]
     frames = [f for p in pages for f in p["bundle"]["frames"]]
@@ -377,3 +377,15 @@ def test_overview_snapshot_uses_alias_and_native_source(monkeypatch, tmp_path):
     assert result["bundle"]["frames"][0]["pts"] == 123
     assert result["bundle"]["next_offset"] is None
     assert "original" not in json.dumps(result)
+
+
+def test_mcp_contact_sheet_renders_single_grid():
+    import io
+    from PIL import Image
+    from vip_fvs.personal_overview import _compose
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 80), "red").save(buf, "JPEG")
+    sheet = Image.open(io.BytesIO(_compose([buf.getvalue()] * 9, 4)))
+    assert sheet.size == (4 * 256, 3 * 160)
+    assert sheet.getpixel((128, 80))[0] > 200
+    assert sheet.getpixel((128 + 256, 80 + 320))[0] < 50
