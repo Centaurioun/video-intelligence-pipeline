@@ -1,0 +1,371 @@
+[
+  {
+    "finding_id": "CC-001",
+    "status": "FROZEN_EXCEPTION_PARTIAL",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/721",
+    "owner": "WP-04a + WP-04b",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/721",
+    "tests": [
+      "tests/vip_fvs/unit/test_coordinator.py",
+      "tests/vip_fvs/unit/test_r221_source_binding.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py",
+      "tests/vip_fvs/integration/test_multi_source_cli.py",
+      "experiments/persistent_local_index/tests/test_media_pts.py",
+      "experiments/persistent_local_index/tests/test_producer_source_tree_provenance.py",
+      "tests/gate2/unit/test_artifact_writer_confinement.py",
+      "tests/contracts/test_reels_shared_contracts.py"
+    ],
+    "blocker_or_defer_trigger": "Three subprocess.run calls in src/gate0/stages/preflight.py (L78-79) and src/gate0/feasibility/macos_stage_b_evidence_constants.py (L279) remain intentionally unbounded because src/gate0/ is pinned by EXPECTED_GATE0_TREE_HASH (44443c59...); requires separate owner-authorized Gate-0 tree-hash re-baseline.",
+    "next_action": "Merge PR #721 (WP-04a, 10 product/index call sites) and PR #722 (WP-04b, 2 Gate-2 call sites: https://github.com/Centaurioun/video-intelligence-pipeline/pull/722) independently into main; schedule Gate-0 timeout updates only if Gate-0 tree-hash re-baseline is authorized."
+  },
+  {
+    "finding_id": "CC-002",
+    "status": "DEFERRED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/src/vip_fvs/mcp_server.py#L1-L479",
+    "owner": "Milestone 3 Scope Guard",
+    "pr": null,
+    "tests": [
+      "tests/vip_fvs/unit/test_mcp_refusal_codes_and_schemas.py",
+      "tests/vip_fvs/integration/test_mcp_shared_parity.py"
+    ],
+    "blocker_or_defer_trigger": "Deferred absent measured contract-drift pain and to avoid colliding with open PR #613 (codex/vip-mcp-video-mode) and personal delivery boundaries.",
+    "next_action": "Re-evaluate single-writer MCP refusal/schema boundary consolidation only after open MCP PRs settle."
+  },
+  {
+    "finding_id": "CC-003",
+    "status": "INVARIANT_VERIFIED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "owner": "PR #634 Review / Retrieval & Gate Contracts",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "tests": [
+      "tests/gate1/unit/test_ranking.py",
+      "tests/gate1/unit/test_artifacts_verifier.py",
+      "tests/vip_fvs/unit/test_personal_library_publication_rcs.py",
+      "tests/vip_fvs/unit/test_local_semantic.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge PR #634 to align Gate-1 float32 tolerance at NORMALIZATION_TOLERANCE=1e-4 while preserving Gate-0 float64 (1e-12) and active runtime float32 (1e-6) tiers as distinct contracts."
+  },
+  {
+    "finding_id": "CC-004",
+    "status": "DEFERRED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/AGENTS.md#L1-L1",
+    "owner": "Milestone 3 Scope Guard",
+    "pr": null,
+    "tests": [
+      "tests/contracts/test_reels_shared_contracts.py"
+    ],
+    "blocker_or_defer_trigger": "Deferred because Gate/producer AST code-identity allowlists and EXPECTED_GATE0_TREE_HASH constrain moving shared helpers across hashed module boundaries.",
+    "next_action": "Keep duplicate internal helpers self-contained across hashed modules until an explicit allowlist-aware consolidation plan is approved."
+  },
+  {
+    "finding_id": "CC-005",
+    "status": "DEFERRED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/AGENTS.md#L1-L1",
+    "owner": "Milestone 3 Performance Guard",
+    "pr": null,
+    "tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_read_stability.py"
+    ],
+    "blocker_or_defer_trigger": "Deferred absent measured hot-loop catalog I/O bottleneck on real media archives; synthetic micro-benchmark alone is insufficient justification for cache complexity.",
+    "next_action": "Profile real-archive metadata read frequency first if large-catalog latency becomes observable."
+  },
+  {
+    "finding_id": "DB-001",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "owner": "WP-02",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "tests": [
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaWorkspaceIntegrationTests.swift"
+    ],
+    "blocker_or_defer_trigger": "Live macOS GUI window interaction is NOT_OBSERVED locally and excluded from hosted Linux CI; verified via headless Swift XCTest doubles.",
+    "next_action": "Review and merge PR #718 after optional live macOS smoke verification."
+  },
+  {
+    "finding_id": "DB-002",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "owner": "WP-02",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "tests": [
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/DesktopSettingsStoreTests.swift"
+    ],
+    "blocker_or_defer_trigger": "macOS Swift tests have no hosted Linux CI job; verified locally with xcrun swift test (Swift 6.4.4).",
+    "next_action": "Review and merge PR #718."
+  },
+  {
+    "finding_id": "DB-003",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "owner": "WP-02",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/718",
+    "tests": [
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MCPAccessTests.swift"
+    ],
+    "blocker_or_defer_trigger": "Live SwiftUI window rendering of MCPAccessPanel is NOT_OBSERVED; verified via extracted MCPAccessPanelState unit tests.",
+    "next_action": "Review and merge PR #718."
+  },
+  {
+    "finding_id": "IR-01",
+    "status": "INVARIANT_VERIFIED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/725",
+    "owner": "WP-04a + WP-06",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/721",
+    "tests": [
+      "experiments/persistent_local_index/tests/test_producer_source_tree_provenance.py",
+      "experiments/persistent_local_index/tests/test_atomic_commit_and_provenance.py",
+      "experiments/persistent_local_index/tests/test_search_attestation.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge PR #721 (WP-04a) first, then rebase/retarget and merge PR #725 (WP-06) so producer_source_tree_sha256 rotations (98f7dd17... -> dc001ba0... -> 5e47ba7c...) remain ordered and fail-closed against stale v2 receipts."
+  },
+  {
+    "finding_id": "IR-02",
+    "status": "INVARIANT_VERIFIED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/experiments/persistent_local_index/video_persistence.py",
+    "owner": "Persistent Local Index Invariant",
+    "pr": null,
+    "tests": [
+      "experiments/persistent_local_index/tests/test_snapshot_open.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Preserve bounded 3-attempt SQLITE_CANTOPEN retry in _connect_snapshot_fd without re-resolving paths."
+  },
+  {
+    "finding_id": "IR-03",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/725",
+    "owner": "WP-06 (stacked on WP-04a)",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/725",
+    "tests": [
+      "experiments/persistent_local_index/tests/test_storage.py",
+      "experiments/persistent_local_index/tests/test_producer_source_tree_provenance.py",
+      "tests/vip_fvs/unit/test_multi_source_attestation.py",
+      "tests/vip_fvs/adversarial/test_multi_source_attestation_adversarial.py"
+    ],
+    "blocker_or_defer_trigger": "Stacked on PR #721 (tw678/wp04a-subprocess-timeouts-product); GitHub Actions CI workflows will run once PR #725 is retargeted onto main after #721 merges.",
+    "next_action": "Merge PR #721 first, then rebase/retarget PR #725 onto main, confirm CI workflows pass, and merge PR #725."
+  },
+  {
+    "finding_id": "IR-04",
+    "status": "INTEGRATED_IN_MAIN_VIA_714",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "owner": "Merged via PR #714 (remaining decomposition deferred)",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "tests": [
+      "experiments/persistent_local_index/tests/test_video_persistence_recovery.py",
+      "experiments/persistent_local_index/tests/test_video_persistence_signed_pts.py"
+    ],
+    "blocker_or_defer_trigger": "Further module splitting deferred because experiments/persistent_local_index/video_persistence.py now scores 3.44 with 0 criticals on main (6bec59b05) and shares IR-01 provenance coupling.",
+    "next_action": "No campaign code PR needed; preserve existing recovery/signed-PTS tests."
+  },
+  {
+    "finding_id": "MH-001",
+    "status": "RECONCILED_NO_CODE_EDIT",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "owner": "Final Report / Metrics Reconciliation",
+    "pr": null,
+    "tests": [
+      "docs/audits/vip-teamwork-677/REPORT.md"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Keep local cs 1.0.58 scores, CodeScene Cloud project 86915 PR delta checks, and historical PR #599 averages strictly separated in all release notes."
+  },
+  {
+    "finding_id": "MH-002",
+    "status": "RECONCILED_NO_CODE_EDIT",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "owner": "Milestone 3 / Metrics Reconciliation",
+    "pr": null,
+    "tests": [
+      "docs/audits/vip-teamwork-677/REPORT.md"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Track critical-rule (indication == 3) findings only on active modified paths; leave untouched >=9.0 files and parked Gate-3 files undisturbed."
+  },
+  {
+    "finding_id": "MH-003",
+    "status": "RECONCILED_NO_CODE_EDIT",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/src/vip_fvs/ordinary_v2_build.py",
+    "owner": "WP-05 (Read-Only Reconciliation)",
+    "pr": null,
+    "tests": [
+      "docs/audits/vip-teamwork-677/REPORT.md"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Owner housekeeping only: optionally close remaining 4 ancestor PRs (#573, #598, #624, #625) after rebasing/closing their 12 conflicting stacked dependents (#608, #610, #612-#614, #617-#618, #628-#629, #632, #637, #641); 26 of the 30 ancestor PRs plus #604 and #675 are already closed on GitHub."
+  },
+  {
+    "finding_id": "MH-004",
+    "status": "RECONCILED_NO_CODE_EDIT",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "owner": "Final Report / Metrics Reconciliation",
+    "pr": null,
+    "tests": [
+      "docs/audits/vip-teamwork-677/REPORT.md"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Maintain distinction between newly introduced test/feature findings and degraded existing code in CodeScene delta reviews."
+  },
+  {
+    "finding_id": "QG-001",
+    "status": "EXISTING_PR_READY",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "owner": "PR #634 Review",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "tests": [
+      "tests/gate1/unit/test_ranking.py",
+      "tests/gate1/unit/test_artifacts_verifier.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge existing PR #634 (5426596b57a0a10cfd31fc5c252470d1a82e5869) directly; no duplicate PR opened."
+  },
+  {
+    "finding_id": "QG-002",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/723",
+    "owner": "M3-A",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/723",
+    "tests": [
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Review and merge PR #723 (removes dead policy_path and duplicate candidate/deps checks, lifting src/gate2/verify.py cs 1.0.58 from 4.07 to 6.82 with 0 criticals)."
+  },
+  {
+    "finding_id": "QG-003",
+    "status": "INVARIANT_VERIFIED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/src/vip_fvs/cli.py#L378-L383",
+    "owner": "Scope Boundary Guard",
+    "pr": null,
+    "tests": [
+      "scripts/audit_active_synthetic_ci_manifest.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Keep parked Gate-3 / editing / src/vip_fvs/real_plan.py untouched and zero gate3 imports in active discovery or MCP modules."
+  },
+  {
+    "finding_id": "QG-004",
+    "status": "DEFERRED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/tests/scripts/test_verify_remaining_work_atlas.py#L1-L1392",
+    "owner": "Milestone 3 Test Hygiene",
+    "pr": null,
+    "tests": [
+      "scripts/audit_active_synthetic_ci_manifest.py"
+    ],
+    "blocker_or_defer_trigger": "Deferred until affected mega-test files (>1,000 LOC) require functional edits.",
+    "next_action": "Split only when touched, preserving 369/369 classification in docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json."
+  },
+  {
+    "finding_id": "RM-01",
+    "status": "IMPLEMENTED_VIA_TESTS_SCOPE_CORRECTION",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/719",
+    "owner": "WP-03",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/719",
+    "tests": [
+      "tests/vip_fvs/unit/test_video_retrieval.py",
+      "tests/vip_fvs/integration/test_video_serving.py",
+      "tests/vip_fvs/unit/test_personal_library_management.py",
+      "tests/vip_fvs/unit/test_mcp_refusal_codes_and_schemas.py",
+      "tests/vip_fvs/integration/test_mcp_shared_parity.py",
+      "tests/vip_fvs/unit/test_personal_local_library_search.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge PR #719; production VIDEO mode (library_search, discover_similar, persistent_local_index/search.py) already groups per video before top_k while video_retrieval.py remains intentionally window-level."
+  },
+  {
+    "finding_id": "RM-02",
+    "status": "DEFERRED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/6bec59b05417ff858b4e18d36bb0e5047161336e/src/vip_fvs/video_retrieval.py#L173-L186",
+    "owner": "Milestone 3 Performance Guard",
+    "pr": null,
+    "tests": [
+      "tests/vip_fvs/unit/test_video_retrieval.py"
+    ],
+    "blocker_or_defer_trigger": "Deferred absent profiling evidence showing duplicate O(N*D) L2 norm check in _score_video_window_snapshot is a real bottleneck.",
+    "next_action": "Profile real-archive query latency before introducing an internal pre-validated scoring fast-path."
+  },
+  {
+    "finding_id": "RM-03",
+    "status": "EXISTING_PR_READY",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/673",
+    "owner": "PR #673 Review",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/673",
+    "tests": [
+      "tests/vip_fvs/unit/test_personal_local_search_session.py",
+      "tests/vip_fvs/unit/test_personal_local_mcp.py",
+      "tests/vip_fvs/integration/test_personal_local_mcp.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge PR #673 (c087f98cd032e11f423775fd855d64bd9c71e50c) and re-issue any local PersonalLocalSearchSessionAuthorization records pinned to old implementation SHA 9aa9dba9... -> 38a99904...."
+  },
+  {
+    "finding_id": "RM-04",
+    "status": "INVARIANT_VERIFIED",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/719",
+    "owner": "WP-03",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/719",
+    "tests": [
+      "tests/vip_fvs/unit/test_video_retrieval.py",
+      "tests/vip_fvs/integration/test_mcp_shared_parity.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "Merge PR #719; regression coverage confirms verbatim preservation of native integer PTS, stream_index, and rational timebase across VFR jumps and mixed timebases."
+  },
+  {
+    "finding_id": "RM-05",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/720",
+    "owner": "RM-05 Delta",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/720",
+    "tests": [
+      "tests/vip_fvs/unit/test_personal_library_publication_rcs.py",
+      "tests/vip_fvs/unit/test_personal_library_management.py",
+      "tests/vip_fvs/integration/test_mcp_shared_parity.py"
+    ],
+    "blocker_or_defer_trigger": "Historical open PR #612 conflicts with main; PR #720 delivers only the missing lower-layer include_relative_path gate on main.",
+    "next_action": "Merge PR #720 cleanly onto main and disposition/close conflicting PR #612 separately."
+  },
+  {
+    "finding_id": "TP-001",
+    "status": "IMPLEMENTED_IN_DRAFT_PR",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/717",
+    "owner": "WP-01",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/717",
+    "tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_read_stability.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_output_evidence.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py"
+    ],
+    "blocker_or_defer_trigger": "Do not merge PR #674 unchanged after PR #717 because PR #674 omits st_ctime_ns in _read_fd_unbounded, st_nlink checks, and post-read os.lstat identity verification.",
+    "next_action": "Merge PR #717 and require any future rebase of PR #674 to preserve TP-001 stable-read invariants."
+  },
+  {
+    "finding_id": "TP-002",
+    "status": "INTEGRATED_IN_MAIN_VIA_714",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "owner": "Merged via PR #714 (PR #675 closed)",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "No action needed; PR #675 is closed and ordinary_v2_build.py is modularized on main (cs 1.0.58: 1.02 -> 8.81, 0 criticals)."
+  },
+  {
+    "finding_id": "TP-003",
+    "status": "INTEGRATED_IN_MAIN_VIA_714",
+    "evidence_link": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "owner": "Merged via PR #714 (PR #604 closed)",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/714",
+    "tests": [
+      "tests/vip_controller/test_local_registry_transactions.py",
+      "tests/vip_controller/test_local_registry.py"
+    ],
+    "blocker_or_defer_trigger": null,
+    "next_action": "No action needed; PR #604 is closed and local_registry.py is decomposed on main (cs 1.0.58: 2.68 -> 8.81, 0 criticals)."
+  }
+]
