@@ -227,6 +227,7 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
             path, tmp_path / "inventory" / revision_id, policy,
             occurrence_id=f"synthetic_occurrence_{index:03d}", revision_id=revision_id,
             content_id=f"synthetic_content_{index:03d}", now="2026-11-16T00:00:00Z",
+            expected_egress_manifest_digest="a" * 64,
         ))
     manifest = build_multi_source_manifest(tuple(bindings))
     manifest_path = tmp_path / "sources.json"
