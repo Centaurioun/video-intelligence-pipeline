@@ -286,3 +286,36 @@ def validate_manifest_artifacts(artifacts_raw: object, ref_cls: Any) -> tuple[An
         _record_unique_artifact(_parse_single_artifact(raw_artifact, ref_cls), artifact_ids, paths)
         for raw_artifact in artifacts_raw
     )
+
+
+def _should_use_sidecar_manifest(
+    manifest_len: int,
+    max_manifest_bytes: int | None,
+    allow_sidecar_manifest: bool,
+) -> bool:
+    if not allow_sidecar_manifest:
+        return False
+    if max_manifest_bytes is None:
+        return True
+    return manifest_len > max_manifest_bytes
+
+
+def validate_built_manifest(
+    manifest_dict: dict[str, Any],
+    snapshot: Any,
+    options: tuple[int | None, bool],
+    validator: Callable[..., Any],
+) -> Any:
+    """Validate a newly constructed manifest dict using streaming digest verification."""
+    max_manifest_bytes, allow_sidecar_manifest = options
+    manifest_sha, manifest_len = stream_manifest_canonical_digest(manifest_dict)
+    if _should_use_sidecar_manifest(manifest_len, max_manifest_bytes, allow_sidecar_manifest):
+        return validator(
+            manifest_dict, expected_sha256=manifest_sha, inventory=snapshot, max_bytes=None
+        )
+    if max_manifest_bytes is not None and manifest_len > max_manifest_bytes:
+        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    raw = canonical_bytes(manifest_dict)
+    return validator(
+        raw, expected_sha256=manifest_sha, inventory=snapshot, max_bytes=max_manifest_bytes
+    )

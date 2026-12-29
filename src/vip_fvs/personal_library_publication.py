@@ -11,40 +11,43 @@ import tempfile
 import threading
 from typing import Any
 
-from gate0.canonical_json import canonical_bytes
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import (
     _identity_from_persisted,
     _validate_seal_payload,
     video_revision_paths,
 )
-from ._personal_library_history import (
-    lookup_history_tokens,
-    record_publication_history,
-    unindexed_manifest_candidates,
+from ._personal_library_history import record_publication_history
+from ._personal_library_manifest_lookup import resolve_manifest_token
+from ._personal_library_manifest_validation import (
+    stream_manifest_canonical_digest,
+    validate_built_manifest,
 )
-from ._personal_library_manifest_validation import stream_manifest_canonical_digest
+from ._personal_library_search import (
+    MissingSearchPublication as MissingSearchPublication,
+    _validate_search_profile as _validate_search_profile,
+    execute_search,
+    validate_library_query as validate_library_query,
+    validate_search_arguments,
+)
 from ._personal_library_streaming import (
     DEFAULT_MAX_HISTORY_RECORDS,
     DEFAULT_MAX_MANIFEST_BYTES,
     DEFAULT_MAX_RECORD_BYTES,
     PublicationBounds,
     load_verified_matrix,
-    ordered_manifest_candidates,
     parse_publication_bounds,
     read_regular_file,
     stream_file_digest,
     validate_positive_bound,
 )
 from ._personal_publication_records import (
-    _DIGEST_RE,
+    _DIGEST_RE as _DIGEST_RE,
     _PUBLICATION_RECORD_V2_SCHEMA,
-    classify_manifest_candidate,
     load_inventory_from_record,
     load_manifest_from_record,
     parse_canonical_record_json as _parse_canonical_record_json,
-    serialize_v2_record,
-    serialize_v2_sidecar_record,
+    serialize_publication_record,
     validate_digest as _digest,
     validate_v2_record,
     verify_snapshot_compatibility,
@@ -193,37 +196,6 @@ def _verify_snapshot_compatibility(
     )
 
 
-def _should_use_sidecar_manifest(
-    manifest_len: int,
-    max_manifest_bytes: int | None,
-    allow_sidecar_manifest: bool,
-) -> bool:
-    if not allow_sidecar_manifest:
-        return False
-    if max_manifest_bytes is None:
-        return True
-    return manifest_len > max_manifest_bytes
-
-
-def _validate_built_manifest(
-    manifest_dict: dict[str, Any],
-    snapshot: InventorySnapshot,
-    max_manifest_bytes: int | None,
-    allow_sidecar_manifest: bool,
-):
-    manifest_sha, manifest_len = stream_manifest_canonical_digest(manifest_dict)
-    if _should_use_sidecar_manifest(manifest_len, max_manifest_bytes, allow_sidecar_manifest):
-        return validate_library_generation_manifest(
-            manifest_dict, expected_sha256=manifest_sha, inventory=snapshot, max_bytes=None
-        )
-    if max_manifest_bytes is not None and manifest_len > max_manifest_bytes:
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
-    raw = canonical_bytes(manifest_dict)
-    return validate_library_generation_manifest(
-        raw, expected_sha256=manifest_sha, inventory=snapshot, max_bytes=max_manifest_bytes
-    )
-
-
 def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str,
                 *, max_manifest_bytes: int | None = DEFAULT_MAX_MANIFEST_BYTES,
                 allow_sidecar_manifest: bool = False):
@@ -270,8 +242,11 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
         excluded_occurrences=exclusions,
         artifacts=artifacts,
     )
-    manifest = _validate_built_manifest(
-        manifest_dict, snapshot, max_manifest_bytes, allow_sidecar_manifest
+    manifest = validate_built_manifest(
+        manifest_dict,
+        snapshot,
+        (max_manifest_bytes, allow_sidecar_manifest),
+        validate_library_generation_manifest,
     )
     verify_generation_artifacts(index, manifest)
     return manifest, identity
@@ -534,71 +509,6 @@ def reopen(
     return _load(index, library_id, digest, limits=(record_limit, manifest_limit))[0]
 
 
-def _inspect_manifest_candidate(
-    directory: Path,
-    token: str,
-    manifest_sha256: str,
-    record_limit: int,
-) -> str:
-    raw = _read(directory / token, record_limit)
-    if hashlib.sha256(raw).hexdigest() != token:
-        raise ValueError("GENERATION_DIGEST_MISMATCH")
-    record = _parse_canonical_record_json(raw)
-    return classify_manifest_candidate(record, token, manifest_sha256)
-
-
-def _scan_manifest_candidates(
-    directory: Path,
-    candidates: list[str],
-    manifest_sha256: str,
-    record_limit: int,
-) -> tuple[bool, list[str]]:
-    v1_matched = False
-    v2_matches: list[str] = []
-    for token in candidates:
-        outcome = _inspect_manifest_candidate(directory, token, manifest_sha256, record_limit)
-        if outcome == "V1_MATCH":
-            v1_matched = True
-        elif outcome == "V2_MATCH":
-            v2_matches.append(token)
-    return v1_matched, v2_matches
-
-
-def _resolve_manifest_matches(
-    directory: Path,
-    manifest_sha256: str,
-    record_limit: int,
-    history_limit: int,
-) -> tuple[bool, list[str]]:
-    history = lookup_history_tokens(directory, manifest_sha256)
-    if history is None:
-        candidates = ordered_manifest_candidates(directory, history_limit, _DIGEST_RE)
-        return _scan_manifest_candidates(directory, candidates, manifest_sha256, record_limit)
-    indexed_matches, indexed_tokens = history
-    if history_limit < DEFAULT_MAX_HISTORY_RECORDS and len(indexed_tokens) > history_limit:
-        raise ValueError("GENERATION_DIRECTORY_TOO_LARGE")
-    unindexed = unindexed_manifest_candidates(directory, indexed_tokens, history_limit, _DIGEST_RE)
-    v1_matched, unindexed_v2 = _scan_manifest_candidates(
-        directory, unindexed, manifest_sha256, record_limit
-    )
-    return v1_matched, sorted(set(indexed_matches) | set(unindexed_v2))
-
-
-def _select_unique_manifest_token(
-    directory: Path,
-    manifest_sha256: str,
-    v1_matched: bool,
-    v2_matches: list[str],
-) -> str:
-    if v1_matched:
-        raise ValueError("GENERATION_RECORD_INCOMPATIBLE_V1")
-    if len(v2_matches) > 1:
-        raise ValueError("GENERATION_AMBIGUOUS")
-    if not v2_matches:
-        raise FileNotFoundError(str(directory / manifest_sha256))
-    return v2_matches[0]
-
-
 def reopen_by_manifest(
     index: Path,
     library_id: str,
@@ -615,10 +525,9 @@ def reopen_by_manifest(
     history_limit = validate_positive_bound(max_records, "GENERATION_DIRECTORY_BOUND_INVALID")
     manifest_sha256 = _digest(manifest_sha256)
     directory = _directory(index, library_id)
-    v1_matched, v2_matches = _resolve_manifest_matches(
-        directory, manifest_sha256, record_limit, history_limit
+    token = resolve_manifest_token(
+        directory, manifest_sha256, (record_limit, history_limit), read_fn=_read
     )
-    token = _select_unique_manifest_token(directory, manifest_sha256, v1_matched, v2_matches)
     loaded = _load_with_snapshot(index, library_id, token, limits=(record_limit, manifest_limit))[0]
     if loaded.sha256 != manifest_sha256:
         raise PublicationDigestMismatch("GENERATION_DIGEST_MISMATCH")
@@ -753,28 +662,6 @@ def _switch_published_pointer(
     _switch(directory, record_sha256)
 
 
-def _serialize_publication_record(
-    directory: Path,
-    payload: tuple[InventorySnapshot, Any, Any, str],
-    limits: tuple[int, int],
-    *,
-    allow_sidecars: bool,
-) -> tuple[bytes, str]:
-    inventory, manifest, identity, job_id = payload
-    record_limit, manifest_limit = limits
-    if not allow_sidecars:
-        return serialize_v2_record(inventory, manifest, identity, job_id)
-    inline_manifest_ok = (
-        bool(manifest.canonical_bytes)
-        and len(manifest.canonical_bytes) <= min(manifest_limit, DEFAULT_MAX_MANIFEST_BYTES)
-    )
-    if inline_manifest_ok:
-        raw, record_sha256 = serialize_v2_record(inventory, manifest, identity, job_id)
-        if len(raw) <= min(record_limit, DEFAULT_MAX_RECORD_BYTES):
-            return raw, record_sha256
-    return serialize_v2_sidecar_record(directory, inventory, manifest, (identity, job_id))
-
-
 def publish(
     index: Path,
     root,
@@ -810,7 +697,7 @@ def publish(
         raise ValueError("PUBLICATION_LINK")
     directory.mkdir(mode=0o700, exist_ok=True)
     _sync(directory.parent)
-    raw, record_sha256 = _serialize_publication_record(
+    raw, record_sha256 = serialize_publication_record(
         directory,
         (inventory, manifest, identity, job_id),
         (record_limit, manifest_limit),
@@ -894,29 +781,6 @@ def reusable_windows(
     return result
 
 
-def validate_library_query(query, top_k):
-    if (type(query) is not str or not query.strip()
-            or type(top_k) is not int or not 1 <= top_k <= 100):
-        raise ValueError("LIBRARY_QUERY_INVALID")
-    if len(query.encode("utf-8")) > 1024:
-        raise ValueError("LIBRARY_QUERY_TOO_LONG")
-
-
-def _best_per_video(ranked, limit: int | None = None):
-    """Keep the first ranked window for each occurrence and revision."""
-    best = {}
-    for hit in ranked:
-        key = (hit["occurrence_id"], hit["source_revision_id"])
-        best.setdefault(key, hit)
-        if limit is not None and len(best) == limit:
-            break
-    return list(best.values())
-
-
-class MissingSearchPublication(FileNotFoundError):
-    """A publication file was absent while loading the generation."""
-
-
 def _search_generation(
     index,
     library_id,
@@ -928,87 +792,6 @@ def _search_generation(
         return _call_completed_generation(index, library_id, jobs, bounds)
     except FileNotFoundError as exc:
         raise MissingSearchPublication from exc
-
-
-def _validate_search_profile(identity, client):
-    from ._query_vector_lru import unwrap_query_vector_client
-
-    raw_client = unwrap_query_vector_client(client)
-    if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
-        from .personal_production import production_release
-        from .personal_model_client import PersonalModelExecutionClient
-        if type(raw_client) is not PersonalModelExecutionClient or raw_client._release != production_release():
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(raw_client, "_release", None), "production_images", False):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-
-
-def _similarities(matrix, client, query):
-    import numpy as np
-    from ._query_vector_lru import embed_query_vector, evict_query_vector
-
-    expected_dim = int(matrix.shape[1])
-    text = np.asarray(
-        embed_query_vector(client, query, timeout=10, expected_dim=expected_dim),
-        dtype=np.float64,
-    )
-    if (text.shape != (1, expected_dim) or not np.isfinite(text).all()
-            or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
-        evict_query_vector(client, query)
-        raise ValueError("QUERY_VECTOR_INVALID")
-    lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
-    if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
-
-
-def _ranked_windows(identity, scores):
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
-    raw_hits = []
-    for row in range(len(scores)):
-        window = identity.expected_coverage[row]
-        score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
-        for binding in bindings:
-            occ_id = binding["occurrence_id"]
-            src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
-                "occurrence_id": occ_id,
-                "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
-            })
-    raw_hits.sort(key=lambda h: (
-        -h["score"],
-        h["window_fingerprint"],
-        h["occurrence_id"],
-        h["source_revision_id"],
-    ))
-    return raw_hits
-
-
-def _select_hits(raw_hits, top_k, mode, *, offset: int = 0):
-    ordered = _best_per_video(raw_hits) if mode == "VIDEO" else raw_hits
-    total = len(ordered)
-    page = ordered[offset:offset + top_k]
-    hits = [{**hit, "rank": rank} for rank, hit in enumerate(page, start=offset + 1)]
-    return hits, total
 
 
 def search(
@@ -1025,43 +808,14 @@ def search(
     **limit_kwargs: Any,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
-
-    validate_library_query(query, top_k)
-    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
-        raise ValueError("LIBRARY_QUERY_INVALID")
-    if type(offset) is not int or offset < 0:
-        raise ValueError("LIBRARY_QUERY_INVALID")
+    validate_search_arguments(query, top_k, mode, offset)
     resolved_bounds, _ = _resolved_bounds_from_kwargs(bounds, limit_kwargs, caller="search")
     manifest, identity, record_token = _search_generation(
         index, library_id, jobs, bounds=resolved_bounds
     )
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    scores = _similarities(matrix, client, query)
-    hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
-    query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-    query_id = f"q-{query_sha256[:16]}"
-    compatibility_sha256 = hashlib.sha256(
-        canonical_bytes({
-            "video_space_id": identity.video_space_id,
-            "video_policy_id": identity.video_policy_id,
-            "runtime_identity": identity.runtime_identity,
-        })
-    ).hexdigest()
-    return {
-        "generation": manifest.sha256,
-        "generation_id": identity.video_generation_id,
-        "revision_id": identity.video_revision_id,
-        "library_id": library_id,
-        "query_id": query_id,
-        "query_sha256": query_sha256,
-        "snapshot_sha256": manifest.sha256,
-        "compatibility_sha256": compatibility_sha256,
-        "coverage": manifest.coverage_state,
-        "excluded": len(manifest.excluded_occurrences),
-        "total": total,
-        "hits": hits,
-    }
+    return execute_search(manifest, identity, matrix, (library_id, client, query, top_k, mode, offset))
 
 
 def reuse_current(

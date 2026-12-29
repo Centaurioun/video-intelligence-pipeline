@@ -11,6 +11,8 @@ import uuid
 
 from gate0.canonical_json import canonical_bytes
 from ._personal_library_streaming import (
+    DEFAULT_MAX_MANIFEST_BYTES,
+    DEFAULT_MAX_RECORD_BYTES,
     SidecarRef,
     read_verified_jsonl_sidecar,
     write_canonical_jsonl_sidecar,
@@ -453,3 +455,26 @@ def serialize_v2_sidecar_record(
         manifest=_build_manifest_sidecar_header(manifest, man_ref),
     ))
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+def serialize_publication_record(
+    directory: Path,
+    payload: tuple[InventorySnapshot, Any, Any, str],
+    limits: tuple[int, int],
+    *,
+    allow_sidecars: bool,
+) -> tuple[bytes, str]:
+    """Serialize a v2 publication record inline when small, or spill to sidecars."""
+    inventory, manifest, identity, job_id = payload
+    record_limit, manifest_limit = limits
+    if not allow_sidecars:
+        return serialize_v2_record(inventory, manifest, identity, job_id)
+    inline_manifest_ok = (
+        bool(manifest.canonical_bytes)
+        and len(manifest.canonical_bytes) <= min(manifest_limit, DEFAULT_MAX_MANIFEST_BYTES)
+    )
+    if inline_manifest_ok:
+        raw, record_sha256 = serialize_v2_record(inventory, manifest, identity, job_id)
+        if len(raw) <= min(record_limit, DEFAULT_MAX_RECORD_BYTES):
+            return raw, record_sha256
+    return serialize_v2_sidecar_record(directory, inventory, manifest, (identity, job_id))
