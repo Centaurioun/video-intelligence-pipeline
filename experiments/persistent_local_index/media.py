@@ -42,6 +42,8 @@ FORBIDDEN_ENUMERATION_FLAG = "-show_frames"
 
 DEFAULT_THUMBNAIL_MAX_SIDE = 160
 DEFAULT_THUMBNAIL_QUALITY = 70
+DEFAULT_PROBE_TIMEOUT_SECONDS = 30.0
+DEFAULT_SAMPLE_TIMEOUT_SECONDS = 300.0
 
 
 @dataclass(frozen=True)
@@ -86,18 +88,37 @@ def readable_timestamp(pts: int, timebase_num: int, timebase_den: int) -> str:
     return f"{int(hours):02d}:{int(minutes):02d}:{seconds:06.3f}"
 
 
-def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
+def _validate_timeout(timeout: float) -> float:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError(f"INVALID_TIMEOUT:{timeout!r}")
+    value = float(timeout)
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"INVALID_TIMEOUT:{timeout!r}")
+    return value
+
+
+def _run_probe(video: Path, stream_index: int | None, timeout: float) -> dict:
+    try:
+        completed = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v" if stream_index is not None else "v:0", "-show_entries",
+             "stream=index,codec_type,time_base,width,height,codec_name,duration",
+             "-of", "json", str(video)],
+            capture_output=True, text=True, check=True, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("MEDIA_PROBE_TIMEOUT") from exc
+    return json.loads(completed.stdout)
+
+
+def probe_stream(
+    video: Path, *, stream_index: int | None = None, timeout: float = DEFAULT_PROBE_TIMEOUT_SECONDS
+) -> StreamInfo:
     """Cheap stream-metadata probe.  Never enumerates frames."""
     video = Path(video)
     if stream_index is not None and (isinstance(stream_index, bool) or not isinstance(stream_index, int) or stream_index < 0):
         raise ValueError(f"INVALID_STREAM_INDEX:{stream_index!r}")
-    completed = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v" if stream_index is not None else "v:0", "-show_entries",
-         "stream=index,codec_type,time_base,width,height,codec_name,duration",
-         "-of", "json", str(video)],
-        capture_output=True, text=True, check=True,
-    )
-    payload = json.loads(completed.stdout)
+    probe_timeout = _validate_timeout(timeout)
+    payload = _run_probe(video, stream_index, probe_timeout)
     streams = payload.get("streams") or []
     if not streams:
         raise ValueError("NO_VIDEO_STREAM")
@@ -219,6 +240,25 @@ def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) 
 
 def _is_plain_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _run_sample_ffmpeg(
+    cmd: list[str],
+    staging_dir: Path,
+    timeout: float,
+    thumbnail_dir: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, check=True, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        for stale in staging_dir.glob("s_*.png"):
+            stale.unlink(missing_ok=True)
+        if thumbnail_dir is not None:
+            for stale in thumbnail_dir.glob("t_*.jpg"):
+                stale.unlink(missing_ok=True)
+        raise ValueError("MEDIA_SAMPLING_TIMEOUT") from exc
 
 
 def _validate_sampling_interval(every_seconds: float) -> None:
@@ -355,6 +395,7 @@ def sample_one_pass(
     thumbnail_dir: Path | None = None,
     thumbnail_max_side: int = DEFAULT_THUMBNAIL_MAX_SIDE,
     thumbnail_quality: int = DEFAULT_THUMBNAIL_QUALITY,
+    timeout: float = DEFAULT_SAMPLE_TIMEOUT_SECONDS,
 ) -> list[SampledFrame]:
     """ONE sequential decode: select ~one real frame per interval and measure its PTS.
 
@@ -368,6 +409,7 @@ def sample_one_pass(
     video = Path(video)
     staging_dir = Path(staging_dir)
     _validate_sampling_interval(every_seconds)
+    sample_timeout = _validate_timeout(timeout)
     info = _resolve_stream_info(video, stream_index, stream_info)
 
     staging_dir.mkdir(parents=True, exist_ok=True)
@@ -382,7 +424,7 @@ def sample_one_pass(
         video, info, every_seconds, staging_dir,
         resolved_thumb_dir, thumbnail_max_side, thumbnail_quality,
     )
-    completed = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    completed = _run_sample_ffmpeg(cmd, staging_dir, sample_timeout, resolved_thumb_dir)
     images = sorted(staging_dir.glob("s_*.png"))
     if not images:
         raise ValueError("NO_SAMPLES")
