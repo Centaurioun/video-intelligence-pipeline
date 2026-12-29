@@ -1540,6 +1540,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_media_presentation_performance.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_media_window_collections.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
