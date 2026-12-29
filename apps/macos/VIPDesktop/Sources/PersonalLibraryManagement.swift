@@ -559,6 +559,10 @@ struct PersonalLibraryManagementView: View {
     }
 
     @State private var pendingInspection: AllVideosMatch?
+    @State private var savedDiscovery: DiscoveryReturn?
+    private var discoveryScope: [String] {
+        (libraryModel.libraries + readers).map(\.id) + [readerSelection, String(storageRevision)]
+    }
     @State private var allVideos = true
     @State private var readers: [ManagedLibraryReply.Item] = []
     @State private var readerSelection = ""
@@ -580,6 +584,7 @@ struct PersonalLibraryManagementView: View {
     private var folderSelection: Binding<String> {
         Binding(get: { showingAll ? readerSelection : libraryModel.selection }, set: { key in
             pendingInspection = nil
+            savedDiscovery = nil
             if destination == .discover {
                 readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
                 allVideos = key.isEmpty
@@ -716,8 +721,8 @@ struct PersonalLibraryManagementView: View {
                     AllVideosView(model: model, libraries: readerSelection.isEmpty ? libraryModel.libraries : [],
                         workspace: storageURL, portable: readers.filter { readerSelection.isEmpty || $0.id == readerSelection },
                         query: Binding(get: { presentationState.query }, set: { presentationState.setQuery($0) }),
-                        inspect: inspectMatch)
-                        .id((libraryModel.libraries + readers).map(\.id) + [readerSelection, String(storageRevision)])
+                        scope: discoveryScope, saved: $savedDiscovery, inspect: inspectMatch)
+                        .id(discoveryScope)
                         .disabled(libraryModel.busy || model.isWorking)
                 } else if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
                     if destination == .discover && !["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
@@ -1006,6 +1011,7 @@ struct PersonalLibraryManagementView: View {
         .onChange(of: destination) { _, target in
             presentationState.invalidatePlayback()
             stopPlayback()
+            if target != .settings && target != .discover { savedDiscovery = nil }
             if target == .collections { model.loadCollections() }
         }
         .task(id: storageRevision) { await refreshReaders() }
@@ -1383,6 +1389,7 @@ struct PersonalLibraryManagementView: View {
 
     private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
         guard !libraryModel.busy else { return }
+        savedDiscovery = nil
         presentationState.selectLibrary(libraryModel.selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
