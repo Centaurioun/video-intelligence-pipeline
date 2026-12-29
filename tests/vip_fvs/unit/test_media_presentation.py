@@ -606,14 +606,16 @@ def test_failed_derivative_publication_preserves_previous_catalog_and_seal(tmp_p
     service.publish_derivative("frame-0", "CARD", payload)
     before = service.catalog_bytes()
     seal = service.catalog_seal_bytes()
-    original_rename = media_derivatives.os.rename
+    original_write = media_derivatives.os.write
 
-    def fail_catalog(source, target, *, src_dir_fd, dst_dir_fd):
-        if target == "catalog.json":
-            raise OSError("injected catalog publication failure")
-        return original_rename(source, target, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+    def fail_journal_append(fd, data):
+        chunk = bytes(data)
+        if chunk.startswith(b'{"derivative_id":'):
+            original_write(fd, chunk[: len(chunk) // 2])
+            raise OSError("injected catalog journal append failure")
+        return original_write(fd, data)
 
-    monkeypatch.setattr(media_derivatives.os, "rename", fail_catalog)
+    monkeypatch.setattr(media_derivatives.os, "write", fail_journal_append)
     with pytest.raises(media_derivatives.DerivativeDenied):
         service.publish_derivative("frame-0", "CARD", payload)
     assert service.catalog_bytes() == before
