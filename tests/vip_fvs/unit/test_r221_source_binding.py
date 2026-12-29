@@ -282,29 +282,20 @@ def _direct_modality_loader_fixture(tmp_path: Path):
     return modality, identity, profiles
 
 
-def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructor_and_refuses_replay(
-    monkeypatch,
-    tmp_path: Path,
-):
-    from dataclasses import replace
-    from test_eg2_model_loader_ordinary_v2_build import _populate_synthetic_eg2_artifacts
-    from vip_fvs.eg2_model_loader import (
-        _build_direct_modality_eg2_profiles,
-        load_controlled_local_eg2_runtime,
-    )
+def _direct_modality_bound_fixture(tmp_path: Path, monkeypatch):
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
 
-    modality, identity, profiles = _direct_modality_loader_fixture(tmp_path)
-    weights_sha, processor_sha, inventory_sha, tokenizer_sha = _populate_synthetic_eg2_artifacts(
-        tmp_path, monkeypatch,
-    )
-    identity = replace(
-        identity,
-        weights_sha256=weights_sha,
-        processor_digest=processor_sha,
-        model_inventory_sha256=inventory_sha,
-        tokenizer_inventory_sha256=tokenizer_sha,
-    )
-    profiles = _build_direct_modality_eg2_profiles(identity)
+    modality, identity, _profiles = _direct_modality_loader_fixture(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(tmp_path, identity, monkeypatch)
+    return modality, identity, profiles
+
+
+def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructor_and_refuses_replay(
+    monkeypatch, tmp_path: Path,
+):
+    from vip_fvs.eg2_model_loader import load_controlled_local_eg2_runtime
+
+    modality, identity, profiles = _direct_modality_bound_fixture(tmp_path, monkeypatch)
     observer = Path(__file__).resolve().parents[3] / "scripts/vip-eg2-direct-modality-qualification.py"
     observer_sha256 = hashlib.sha256(observer.read_bytes()).hexdigest()
     binding, authority_path, authority_sha256, runtime = _b12_binding_and_authority(

@@ -400,21 +400,10 @@ def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_
         consume_search_authorization, current_personal_local_search_implementation_sha256,
     )
 
-    from dataclasses import replace
-    from test_eg2_model_loader_ordinary_v2_build import _populate_synthetic_eg2_artifacts
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
 
-    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
-    weights_sha, processor_sha, inventory_sha, tokenizer_sha = _populate_synthetic_eg2_artifacts(
-        model_root, monkeypatch,
-    )
-    identity = replace(
-        identity,
-        weights_sha256=weights_sha,
-        processor_digest=processor_sha,
-        model_inventory_sha256=inventory_sha,
-        tokenizer_inventory_sha256=tokenizer_sha,
-    )
-    profiles = eg2_model_loader._build_direct_modality_eg2_profiles(identity)
+    _, model_root, identity, _profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(model_root, identity, monkeypatch)
     value, _, _ = _authorization(
         query_implementation_sha256=current_personal_local_search_implementation_sha256(),
         runtime_identity=profiles[1].profile_fingerprint, model_identity="google/embeddinggemma-2",

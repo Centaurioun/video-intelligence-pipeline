@@ -171,22 +171,11 @@ def _prepared_fixture(monkeypatch, tmp_path):
         zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
     ))
 
-    from test_eg2_model_loader_ordinary_v2_build import _populate_synthetic_eg2_artifacts
-    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
 
     revision_id = str(uuid.uuid4())
-    _record, _model_root, _direct_identity, profiles, window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
-    weights_sha, processor_sha, inventory_sha, tokenizer_sha = _populate_synthetic_eg2_artifacts(
-        _model_root, monkeypatch,
-    )
-    _direct_identity = replace(
-        _direct_identity,
-        weights_sha256=weights_sha,
-        processor_digest=processor_sha,
-        model_inventory_sha256=inventory_sha,
-        tokenizer_inventory_sha256=tokenizer_sha,
-    )
-    profiles = _build_direct_modality_eg2_profiles(_direct_identity)
+    _record, _model_root, _direct_identity, _profiles, window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
+    _direct_identity, profiles = bind_synthetic_eg2_identity(_model_root, _direct_identity, monkeypatch)
     _point_spec, spec, identity = prepare_direct_modality_index_identities(
         point_profile=profiles[0], video_profile=profiles[1], window=window,
         video_revision_id=revision_id,
