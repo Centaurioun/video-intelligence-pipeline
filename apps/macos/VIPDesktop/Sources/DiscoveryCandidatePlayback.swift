@@ -7,40 +7,54 @@ extension DiscoveryModel {
     ) async throws -> String? {
         if let ref {
             return try await resolveCandidateReference(ref, candidate: candidate, token: token)
-        } else if let occurrenceID = candidate.occurrence_id,
-                  let sourceRevisionID = candidate.source_revision_id,
-                  candidate.hasVerifiedSourceIdentity {
-            let settings = token.startupSettings
-            let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
-                return try await bridge.performOnIOWorker {
-                    try bridge.sourceIdentityPlayback(
-                        occurrenceID: occurrenceID,
-                        sourceRevisionID: sourceRevisionID,
-                        settings: settings
-                    )
-                }
-            }.value
-            let playback = try decodePersonalLocalPlaybackResponse(
-                from: exchange.data,
-                expectedRequestID: exchange.requestID,
-                occurrenceID: occurrenceID,
-                sourceRevisionID: sourceRevisionID
-            )
-            guard isCurrentPlaybackRequest(token), selectedCandidate?.id == candidate.id else {
-                return nil
+        }
+        return try await resolveVerifiedSourceIdentityLocator(for: candidate, token: token)
+    }
+
+    private func resolveVerifiedSourceIdentityLocator(
+        for candidate: BridgeCandidate, token: PlaybackRequestToken
+    ) async throws -> String? {
+        guard let occurrenceID = candidate.occurrence_id,
+              let sourceRevisionID = candidate.source_revision_id,
+              candidate.hasVerifiedSourceIdentity else {
+            failPreviewIfCurrent(candidate: candidate, token: token)
+            return nil
+        }
+        let settings = token.startupSettings
+        let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
+            return try await bridge.performOnIOWorker {
+                try bridge.sourceIdentityPlayback(
+                    occurrenceID: occurrenceID,
+                    sourceRevisionID: sourceRevisionID,
+                    settings: settings
+                )
             }
-            guard let resolvedLocator = playback.source_locator else {
-                setPlaybackFailure("Original source playback unavailable.", for: token.owner)
-                return nil
-            }
-            return resolvedLocator
-        } else {
-            guard isCurrentPlaybackRequest(token), selectedCandidate?.id == candidate.id else {
-                return nil
-            }
+        }.value
+        let playback = try decodePersonalLocalPlaybackResponse(
+            from: exchange.data,
+            expectedRequestID: exchange.requestID,
+            occurrenceID: occurrenceID,
+            sourceRevisionID: sourceRevisionID
+        )
+        guard isCurrentCandidateRequest(token, candidate: candidate) else {
+            return nil
+        }
+        guard let resolvedLocator = playback.source_locator else {
             setPlaybackFailure("Original source playback unavailable.", for: token.owner)
             return nil
         }
+        return resolvedLocator
+    }
+
+    private func isCurrentCandidateRequest(
+        _ token: PlaybackRequestToken, candidate: BridgeCandidate
+    ) -> Bool {
+        isCurrentPlaybackRequest(token) && selectedCandidate?.id == candidate.id
+    }
+
+    private func failPreviewIfCurrent(candidate: BridgeCandidate, token: PlaybackRequestToken) {
+        guard isCurrentCandidateRequest(token, candidate: candidate) else { return }
+        setPlaybackFailure("Original source playback unavailable.", for: token.owner)
     }
 
     private func resolveCandidateReference(

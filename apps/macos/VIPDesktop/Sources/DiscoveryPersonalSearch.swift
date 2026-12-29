@@ -44,23 +44,13 @@ extension DiscoveryModel {
             )
             // Acknowledgement establishes the exact hit set used by collection saves. It is
             // independent from optional visual presentation and never implies availability.
-            if suppliedClient == nil {
-                guard let acceptedMediaSnapshot,
-                      await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
-                    guard searchStillCurrent() else { return }
-                    personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
-                    return
-                }
-                guard searchStillCurrent() else { return }
-                mediaRequestGeneration &+= 1
-                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
-                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
-            } else {
-                guard searchStillCurrent() else { return }
-                mediaRequestGeneration &+= 1
-                livePersonalLocalMediaAcceptance = nil
-                acknowledgedPersonalLocalAcceptance = nil
-            }
+            guard await commitPersonalSearchAcceptance(
+                acceptedMediaSnapshot,
+                usesSuppliedClient: suppliedClient != nil,
+                settings: settings,
+                contextID: contextID,
+                searchStillCurrent: searchStillCurrent
+            ) else { return }
             replacePersonalSelection(with: acceptedMediaSnapshot)
             guard searchStillCurrent() else { return }
             await presentPersonalResults(response, acceptance: acceptedMediaSnapshot, settings: settings, contextID: contextID)
@@ -69,6 +59,54 @@ extension DiscoveryModel {
             let message = "Personal Local search failed: \(error.localizedDescription)"
             personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
         }
+    }
+
+    private func commitPersonalSearchAcceptance(
+        _ acceptedMediaSnapshot: PersonalLocalSearchAcceptance?,
+        usesSuppliedClient: Bool,
+        settings: BridgeStartupSettings,
+        contextID: UUID,
+        searchStillCurrent: () -> Bool
+    ) async -> Bool {
+        if usesSuppliedClient {
+            return clearAcceptedPersonalSearch(searchStillCurrent: searchStillCurrent)
+        }
+        return await acknowledgeAndCommitPersonalSearch(
+            acceptedMediaSnapshot, settings: settings, contextID: contextID, searchStillCurrent: searchStillCurrent
+        )
+    }
+
+    private func clearAcceptedPersonalSearch(searchStillCurrent: () -> Bool) -> Bool {
+        guard searchStillCurrent() else { return false }
+        mediaRequestGeneration &+= 1
+        livePersonalLocalMediaAcceptance = nil
+        acknowledgedPersonalLocalAcceptance = nil
+        return true
+    }
+
+    private func acknowledgeAndCommitPersonalSearch(
+        _ acceptedMediaSnapshot: PersonalLocalSearchAcceptance?,
+        settings: BridgeStartupSettings,
+        contextID: UUID,
+        searchStillCurrent: () -> Bool
+    ) async -> Bool {
+        let acknowledged: Bool
+        if let acceptedMediaSnapshot {
+            acknowledged = await acknowledgePersonalLocalSnapshot(
+                acceptedMediaSnapshot, settings: settings, contextID: contextID
+            )
+        } else {
+            acknowledged = false
+        }
+        guard searchStillCurrent() else { return false }
+        guard acknowledged, let acceptedMediaSnapshot else {
+            personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
+            return false
+        }
+        mediaRequestGeneration &+= 1
+        acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
+        livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
+        return true
     }
 
     private func validatePersonalSearch() -> Bool {

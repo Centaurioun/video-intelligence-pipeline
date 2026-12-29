@@ -108,91 +108,110 @@ final class AsyncSearchPlaybackRaceTests: XCTestCase {
             }
             let requestID = json["request_id"] as? String ?? "req-1"
             let arguments = json["arguments"] as? [String: Any] ?? [:]
-            let payload: [String: Any]
+            let payload = responsePayload(for: operation, requestID: requestID, arguments: arguments)
+            var data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+            data.append(0x0a)
+            lock.withLock { nextFrame = data }
+        }
+
+        private func responsePayload(
+            for operation: String, requestID: String, arguments: [String: Any]
+        ) -> [String: Any] {
             switch operation {
             case "personal_local_library_search":
-                let query = arguments["query"] as? String ?? ""
-                let digest = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
-                let hit: [String: Any] = [
-                    "rank": 1, "score": 0.91, "generation_id": "gen-1", "revision_id": "rev-1",
-                    "row_id": 1, "expected_ordinal": 1, "window_fingerprint": "win-\(query)",
-                    "occurrence_id": "occ-\(query)", "source_revision_id": "src-rev-\(query)",
-                    "source_sha256": String(repeating: "a", count: 64), "stream_index": 0,
-                    "start_pts": 9001, "end_pts_exclusive": 18001, "timebase_num": 1001, "timebase_den": 30000,
-                    "processor_receipt": ["processor_id": "synthetic"], "policy": ["sampling_policy_id": "synthetic"],
-                    "evidence_class": "MATCHED", "binding_eligible": true,
-                ]
-                payload = [
-                    "protocol_version": 1, "request_id": requestID, "status": "OK",
-                    "result": [
-                        "status": "OK", "query": query, "query_id": "q-\(query)",
-                        "snapshot_sha256": String(repeating: "b", count: 64),
-                        "query_sha256": digest,
-                        "compatibility_sha256": String(repeating: "c", count: 64),
-                        "hits": [hit],
-                    ],
-                ]
+                return personalLocalSearchPayload(requestID: requestID, arguments: arguments)
             case "media_accept_snapshot":
-                let shouldBlock: Bool = lock.withLock {
-                    let value = blockNextAck
-                    blockNextAck = false
-                    return value
-                }
-                if shouldBlock {
-                    ackEntered.signal()
-                    _ = ackRelease.wait(timeout: .now() + 5)
-                }
-                let shouldFail: Bool = lock.withLock {
-                    let value = failNextAck
-                    failNextAck = false
-                    return value
-                }
-                if shouldFail {
-                    payload = [
-                        "protocol_version": 1, "request_id": requestID, "status": "ERROR",
-                        "error_code": "ACK_FAILED",
-                    ]
-                } else {
-                    let queryID = arguments["query_id"] as? String ?? "q"
-                    let count = arguments["accepted_hit_count"] as? Int ?? 1
-                    payload = [
-                        "protocol_version": 1, "request_id": requestID, "status": "OK",
-                        "result": ["status": "OK", "query_id": queryID, "accepted_hit_count": count],
-                    ]
-                }
+                return mediaAcceptSnapshotPayload(requestID: requestID, arguments: arguments)
             case "source_identity_playback":
-                let shouldBlock: Bool = lock.withLock {
-                    let value = blockNextPlayback
-                    blockNextPlayback = false
-                    return value
-                }
-                if shouldBlock {
-                    playbackEntered.signal()
-                    _ = playbackRelease.wait(timeout: .now() + 5)
-                }
-                let occurrenceID = arguments["occurrence_id"] as? String ?? "occ-1"
-                let revisionID = arguments["source_revision_id"] as? String ?? "rev-1"
-                payload = [
-                    "protocol_version": 1, "request_id": requestID, "status": "OK",
-                    "result": [
-                        "status": "OK", "availability": "AVAILABLE",
-                        "occurrence_id": occurrenceID, "occurrence_identity_state": "VERIFIED",
-                        "custody_state": "PRESERVED", "source_revision_id": revisionID,
-                        "source_locator": playbackSourceLocator,
-                        "playback_identity_continuity": "NOT_ESTABLISHED",
-                    ],
-                ]
+                return sourceIdentityPlaybackPayload(requestID: requestID, arguments: arguments)
             case "media_manifest":
-                payload = [
+                return [
                     "protocol_version": 1, "request_id": requestID, "status": "UNAVAILABLE",
                     "result": ["status": "UNAVAILABLE"],
                 ]
             default:
-                payload = ["protocol_version": 1, "request_id": requestID, "status": "OK", "result": ["status": "OK"]]
+                return ["protocol_version": 1, "request_id": requestID, "status": "OK", "result": ["status": "OK"]]
             }
-            var data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-            data.append(0x0a)
-            lock.withLock { nextFrame = data }
+        }
+
+        private func personalLocalSearchPayload(requestID: String, arguments: [String: Any]) -> [String: Any] {
+            let query = arguments["query"] as? String ?? ""
+            let digest = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+            let hit: [String: Any] = [
+                "rank": 1, "score": 0.91, "generation_id": "gen-1", "revision_id": "rev-1",
+                "row_id": 1, "expected_ordinal": 1, "window_fingerprint": "win-\(query)",
+                "occurrence_id": "occ-\(query)", "source_revision_id": "src-rev-\(query)",
+                "source_sha256": String(repeating: "a", count: 64), "stream_index": 0,
+                "start_pts": 9001, "end_pts_exclusive": 18001, "timebase_num": 1001, "timebase_den": 30000,
+                "processor_receipt": ["processor_id": "synthetic"], "policy": ["sampling_policy_id": "synthetic"],
+                "evidence_class": "MATCHED", "binding_eligible": true,
+            ]
+            return [
+                "protocol_version": 1, "request_id": requestID, "status": "OK",
+                "result": [
+                    "status": "OK", "query": query, "query_id": "q-\(query)",
+                    "snapshot_sha256": String(repeating: "b", count: 64),
+                    "query_sha256": digest,
+                    "compatibility_sha256": String(repeating: "c", count: 64),
+                    "hits": [hit],
+                ],
+            ]
+        }
+
+        private func waitIfAckBlocked() {
+            let shouldBlock = lock.withLock {
+                defer { blockNextAck = false }
+                return blockNextAck
+            }
+            guard shouldBlock else { return }
+            ackEntered.signal()
+            _ = ackRelease.wait(timeout: .now() + 5)
+        }
+
+        private func mediaAcceptSnapshotPayload(requestID: String, arguments: [String: Any]) -> [String: Any] {
+            waitIfAckBlocked()
+            let shouldFail = lock.withLock {
+                defer { failNextAck = false }
+                return failNextAck
+            }
+            if shouldFail {
+                return [
+                    "protocol_version": 1, "request_id": requestID, "status": "ERROR",
+                    "error_code": "ACK_FAILED",
+                ]
+            }
+            let queryID = arguments["query_id"] as? String ?? "q"
+            let count = arguments["accepted_hit_count"] as? Int ?? 1
+            return [
+                "protocol_version": 1, "request_id": requestID, "status": "OK",
+                "result": ["status": "OK", "query_id": queryID, "accepted_hit_count": count],
+            ]
+        }
+
+        private func waitIfPlaybackBlocked() {
+            let shouldBlock = lock.withLock {
+                defer { blockNextPlayback = false }
+                return blockNextPlayback
+            }
+            guard shouldBlock else { return }
+            playbackEntered.signal()
+            _ = playbackRelease.wait(timeout: .now() + 5)
+        }
+
+        private func sourceIdentityPlaybackPayload(requestID: String, arguments: [String: Any]) -> [String: Any] {
+            waitIfPlaybackBlocked()
+            let occurrenceID = arguments["occurrence_id"] as? String ?? "occ-1"
+            let revisionID = arguments["source_revision_id"] as? String ?? "rev-1"
+            return [
+                "protocol_version": 1, "request_id": requestID, "status": "OK",
+                "result": [
+                    "status": "OK", "availability": "AVAILABLE",
+                    "occurrence_id": occurrenceID, "occurrence_identity_state": "VERIFIED",
+                    "custody_state": "PRESERVED", "source_revision_id": revisionID,
+                    "source_locator": playbackSourceLocator,
+                    "playback_identity_continuity": "NOT_ESTABLISHED",
+                ],
+            ]
         }
 
         func readChunk(generation: UUID) throws -> Data {
