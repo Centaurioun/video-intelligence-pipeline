@@ -60,3 +60,28 @@ vip_transfer versions --reader "$READER"
 ```
 
 Versions lists valid manifest digests from the three most recent recorded slots. If the active version fails validation, obtain confirmation of the exact recovery digest before running `vip_transfer restore --reader "$READER" --digest "$DIGEST"`. Restore preserves the highest accepted sequence. An unreadable control file requires separate recovery. Older directories remain on disk. Allow room for two temporary copies during checkpoint creation. No automatic scheduling or cloud upload.
+
+## Automatic local backups on macOS
+
+Prefer this vault for new publishers. Use one private local vault per library, outside the media tree and outside sync folders. Use a stable release checkout and interpreter. The vault replaces the manual checkpoint sequence authority for that library. Never start a new counter with a previously distributed key and library pair. Back up the signing key separately. The database contains private unencrypted index content.
+
+```sh
+VAULT="$WORK/$LIB"
+AGENT="$HOME/Library/LaunchAgents/local.vip.backup.$LIB.plist"
+backup() { "$PY" -m vip_fvs.portable_backup --vault "$VAULT" "$@"; }
+backup init --public "$PUBLIC" --library "$LIB"
+"$PY" scripts/vip_backup_agent.py --vault "$VAULT" --state "$HOME/VIP-Discovery/personal" --key "$WORK/publisher.key" --output "$AGENT"
+launchctl bootstrap "gui/$(id -u)" "$AGENT"
+backup status --public "$PUBLIC"
+cat "$VAULT/watch.json"
+```
+
+The agent checks immediately and every 60 seconds while logged in. It retries incomplete publications, skips access-time changes and can coalesce rapid updates. Check watch.json for the last saved sequence or retry class. Stop with `launchctl bootout "gui/$(id -u)" "$AGENT"` and move that plist outside LaunchAgents to disable at next login. Use `backup save --key "$WORK/publisher.key" --state "$HOME/VIP-Discovery/personal"` for a manual check.
+
+Each changed package gets a signed sequence. Three versions share identical file contents, including JPEGs. The transaction verifies signed references and object hashes before deleting expired internal records and unreferenced objects. Corruption blocks rotation. Extract surviving versions into fresh destinations. Never copy a running vault database as a transfer. Allow space for a staged export and SQLite journal. Existing standalone exports and managed reader directories remain independent.
+
+```sh
+backup extract --public "$PUBLIC" --sequence "$SEQ" --destination "$WORK/export-$SEQ"
+```
+
+Transfer the extracted standalone directory and use managed activation on the recipient. A local backup and its signing key on the same disk do not protect against loss of that disk.

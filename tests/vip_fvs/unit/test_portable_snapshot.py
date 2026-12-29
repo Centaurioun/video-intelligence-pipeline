@@ -174,3 +174,70 @@ def test_checkpoint_skips_unchanged_and_keeps_three(tmp_path, monkeypatch):
     assert ps.verify(versions[-1], key.public_key())["sequence"] == 4
     with pytest.raises(ValueError, match="WRONG_PUBLISHER"):
         store.checkpoint(base, "e", ps.new_key(tmp_path / "other"))
+
+
+def test_automatic_vault_rotation_and_recovery(tmp_path, monkeypatch):
+    from vip_fvs import portable_backup as vault
+    key = ps.new_key(tmp_path / "secret")
+    base = tmp_path / "vault"
+    vault.create(base, "library", key.public_key())
+    extra = base / "user.jpg"
+    extra.write_bytes(b"untouched")
+
+    def export(state, library, root, signer, *, sequence):
+        root.mkdir()
+        (root / "index").write_text(state)
+        (root / "card.jpg").write_bytes(b"shared")
+        ps.seal(root, signer, library, ["index", "card.jpg"], sequence=sequence)
+
+    monkeypatch.setattr(ps, "export_snapshot", export)
+    monkeypatch.setattr(ps, "validate_reader", lambda root, library: {})
+    for value in "abbcd":
+        vault.save(base, value, key)
+    public = key.public_key()
+    assert vault.status(base, public)["versions"] == [4, 3, 2]
+    assert vault.status(base, public)["objects"] == 4
+    assert extra.read_bytes() == b"untouched"
+    with pytest.raises(ValueError):
+        vault.extract(base, public, 1, tmp_path / "removed")
+    with pytest.raises(ValueError):
+        vault.save(base, "e", ps.new_key(tmp_path / "other"))
+    with vault.connection(base, public) as db:
+        db.execute("UPDATE pieces SET data=x'00' WHERE digest=?",
+                   (ps.hashlib.sha256(b"d").hexdigest(),))
+    with pytest.raises(ValueError):
+        vault.extract(base, public, 4, tmp_path / "bad")
+    assert not (tmp_path / "bad").exists()
+    vault.extract(base, public, 2, tmp_path / "good")
+    assert (tmp_path / "good/index").read_text() == "b"
+    assert (tmp_path / "good/card.jpg").read_bytes() == b"shared"
+    with pytest.raises(ValueError):
+        vault.save(base, "e", key)
+    assert vault.status(base, public)["versions"] == [4, 3, 2]
+
+
+def test_watch_retries_failed_publish_and_ignores_access_times(tmp_path, monkeypatch):
+    from vip_fvs import portable_backup as vault
+    pointer = tmp_path / "index/lib/current"
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text("one")
+    previews = tmp_path / "preview-cache/lib/manifest.json"
+    previews.parent.mkdir(parents=True)
+    previews.write_text('{"a":{"last_access_ns":1}}')
+    calls = []
+    def save(*args):
+        calls.append(pointer.read_text())
+        if len(calls) == 2:
+            raise ValueError("NOT_READY")
+        return len(calls)
+    monkeypatch.setattr(vault, "save", save)
+    def ticks():
+        yield
+        previews.write_text('{"a":{"last_access_ns":2}}')
+        yield
+        pointer.write_text("two")
+        yield
+        yield
+        yield
+    vault.watch(tmp_path, tmp_path, None, "lib", ticks())
+    assert calls == ["one", "two", "two"]

@@ -144,7 +144,12 @@ def validate_image(data, entry):
 def preview_entries(root, library, manifest, identity, *, exporting=False):
     from .personal_preview_adapter import PREVIEW_MAX_BYTES, compute_derivative_id
     directory = f"preview-cache/{library}"
-    entries = json.loads(read(root, directory + "/manifest.json"))
+    try:
+        entries = json.loads(read(root, directory + "/manifest.json"))
+    except FileNotFoundError:
+        if exporting:
+            return
+        raise
     windows = {w["window_fingerprint"]: w for w in identity.expected_coverage}
     for key, entry in entries.items():
         if exporting and entry["generation_id"] != manifest.sha256:
