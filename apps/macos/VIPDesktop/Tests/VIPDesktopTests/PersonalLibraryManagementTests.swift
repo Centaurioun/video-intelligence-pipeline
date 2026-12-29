@@ -3,6 +3,32 @@ import XCTest
 @testable import VIPDesktop
 
 final class PersonalLibraryManagementTests: XCTestCase {
+    func testUnverifiedCompletedLibraryOffersExplicitRebuild() throws {
+        let record = #"{"status":"OK","state":"COMPLETE","availability":"AVAILABLE","coverage":"INVALID","can_index":true,"error_code":"LIBRARY_INDEX_VERIFICATION_FAILED"}"#
+        let detail = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(record.utf8))
+        XCTAssertTrue(detail.mayStart)
+        XCTAssertEqual(detail.indexActionTitle, "Rebuild index")
+        XCTAssertTrue(detail.recoveryGuidance?.contains("Rebuild index") == true)
+        let disabled = record.replacingOccurrences(of: "true", with: "false")
+        let denied = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(disabled.utf8))
+        XCTAssertFalse(denied.mayStart)
+        XCTAssertTrue(denied.recoveryGuidance?.contains("permissions") == true)
+        XCTAssertFalse(detail.summary.contains("Complete"))
+        XCTAssertFalse(detail.summary.contains("Library Index Verification Failed"))
+    }
+
+    func testInvalidIndexDoesNotOverrideJobAndDriveRecovery() throws {
+        for (state, availability, expected) in [
+            ("COMPLETE", "OFFLINE", "Reconnect"),
+            ("INTERRUPTED_UNCERTAIN", "AVAILABLE", "interrupted"),
+            ("FAILED", "AVAILABLE", "retry")
+        ] {
+            let record = #"{"status":"OK","state":"\#(state)","availability":"\#(availability)","coverage":"INVALID","can_index":true}"#
+            let detail = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(record.utf8))
+            XCTAssertTrue(detail.recoveryGuidance?.contains(expected) == true)
+        }
+    }
+
     func testBrowserProgressIsOnlyVisibleDuringActiveJobs() {
         for state in ["PREPARING", "QUEUED", "RUNNING", "CANCELLING"] {
             XCTAssertTrue(ManagedLibraryReply.showsIndexProgress(state))
