@@ -31,10 +31,14 @@ from ._personal_library_manifest_validation import (
 )
 from ._personal_library_search import (
     MissingSearchPublication as MissingSearchPublication,
+    _build_search_response,
+    _ranked_windows as _ranked_windows,
+    _select_hits as _select_hits,
+    _similarities as _similarities,
+    _validate_search_mode as _validate_search_mode,
     _validate_search_profile as _validate_search_profile,
-    execute_search,
     validate_library_query as validate_library_query,
-    validate_search_options,
+    validate_search_options as _validate_search_options,
 )
 from ._personal_library_storage import (
     directory_for_library as _directory,
@@ -80,6 +84,7 @@ from .personal_library_inventory import (
     derive_source_revision_id,
     scan_inventory,
 )
+from .personal_library_registry import LibraryId as LibraryId
 
 
 def _read(path: Path, limit: int = DEFAULT_MAX_RECORD_BYTES) -> bytes:
@@ -560,24 +565,49 @@ def search(
     mode: str = "MOMENT",
     offset: int = 0,
     include_relative_path: bool = False,
+    _prefix: int = 0,
     bounds: PublicationBounds | None = None,
     **limit_kwargs: Any,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
-    validate_search_options(mode, offset, include_relative_path)
+    _validate_search_options(mode, offset, include_relative_path)
     resolved_bounds, _ = _resolved_bounds_from_kwargs(bounds, limit_kwargs, caller="search")
     manifest, identity, record_token = _search_generation(
         index, library_id, jobs, bounds=resolved_bounds
     )
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    return execute_search(
+    scores = _similarities(matrix, client, query)
+    return rank_publication(
+        library_id,
+        query,
         manifest,
         identity,
-        matrix,
-        (library_id, client, query, top_k, mode, offset, include_relative_path),
+        scores,
+        top_k + _prefix,
+        mode,
+        offset,
+        include_relative_path,
     )
+
+
+def rank_publication(
+    library_id,
+    query,
+    manifest,
+    identity,
+    scores,
+    top_k,
+    mode,
+    offset,
+    include_relative_path,
+):
+    raw_hits = _ranked_windows(
+        identity, scores, include_relative_path=include_relative_path
+    )
+    hits, total = _select_hits(raw_hits, top_k, mode, offset=offset)
+    return _build_search_response(manifest, identity, query, (library_id, hits, total))
 
 
 def reuse_current(

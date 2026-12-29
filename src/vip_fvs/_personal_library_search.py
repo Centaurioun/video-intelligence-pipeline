@@ -22,8 +22,12 @@ def validate_library_query(query: object, top_k: object) -> None:
     _require_query(len(query.encode("utf-8")) <= 1024, "LIBRARY_QUERY_TOO_LONG")
 
 
-def validate_search_options(mode: object, offset: object, include_relative_path: object) -> None:
+def _validate_search_mode(mode: object) -> None:
     _require_query(type(mode) is str and mode in ("MOMENT", "VIDEO"))
+
+
+def validate_search_options(mode: object, offset: object, include_relative_path: object) -> None:
+    _validate_search_mode(mode)
     _require_query(type(offset) is int and offset >= 0)
     _require_query(type(include_relative_path) is bool)
 
@@ -196,17 +200,3 @@ def _build_search_response(
         "total": total,
         "hits": hits,
     }
-
-
-def execute_search(
-    manifest: Any,
-    identity: Any,
-    matrix: Any,
-    request: tuple[str, Any, str, int, str, int, bool],
-) -> dict[str, Any]:
-    """Score and rank windows for a validated search generation and vector matrix."""
-    library_id, client, query, top_k, mode, offset, include_relative_path = request
-    scores = _similarities(matrix, client, query)
-    ranked = _ranked_windows(identity, scores, include_relative_path=include_relative_path)
-    hits, total = _select_hits(ranked, top_k, mode, offset=offset)
-    return _build_search_response(manifest, identity, query, (library_id, hits, total))
