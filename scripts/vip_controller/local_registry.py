@@ -1,44 +1,60 @@
 """Private SQLite registry for Codex-owned VIP threads and worktrees."""
 
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
 import hashlib
 import json
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
+import sqlite3
 from typing import Any
 
-from ._local_registry_helpers import (
-    _apply_observed_worktree,
+from ._local_registry_observations import (
+    _AdminLeaseSpec,
+    _ThreadBindingSpec,
+    _apply_observations_in_transaction,
     _assert_native_thread_not_replaced,
     _build_thread_binding_details,
     _build_thread_binding_values,
-    _build_upsert_sql,
-    _check_worktree_rebind_classification,
-    _classify_bound_worktree,
-    _filter_row_columns,
     _flatten_observation_envelope,
-    _insert_dispatch_pending_task,
-    _lookup_worktree_identity,
-    _observe_batch_entry,
-    _ObservedWorktreeWrite,
-    _ReconcileContext,
-    _require_observed_columns,
-    _require_repo_common_dir,
-    _resolve_active_controller_id,
+    _normalize_admin_lease_spec,
+    _observation_time,
+    _require_all_nonempty_strings,
     _resolve_admin_lease_token,
-    _should_update_thread_column,
-    _table_columns,
-    _ThreadBindingSpec,
-    _validate_admin_lease_request,
+    _validate_archive_status,
     _validate_native_thread_binding,
-    _verify_git_worktree_metadata,
-)
-from ._local_registry_observations import (
-    _apply_observations_in_transaction,
     _validate_observations_in_transaction,
+    _validate_thread_activity_inputs,
+)
+from ._local_registry_schema import (
+    _ManagedConnection,
+    _V3_COLUMNS,
+    _V3_PRIMARY_KEYS,
+    _V3_UNIQUE_COLUMNS,
+    _cleanup_failed_initialization,
+    _create_initial_schema,
+    _ensure_schema,
+    _existing_binding_matches,
+    _has_unique_column,
+    _insert_dispatch_pending_task,
+    _migrate_schema_to_v3,
+    _table_columns,
+    _upsert_thread_row,
+    _upsert_worktree_row,
+    _validate_v3_schema,
+)
+from ._local_registry_worktrees import (
+    _BatchObservationContext,
+    _BoundWorktreeSpec,
+    _bind_worktree_in_transaction,
+    _classify_bound_worktree,
+    _observe_batch_entry,
+    _plan_remove_completed_in_transaction,
+    _query_worktree_inventory,
+    _record_verified_git_worktree,
+    _reject_configured_path_symlinks,
+    _require_repo_common_dir,
+    _verify_git_worktree_metadata,
 )
 
 
@@ -61,27 +77,20 @@ class ReconcileReport:
     worktrees_observed: int
 
 
-def _observation_time(value: str, source: str) -> tuple[str, str]:
-    if not isinstance(source, str) or not source.strip():
-        raise ValueError("observation source is required")
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("observed_utc must be a timezone-aware UTC timestamp")
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise ValueError("observed_utc must be a timezone-aware UTC timestamp") from exc
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("observed_utc must be a timezone-aware UTC timestamp")
-    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"), source.strip()
-
-
-def resolve_registry_path(admin_git_common_dir: Path, configured_path: Path | None = None) -> Path:
-    common = Path(admin_git_common_dir).resolve(strict=True)
+def resolve_registry_path(
+    admin_git_common_dir: Path,
+    configured_path: Path | None = None,
+) -> Path:
+    raw_common = Path(admin_git_common_dir).expanduser().absolute()
+    if raw_common.is_symlink():
+        raise ValueError("registry path may not traverse symlinks")
+    common = raw_common.resolve(strict=True)
     expected = common / "vip-local" / "registry.sqlite3"
     if expected.parent.is_symlink() or expected.is_symlink():
         raise ValueError("registry path may not traverse symlinks")
     if configured_path is not None:
         configured = Path(configured_path).expanduser().absolute()
+        _reject_configured_path_symlinks(raw_common, configured)
         if configured.resolve(strict=False) != expected.resolve(strict=False):
             raise ValueError("configured registry path does not match H0 registry")
     return expected
@@ -92,7 +101,7 @@ def open_registry(path: Path, *, timeout_seconds: float = 5.0) -> "Registry":
 
 
 class Registry:
-    def __init__(self, path: Path, *, timeout_seconds: float = 5.0):
+    def __init__(self, path: Path, *, timeout_seconds: float = 5.0) -> None:
         if timeout_seconds <= 0:
             raise ValueError("registry timeout must be positive")
         self.path = Path(path).absolute()
@@ -110,15 +119,24 @@ class Registry:
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=self.timeout_seconds, isolation_level=None)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
+        db = sqlite3.connect(
+            self.path,
+            timeout=self.timeout_seconds,
+            isolation_level=None,
+            factory=_ManagedConnection,
+        )
+        try:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
+        except BaseException:
+            db.close()
+            raise
         return db
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 yield db
@@ -130,7 +148,12 @@ class Registry:
 
     def _initialize(self) -> None:
         exists = self.path.exists()
-        db = sqlite3.connect(self.path, timeout=self.timeout_seconds, isolation_level=None)
+        db = sqlite3.connect(
+            self.path,
+            timeout=self.timeout_seconds,
+            isolation_level=None,
+            factory=_ManagedConnection,
+        )
         try:
             db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout_seconds * 1000))}")
             _ensure_schema(db)
@@ -147,40 +170,99 @@ class Registry:
         except OSError:
             pass
 
-
-    def bind_repository(self, repo_id: str, git_common_dir: Path, origin_url: str,
-                        canonical_admin_checkout: Path, observed_at: str = "NOT_OBSERVED") -> None:
-        with self._connect() as db:
-            db.execute("INSERT INTO repositories VALUES(?,?,?,?,?) ON CONFLICT(repo_id) DO UPDATE SET "
-                       "git_common_dir=excluded.git_common_dir, origin_url=excluded.origin_url, "
-                       "canonical_admin_checkout=excluded.canonical_admin_checkout, observed_at=excluded.observed_at",
-                       (repo_id, str(Path(git_common_dir).resolve()), origin_url,
-                        str(Path(canonical_admin_checkout).resolve()), observed_at))
+    def bind_repository(
+        self,
+        repo_id: str,
+        git_common_dir: Path,
+        origin_url: str,
+        canonical_admin_checkout: Path,
+        observed_at: str = "NOT_OBSERVED",
+    ) -> None:
+        with closing(self._connect()) as db:
+            db.execute(
+                "INSERT INTO repositories VALUES(?,?,?,?,?) ON CONFLICT(repo_id) DO UPDATE SET "
+                "git_common_dir=excluded.git_common_dir, origin_url=excluded.origin_url, "
+                "canonical_admin_checkout=excluded.canonical_admin_checkout, "
+                "observed_at=excluded.observed_at",
+                (
+                    repo_id,
+                    str(Path(git_common_dir).resolve()),
+                    origin_url,
+                    str(Path(canonical_admin_checkout).resolve()),
+                    observed_at,
+                ),
+            )
         self.source_binding = repo_id
 
-    def _event(self, event_id: str, event_type: str, object_type: str, object_key: str,
-               observed_utc: str, details: dict[str, Any]) -> bool:
-        return self.record(RegistryEvent(event_id, event_type, object_type, object_key,
-                                         observed_utc, "vip_controller", "LOCAL_OBSERVATION",
-                                         details, self.source_binding))
+    def _event(
+        self,
+        event_id: str,
+        event_type: str,
+        object_type: str,
+        object_key: str,
+        observed_utc: str,
+        details: dict[str, Any],
+    ) -> bool:
+        return self.record(
+            RegistryEvent(
+                event_id,
+                event_type,
+                object_type,
+                object_key,
+                observed_utc,
+                "vip_controller",
+                "LOCAL_OBSERVATION",
+                details,
+                self.source_binding,
+            )
+        )
 
-    def _observation_event(self, event_type: str, object_type: str, object_key: str,
-                          observed_utc: str, details: dict[str, Any],
-                          source_binding: str | None = None) -> RegistryEvent:
-        payload = json.dumps([event_type, object_type, object_key, observed_utc, details],
-                             sort_keys=True, separators=(",", ":"))
+    def _observation_event(
+        self,
+        event_type: str,
+        object_type: str,
+        object_key: str,
+        observed_utc: str,
+        details: dict[str, Any],
+        source_binding: str | None = None,
+    ) -> RegistryEvent:
+        payload = json.dumps(
+            [event_type, object_type, object_key, observed_utc, details],
+            sort_keys=True,
+            separators=(",", ":"),
+        )
         event_id = f"{event_type.lower()}-{hashlib.sha256(payload.encode()).hexdigest()}"
-        return RegistryEvent(event_id, event_type, object_type, object_key, observed_utc,
-                             "vip_controller", "LOCAL_OBSERVATION", details,
-                             source_binding or self.source_binding)
+        return RegistryEvent(
+            event_id,
+            event_type,
+            object_type,
+            object_key,
+            observed_utc,
+            "vip_controller",
+            "LOCAL_OBSERVATION",
+            details,
+            source_binding or self.source_binding,
+        )
 
     def _record_in_transaction(self, db: sqlite3.Connection, event: RegistryEvent) -> bool:
         if not event.source_binding:
             raise ValueError("source binding is required")
-        values = (event.event_id, event.event_type, event.object_type, event.object_key,
-                  event.observed_utc, event.recorder, event.evidence_kind,
-                  json.dumps(event.details, sort_keys=True, separators=(",", ":")), event.source_binding)
-        if db.execute("SELECT 1 FROM repositories WHERE repo_id=?", (event.source_binding,)).fetchone() is None:
+        values = (
+            event.event_id,
+            event.event_type,
+            event.object_type,
+            event.object_key,
+            event.observed_utc,
+            event.recorder,
+            event.evidence_kind,
+            json.dumps(event.details, sort_keys=True, separators=(",", ":")),
+            event.source_binding,
+        )
+        repo = db.execute(
+            "SELECT 1 FROM repositories WHERE repo_id=?",
+            (event.source_binding,),
+        ).fetchone()
+        if repo is None:
             raise ValueError("source binding is not registered")
         prior = db.execute("SELECT * FROM events WHERE event_id=?", (event.event_id,)).fetchone()
         if prior is not None:
@@ -195,94 +277,158 @@ class Registry:
         return _table_columns(db, table)
 
     def _upsert_thread(self, db: sqlite3.Connection, values: dict[str, Any]) -> None:
-        supplied = set(values)
-        columns = _table_columns(db, "threads")
-        row_values = dict(values)
-        if "controller_id" in columns and "controller_id" not in row_values:
-            row_values["controller_id"] = _resolve_active_controller_id(db)
-        row_values.setdefault("activity_state", "UNKNOWN")
-        row_values.setdefault("archive_state", "UNKNOWN")
-        filtered = _filter_row_columns(columns, row_values)
-        _require_observed_columns(columns, filtered, "thread")
-        names = list(filtered)
-        updates = [name for name in names if _should_update_thread_column(name, supplied)]
-        sql = _build_upsert_sql("threads", "thread_key", names, updates)
-        db.execute(sql, tuple(filtered.values()))
+        columns = self._table_columns(db, "threads")
+        _upsert_thread_row(db, columns, values)
 
     @staticmethod
     def _upsert_worktree(db: sqlite3.Connection, values: dict[str, Any]) -> None:
-        columns = _table_columns(db, "worktrees")
-        filtered = _filter_row_columns(columns, values)
-        _require_observed_columns(columns, filtered, "worktree")
-        names = list(filtered)
-        updates = [name for name in names if name != "worktree_id"]
-        sql = _build_upsert_sql("worktrees", "worktree_id", names, updates)
-        db.execute(sql, tuple(filtered.values()))
+        _upsert_worktree_row(db, values)
 
     def record_thread_create_intent(self, run_id: str, task_id: str, event_id: str) -> bool:
-        if not run_id or not task_id or not event_id:
-            raise ValueError("thread creation intent is incomplete")
-        event = self._observation_event("THREAD_CREATE_INTENT", "task", task_id,
-                                        "NOT_OBSERVED", {"run_id": run_id, "task_id": task_id})
-        event = RegistryEvent(event_id, event.event_type, event.object_type, event.object_key,
-                              event.observed_utc, event.recorder, event.evidence_kind,
-                              event.details, event.source_binding)
+        _require_all_nonempty_strings(
+            (run_id, task_id, event_id),
+            "thread creation intent is incomplete",
+        )
+        template = self._observation_event(
+            "THREAD_CREATE_INTENT",
+            "task",
+            task_id,
+            "NOT_OBSERVED",
+            {"run_id": run_id, "task_id": task_id},
+        )
+        event = RegistryEvent(
+            event_id,
+            template.event_type,
+            template.object_type,
+            template.object_key,
+            template.observed_utc,
+            template.recorder,
+            template.evidence_kind,
+            template.details,
+            template.source_binding,
+        )
         with self._transaction() as db:
-            controller = db.execute("SELECT controller_id FROM controllers WHERE run_id=? AND status='ACTIVE'",
-                                    (run_id,)).fetchone()
+            controller = db.execute(
+                "SELECT controller_id FROM controllers WHERE run_id=? AND status='ACTIVE'",
+                (run_id,),
+            ).fetchone()
             if controller is None:
                 raise ValueError("active controller for run is not registered")
             applied = self._record_in_transaction(db, event)
             if applied:
-                _insert_dispatch_pending_task(db, task_id, controller[0])
+                _insert_dispatch_pending_task(
+                    db,
+                    self._table_columns(db, "tasks"),
+                    task_id,
+                    controller[0],
+                )
             return applied
 
-    def record_thread_create_response(self, task_id: str, provisional_client_key: str,
-                                      observed_source: str, *, observed_utc: str) -> None:
-        if not task_id or not provisional_client_key or not observed_source:
-            raise ValueError("provisional thread response is incomplete")
+    def record_thread_create_response(
+        self,
+        task_id: str,
+        provisional_client_key: str,
+        observed_source: str,
+        *,
+        observed_utc: str,
+    ) -> None:
+        _require_all_nonempty_strings(
+            (task_id, provisional_client_key, observed_source),
+            "provisional thread response is incomplete",
+        )
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         thread_key = f"pending:{task_id}"
-        details = {"task_id": task_id, "provisional_client_key": provisional_client_key,
-                   "observed_source": observed_source}
-        event = self._observation_event("THREAD_CREATE_RESPONSE", "thread", thread_key,
-                                        observed_utc, details)
+        details = {
+            "task_id": task_id,
+            "provisional_client_key": provisional_client_key,
+            "observed_source": observed_source,
+        }
+        event = self._observation_event(
+            "THREAD_CREATE_RESPONSE",
+            "thread",
+            thread_key,
+            observed_utc,
+            details,
+        )
         try:
             with self._transaction() as db:
                 if self._record_in_transaction(db, event):
-                    self._upsert_thread(db, {"thread_key": thread_key,
-                                             "provisional_client_key": provisional_client_key,
-                                             "last_observed_at": observed_utc})
-                    db.execute("UPDATE tasks SET worker_thread_key=?,last_observed_at=? WHERE task_id=?",
-                               (thread_key, observed_utc, task_id))
+                    self._upsert_thread(
+                        db,
+                        {
+                            "thread_key": thread_key,
+                            "provisional_client_key": provisional_client_key,
+                            "last_observed_at": observed_utc,
+                        },
+                    )
+                    db.execute(
+                        "UPDATE tasks SET worker_thread_key=?,last_observed_at=? WHERE task_id=?",
+                        (thread_key, observed_utc, task_id),
+                    )
         except sqlite3.IntegrityError as exc:
             raise ValueError("provisional client id already bound") from exc
 
-    def reconcile_native_thread(self, provisional_client_key: str, native_id: str | None,
-                                title: str | None, host: str | None, observed_source: str,
-                                *, observed_utc: str) -> str:
-        if not provisional_client_key or not observed_source:
-            raise ValueError("thread reconciliation observation is incomplete")
-        with self._connect() as db:
-            row = db.execute("SELECT thread_key,native_thread_id FROM threads WHERE provisional_client_key=?",
-                             (provisional_client_key,)).fetchone()
+    def reconcile_native_thread(
+        self,
+        provisional_client_key: str,
+        native_id: str | None,
+        title: str | None,
+        host: str | None,
+        observed_source: str,
+        *,
+        observed_utc: str,
+    ) -> str:
+        _require_all_nonempty_strings(
+            (provisional_client_key, observed_source),
+            "thread reconciliation observation is incomplete",
+        )
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT thread_key,native_thread_id FROM threads WHERE provisional_client_key=?",
+                (provisional_client_key,),
+            ).fetchone()
         if row is None:
             raise ValueError("unknown provisional client id")
         if native_id is None:
             return "PENDING"
         if row["native_thread_id"] not in (None, native_id):
             raise ValueError("provisional client id is already bound to another native thread")
-        self.bind_native_thread(row["thread_key"], native_id, title, host, observed_source,
-                                observed_utc=observed_utc)
+        self.bind_native_thread(
+            row["thread_key"],
+            native_id,
+            title,
+            host,
+            observed_source,
+            observed_utc=observed_utc,
+        )
         return "BOUND"
 
-    def bind_native_thread(self, thread_key: str, native_id: str | None, title: str | None,
-                           host: str | None, observed_source: str, *, observed_utc: str) -> None:
+    def bind_native_thread(
+        self,
+        thread_key: str,
+        native_id: str | None,
+        title: str | None,
+        host: str | None,
+        observed_source: str,
+        *,
+        observed_utc: str,
+    ) -> None:
         _validate_native_thread_binding(thread_key, native_id, observed_source)
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        spec = _ThreadBindingSpec(thread_key, native_id, title, host, observed_source, observed_utc)
+        spec = _ThreadBindingSpec(
+            thread_key=thread_key,
+            native_id=native_id,
+            title=title,
+            host=host,
+            observed_source=observed_source,
+            observed_utc=observed_utc,
+        )
         event = self._observation_event(
-            "NATIVE_THREAD_BOUND", "thread", thread_key, observed_utc, _build_thread_binding_details(spec),
+            "NATIVE_THREAD_BOUND",
+            "thread",
+            thread_key,
+            observed_utc,
+            _build_thread_binding_details(spec),
         )
         try:
             with self._transaction() as db:
@@ -292,53 +438,60 @@ class Registry:
         except sqlite3.IntegrityError as exc:
             raise ValueError("native thread id already bound") from exc
 
-    def _bind_worktree_records(self, db: sqlite3.Connection, worktree_row: dict[str, Any],
-                               thread_key: str, observed_utc: str) -> None:
-        worktree_id = worktree_row["worktree_id"]
-        self._upsert_worktree(db, worktree_row)
-        self._upsert_thread(db, {"thread_key": thread_key, "worktree_id": worktree_id,
-                                 "last_observed_at": observed_utc})
-        db.execute("UPDATE tasks SET worktree_id=?,worker_thread_key=?,last_observed_at=? "
-                   "WHERE worker_thread_key=?",
-                   (worktree_id, thread_key, observed_utc, thread_key))
-
-    def bind_worktree(self, thread_key: str, path: Path, common_dir: Path, branch: str | None,
-                      base: str | None, head: str | None, disposable_flag: bool,
-                      *, observed_utc: str, observed_source: str = "registry.bind_worktree",
-                      creation_run_id: str | None = None,
-                      repo_id: str | None = None) -> None:
+    def bind_worktree(
+        self,
+        thread_key: str,
+        path: Path,
+        common_dir: Path,
+        branch: str | None,
+        base: str | None,
+        head: str | None,
+        disposable_flag: bool,
+        *,
+        observed_utc: str,
+        observed_source: str = "registry.bind_worktree",
+        creation_run_id: str | None = None,
+        repo_id: str | None = None,
+    ) -> None:
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        repo_id = repo_id or self.source_binding
-        if repo_id is None:
+        effective_repo = repo_id or self.source_binding
+        if effective_repo is None:
             raise ValueError("source binding is required")
         candidate = Path(path)
         if candidate.is_symlink():
             raise ValueError("worktree path may not be a symlink")
         canonical = candidate.resolve(strict=False)
         common = Path(common_dir).resolve(strict=False)
-        disposable_flag, kind, status = _classify_bound_worktree(candidate, canonical, common, disposable_flag)
-        with self._connect() as db:
-            worktree_id, _ = _lookup_worktree_identity(db, repo_id, common, canonical)
-        details = {"path": str(canonical), "git_common_dir": str(common),
-                   "branch": branch, "base_sha": base, "head_sha": head,
-                   "kind": kind, "disposable_registered": bool(disposable_flag), "status": status,
-                   "thread_key": thread_key, "observed_source": observed_source}
-        event = self._observation_event("WORKTREE_BOUND", "worktree", worktree_id, observed_utc,
-                                        details, repo_id)
-        worktree_row = {
-            "worktree_id": worktree_id, "repo_id": repo_id,
-            "absolute_canonical_path": str(canonical), "git_common_dir": str(common),
-            "branch_ref": branch, "base_sha": base, "head_sha": head or "NOT_OBSERVED",
-            "kind": kind, "status": status, "disposable_registered": int(disposable_flag),
-            "creation_run_id": creation_run_id or "NOT_OBSERVED", "last_observed_at": observed_utc,
-        }
+        disposable_flag, kind, status = _classify_bound_worktree(
+            candidate, canonical, common, disposable_flag,
+        )
+        spec = _BoundWorktreeSpec(
+            thread_key=thread_key,
+            repo_id=effective_repo,
+            canonical=canonical,
+            common=common,
+            branch=branch,
+            base=base,
+            head=head,
+            kind=kind,
+            status=status,
+            disposable_flag=disposable_flag,
+            creation_run_id=creation_run_id,
+            observed_source=observed_source,
+            observed_utc=observed_utc,
+        )
         with self._transaction() as db:
-            _check_worktree_rebind_classification(db, worktree_id, kind, disposable_flag)
-            if self._record_in_transaction(db, event):
-                self._bind_worktree_records(db, worktree_row, thread_key, observed_utc)
+            _bind_worktree_in_transaction(self, db, spec)
 
-    def observe_git_worktree(self, path: Path, common_dir: Path, branch: str | None,
-                             head: str, observed_source: str, observed_utc: str) -> str:
+    def observe_git_worktree(
+        self,
+        path: Path,
+        common_dir: Path,
+        branch: str | None,
+        head: str,
+        observed_source: str,
+        observed_utc: str,
+    ) -> str:
         """Record a verified Git worktree path without inferring thread ownership."""
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         candidate = Path(path)
@@ -349,197 +502,248 @@ class Registry:
         _verify_git_worktree_metadata(canonical, common, branch, head)
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
-        with self._connect() as db:
-            _require_repo_common_dir(db, self.source_binding, common)
-            worktree_id, prior = _lookup_worktree_identity(db, self.source_binding, common, canonical)
-        details = {"path": str(canonical), "git_common_dir": str(common), "branch": branch,
-                   "head_sha": head, "observed_source": observed_source}
-        event = self._observation_event("GIT_WORKTREE_OBSERVED", "worktree", worktree_id,
-                                        observed_utc, details, self.source_binding)
-        spec = _ObservedWorktreeWrite(worktree_id, self.source_binding, canonical, common,
-                                      branch, head, "PRESENT", observed_utc)
+        context = _BatchObservationContext(
+            repo_id=self.source_binding,
+            common=common,
+            observed_source=observed_source,
+            observed_utc=observed_utc,
+        )
         with self._transaction() as db:
-            if self._record_in_transaction(db, event):
-                _apply_observed_worktree(self, db, prior, spec)
-        return worktree_id
+            return _record_verified_git_worktree(self, db, (canonical, branch, head), context)
 
-    def observe_git_worktree_batch(self, observations: list[tuple[Path, str | None, str, bool]],
-                                   common_dir: Path, observed_source: str,
-                                   observed_utc: str) -> list[str]:
+    def observe_git_worktree_batch(
+        self,
+        observations: list[tuple[Path, str | None, str, bool]],
+        common_dir: Path,
+        observed_source: str,
+        observed_utc: str,
+    ) -> list[str]:
         """Apply a fully preflighted Git worktree inventory atomically."""
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
         common = Path(common_dir).resolve(strict=True)
-        context = _ReconcileContext(self.source_binding, common, observed_source, observed_utc)
+        context = _BatchObservationContext(
+            repo_id=self.source_binding,
+            common=common,
+            observed_source=observed_source,
+            observed_utc=observed_utc,
+        )
         with self._transaction() as db:
             _require_repo_common_dir(db, self.source_binding, common)
             return [_observe_batch_entry(self, db, entry, context) for entry in observations]
 
-    def associate_thread_worktree(self, thread_key: str, worktree_id: str,
-                                  observed_source: str, observed_utc: str) -> None:
+    def associate_thread_worktree(
+        self,
+        thread_key: str,
+        worktree_id: str,
+        observed_source: str,
+        observed_utc: str,
+    ) -> None:
         """Associate existing identities without changing worktree classification."""
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        details = {"thread_key": thread_key, "worktree_id": worktree_id,
-                   "observed_source": observed_source}
-        event = self._observation_event("THREAD_WORKTREE_ASSOCIATED", "thread", thread_key,
-                                        observed_utc, details)
+        details = {
+            "thread_key": thread_key,
+            "worktree_id": worktree_id,
+            "observed_source": observed_source,
+        }
+        event = self._observation_event(
+            "THREAD_WORKTREE_ASSOCIATED",
+            "thread",
+            thread_key,
+            observed_utc,
+            details,
+        )
         with self._transaction() as db:
-            thread = db.execute("SELECT thread_key FROM threads WHERE thread_key=?", (thread_key,)).fetchone()
-            worktree = db.execute("SELECT worktree_id FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+            thread = db.execute(
+                "SELECT thread_key FROM threads WHERE thread_key=?",
+                (thread_key,),
+            ).fetchone()
+            worktree = db.execute(
+                "SELECT worktree_id FROM worktrees WHERE worktree_id=?",
+                (worktree_id,),
+            ).fetchone()
             if thread is None or worktree is None:
                 raise ValueError("thread and worktree identities must already exist")
             if self._record_in_transaction(db, event):
-                db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
-                           (worktree_id, observed_utc, thread_key))
-                db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
-                           (worktree_id, observed_utc, thread_key))
+                db.execute(
+                    "UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
+                    (worktree_id, observed_utc, thread_key),
+                )
+                db.execute(
+                    "UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
+                    (worktree_id, observed_utc, thread_key),
+                )
 
-    def observe_thread_activity(self, thread_key: str, status: str, observed_source: str,
-                                *, observed_utc: str) -> None:
-        if not thread_key or status not in {"active", "idle", "notLoaded", "unknown"} or not observed_source:
-            raise ValueError("thread activity observation is incomplete")
+    def observe_thread_activity(
+        self,
+        thread_key: str,
+        status: str,
+        observed_source: str,
+        *,
+        observed_utc: str,
+    ) -> None:
+        _validate_thread_activity_inputs(thread_key, status, observed_source)
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        event = self._observation_event("THREAD_ACTIVITY_OBSERVED", "thread", thread_key,
-                                        observed_utc, {"activity_state": status,
-                                                       "observed_source": observed_source})
+        event = self._observation_event(
+            "THREAD_ACTIVITY_OBSERVED",
+            "thread",
+            thread_key,
+            observed_utc,
+            {"activity_state": status, "observed_source": observed_source},
+        )
         with self._transaction() as db:
             if self._record_in_transaction(db, event):
-                cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
-                                    (status, observed_utc, thread_key))
+                cursor = db.execute(
+                    "UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
+                    (status, observed_utc, thread_key),
+                )
                 if cursor.rowcount != 1:
                     raise ValueError("thread must be bound before activity observation")
 
-    def observe_archive(self, thread_key: str, source: str, status: str, *, observed_utc: str) -> None:
+    def observe_archive(
+        self,
+        thread_key: str,
+        source: str,
+        status: str,
+        *,
+        observed_utc: str,
+    ) -> None:
         observed_utc, source = _observation_time(observed_utc, source)
-        if status not in {"ARCHIVED", "UNARCHIVED", "UNKNOWN"}:
-            raise ValueError("invalid observed archive status")
-        event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed_utc,
-                                        {"status": status, "observed_source": source})
+        _validate_archive_status(status)
+        event = self._observation_event(
+            "ARCHIVE_OBSERVED",
+            "thread",
+            thread_key,
+            observed_utc,
+            {"status": status, "observed_source": source},
+        )
         with self._transaction() as db:
             if self._record_in_transaction(db, event):
-                cursor = db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
-                                    (status, source, observed_utc, thread_key))
+                cursor = db.execute(
+                    "UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? "
+                    "WHERE thread_key=?",
+                    (status, source, observed_utc, thread_key),
+                )
                 if cursor.rowcount != 1:
                     raise ValueError("thread must be bound before archive observation")
 
-    def reconcile_observations(self, observations: dict[str, Any], *, observed_source: str,
-                               observed_utc: str) -> ReconcileReport:
+    def reconcile_observations(
+        self,
+        observations: dict[str, Any],
+        *,
+        observed_source: str,
+        observed_utc: str,
+    ) -> ReconcileReport:
         """Apply a fully validated local Codex history observation batch."""
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
         lists = _flatten_observation_envelope(observations)
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
         with self._transaction() as db:
-            repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
-                              (self.source_binding,)).fetchone()
+            repo = db.execute(
+                "SELECT git_common_dir FROM repositories WHERE repo_id=?",
+                (self.source_binding,),
+            ).fetchone()
             if repo is None:
                 raise ValueError("repository source binding is unknown")
             common = Path(repo["git_common_dir"])
             self._reconcile_observations_in_transaction(
-                db, lists, common, observed_source, observed_utc
+                db, lists, common, observed_source, observed_utc,
             )
             worktrees = sum(bool(row.get("cwd")) for _, row in lists if isinstance(row, dict))
         return ReconcileReport(len(lists), worktrees)
 
-    def _reconcile_observations_in_transaction(self, db: sqlite3.Connection, lists: list,
-                                               common: Path, observed_source: str,
-                                               observed_utc: str) -> None:
+    def _reconcile_observations_in_transaction(
+        self,
+        db: sqlite3.Connection,
+        lists: list[tuple[str, Any]],
+        common: Path,
+        observed_source: str,
+        observed_utc: str,
+    ) -> None:
         if self.source_binding is None:
             raise ValueError("repository source binding is required")
         validated = _validate_observations_in_transaction(db, self.source_binding, lists, common)
-        context = _ReconcileContext(self.source_binding, common, observed_source, observed_utc)
+        context = _BatchObservationContext(
+            repo_id=self.source_binding,
+            common=common,
+            observed_source=observed_source,
+            observed_utc=observed_utc,
+        )
         _apply_observations_in_transaction(self, db, validated, context)
 
     def inventory(self, status: str | None = None) -> tuple[dict[str, Any], ...]:
-        with self._connect() as db:
-            if status is None:
-                rows = db.execute("SELECT * FROM worktrees ORDER BY absolute_canonical_path").fetchall()
-            else:
-                rows = db.execute("SELECT DISTINCT w.* FROM worktrees w "
-                                  "LEFT JOIN threads t ON t.worktree_id=w.worktree_id "
-                                  "LEFT JOIN tasks k ON k.worktree_id=w.worktree_id OR k.worker_thread_key=t.thread_key "
-                                  "WHERE lower(w.status)=lower(?) OR lower(k.status)=lower(?) "
-                                  "ORDER BY w.absolute_canonical_path", (status, status)).fetchall()
-            return tuple(dict(row) for row in rows)
+        with closing(self._connect()) as db:
+            return _query_worktree_inventory(db, status)
 
-    def plan_remove_completed(self, plan_id: str, observed_utc: str) -> tuple[dict[str, Any], ...]:
-        if not plan_id or not observed_utc:
-            raise ValueError("removal plan identity and observation time are required")
-        with self._connect() as db:
-            rows = db.execute("SELECT DISTINCT w.worktree_id,w.absolute_canonical_path,w.head_sha,w.kind,w.status "
-                              "FROM worktrees w LEFT JOIN threads t ON t.worktree_id=w.worktree_id "
-                              "LEFT JOIN tasks k ON k.worktree_id=w.worktree_id OR k.worker_thread_key=t.thread_key "
-                              "WHERE lower(w.status) IN ('completed','terminal_inactive') "
-                              "OR lower(k.status) IN ('completed','terminal_inactive') "
-                              "ORDER BY w.absolute_canonical_path").fetchall()
-        candidates = tuple({**dict(row), "disposition": "PRESERVED_PENDING_EXPLICIT_APPROVAL",
-                            "reason": "owner approval and fresh lifecycle evidence are required"} for row in rows)
-        with self._connect() as db:
-            prior = db.execute("SELECT details_json FROM events WHERE event_type='WORKTREE_REMOVAL_PLAN' AND object_key=?",
-                               (plan_id,)).fetchone()
-        if prior is not None:
-            saved = json.loads(prior[0]).get("candidates", [])
-            if saved != list(candidates):
-                raise ValueError("removal plan id already exists with a different candidate set")
-            return tuple(saved)
-        details = {"plan_id": plan_id, "candidates": candidates}
-        event = self._observation_event("WORKTREE_REMOVAL_PLAN", "removal_plan", plan_id,
-                                        observed_utc, details)
-        self.record(event)
-        return candidates
-
-    def acquire_admin_lease(self, resource: str, owner_id: str, acquired_utc: str,
-                            expires_utc: str) -> int:
-        _validate_admin_lease_request(resource, owner_id, acquired_utc, expires_utc)
-        lease_id = f"lease:{resource}"
+    def plan_remove_completed(
+        self,
+        plan_id: str,
+        observed_utc: str,
+    ) -> tuple[dict[str, Any], ...]:
+        _require_all_nonempty_strings(
+            (plan_id, observed_utc),
+            "removal plan identity and observation time are required",
+        )
         with self._transaction() as db:
-            token = _resolve_admin_lease_token(db, resource, owner_id, acquired_utc)
-            db.execute("INSERT INTO admin_leases VALUES(?,?,?,?,?,?) ON CONFLICT(lease_id) DO UPDATE SET "
-                       "owner_id=excluded.owner_id,acquired_utc=excluded.acquired_utc,"
-                       "expires_utc=excluded.expires_utc,fencing_token=excluded.fencing_token",
-                       (lease_id, resource, owner_id, acquired_utc, expires_utc, token))
+            return _plan_remove_completed_in_transaction(self, db, plan_id, observed_utc)
+
+    def acquire_admin_lease(
+        self,
+        resource: str,
+        owner_id: str,
+        acquired_utc: str,
+        expires_utc: str,
+    ) -> int:
+        raw_spec = _AdminLeaseSpec(
+            resource=resource,
+            owner_id=owner_id,
+            acquired_utc=acquired_utc,
+            expires_utc=expires_utc,
+        )
+        spec, acquired_dt = _normalize_admin_lease_spec(raw_spec)
+        lease_id = f"lease:{spec.resource}"
+        with self._transaction() as db:
+            token = _resolve_admin_lease_token(db, spec, acquired_dt)
+            db.execute(
+                "INSERT INTO admin_leases VALUES(?,?,?,?,?,?) ON CONFLICT(lease_id) DO UPDATE SET "
+                "owner_id=excluded.owner_id,acquired_utc=excluded.acquired_utc,"
+                "expires_utc=excluded.expires_utc,fencing_token=excluded.fencing_token",
+                (lease_id, spec.resource, spec.owner_id, spec.acquired_utc, spec.expires_utc, token),
+            )
             return token
 
     def release_admin_lease(self, resource: str, owner_id: str, fencing_token: int) -> bool:
-        with self._connect() as db:
-            cursor = db.execute("DELETE FROM admin_leases WHERE resource=? AND owner_id=? AND fencing_token=?",
-                                (resource, owner_id, fencing_token))
+        with closing(self._connect()) as db:
+            cursor = db.execute(
+                "DELETE FROM admin_leases WHERE resource=? AND owner_id=? AND fencing_token=?",
+                (resource, owner_id, fencing_token),
+            )
             return cursor.rowcount == 1
 
     def is_bound_to_admin_checkout(self, git_common_dir: Path) -> bool:
         common = str(Path(git_common_dir).resolve(strict=True))
-        with self._connect() as db:
-            return db.execute("SELECT 1 FROM repositories WHERE git_common_dir=? LIMIT 1", (common,)).fetchone() is not None
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT 1 FROM repositories WHERE git_common_dir=? LIMIT 1",
+                (common,),
+            ).fetchone()
+            return row is not None
 
     @staticmethod
     def existing_binding_matches(path: Path, git_common_dir: Path, origin_url: str) -> bool:
         """Check the pinned DB's repo/origin identity without migrating or writing it."""
-        path = Path(path)
-        if not path.is_file():
-            return False
-        try:
-            uri = path.resolve().as_uri() + "?mode=ro"
-            with sqlite3.connect(uri, uri=True) as db:
-                tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                if "repositories" not in tables:
-                    return False
-                columns = {row[1] for row in db.execute("PRAGMA table_info(repositories)")}
-                if not {"repo_id", "git_common_dir", "origin_url"}.issubset(columns):
-                    return False
-                rows = db.execute(
-                    "SELECT repo_id FROM repositories WHERE git_common_dir=? AND origin_url=? ORDER BY repo_id",
-                    (str(Path(git_common_dir).resolve(strict=True)), origin_url),
-                ).fetchall()
-                return len(rows) == 1
-        except (OSError, sqlite3.Error, ValueError):
-            return False
+        return _existing_binding_matches(path, git_common_dir, origin_url)
 
     def bind_existing_repository(self, git_common_dir: Path, origin_url: str) -> bool:
         common = str(Path(git_common_dir).resolve(strict=True))
-        with self._connect() as db:
-            rows = db.execute("SELECT repo_id FROM repositories WHERE git_common_dir=? AND origin_url=? ORDER BY repo_id",
-                              (common, origin_url)).fetchall()
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT repo_id FROM repositories WHERE git_common_dir=? AND origin_url=? "
+                "ORDER BY repo_id",
+                (common, origin_url),
+            ).fetchall()
         if len(rows) != 1:
             return False
         self.source_binding = rows[0][0]
@@ -548,173 +752,3 @@ class Registry:
     def record(self, event: RegistryEvent) -> bool:
         with self._transaction() as db:
             return self._record_in_transaction(db, event)
-
-def _ensure_schema(db: sqlite3.Connection) -> None:
-    version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3):
-        raise RuntimeError(f"unsupported registry schema version: {version}")
-    if version == 0:
-        has_schema = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') "
-            "AND name NOT LIKE 'sqlite_%' LIMIT 1"
-        ).fetchone()
-        if has_schema:
-            raise RuntimeError("unversioned registry contains schema objects")
-        _create_initial_schema(db)
-    if version in (0, 1, 2):
-        _migrate_schema_to_v3(db)
-    else:
-        _validate_v3_schema(db)
-
-
-def _create_initial_schema(db: sqlite3.Connection) -> None:
-    db.execute("PRAGMA journal_mode=WAL")
-    db.executescript("""
-        BEGIN IMMEDIATE;
-        CREATE TABLE IF NOT EXISTS repositories (
-            repo_id TEXT PRIMARY KEY, git_common_dir TEXT NOT NULL,
-            origin_url TEXT NOT NULL, canonical_admin_checkout TEXT NOT NULL,
-            observed_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS controllers (
-            controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL,
-            started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS threads (
-            thread_key TEXT PRIMARY KEY, native_thread_id TEXT UNIQUE,
-            provisional_client_key TEXT, actual_title TEXT, host_kind TEXT,
-            activity_state TEXT NOT NULL DEFAULT 'UNKNOWN',
-            archive_state TEXT NOT NULL DEFAULT 'UNKNOWN',
-            archive_evidence TEXT, last_observed_at TEXT,
-            worktree_id TEXT REFERENCES worktrees(worktree_id)
-        );
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key
-            ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL;
-        CREATE TABLE IF NOT EXISTS worktrees (
-            worktree_id TEXT PRIMARY KEY, repo_id TEXT NOT NULL REFERENCES repositories(repo_id),
-            absolute_canonical_path TEXT NOT NULL UNIQUE, git_common_dir TEXT NOT NULL,
-            branch_ref TEXT, base_sha TEXT, head_sha TEXT, kind TEXT NOT NULL,
-            status TEXT NOT NULL, creation_run_id TEXT, disposable_registered INTEGER NOT NULL DEFAULT 0,
-            retention_reason TEXT, last_observed_at TEXT
-        );
-        CREATE TABLE IF NOT EXISTS tasks (
-            task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT,
-            worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL,
-            candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS events (
-            event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, object_type TEXT NOT NULL,
-            object_key TEXT NOT NULL, observed_utc TEXT NOT NULL, recorder TEXT NOT NULL,
-            evidence_kind TEXT NOT NULL, details_json TEXT NOT NULL,
-            source_binding TEXT NOT NULL REFERENCES repositories(repo_id)
-        );
-        CREATE TABLE IF NOT EXISTS admin_leases (
-            lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL,
-            acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL
-        );
-        COMMIT;
-    """)
-
-
-def _migrate_schema_to_v3(db: sqlite3.Connection) -> None:
-    db.execute("BEGIN IMMEDIATE")
-    try:
-        event_columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
-        if not event_columns:
-            raise RuntimeError("registry is missing its events table")
-        if "source_binding" not in event_columns:
-            db.execute("ALTER TABLE events ADD COLUMN source_binding TEXT REFERENCES repositories(repo_id)")
-        thread_columns = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
-        if not thread_columns:
-            raise RuntimeError("registry is missing its threads table")
-        if "worktree_id" not in thread_columns:
-            db.execute("ALTER TABLE threads ADD COLUMN worktree_id TEXT REFERENCES worktrees(worktree_id)")
-        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_threads_provisional_client_key ON threads(provisional_client_key) WHERE provisional_client_key IS NOT NULL")
-        db.execute("CREATE TABLE IF NOT EXISTS controllers (controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL)")
-        db.execute("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT, worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL, candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL)")
-        db.execute("CREATE TABLE IF NOT EXISTS admin_leases (lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL, acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL)")
-        _validate_v3_schema(db)
-        db.execute("PRAGMA user_version=3")
-        db.execute("COMMIT")
-    except BaseException:
-        if db.in_transaction:
-            db.execute("ROLLBACK")
-        raise
-
-
-def _validate_v3_schema(db: sqlite3.Connection) -> None:
-    for table, required in _V3_COLUMNS.items():
-        columns = {row[1]: row for row in db.execute(f"PRAGMA table_info({table})")}
-        if not columns:
-            raise RuntimeError(f"version 3 registry is missing {table} table")
-        missing = set(required) - set(columns)
-        if missing:
-            raise RuntimeError(f"version 3 registry is missing required columns in {table}: {', '.join(sorted(missing))}")
-        invalid_types = [name for name, kind in required.items() if columns[name][2].upper() != kind]
-        if invalid_types:
-            raise RuntimeError(f"version 3 registry has invalid column types in {table}: {', '.join(sorted(invalid_types))}")
-        primary_key = tuple(row[1] for row in sorted(columns.values(), key=lambda row: row[5]) if row[5])
-        if primary_key != _V3_PRIMARY_KEYS[table]:
-            raise RuntimeError(f"version 3 registry has an invalid primary key in {table}")
-    for table, column in _V3_UNIQUE_COLUMNS:
-        if not _has_unique_column(db, table, column):
-            raise RuntimeError(f"version 3 registry is missing a unique constraint on {table}.{column}")
-
-
-_V3_COLUMNS = {
-    "repositories": {"repo_id": "TEXT", "git_common_dir": "TEXT", "origin_url": "TEXT",
-                     "canonical_admin_checkout": "TEXT", "observed_at": "TEXT"},
-    "controllers": {"controller_id": "TEXT", "role": "TEXT", "status": "TEXT",
-                    "started_at": "TEXT", "last_seen_at": "TEXT", "run_id": "TEXT"},
-    "threads": {"thread_key": "TEXT", "native_thread_id": "TEXT", "provisional_client_key": "TEXT",
-                "actual_title": "TEXT", "host_kind": "TEXT",
-                "activity_state": "TEXT", "archive_state": "TEXT", "archive_evidence": "TEXT",
-                "last_observed_at": "TEXT", "worktree_id": "TEXT"},
-    "worktrees": {"worktree_id": "TEXT", "repo_id": "TEXT", "absolute_canonical_path": "TEXT",
-                 "git_common_dir": "TEXT", "branch_ref": "TEXT", "base_sha": "TEXT", "head_sha": "TEXT",
-                 "kind": "TEXT", "status": "TEXT", "creation_run_id": "TEXT",
-                 "disposable_registered": "INTEGER", "retention_reason": "TEXT", "last_observed_at": "TEXT"},
-    "tasks": {"task_id": "TEXT", "controller_id": "TEXT", "worker_thread_key": "TEXT", "worktree_id": "TEXT",
-             "owned_paths_fingerprint": "TEXT", "status": "TEXT", "candidate_sha": "TEXT", "pr_url": "TEXT",
-             "last_observed_at": "TEXT"},
-    "events": {"event_id": "TEXT", "event_type": "TEXT", "object_type": "TEXT", "object_key": "TEXT",
-              "observed_utc": "TEXT", "recorder": "TEXT", "evidence_kind": "TEXT", "details_json": "TEXT",
-              "source_binding": "TEXT"},
-    "admin_leases": {"lease_id": "TEXT", "resource": "TEXT", "owner_id": "TEXT", "acquired_utc": "TEXT",
-                    "expires_utc": "TEXT", "fencing_token": "INTEGER"},
-}
-_V3_UNIQUE_COLUMNS = (("threads", "native_thread_id"), ("threads", "provisional_client_key"),
-                      ("worktrees", "absolute_canonical_path"))
-_V3_PRIMARY_KEYS = {"repositories": ("repo_id",), "controllers": ("controller_id",),
-                    "threads": ("thread_key",), "worktrees": ("worktree_id",),
-                    "tasks": ("task_id",), "events": ("event_id",), "admin_leases": ("lease_id",)}
-
-
-def _has_unique_column(db: sqlite3.Connection, table: str, column: str) -> bool:
-    for index in db.execute(f"PRAGMA index_list({table})"):
-        if not index[2]:
-            continue
-        name = '"' + index[1].replace('"', '""') + '"'
-        indexed = tuple(row[2] for row in db.execute(f"PRAGMA index_info({name})"))
-        if indexed != (column,):
-            continue
-        if not index[4]:
-            return True
-        if (table, column) == ("threads", "provisional_client_key"):
-            row = db.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
-                             (index[1],)).fetchone()
-            if row is not None and row[0] is not None:
-                sql = " ".join(row[0].casefold().split())
-                predicate = sql.partition(" where ")[2].strip().strip("()")
-                predicate = predicate.replace('"', "").replace("`", "").replace("[", "").replace("]", "")
-                if predicate.replace(" ", "") == "provisional_client_keyisnotnull":
-                    return True
-    return False
-
-
-def _cleanup_failed_initialization(db: sqlite3.Connection, path: Path, *, existed: bool) -> None:
-    if db.in_transaction:
-        db.execute("ROLLBACK")
-    if not existed:
-        db.close()
-        path.unlink(missing_ok=True)
