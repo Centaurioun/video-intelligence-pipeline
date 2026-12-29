@@ -27,12 +27,22 @@ def _require_nonempty_engine_id(value: object, error_code: str) -> str:
     return value
 
 
+def _validate_generation_schema(spec: object, expected_attestation_sha256: str | None) -> None:
+    schema_version = getattr(spec, "schema_version", 1)
+    if schema_version not in (1, 2):
+        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    if schema_version == 2 and expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+
+
 def resolve_generation_spec(
     engine: SemanticIndexEngine,
     semantic_space: SemanticSpace,
+    generation_spec: object | None = None,
+    expected_attestation_sha256: str | None = None,
 ) -> tuple[object, str, str]:
     """Build and validate the engine generation spec, returning ``(spec, generation_id, space_id)``."""
-    spec = engine.build_generation_spec(semantic_space)
+    spec = generation_spec or engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
         raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
     generation_id = _require_nonempty_engine_id(
@@ -41,4 +51,5 @@ def resolve_generation_spec(
     space_id = _require_nonempty_engine_id(
         getattr(spec, "space_id", None), "ENGINE_SPACE_ID_MISSING"
     )
+    _validate_generation_schema(spec, expected_attestation_sha256)
     return spec, generation_id, space_id

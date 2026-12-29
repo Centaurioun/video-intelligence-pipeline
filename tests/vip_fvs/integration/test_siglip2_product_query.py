@@ -275,12 +275,14 @@ def test_real_mode_query_local_and_query_multi_reject_omitted_pilot_authorizatio
     exit_local = cli.main(["query-local", "--query", "harbor", *base_model_flags])
     assert exit_local != 0
     out_local = json.loads(capsys.readouterr().out)
-    assert out_local["error_code"] == "PRODUCT_COMMAND_FAILED"
+    assert out_local["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert out_local["error_detail"] == "--pilot-authorization"
 
     exit_multi = cli.main(["query-multi", "--manifest", str(manifest), "--query", "harbor", *base_model_flags])
     assert exit_multi != 0
     out_multi = json.loads(capsys.readouterr().out)
-    assert out_multi["error_code"] == "PRODUCT_COMMAND_FAILED"
+    assert out_multi["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert out_multi["error_detail"] == "--pilot-authorization"
 
     # Also verify exact fail-closed error reason at the _product_runtime boundary.
     parser = cli._parser()
@@ -317,7 +319,8 @@ def test_real_mode_query_cli_rejects_symlinked_pilot_authorization_before_runtim
     exit_code = cli.main(argv)
     assert exit_code != 0
     payload = json.loads(capsys.readouterr().out)
-    assert "PILOT_AUTHORIZATION_SYMLINK_REFUSED" in payload["error"]
+    assert payload["error_code"] == "INDEX_LOCAL_AUTHORIZATION_INVALID"
+    assert payload["error_detail"] == "PILOT_AUTHORIZATION_SYMLINK_REFUSED"
 
 
 @pytest.mark.parametrize(
@@ -357,7 +360,8 @@ def test_real_mode_query_multi_rejects_invalid_authorization_before_runtime(
     ])
     assert exit_code != 0
     payload = json.loads(capsys.readouterr().out)
-    assert expected_code in payload["error"]
+    assert payload["error_code"] == "INDEX_LOCAL_AUTHORIZATION_INVALID"
+    assert payload["error_detail"] == expected_code
 
 
 def _stub_query_multi_manifest(source: Path):
@@ -407,6 +411,7 @@ def test_real_mode_query_multi_forwards_validated_authorization(
 
     fake_rt = SimpleNamespace(
         fake=False,
+        runtime_identity="real-siglip2-test",
         semantic_space=SimpleNamespace(
             model_identity="google/siglip2-base-patch16-224",
             frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",

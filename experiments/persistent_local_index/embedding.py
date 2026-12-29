@@ -54,6 +54,8 @@ def is_deferred_encoder(value: object) -> bool:
 #: `padding="max_length"` is SigLIP's trained text contract, not a preference.
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
 TEXT_PADDING = "max_length"
+TEXT_MAX_LENGTH = 64
+TEXT_TRUNCATION = True
 
 
 @dataclass
@@ -103,6 +105,71 @@ def _load_adapter(model_root: Path, expected_weights_sha256: str):
     )
 
 
+def _verify_session_weights(
+    model_root: Path, expected_weights_sha256: str
+) -> tuple[int, int, int, int, int]:
+    from .local_model import _get_active_verified_open, _weights_stat_identity
+
+    if _get_active_verified_open() is not None:
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    weights = model_root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    stat_before = _weights_stat_identity(weights)
+    if _digest_file(weights) != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    stat_after = _weights_stat_identity(weights)
+    if stat_after != stat_before:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return stat_after
+
+
+def _is_siglip2_session_target(
+    model_root: Path, expected_weights_sha256: str, profile: Any
+) -> bool:
+    from .siglip2_native import PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+
+    if profile is not None and getattr(profile, "family", None) == "siglip2":
+        return True
+    if expected_weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
+        return True
+    return (model_root / "tokenizer.model").is_file()
+
+
+def _open_siglip2_session(target: Any, profile: Any) -> Any:
+    from .local_model import _accepts_verified_open, _mint_verified_open_lease
+    from .siglip2_native import open_authentic_siglip2_session
+
+    canonical_root = target.model_root.resolve(strict=False)
+    if target.model_root == canonical_root and _accepts_verified_open(
+        open_authentic_siglip2_session
+    ):
+        with _mint_verified_open_lease(target) as verified_open:
+            return open_authentic_siglip2_session(
+                profile=profile,
+                model_root=target.model_root,
+                device=target.device,
+                _verified_open=verified_open,
+            )
+    return open_authentic_siglip2_session(
+        profile=profile,
+        model_root=target.model_root,
+        device=target.device,
+    )
+
+
+def _move_adapter_to_mps(adapter: Any, device: str) -> None:
+    if device != "mps":
+        return
+    # The Gate-0 adapter is CPU-only by contract.  This experimental wrapper
+    # performs the move on the caller's behalf; the adapter itself is not
+    # modified, so no Gate-0 contract changes.
+    import torch
+
+    adapter.model.to(torch.device("mps")).eval()
+    adapter.device = "mps"
+
+
 def load_session(
     model_root: Path,
     expected_weights_sha256: str,
@@ -123,39 +190,19 @@ def load_session(
     model_root = Path(model_root)
     if not model_root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
-    weights = model_root / "model.safetensors"
-    if not weights.is_file():
-        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    if _digest_file(weights) != expected_weights_sha256:
-        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
+    if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
+        from .local_model import _VerifiedOpenTarget
 
-    from .siglip2_native import (
-        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-        open_authentic_siglip2_session,
-    )
-
-    is_siglip2 = False
-    if profile is not None and getattr(profile, "family", None) == "siglip2":
-        is_siglip2 = True
-    elif expected_weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
-        is_siglip2 = True
-    elif (model_root / "tokenizer.model").is_file():
-        is_siglip2 = True
-
-    if is_siglip2:
-        return open_authentic_siglip2_session(
-            profile=profile, model_root=model_root, device=device
+        target = _VerifiedOpenTarget(
+            model_root=model_root,
+            weights_sha256=expected_weights_sha256,
+            device=device,
+            weights_stat=weights_stat,
         )
-
+        return _open_siglip2_session(target, profile)
     adapter = _load_adapter(model_root, expected_weights_sha256)
-    if device == "mps":
-        # The Gate-0 adapter is CPU-only by contract.  This experimental wrapper
-        # performs the move on the caller's behalf; the adapter itself is not
-        # modified, so no Gate-0 contract changes.
-        import torch
-
-        adapter.model.to(torch.device("mps")).eval()
-        adapter.device = "mps"
+    _move_adapter_to_mps(adapter, device)
     return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
 
 
@@ -249,13 +296,7 @@ def build_fake_profile_runtime(profile):
     )
 
 
-def embed_images(
-    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
-) -> np.ndarray:
-    """Embed images in batches, preserving input row order, L2-normalized."""
-    if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
-        return session.encode_image_paths(image_paths, batch_size=batch_size)
-
+def _validated_image_paths(image_paths, batch_size: int) -> list[Path]:
     paths = [Path(p) for p in image_paths]
     if not paths:
         raise ValueError("NO_IMAGES")
@@ -264,24 +305,39 @@ def embed_images(
     for path in paths:
         if not path.is_file():
             raise ValueError(f"IMAGE_MISSING:{path}")
+    return paths
 
-    import torch
+
+def _embed_image_batch(session, chunk):
     from PIL import Image
+
+    images = []
+    for path in chunk:
+        with Image.open(path) as handle:
+            images.append(handle.convert("RGB"))
+    inputs = session.adapter.processor(images=images, return_tensors="pt")
+    output = session.adapter.model.get_image_features(
+        **_to_device(inputs, session.device)
+    )
+    _synchronize(session.device)
+    return _pooled_rows(output)
+
+
+def embed_images(
+    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
+) -> np.ndarray:
+    """Embed images in batches, preserving input row order, L2-normalized."""
+    if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
+        return session.encode_image_paths(image_paths, batch_size=batch_size)
+
+    paths = _validated_image_paths(image_paths, batch_size)
+    import torch
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
         for start in range(0, len(paths), batch_size):
             chunk = paths[start:start + batch_size]
-            images = []
-            for path in chunk:
-                with Image.open(path) as handle:
-                    images.append(handle.convert("RGB"))
-            inputs = session.adapter.processor(images=images, return_tensors="pt")
-            output = session.adapter.model.get_image_features(
-                **_to_device(inputs, session.device)
-            )
-            _synchronize(session.device)
-            rows.append(_pooled_rows(output))
+            rows.append(_embed_image_batch(session, chunk))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
     if stacked.shape[0] != len(paths):
         raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(paths)}")
@@ -305,7 +361,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
     with torch.inference_mode():
         inputs = session.adapter.processor(
-            text=values, padding=TEXT_PADDING, return_tensors="pt"
+            text=values,
+            padding=TEXT_PADDING,
+            max_length=TEXT_MAX_LENGTH,
+            truncation=TEXT_TRUNCATION,
+            return_tensors="pt",
         )
         output = session.adapter.model.get_text_features(
             **_to_device(inputs, session.device)
