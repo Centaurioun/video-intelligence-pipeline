@@ -127,6 +127,10 @@ def _value_is_incomplete(buf: str, pos: int) -> bool:
     return _primitive_is_incomplete(buf, pos)
 
 
+def _needs_more_primitive_bytes(buf: str, pos: int, next_pos: int) -> bool:
+    return next_pos == len(buf) and buf[pos] not in '{["'
+
+
 def _decode_one(
     decoder: json.JSONDecoder, buf: str, pos: int, eof: bool,
 ) -> tuple[Any, int] | None:
@@ -136,7 +140,7 @@ def _decode_one(
         if not eof and _value_is_incomplete(buf, pos):
             return None
         raise FfprobeStreamParseError(str(exc)) from exc
-    if not eof and next_pos == len(buf) and buf[pos] not in '{["':
+    if not eof and _needs_more_primitive_bytes(buf, pos, next_pos):
         return None
     return value, next_pos
 

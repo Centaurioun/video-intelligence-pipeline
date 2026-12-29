@@ -624,7 +624,7 @@ class LocalPreviewAdapter:
             raise _refuse("PATH_ESCAPE", "output root is not authorized")
         pins: list[PreviewSourcePin] = []
         source_items: list[dict[str, Any]] = []
-        source_hashes: list[tuple[Path, bytes, str]] = []
+        source_hashes: list[tuple[Path, int, str, tuple[int, int]]] = []
         input_paths: list[Path] = []
         timebase = None
         composition: list[dict[str, Any]] = []
@@ -775,7 +775,7 @@ class LocalPreviewAdapter:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
             for source, before_size, before_sha, pre_identity in source_hashes:
                 after_size, after_sha, post_identity = _stream_hash_source(source, "SOURCE_DIGEST_MISMATCH")
-                if after_sha != before_sha or after_size != before_size or post_identity != pre_identity:
+                if (after_size, after_sha, post_identity) != (before_size, before_sha, pre_identity):
                     raise _refuse("SOURCE_DIGEST_MISMATCH")
             output_size, output_sha = _stream_hash_output(temp)
             try: os.link(temp, final)
@@ -984,7 +984,7 @@ class LocalPreviewAdapter:
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
             after_size, after, post_identity = _stream_hash_source(source, "SOURCE_DIGEST_MISMATCH")
-            if after != before or after_size != before_size or post_identity != pre_identity:
+            if (after_size, after, post_identity) != (before_size, before, pre_identity):
                 raise _refuse("SOURCE_DIGEST_MISMATCH")
             output_size, output_hash = _stream_hash_output(temp)
             # Hard-link publication never overwrites an existing authoritative preview.
