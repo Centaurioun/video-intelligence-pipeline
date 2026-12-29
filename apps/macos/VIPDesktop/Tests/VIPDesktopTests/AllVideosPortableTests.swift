@@ -1,0 +1,32 @@
+import XCTest
+@testable import VIPDesktop
+
+final class AllVideosPortableTests: XCTestCase {
+    func testSampleRetainsPortableRoutingAndIdentity() throws {
+        let hit = ManagedLibraryReply.Hit(
+            occurrence_id: "occ", window_fingerprint: "old", score: 0.8,
+            stream_index: 0, start_pts: 0, end_pts_exclusive: 10,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev")
+        let sample = try JSONDecoder().decode(ManagedLibraryReply.SourceSample.self, from: Data("""
+        {"window_fingerprint":"new","expected_ordinal":1,"stream_index":0,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        let workspace = URL(fileURLWithPath: "/tmp/portable")
+        let match = AllVideosMatch(library: .init(library_id: "lib", name: "Library"),
+                                   generation: "gen", hit: hit, workspace: workspace)
+        let selected = match.sample(sample)
+        XCTAssertEqual(selected.workspace, workspace)
+        XCTAssertEqual(selected.generation, "gen")
+        XCTAssertEqual(selected.hit.source_revision_id, "rev")
+        XCTAssertEqual(selected.hit.window_fingerprint, "new")
+    }
+}
+
+final class DiscoveryReturnTests: XCTestCase {
+    func testOnlyRestoreSameQueryAndLibraryRevision() {
+        let saved = DiscoveryReturn(query: "dance", scope: ["a", "1"], results: [], message: "0 moments")
+        XCTAssertTrue(saved.matches("dance", ["a", "1"]))
+        XCTAssertFalse(saved.matches("turn", ["a", "1"]))
+        XCTAssertFalse(saved.matches("dance", ["b", "1"]))
+        XCTAssertFalse(saved.matches("dance", ["a", "2"]))
+    }
+}

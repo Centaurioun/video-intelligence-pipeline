@@ -31,6 +31,10 @@ _OPTIONAL_FIELDS = {
 _PRE_UNIT_MASKED_STATES = frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"})
 
 
+def _allow_relative_path(scope) -> bool:
+    return scope is None or getattr(scope, "allow_relative_path", False) is True
+
+
 class LibraryManagement:
     operations = frozenset(_FIELDS) - {"library_playback"}
 
@@ -98,11 +102,17 @@ class LibraryManagement:
         scope = frozenset(authorized_ids)
         for key in scope:
             LibraryId(key)
-        session = McpSessionScope(scope, client_id, allow_relative_path)
+        allow_path = allow_relative_path is True
+        session = McpSessionScope(scope, client_id, allow_path)
+        search_fn = (
+            (lambda *a, **kw: search(*a, **kw, include_relative_path=True))
+            if allow_path
+            else (lambda *a, **kw: search(*a, **kw))
+        )
         return {
             "library_list": lambda **args: mcp_list_libraries(self, session, args),
             "library_status": lambda **args: self._dispatch("library_status", args, scope),
-            "library_search": lambda **args: mcp_search(self, session, search, args),
+            "library_search": lambda **args: mcp_search(self, session, search_fn, args),
         }
 
     def _scoped_library(self, key, scope):
@@ -163,8 +173,15 @@ class LibraryManagement:
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
-            return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+            return dict(status="OK", **search(
+                self.index,
+                key,
+                self.jobs,
+                self.client,
+                args["query"],
+                top_k=args.get("top_k", 10),
+                include_relative_path=_allow_relative_path(scope),
+            ))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)

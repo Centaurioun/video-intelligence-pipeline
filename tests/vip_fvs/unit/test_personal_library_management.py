@@ -542,3 +542,135 @@ def test_legacy_index_is_diagnosed_without_using_it_for_search(management):
     assert response == {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
     (directory / token).write_bytes(canonical_bytes(dict(record, manifest={"other": 1})))
     assert handlers["library_status"](library_id=key).get("error_code") == "LIBRARY_INDEX_VERIFICATION_FAILED"
+
+
+def _setup_five_source_publication_fixture(management, monkeypatch):
+    import numpy as np
+    from vip_fvs import personal_library_publication as pub
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    service.client = SimpleNamespace(client_id="client-five", embed_texts=lambda texts, timeout: [[1.0, 0.0]])
+    manifest = SimpleNamespace(sha256="e" * 64, coverage_state="COMPLETE", excluded_occurrences=[])
+
+    # 5 distinct source_sha256 videos; occ-b and occ-c share the same filename ("clip.mov")
+    # in different folders, proving VIDEO mode groups by (occurrence_id, source_revision_id)
+    # and never collapses by basename.
+    sources = [
+        ("occ-a", "rev-a", "1" * 64, "private/dir_a/alpha.mov"),
+        ("occ-b", "rev-b", "2" * 64, "private/dir_b/clip.mov"),
+        ("occ-c", "rev-c", "3" * 64, "private/dir_c/clip.mov"),
+        ("occ-d", "rev-d", "4" * 64, "private/dir_d/delta.mov"),
+        ("occ-e", "rev-e", "5" * 64, "private/dir_e/echo.mov"),
+    ]
+    # 9 windows: occ-a contributes top-5 overlapping / VFR-jump / stream-1 windows;
+    # occ-b..occ-e follow, with an exact score tie between occ-c and occ-d.
+    window_specs = [
+        ("occ-a", "rev-a", "wf-00", 0, 0, 90000, 1, 90000, [1.0, 0.0]),
+        ("occ-a", "rev-a", "wf-01", 0, 45000, 135000, 1, 90000, [0.998, float(np.sqrt(1.0 - 0.998**2))]),
+        ("occ-a", "rev-a", "wf-02", 0, 90000, 180000, 1, 90000, [0.995, float(np.sqrt(1.0 - 0.995**2))]),
+        ("occ-a", "rev-a", "wf-03", 0, 900000, 990000, 1, 90000, [0.990, float(np.sqrt(1.0 - 0.990**2))]),
+        ("occ-a", "rev-a", "wf-04", 1, 50000, 80000, 1, 1000, [0.985, float(np.sqrt(1.0 - 0.985**2))]),
+        ("occ-b", "rev-b", "wf-05", 0, 0, 3003, 1001, 30000, [0.940, float(np.sqrt(1.0 - 0.940**2))]),
+        ("occ-d", "rev-d", "wf-07", 1, 1000, 2000, 1, 1000, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+        ("occ-c", "rev-c", "wf-06", 0, 120, 240, 1, 60, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+        ("occ-e", "rev-e", "wf-08", 0, 15, 45, 1, 30, [0.920, float(np.sqrt(1.0 - 0.920**2))]),
+    ]
+    windows = [
+        dict(
+            window_fingerprint=wf, expected_ordinal=idx, stream_index=s_idx,
+            start_pts=s_pts, end_pts_exclusive=e_pts, timebase_num=tb_n, timebase_den=tb_d,
+            occurrence_bindings=[dict(occurrence_id=occ, source_revision_id=rev)],
+        )
+        for idx, (occ, rev, wf, s_idx, s_pts, e_pts, tb_n, tb_d, _vec) in enumerate(window_specs)
+    ]
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "GENERATED"},
+        video_generation_id="g" * 64,
+        video_revision_id="11111111-1111-4111-8111-111111111111",
+        video_space_id="s" * 64,
+        video_policy_id="p" * 64,
+        runtime_identity={},
+        declared_inventory=[
+            dict(occurrence_id=occ, source_revision_id=rev, source_sha256=sha, relative_path=rel)
+            for occ, rev, sha, rel in sources
+        ],
+        expected_coverage=windows,
+    )
+    matrix = np.array([vec for *_, vec in window_specs], dtype=np.float32)
+    monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *_a: (manifest, identity, "t"))
+    monkeypatch.setattr(pub, "_matrix", lambda *_a, **_kw: matrix)
+    return service, key, identity, window_specs
+
+
+def test_five_source_video_vs_moment_modes_ties_same_name_privacy_and_cursors(
+    management, monkeypatch,
+):
+    import numpy as np
+    from vip_fvs import personal_library_publication as pub
+
+    service, key, identity, window_specs = _setup_five_source_publication_fixture(management, monkeypatch)
+    search_fn = service.mcp_handlers([key])["library_search"]
+
+    # 1) VIDEO mode returns 5 distinct source_sha256 videos even when occ-a holds top-5 windows.
+    video_5 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=5)
+    assert video_5["total"] == 5
+    assert video_5["has_more"] is False
+    assert video_5["next_cursor"] is None
+    assert [h["source_sha256"] for h in video_5["hits"]] == [
+        "1" * 64, "2" * 64, "3" * 64, "4" * 64, "5" * 64,
+    ]
+    assert [h["occurrence_id"] for h in video_5["hits"]] == [
+        "occ-a", "occ-b", "occ-c", "occ-d", "occ-e",
+    ]
+    assert [h["rank"] for h in video_5["hits"]] == [1, 2, 3, 4, 5]
+    # Exact tie between wf-06 (occ-c) and wf-07 (occ-d) breaks deterministically by window_fingerprint.
+    assert [(h["stream_index"], h["start_pts"], h["end_pts_exclusive"], h["timebase_num"], h["timebase_den"])
+            for h in video_5["hits"]] == [
+        (0, 0, 90000, 1, 90000),
+        (0, 0, 3003, 1001, 30000),
+        (0, 120, 240, 1, 60),
+        (1, 1000, 2000, 1, 1000),
+        (0, 15, 45, 1, 30),
+    ]
+    _assert_no_relative_path(video_5["hits"])
+
+    # 2) Fewer sources than top_k returns all 5 distinct sources without padding/failure.
+    video_10 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=10)
+    assert video_10 == video_5
+
+    # 3) MOMENT mode preserves valid repeated moments from occ-a + native integer PTS/timebase.
+    moment_5 = search_fn(library_id=key, query="dance", mode="MOMENT", top_k=5)
+    assert moment_5["total"] == 9
+    assert moment_5["has_more"] is True
+    assert [h["occurrence_id"] for h in moment_5["hits"]] == ["occ-a"] * 5
+    assert [(h["stream_index"], h["start_pts"], h["end_pts_exclusive"], h["timebase_num"], h["timebase_den"])
+            for h in moment_5["hits"]] == [
+        (s[3], s[4], s[5], s[6], s[7]) for s in window_specs[:5]
+    ]
+    _assert_no_relative_path(moment_5["hits"])
+
+    # 4) Desktop keeps relative_path while MCP redacts it.
+    desktop_hits = service.desktop("library_search", dict(library_id=key, query="dance", top_k=5))["hits"]
+    assert all(h["relative_path"] == "private/dir_a/alpha.mov" for h in desktop_hits)
+
+    # 5) Stable cursor continuation across pages in VIDEO mode (2 + 2 + 1 = 5 distinct sources).
+    p1 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2)
+    p2 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=p1["next_cursor"])
+    p3 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=p2["next_cursor"])
+    assert p1["has_more"] is True and p2["has_more"] is True and p3["has_more"] is False
+    assert p3["next_cursor"] is None
+    paged_hits = p1["hits"] + p2["hits"] + p3["hits"]
+    assert [h["occurrence_id"] for h in paged_hits] == ["occ-a", "occ-b", "occ-c", "occ-d", "occ-e"]
+    assert [h["rank"] for h in paged_hits] == [1, 2, 3, 4, 5]
+
+    # 6) Empty coverage handles both VIDEO and MOMENT cleanly.
+    identity.expected_coverage = []
+    monkeypatch.setattr(pub, "_matrix", lambda *_a, **_kw: np.empty((0, 2), dtype=np.float32))
+    for mode in ("VIDEO", "MOMENT"):
+        empty = search_fn(library_id=key, query="dance", mode=mode, top_k=5)
+        assert empty["status"] == "OK"
+        assert empty["hits"] == []
+        assert empty["total"] == 0
+        assert empty["has_more"] is False
+        assert empty["next_cursor"] is None

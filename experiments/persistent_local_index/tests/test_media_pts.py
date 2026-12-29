@@ -422,3 +422,72 @@ def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(
     assert sha256_file(video) == before
     if vfr:
         assert len({frame.pts for frame in frames}) == len(frames)
+
+
+def test_probe_stream_and_sample_one_pass_enforce_default_and_explicit_timeouts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    import sys
+    import time
+    from persistent_local_index import media as media_mod
+
+    seen_timeouts: list[tuple[str, object]] = []
+    real_run = subprocess.run
+
+    def spy_run(cmd, *args, **kwargs):
+        seen_timeouts.append((cmd[0], kwargs.get("timeout")))
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(media_mod.subprocess, "run", spy_run)
+    video = _fixture("cfr.mp4")
+    probe_stream(video)
+    sample_one_pass(video, 4.5, tmp_path / "defaults")
+    assert seen_timeouts[0] == ("ffprobe", media_mod.DEFAULT_PROBE_TIMEOUT_SECONDS)
+    assert seen_timeouts[-1] == ("ffmpeg", media_mod.DEFAULT_SAMPLE_TIMEOUT_SECONDS)
+
+    # Slow valid work within small test budget succeeds
+    def slow_probe(cmd, *args, **kwargs):
+        real_run([sys.executable, "-c", "import time; time.sleep(0.03)"], check=True, timeout=kwargs.get("timeout"))
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(media_mod.subprocess, "run", slow_probe)
+    info = probe_stream(video, timeout=1.0)
+    assert info.stream_index == 0
+
+    # Hung ffprobe child times out cleanly
+    def hung_probe(cmd, *args, **kwargs):
+        return real_run(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            capture_output=True, text=True, check=True, timeout=kwargs.get("timeout"),
+        )
+
+    monkeypatch.setattr(media_mod.subprocess, "run", hung_probe)
+    started = time.monotonic()
+    with pytest.raises(ValueError, match="MEDIA_PROBE_TIMEOUT"):
+        probe_stream(video, timeout=0.05)
+    assert time.monotonic() - started < 1.5
+
+    # Hung ffmpeg sampler cleans up partial staging frames and fails closed
+    staging = tmp_path / "hung-staging"
+
+    def hung_ffmpeg(cmd, *args, **kwargs):
+        if cmd[0] == "ffprobe":
+            return real_run(cmd, *args, **kwargs)
+        (staging / "s_000001.png").write_bytes(b"partial-frame")
+        return real_run(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            capture_output=True, text=True, check=True, timeout=kwargs.get("timeout"),
+        )
+
+    monkeypatch.setattr(media_mod.subprocess, "run", hung_ffmpeg)
+    started = time.monotonic()
+    with pytest.raises(ValueError, match="MEDIA_SAMPLING_TIMEOUT"):
+        sample_one_pass(video, 4.5, staging, timeout=0.05)
+    assert time.monotonic() - started < 1.5
+    assert list(staging.glob("s_*.png")) == []
+
+    for bad_timeout in (0, -1, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="INVALID_TIMEOUT"):
+            probe_stream(video, timeout=bad_timeout)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="INVALID_TIMEOUT"):
+            sample_one_pass(video, 4.5, tmp_path / "bad-timeout", timeout=bad_timeout)  # type: ignore[arg-type]
