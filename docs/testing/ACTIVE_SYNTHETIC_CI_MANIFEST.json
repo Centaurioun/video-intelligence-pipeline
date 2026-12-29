@@ -1075,6 +1075,11 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/vip_fvs/integration/test_bridge_protocol_staging.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
       "test_path": "tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1383,6 +1388,16 @@
     },
     {
       "test_path": "tests/vip_fvs/test_stream_identity_gate.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_actual_pilot_query_ledgers.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_actual_pilot_transport_contracts.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

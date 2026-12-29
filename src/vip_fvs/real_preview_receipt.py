@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import os
 from pathlib import Path
-from typing import Any, Mapping, TypeVar
+from typing import Any, Generic, Mapping, TypeVar
 
 from ._preview_auth_io import (
     check_fixture_evidence as _fixture_evidence_check,
@@ -93,13 +93,23 @@ class FixturePreviewReceipt(_SealedPreviewReceipt):
 
 
 @dataclass(frozen=True)
-class _ReceiptPersistenceProfile:
-    receipt_cls: type[_SealedPreviewReceipt]
+class _ReceiptPersistenceProfile(Generic[_ReceiptT]):
+    receipt_cls: type[_ReceiptT]
     type_error: str
     label: str
     differ_error: str
     loader_name: str
     default_root_to_parent: bool
+
+    def load(
+        self,
+        path: str | os.PathLike[str],
+        root: str | os.PathLike[str] | None,
+    ) -> _ReceiptT:
+        return load_sealed_receipt(
+            path, authorized_output_root=root, label=self.label,
+            create_receipt=self.receipt_cls.create,
+        )
 
 
 _REAL_PROFILE = _ReceiptPersistenceProfile(
@@ -172,12 +182,7 @@ def load_real_preview_receipt(
     *,
     authorized_output_root: str | os.PathLike[str] | None = None,
 ) -> RealPreviewReceipt:
-    return load_sealed_receipt(
-        path,
-        authorized_output_root=authorized_output_root,
-        label=_REAL_PROFILE.label,
-        create_receipt=RealPreviewReceipt.create,
-    )
+    return _REAL_PROFILE.load(path, authorized_output_root)
 
 
 def _load_sealed_fixture_receipt(
@@ -185,12 +190,7 @@ def _load_sealed_fixture_receipt(
     *,
     authorized_output_root: str | os.PathLike[str] | None = None,
 ) -> FixturePreviewReceipt:
-    return load_sealed_receipt(
-        path,
-        authorized_output_root=authorized_output_root,
-        label=_FIXTURE_PROFILE.label,
-        create_receipt=FixturePreviewReceipt.create,
-    )
+    return _FIXTURE_PROFILE.load(path, authorized_output_root)
 
 
 def save_fixture_preview_receipt(
