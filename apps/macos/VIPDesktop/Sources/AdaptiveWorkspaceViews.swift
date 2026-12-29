@@ -85,6 +85,7 @@ struct PersonalSettingsContent: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 10)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -409,6 +410,7 @@ struct LibrarySourcePresentation: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .personalKeyboardFocusRing(cornerRadius: 10)
             .disabled(isWorking)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
@@ -472,6 +474,7 @@ struct CandidatePresentation: View {
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: CGFloat(cardStyle.cornerRadius))
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -521,6 +524,7 @@ struct VideoHitPresentation: View {
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(cardStyle.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: CGFloat(cardStyle.cornerRadius))
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -118,6 +118,7 @@ struct VIPNavigationTab: View {
                 .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: CGFloat(style.cornerRadius))
         .disabled(isDisabled)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -196,6 +197,7 @@ struct VIPCandidateResultCard: View {
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: CGFloat(style.cornerRadius))
         .disabled(isDisabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -264,6 +266,7 @@ struct VIPProposalListItem: View {
             .contentShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius)))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: CGFloat(style.cornerRadius))
         .disabled(isDisabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

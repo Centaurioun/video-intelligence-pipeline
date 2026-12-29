@@ -23,6 +23,7 @@ struct MediaHitCardView: View {
             .background(isSelected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 10)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -47,7 +48,10 @@ struct MediaHitListRow: View {
                 Spacer()
             }
             .padding(8).background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 8)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

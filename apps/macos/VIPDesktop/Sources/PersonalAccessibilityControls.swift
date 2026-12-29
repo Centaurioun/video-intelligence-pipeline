@@ -155,7 +155,55 @@ struct PersonalSelectableSurfaceModifier<FocusValue: Hashable>: ViewModifier {
     }
 }
 
+struct PersonalKeyboardFocusRingStyle: Equatable, Sendable {
+    let focusRingWidth: CGFloat
+    let showsFocusRing: Bool
+
+    static func resolve(isFocused: Bool, increasedContrast: Bool) -> PersonalKeyboardFocusRingStyle {
+        let width: CGFloat = isFocused ? (increasedContrast ? 3 : 2.5) : 0
+        return PersonalKeyboardFocusRingStyle(
+            focusRingWidth: width,
+            showsFocusRing: width > 0
+        )
+    }
+}
+
+struct PersonalKeyboardFocusRingModifier: ViewModifier {
+    var cornerRadius: CGFloat = 8
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+    private var style: PersonalKeyboardFocusRingStyle {
+        PersonalKeyboardFocusRingStyle.resolve(
+            isFocused: isFocused,
+            increasedContrast: colorSchemeContrast == .increased
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if style.showsFocusRing {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: style.focusRingWidth + 1.5)
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: style.focusRingWidth)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .focused($isFocused)
+    }
+}
+
 extension View {
+    func personalKeyboardFocusRing(cornerRadius: CGFloat = 8) -> some View {
+        modifier(PersonalKeyboardFocusRingModifier(cornerRadius: cornerRadius))
+    }
+
     func personalSelectableSurface<FocusValue: Hashable>(
         isSelected: Bool,
         focusValue: FocusValue,
@@ -215,6 +263,25 @@ enum PersonalKeyboardSampleScrubberLogic {
             return index
         }
         return 0
+    }
+
+    static func cardScrubActiveIndex(
+        sampleIDs: [String],
+        scrubID: String?,
+        focusedID: String?,
+        selectedID: String?,
+        hoveredID: String?
+    ) -> Int? {
+        guard !sampleIDs.isEmpty else { return nil }
+        if let scrubID, let index = sampleIDs.firstIndex(of: scrubID) {
+            return index
+        }
+        return activeSampleIndex(
+            sampleIDs: sampleIDs,
+            focusedID: focusedID,
+            selectedID: selectedID,
+            hoveredID: hoveredID
+        )
     }
 }
 

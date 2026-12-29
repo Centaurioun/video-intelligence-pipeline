@@ -152,4 +152,83 @@ final class PersonalAccessibilityControlsTests: XCTestCase {
         XCTAssertFalse(emptyFallback.isIndexed)
         XCTAssertEqual(emptyFallback.labelText, "EXCLUDED")
     }
+
+    func testKeyboardFocusRingStyleResolvesStandardAndIncreasedContrast() {
+        let unfocused = PersonalKeyboardFocusRingStyle.resolve(isFocused: false, increasedContrast: false)
+        XCTAssertFalse(unfocused.showsFocusRing)
+        XCTAssertEqual(unfocused.focusRingWidth, 0)
+
+        let unfocusedHighContrast = PersonalKeyboardFocusRingStyle.resolve(isFocused: false, increasedContrast: true)
+        XCTAssertFalse(unfocusedHighContrast.showsFocusRing)
+        XCTAssertEqual(unfocusedHighContrast.focusRingWidth, 0)
+
+        let focused = PersonalKeyboardFocusRingStyle.resolve(isFocused: true, increasedContrast: false)
+        XCTAssertTrue(focused.showsFocusRing)
+        XCTAssertEqual(focused.focusRingWidth, 2.5)
+
+        let focusedHighContrast = PersonalKeyboardFocusRingStyle.resolve(isFocused: true, increasedContrast: true)
+        XCTAssertTrue(focusedHighContrast.showsFocusRing)
+        XCTAssertEqual(focusedHighContrast.focusRingWidth, 3)
+        XCTAssertGreaterThan(focusedHighContrast.focusRingWidth, focused.focusRingWidth)
+    }
+
+    func testCardScrubActiveIndexPrefersActiveScrubIDBeforeFallback() {
+        let ids = ["window-0", "window-1", "window-2"]
+
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.cardScrubActiveIndex(
+                sampleIDs: ids,
+                scrubID: "window-2",
+                focusedID: "window-1",
+                selectedID: "window-0",
+                hoveredID: "window-0"
+            ),
+            2
+        )
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.cardScrubActiveIndex(
+                sampleIDs: ids,
+                scrubID: "stale-id",
+                focusedID: "window-1",
+                selectedID: "window-0",
+                hoveredID: nil
+            ),
+            1
+        )
+        XCTAssertEqual(
+            PersonalKeyboardSampleScrubberLogic.cardScrubActiveIndex(
+                sampleIDs: ids,
+                scrubID: nil,
+                focusedID: nil,
+                selectedID: nil,
+                hoveredID: nil
+            ),
+            0
+        )
+        XCTAssertNil(
+            PersonalKeyboardSampleScrubberLogic.cardScrubActiveIndex(
+                sampleIDs: [],
+                scrubID: "window-0",
+                focusedID: "window-0",
+                selectedID: "window-0",
+                hoveredID: "window-0"
+            )
+        )
+    }
+
+    func testEvidenceDrawerAccessibilityStateIsolatesBackgroundAndKeepsProvenanceReadOnly() {
+        let closed = VIPEvidenceDrawerAccessibilityState.resolve(isOpen: false)
+        XCTAssertFalse(closed.isBackgroundAccessibilityHidden)
+        XCTAssertTrue(closed.isBackgroundHitTestingEnabled)
+        XCTAssertFalse(closed.showsDismissScrim)
+        XCTAssertEqual(closed.dismissScrimLabel, "Dismiss evidence drawer")
+        XCTAssertFalse(closed.provenanceCardsAreInteractive)
+
+        let open = VIPEvidenceDrawerAccessibilityState.resolve(isOpen: true)
+        XCTAssertTrue(open.isBackgroundAccessibilityHidden)
+        XCTAssertFalse(open.isBackgroundHitTestingEnabled)
+        XCTAssertTrue(open.showsDismissScrim)
+        XCTAssertEqual(open.dismissScrimLabel, "Dismiss evidence drawer")
+        XCTAssertFalse(open.provenanceCardsAreInteractive)
+    }
 }

@@ -53,6 +53,26 @@ struct VIPShellHeaderBar<Tabs: View, ContextMeta: View>: View {
     }
 }
 
+struct VIPEvidenceDrawerAccessibilityState: Equatable, Sendable {
+    static let dismissScrimLabel = "Dismiss evidence drawer"
+
+    let isBackgroundAccessibilityHidden: Bool
+    let isBackgroundHitTestingEnabled: Bool
+    let showsDismissScrim: Bool
+    let dismissScrimLabel: String
+    let provenanceCardsAreInteractive: Bool
+
+    static func resolve(isOpen: Bool) -> VIPEvidenceDrawerAccessibilityState {
+        VIPEvidenceDrawerAccessibilityState(
+            isBackgroundAccessibilityHidden: isOpen,
+            isBackgroundHitTestingEnabled: !isOpen,
+            showsDismissScrim: isOpen,
+            dismissScrimLabel: dismissScrimLabel,
+            provenanceCardsAreInteractive: false
+        )
+    }
+}
+
 struct VIPEvidenceDrawerPanel: View {
     let environmentLabel: String
     let statusSummary: String
@@ -67,22 +87,20 @@ struct VIPEvidenceDrawerPanel: View {
                     .foregroundStyle(VIPThemeColors.primaryText.color)
                 Spacer()
                 VIPNavigationTab(title: "Close", isActive: false, action: onClose)
+                    .keyboardShortcut(.cancelAction)
             }
             VIPStatusPill(label: "EXPORT: FALSE", tone: .info)
-            VIPProposalListItem(
+            provenanceCard(
                 title: "Environment Provenance",
-                subtitle: environmentLabel,
-                action: {}
+                subtitle: environmentLabel
             )
-            VIPProposalListItem(
+            provenanceCard(
                 title: "Active Selection Continuity",
-                subtitle: activeSelectionLabel,
-                action: {}
+                subtitle: activeSelectionLabel
             )
-            VIPProposalListItem(
+            provenanceCard(
                 title: "Process & Authority State",
-                subtitle: statusSummary,
-                action: {}
+                subtitle: statusSummary
             )
             Text("Progress is never fabricated. Review state does not equal HUMAN_ACCEPTED.")
                 .font(VIPTypographyScale.cardMetadata.font)
@@ -92,6 +110,28 @@ struct VIPEvidenceDrawerPanel: View {
         .padding(CGFloat(VIPSpacingTokens.panelGapWide))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(VIPThemeColors.surfacePanel.color)
+    }
+
+    private func provenanceCard(title: String, subtitle: String) -> some View {
+        let style = VIPProposalListItemStyle.resolve(isSelected: false)
+        return VStack(alignment: .leading, spacing: CGFloat(style.verticalSpacing)) {
+            Text(title)
+                .font(style.titleTypography.font)
+                .foregroundStyle(style.titleColor.color)
+                .lineLimit(2)
+            Text(subtitle)
+                .font(style.subtitleTypography.font)
+                .foregroundStyle(style.subtitleColor.color)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CGFloat(style.verticalPadding))
+        .padding(.horizontal, CGFloat(style.horizontalPadding))
+        .background(
+            RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius))
+                .fill(style.background.color)
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -297,17 +337,24 @@ struct VIPEvidenceDrawerOverlay<Content: View, Drawer: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = VIPEvidenceDrawerGeometry.make(availableWidth: Double(proxy.size.width))
+            let accessibilityState = VIPEvidenceDrawerAccessibilityState.resolve(isOpen: isOpen)
             ZStack(alignment: .trailing) {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .opacity(isOpen ? (1.0 - layout.contextDimmingOpacity) : 1.0)
-                    .allowsHitTesting(!isOpen)
-                if isOpen {
+                    .allowsHitTesting(accessibilityState.isBackgroundHitTestingEnabled)
+                    .accessibilityHidden(isOpen)
+                if accessibilityState.showsDismissScrim {
                     HStack(spacing: 0) {
-                        Color.clear
-                            .frame(width: CGFloat(layout.dimmedContextWidth))
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: onDismiss)
+                        Button(action: onDismiss) {
+                            Color.clear
+                                .frame(width: CGFloat(layout.dimmedContextWidth))
+                                .frame(maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .personalKeyboardFocusRing(cornerRadius: 0)
+                        .accessibilityLabel("Dismiss evidence drawer")
                         drawer
                             .frame(width: CGFloat(layout.drawerWidth))
                             .frame(maxHeight: .infinity, alignment: .topLeading)

@@ -53,6 +53,7 @@ struct PersonalLocalHitPresentation: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 10)
         .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

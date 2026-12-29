@@ -157,6 +157,7 @@ struct LibraryWorkspaceView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 8)
         .disabled(!row.isActionable || model.isWorking)
         .accessibilityAddTraits(row.source_key == model.selectedLibraryCatalogKey ? .isSelected : [])
     }
@@ -241,6 +242,7 @@ struct LibraryWorkspaceView: View {
                 .stroke(tile.identity == selectedIdentity ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
+        .personalKeyboardFocusRing(cornerRadius: 5)
         .accessibilityLabel("SOURCE sample PTS \(sample.pts), timebase \(sample.timebaseNum) over \(sample.timebaseDen)")
         .accessibilityAddTraits(tile.identity == selectedIdentity ? .isSelected : [])
         .disabled(sample.mediaState != .ready || model.isWorking)
@@ -279,6 +281,7 @@ struct CollectionsWorkspaceView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(model.collections) { item in
+                            let isSelected = model.selectedCollection?.collection_id == item.collection_id
                             Button {
                                 model.openCollection(item)
                             } label: {
@@ -288,9 +291,11 @@ struct CollectionsWorkspaceView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .background(model.selectedCollection?.collection_id == item.collection_id
-                                ? Color.accentColor.opacity(0.15) : Color.clear)
+                            .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6))
+                            .personalKeyboardFocusRing(cornerRadius: 6)
                             .disabled(model.isWorking)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                 }
