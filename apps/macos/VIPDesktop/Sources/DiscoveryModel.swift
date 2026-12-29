@@ -179,7 +179,7 @@ final class DiscoveryModel: ObservableObject {
     var startupContextID = UUID()
     var activePersonalLocalSearchID: UUID?
     var activePersonalLocalPresentationID: UUID?
-    var activePersonalLocalPlaybackID: UUID?
+    var playbackRequestCoordinator = PlaybackRequestCoordinator()
     var discoverModeContextID = UUID()
     var personalLocalInputGeneration: UInt64 = 0
     let makePlaybackPlayer: (URL) -> AVPlayer

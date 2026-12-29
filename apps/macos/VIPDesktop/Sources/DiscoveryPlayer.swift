@@ -1,11 +1,89 @@
 import Foundation
 import AVKit
 
+struct PlaybackRequestToken: Equatable {
+    let generation: UInt64
+    let startupContextID: UUID
+    let startupSettings: BridgeStartupSettings
+    let owner: PlaybackPresentationOwner
+}
+
+struct PlaybackRequestCoordinator {
+    private(set) var generation: UInt64 = 0
+    private(set) var activeToken: PlaybackRequestToken?
+
+    mutating func beginRequest(
+        startupContextID: UUID,
+        startupSettings: BridgeStartupSettings,
+        owner: PlaybackPresentationOwner
+    ) -> PlaybackRequestToken {
+        generation &+= 1
+        let token = PlaybackRequestToken(
+            generation: generation,
+            startupContextID: startupContextID,
+            startupSettings: startupSettings,
+            owner: owner
+        )
+        activeToken = token
+        return token
+    }
+
+    @discardableResult
+    mutating func invalidate() -> Bool {
+        let hadActiveToken = activeToken != nil
+        generation &+= 1
+        activeToken = nil
+        return hadActiveToken
+    }
+
+    func isCurrent(
+        _ token: PlaybackRequestToken,
+        startupContextID: UUID,
+        startupSettings: BridgeStartupSettings
+    ) -> Bool {
+        activeToken == token
+            && token.startupContextID == startupContextID
+            && token.startupSettings == startupSettings
+    }
+
+    mutating func complete(_ token: PlaybackRequestToken) -> Bool {
+        guard activeToken == token else { return false }
+        activeToken = nil
+        return true
+    }
+}
+
 extension DiscoveryModel {
     enum PlaybackSeekOutcome {
         case completed
         case failed(itemFailed: Bool)
         case cancelled
+    }
+
+    @discardableResult
+    func beginPlaybackRequest(for owner: PlaybackPresentationOwner) -> PlaybackRequestToken {
+        preparePlayback(for: owner)
+        let token = playbackRequestCoordinator.beginRequest(
+            startupContextID: startupContextID,
+            startupSettings: startupSettings,
+            owner: owner
+        )
+        isWorking = true
+        return token
+    }
+
+    func isCurrentPlaybackRequest(_ token: PlaybackRequestToken) -> Bool {
+        playbackRequestCoordinator.isCurrent(
+            token,
+            startupContextID: startupContextID,
+            startupSettings: startupSettings
+        )
+    }
+
+    func finishPlaybackRequest(_ token: PlaybackRequestToken) {
+        if playbackRequestCoordinator.complete(token) {
+            isWorking = false
+        }
     }
 
     private func cancelActivePlaybackSeek() {
@@ -70,6 +148,9 @@ extension DiscoveryModel {
     }
 
     func clearPlayer() {
+        if playbackRequestCoordinator.invalidate() {
+            isWorking = false
+        }
         cancelActivePlaybackSeek()
         player?.pause()
         player = nil

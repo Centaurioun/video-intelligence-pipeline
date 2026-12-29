@@ -44,9 +44,6 @@ extension DiscoveryModel {
             )
             // Acknowledgement establishes the exact hit set used by collection saves. It is
             // independent from optional visual presentation and never implies availability.
-            livePersonalLocalMediaAcceptance = nil
-            acknowledgedPersonalLocalAcceptance = nil
-            mediaRequestGeneration &+= 1
             if suppliedClient == nil {
                 guard let acceptedMediaSnapshot,
                       await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
@@ -54,9 +51,15 @@ extension DiscoveryModel {
                     personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
                     return
                 }
-                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
                 guard searchStillCurrent() else { return }
+                mediaRequestGeneration &+= 1
+                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
                 livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
+            } else {
+                guard searchStillCurrent() else { return }
+                mediaRequestGeneration &+= 1
+                livePersonalLocalMediaAcceptance = nil
+                acknowledgedPersonalLocalAcceptance = nil
             }
             replacePersonalSelection(with: acceptedMediaSnapshot)
             guard searchStillCurrent() else { return }
