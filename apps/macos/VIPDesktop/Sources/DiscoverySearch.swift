@@ -84,41 +84,94 @@ extension DiscoveryModel {
         }
     }
 
-    func select(_ candidate: BridgeCandidate) {
-        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+#if DEBUG
+    @MainActor static var selectResponseBarrierForTesting: ((String) async -> Void)?
+#endif
+
+    private struct SelectionOperationContext {
+        let operationID: UUID
+        let contextID: UUID
+        let settings: BridgeStartupSettings
+        let mode: RetrievalMode
+        let searchMode: DiscoverSearchMode
+        let section: WorkspaceSection
+        let hadCandidates: Bool
+    }
+
+    @discardableResult
+    func select(_ candidate: BridgeCandidate) -> Task<Void, Never>? {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return nil }
         guard let ref = candidate.candidate_ref, !ref.isEmpty else {
-            clearPlayer()
-            if candidate.hasVerifiedSourceIdentity {
-                previewStatus = "Preview not requested."
-                cachedPreviewStatus = "Cached contact sheet not requested."
-            } else {
-                previewStatus = "Unavailable without session candidate reference."
-                cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
-            }
-            cachedPreviewImage = nil
-            selectedCandidate = candidate
-            return
+            applyDirectSelection(candidate)
+            return nil
         }
-        guard !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
+        guard !manifestPath.isEmpty, !indexRoot.isEmpty else { return nil }
         ensureBridgeAccessLease()
-        isWorking = true
-        cachedPreviewImage = nil
-        cachedPreviewStatus = "Cached contact sheet not requested."
-        let settings = startupSettings
-        Task {
+        let selectionContext = beginSelectionOperation()
+        return Task {
+            defer { completeDiscoveryOperation(selectionContext.operationID) }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
                     return try await bridge.performOnIOWorker {
-                        try bridge.run(settings: settings, operation: "candidate_detail", arguments: ["candidate_ref": ref])
+                        try bridge.run(settings: selectionContext.settings, operation: "candidate_detail", arguments: ["candidate_ref": ref])
                     }
                 }.value
+#if DEBUG
+                await Self.selectResponseBarrierForTesting?(ref)
+#endif
+                guard isCurrentSelectionOperation(selectionContext) else { return }
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 clearPlayer()
                 previewStatus = "Preview not requested."
                 selectedCandidate = response.result?.candidate?.mergingHybridMetadata(from: candidate)
                 if selectedCandidate == nil { status = response.result?.error_code ?? "Candidate detail unavailable." }
-            } catch { status = error.localizedDescription }
-            isWorking = false
+            } catch {
+                guard isCurrentSelectionOperation(selectionContext) else { return }
+                status = error.localizedDescription
+            }
         }
+    }
+
+    private func applyDirectSelection(_ candidate: BridgeCandidate) {
+        clearPlayer()
+        if candidate.hasVerifiedSourceIdentity {
+            previewStatus = "Preview not requested."
+            cachedPreviewStatus = "Cached contact sheet not requested."
+        } else {
+            previewStatus = "Unavailable without session candidate reference."
+            cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
+        }
+        cachedPreviewImage = nil
+        selectedCandidate = candidate
+    }
+
+    private func beginSelectionOperation() -> SelectionOperationContext {
+        let context = SelectionOperationContext(
+            operationID: UUID(),
+            contextID: startupContextID,
+            settings: startupSettings,
+            mode: retrievalMode,
+            searchMode: discoverSearchMode,
+            section: section,
+            hadCandidates: !candidates.isEmpty
+        )
+        activeDiscoveryOperationID = context.operationID
+        isWorking = true
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+        return context
+    }
+
+    private func isCurrentSelectionOperation(_ context: SelectionOperationContext) -> Bool {
+        guard !Task.isCancelled,
+              activeDiscoveryOperationID == context.operationID,
+              startupContextID == context.contextID,
+              startupSettings == context.settings else {
+            return false
+        }
+        return retrievalMode == context.mode
+            && discoverSearchMode == context.searchMode
+            && section == context.section
+            && (!context.hadCandidates || !candidates.isEmpty)
     }
 }
