@@ -823,6 +823,31 @@ private final class StagedRelinkResourceAccessor: SecurityScopedResourceAccessor
     func stopAccessing(_ url: URL) {}
 }
 
+private func decodeManagedLibraryReplyJSON(_ json: String) throws -> ManagedLibraryReply {
+    try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+}
+
+@MainActor
+private func makeStagedRelinkLibraryModel(refusedPath: String) -> PersonalLibraryManagementModel {
+    let replies: [BridgeOperation: String] = [
+        .library_relink: #"{"status":"OK","library_id":"lib-1"}"#,
+        .library_list: #"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#,
+        .library_status: #"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#,
+    ]
+    return PersonalLibraryManagementModel(
+        libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+        selection: "lib-1"
+    ) { operation, args in
+        if operation == .library_relink, args["path"] as? String == refusedPath {
+            throw BridgeError.operationFailure("RELINK_REFUSED")
+        }
+        guard let payload = replies[operation] else {
+            throw BridgeError.unsupportedOperation
+        }
+        return try decodeManagedLibraryReplyJSON(payload)
+    }
+}
+
 extension PersonalLibraryManagementTests {
     @MainActor
     func testFailedManualRelinkPreservesExistingBookmarkAndReleasesTemporaryLease() async throws {
@@ -839,34 +864,7 @@ extension PersonalLibraryManagementTests {
             bookmarkStore: store,
             accessManager: accessManager
         )
-
-        let libraryModel = PersonalLibraryManagementModel(
-            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
-            selection: "lib-1"
-        ) { operation, args in
-            switch operation {
-            case .library_relink:
-                if args["path"] as? String == refusedURL.path {
-                    throw BridgeError.operationFailure("RELINK_REFUSED")
-                }
-                return try JSONDecoder().decode(
-                    ManagedLibraryReply.self,
-                    from: Data(#"{"status":"OK","library_id":"lib-1"}"#.utf8)
-                )
-            case .library_list:
-                return try JSONDecoder().decode(
-                    ManagedLibraryReply.self,
-                    from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8)
-                )
-            case .library_status:
-                return try JSONDecoder().decode(
-                    ManagedLibraryReply.self,
-                    from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
-                )
-            default:
-                throw BridgeError.unsupportedOperation
-            }
-        }
+        let libraryModel = makeStagedRelinkLibraryModel(refusedPath: refusedURL.path)
 
         let refusedOK = await libraryModel.performStagedRelink(url: refusedURL, discoveryModel: discoveryModel)
         XCTAssertFalse(refusedOK)
@@ -886,13 +884,11 @@ extension PersonalLibraryManagementTests {
 
     @MainActor
     func testGuidedRelinkClearsPlaybackPermissionDeniedOnNilAndRefreshedStatus() throws {
-        let offlineDetail = try JSONDecoder().decode(
-            ManagedLibraryReply.self,
-            from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"OFFLINE","can_index":true}"#.utf8)
+        let offlineDetail = try decodeManagedLibraryReplyJSON(
+            #"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"OFFLINE","can_index":true}"#
         )
-        let availableDetail = try JSONDecoder().decode(
-            ManagedLibraryReply.self,
-            from: Data(#"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+        let availableDetail = try decodeManagedLibraryReplyJSON(
+            #"{"status":"OK","library_id":"lib-1","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#
         )
         let libraryModel = PersonalLibraryManagementModel(
             libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],

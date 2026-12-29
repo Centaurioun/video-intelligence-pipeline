@@ -1334,10 +1334,42 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        if operation == .library_create {
-            model.authorizePersonalLibraryURL(url, libraryID: nil)
+        if operation == .library_relink {
+            requestManualRelink(to: url)
+        } else {
+            requestLibraryCreate(at: url)
         }
-        request(operation, path: url.path, authorizedURL: url)
+    }
+
+    private func requestManualRelink(to url: URL) {
+        guard !libraryModel.busy else { return }
+        presentationState.selectLibrary(libraryModel.selection)
+        Task { @MainActor in
+            if await libraryModel.performStagedRelink(url: url, discoveryModel: model) {
+                playbackPermissionDenied = false
+            }
+        }
+    }
+
+    private func requestLibraryCreate(at url: URL) {
+        model.authorizePersonalLibraryURL(url, libraryID: nil)
+        guard !libraryModel.busy else { return }
+        presentationState.selectLibrary(libraryModel.selection)
+        Task { @MainActor in
+            var rekeyedCreatedBookmark = false
+            let succeeded = await libraryModel.perform(
+                .library_create,
+                path: url.path,
+                using: model.manageLibrary,
+                onLibraryCreated: { createdID in
+                    model.rekeyPersonalLibraryBookmark(for: url, to: createdID)
+                    rekeyedCreatedBookmark = true
+                }
+            )
+            if !succeeded, !rekeyedCreatedBookmark {
+                model.removePersonalLibraryBookmark(forKey: url.standardizedFileURL.path)
+            }
+        }
     }
 
     private func submitSearch() {
@@ -1347,49 +1379,35 @@ struct PersonalLibraryManagementView: View {
         request(.library_search)
     }
 
-    private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
+    private func request(_ operation: BridgeOperation) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
-        if operation == .library_relink, let authorizedURL {
-            Task { @MainActor in
-                if await libraryModel.performStagedRelink(url: authorizedURL, discoveryModel: model) {
-                    playbackPermissionDenied = false
-                }
-            }
-            return
-        }
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
         Task { @MainActor in
-            var rekeyedCreatedBookmark = false
-            let succeeded = await libraryModel.perform(
+            _ = await libraryModel.perform(
                 operation,
-                path: path,
                 query: query,
-                using: model.manageLibrary,
-                onLibraryCreated: { createdID in
-                    if let authorizedURL {
-                        model.rekeyPersonalLibraryBookmark(for: authorizedURL, to: createdID)
-                        rekeyedCreatedBookmark = true
-                    }
-                }
+                using: model.manageLibrary
             ) { result in
-                if let searchToken, let generationID = result.generation {
-                    let found = result.hits ?? []
-                    if presentationState.accept(searchToken, generation: generationID, hits: found) {
-                        let previouslyVisible = visiblePreviewIDs
-                        cancelPreviewWork()
-                        previewStates = [:]
-                        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
-                        for hit in found where previouslyVisible.contains(hit.id) {
-                            enqueuePreviewIfNeeded(hit)
-                        }
-                    }
-                }
+                applySearchResult(result, searchToken: searchToken)
             }
-            if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
-                model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
-            }
+        }
+    }
+
+    private func applySearchResult(
+        _ result: ManagedLibraryReply,
+        searchToken: PersonalDiscoveryState.SearchToken?
+    ) {
+        guard let searchToken, let generationID = result.generation else { return }
+        let found = result.hits ?? []
+        guard presentationState.accept(searchToken, generation: generationID, hits: found) else { return }
+        let previouslyVisible = visiblePreviewIDs
+        cancelPreviewWork()
+        previewStates = [:]
+        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
+        for hit in found where previouslyVisible.contains(hit.id) {
+            enqueuePreviewIfNeeded(hit)
         }
     }
 }
