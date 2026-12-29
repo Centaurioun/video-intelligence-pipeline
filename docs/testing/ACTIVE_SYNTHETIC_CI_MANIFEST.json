@@ -1620,6 +1620,12 @@
       "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_read_stability.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python stdlib regression tests for _read_stable, _read_stable_bounded, and _open_regular_nofollow stability checks."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_catalog_surface.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
