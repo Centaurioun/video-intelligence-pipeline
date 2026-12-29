@@ -148,6 +148,7 @@ def _bridge_for_service(tmp_path: Path, service):
 
 def test_500_frame_media_image_uses_single_projection_and_linear_wal_publish(tmp_path, monkeypatch):
     from vip_fvs import media_derivatives
+    from vip_fvs._bridge_dispatch import dispatch_media_operation
     from vip_fvs.media_presentation import MediaPresentationService
 
     service, payload, cache_root = _multi_frame_service(tmp_path, frame_count=500)
@@ -182,7 +183,7 @@ def test_500_frame_media_image_uses_single_projection_and_linear_wal_publish(tmp
     server = _bridge_for_service(tmp_path, service)
     try:
         target_id = derivative_ids[-1]
-        response = server._media_dispatch("media_image", {
+        response = dispatch_media_operation(server, "media_image", {
             "scope": service.default_scope.to_dict(), "derivative_id": target_id,
         })
         assert projection_calls == 1
@@ -197,7 +198,7 @@ def test_500_frame_media_image_uses_single_projection_and_linear_wal_publish(tmp
         assert raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9")
         assert len(raw) == response["image_byte_length"]
 
-        missing = server._media_dispatch("media_image", {
+        missing = dispatch_media_operation(server, "media_image", {
             "scope": service.default_scope.to_dict(), "derivative_id": "0" * 64,
         })
         assert missing == {"status": "ERROR", "error_code": "MEDIA_RENDITION_UNAVAILABLE"}
