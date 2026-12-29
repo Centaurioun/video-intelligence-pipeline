@@ -132,6 +132,24 @@ from ._pilot_transport_query import (
     _validate_operational_status_window,
     _validate_retrieval_authority_query_scope,
 )
+from ._pilot_transport_results import (
+    _SerializationOptions,
+    _bind_serialization_options,
+    _has_valid_pilot_hit_coordinates,
+    _has_valid_pilot_hit_score_and_evidence,
+    _project_serialized_window_hit,
+    _validate_and_project_pilot_hit,
+    _build_pilot_authority_receipt,
+    _APPROVED_EVIDENCE_CLASSES,
+)
+from ._pilot_transport_resources import (
+    _prepare_mps_lock_parent,
+    GlobalMPSConcurrencyLock,
+    _regular_file_size_nofollow,
+    _measure_temp_dir_bytes,
+    _read_torch_mps_allocated_bytes,
+    _measure_standalone_session_telemetry,
+)
 
 PERSONAL_LOCAL_MAX_QUERY_SECONDS = 300.0
 PERSONAL_LOCAL_MAX_RSS_BYTES = 12 * 1024 * 1024 * 1024
@@ -140,15 +158,6 @@ PERSONAL_LOCAL_MAX_TEMP_BYTES = 8 * 1024 * 1024 * 1024
 
 
 _SAFE_CODE = re.compile(r"^[A-Z0-9_]{1,64}$")
-
-
-_APPROVED_EVIDENCE_CLASSES = frozenset({
-    "MEASURED",
-    "MATCHED",
-    "VISUALLY_OBSERVED",
-    "AUDIO_OBSERVED",
-    "EDITORIAL_INFERENCE",
-})
 
 
 _REQUIRED_OFFLINE_ENV_FLAGS = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "PYTHONNOUSERSITE")
@@ -166,73 +175,6 @@ def _require_offline_containment(env: Mapping[str, str] | None = None) -> None:
         raise ValueError("ACTUAL_PILOT_OFFLINE_CONTAINMENT_REQUIRED")
 
 
-def _prepare_mps_lock_parent(parent: Path) -> None:
-    if parent.is_symlink():
-        raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
-    parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not stat.S_ISDIR(parent.lstat().st_mode):
-        raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
-
-
-class GlobalMPSConcurrencyLock:
-    """Cross-process non-blocking exclusive lock enforcing global MPS limit = 1."""
-
-    def __init__(self, lock_path: str | Path = DEFAULT_GLOBAL_MPS_LOCK_PATH) -> None:
-        self.lock_path = Path(lock_path)
-
-    def _open_lock_fd(self) -> int:
-        _prepare_mps_lock_parent(self.lock_path.parent)
-        if self.lock_path.is_symlink():
-            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
-        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
-        try:
-            fd = os.open(self.lock_path, flags, 0o600)
-        except OSError as exc:
-            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
-            return fd
-        except Exception:
-            os.close(fd)
-            raise
-
-    def acquire_nonblocking_fd(self) -> int:
-        """Acquire non-blocking exclusive MPS lock and return the held file descriptor."""
-        fd = self._open_lock_fd()
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fd
-        except BlockingIOError as exc:
-            os.close(fd)
-            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
-        except OSError as exc:
-            os.close(fd)
-            if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
-                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
-            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
-        except BaseException:
-            os.close(fd)
-            raise
-
-    @staticmethod
-    def release_fd(fd: int) -> None:
-        """Release and close a file descriptor obtained from acquire_nonblocking_fd()."""
-        try:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-        finally:
-            os.close(fd)
-
-    @contextmanager
-    def acquire(self):
-        fd = self.acquire_nonblocking_fd()
-        try:
-            yield self.lock_path
-        finally:
-            self.release_fd(fd)
-
-
 def _callable_accepts_kwarg(fn: Callable[..., Any], kwarg_name: str) -> bool:
     try:
         sig = inspect.signature(fn)
@@ -245,63 +187,6 @@ def _callable_accepts_kwarg(fn: Callable[..., Any], kwarg_name: str) -> bool:
         if param.name == kwarg_name and param.kind in accepted_kinds:
             return True
     return False
-
-
-def _regular_file_size_nofollow(entry_path: str) -> int:
-    try:
-        info = os.lstat(entry_path)
-    except OSError:
-        return 0
-    return int(info.st_size) if stat.S_ISREG(info.st_mode) else 0
-
-
-def _measure_temp_dir_bytes(temp_dir: Path) -> int:
-    """Measure regular-file bytes under temp_dir safely without following symlinks."""
-    if not temp_dir.exists() or temp_dir.is_symlink():
-        return 0
-    total = 0
-    for root, _dirs, files in os.walk(temp_dir, followlinks=False):
-        total += sum(_regular_file_size_nofollow(os.path.join(root, name)) for name in files)
-    return total
-
-
-def _read_torch_mps_allocated_bytes() -> int:
-    torch_mod = sys.modules.get("torch")
-    if torch_mod is None:
-        return 0
-    mps_backend = getattr(getattr(torch_mod, "backends", None), "mps", None)
-    is_available = getattr(mps_backend, "is_available", None)
-    if not callable(is_available) or not is_available():
-        return 0
-    allocated_fn = getattr(getattr(torch_mod, "mps", None), "driver_allocated_memory", None)
-    return int(allocated_fn()) if callable(allocated_fn) else 0
-
-
-def _measure_standalone_session_telemetry(
-    started_monotonic: float,
-    text_query_inputs: int,
-    *,
-    temp_root: Path | None = None,
-) -> object:
-    """Measure real local process/session telemetry without importing torch."""
-    from .pilot_retrieval import StandaloneRetrievalSessionTelemetry
-
-    elapsed_seconds = max(0.0, time.monotonic() - started_monotonic)
-    usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak_rss_bytes = int(usage) if sys.platform == "darwin" else int(usage) * 1024
-    temp_dir = Path(temp_root) if temp_root is not None else Path(tempfile.gettempdir())
-    return StandaloneRetrievalSessionTelemetry(
-        model_loads=1,
-        video_inputs=0,
-        image_inputs=0,
-        text_query_inputs=text_query_inputs,
-        is_test_double=False,
-        terminal_stopped=False,
-        elapsed_seconds=elapsed_seconds,
-        peak_rss_bytes=peak_rss_bytes,
-        mps_driver_bytes=_read_torch_mps_allocated_bytes(),
-        temp_bytes=_measure_temp_dir_bytes(temp_dir),
-    )
 
 
 def _is_genuine_checked_eg2_runtime(candidate: object) -> bool:
@@ -388,105 +273,6 @@ def _terminate_worker_fail_closed(worker: object, *, grace_seconds: float) -> bo
     _invoke_first_hook_quietly(worker, ("kill",))
     _wait_worker_quietly(worker, grace_seconds)
     return not _worker_is_alive(worker)
-
-
-@dataclass(frozen=True)
-class _SerializationOptions:
-    admission_receipt_sha256: str
-    operational_release_sha256: str | None
-    runtime: object
-    authority_mode: str = "HARDWARE_SE"
-    local_policy_sha256: str | None = None
-    query_scope_mode: str = "FIXED_QUERY"
-
-
-_SERIALIZATION_REQUIRED_KEYS = frozenset({
-    "admission_receipt_sha256", "operational_release_sha256", "runtime",
-})
-_SERIALIZATION_ALL_KEYS = _SERIALIZATION_REQUIRED_KEYS | {
-    "authority_mode", "local_policy_sha256", "query_scope_mode",
-}
-
-
-def _bind_serialization_options(options: dict[str, Any]) -> _SerializationOptions:
-    missing = _SERIALIZATION_REQUIRED_KEYS - set(options)
-    if missing:
-        raise TypeError(f"missing required keyword-only arguments: {sorted(missing)}")
-    unknown = set(options) - _SERIALIZATION_ALL_KEYS
-    if unknown:
-        raise TypeError(f"unexpected keyword argument {sorted(unknown)[0]!r}")
-    return _SerializationOptions(**options)
-
-
-def _has_valid_pilot_hit_coordinates(hit: Any) -> bool:
-    if not _is_positive_int(hit.rank) or not _is_nonnegative_int(hit.stream_index):
-        return False
-    if type(hit.start_pts) is not int or type(hit.end_pts_exclusive) is not int:
-        return False
-    if hit.end_pts_exclusive <= hit.start_pts:
-        return False
-    return _is_positive_int(hit.timebase_num) and _is_positive_int(hit.timebase_den)
-
-
-def _has_valid_pilot_hit_score_and_evidence(hit: Any) -> bool:
-    if not isinstance(hit.score, (int, float)) or isinstance(hit.score, bool):
-        return False
-    if not math.isfinite(float(hit.score)):
-        return False
-    return hit.evidence_class in _APPROVED_EVIDENCE_CLASSES
-
-
-def _project_serialized_window_hit(hit: Any) -> dict[str, Any]:
-    bindings = [
-        {
-            "occurrence_id": binding.occurrence_id,
-            "source_revision_id": binding.source_revision_id,
-            "authorization_ref": binding.authorization_ref,
-            "temporal_binding_sha256": binding.temporal_binding_sha256,
-        }
-        for binding in hit.occurrence_bindings
-    ]
-    return {
-        "rank": hit.rank,
-        "score": float(hit.score),
-        "window_fingerprint": hit.window_fingerprint,
-        "source_sha256": hit.source_sha256,
-        "occurrence_bindings": bindings,
-        "stream_index": hit.stream_index,
-        "start_pts": hit.start_pts,
-        "end_pts_exclusive": hit.end_pts_exclusive,
-        "timebase_num": hit.timebase_num,
-        "timebase_den": hit.timebase_den,
-        "evidence_class": hit.evidence_class,
-    }
-
-
-def _validate_and_project_pilot_hit(hit: Any) -> dict[str, Any]:
-    if not _has_valid_pilot_hit_coordinates(hit) or not _has_valid_pilot_hit_score_and_evidence(hit):
-        raise ValueError("ACTUAL_PILOT_HIT_PROVENANCE_INVALID")
-    return _project_serialized_window_hit(hit)
-
-
-def _build_pilot_authority_receipt(
-    result: Any,
-    opts: _SerializationOptions,
-    is_open_query: bool,
-    limitation_marker: str,
-) -> dict[str, Any]:
-    receipt: dict[str, Any] = {
-        "authority_id": result.run_id,
-        "authority_sha256": result.authority_sha256,
-        "admission_receipt_sha256": opts.admission_receipt_sha256,
-        "query_sha256": result.query_sha256,
-        "operational_release_sha256": opts.operational_release_sha256,
-        "limitation_marker": limitation_marker,
-    }
-    if opts.authority_mode == "LOCAL_POLICY":
-        receipt["authority_mode"] = "LOCAL_POLICY"
-        receipt["local_policy_sha256"] = opts.local_policy_sha256
-        if is_open_query:
-            receipt["query_scope_mode"] = "OPEN_QUERY"
-    return receipt
 
 
 def serialize_actual_pilot_retrieval_result(

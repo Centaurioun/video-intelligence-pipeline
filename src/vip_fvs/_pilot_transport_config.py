@@ -269,9 +269,7 @@ def _canonical_ascii_json_line(payload: Mapping[str, Any]) -> bytes:
 
 
 def _validate_absolute_path_str(value: object, *, code: str) -> Path:
-    if type(value) is not str or not value:
-        raise ValueError(code)
-    if "\x00" in value:
+    if type(value) is not str or "\x00" in value:
         raise ValueError(code)
     path = Path(value)
     if not path.is_absolute() or ".." in path.parts:
@@ -341,13 +339,17 @@ def _require_hex64_fields(doc: Mapping[str, Any], names: tuple[str, ...]) -> Non
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
 
 
-def _validate_core_config_fields(doc: Mapping[str, Any]) -> None:
+def _validate_config_schema(doc: Mapping[str, Any]) -> None:
     if set(doc) - _ALL_CONFIG_FIELDS:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_UNKNOWN_FIELDS")
     if _REQUIRED_CONFIG_FIELDS - set(doc):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
     if doc["schema_id"] != CONFIG_SCHEMA_ID:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SCHEMA_INVALID")
+
+
+def _validate_core_config_fields(doc: Mapping[str, Any]) -> None:
+    _validate_config_schema(doc)
     _require_nonempty_fields(doc, ("generation_id", "revision_id", "video_space_id", "runtime_identity"))
     _require_hex64_fields(
         doc,
@@ -482,14 +484,15 @@ def _parse_query_scope_config_fields(
     authority_mode: str,
 ) -> tuple[str, int, int, int]:
     query_scope_mode = _require_valid_query_scope_mode(doc)
-    has_open_fields = bool(set(doc) & set(_OPEN_QUERY_ONLY_FIELDS))
-    if query_scope_mode == "OPEN_QUERY":
-        if authority_mode != "LOCAL_POLICY":
-            raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+    is_open = query_scope_mode == "OPEN_QUERY"
+    has_open_fields = not set(doc).isdisjoint(_OPEN_QUERY_ONLY_FIELDS)
+    needs_local_policy = is_open or has_open_fields
+    if needs_local_policy and authority_mode != "LOCAL_POLICY":
+        raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+    if is_open:
         return _parse_open_query_bounds(doc)
     if has_open_fields:
-        code = "OPEN_QUERY_REQUIRES_LOCAL_POLICY" if authority_mode != "LOCAL_POLICY" else "ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID"
-        raise ValueError(code)
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
     return (
         query_scope_mode,
         DEFAULT_OPEN_QUERY_MAX_CHARS,
