@@ -15,7 +15,7 @@ from ._pilot_authority_common import (
     VerifiedPilotOutputAttestation, _FACADE_MODULE, _VERIFIED_AUTHORITY_SEAL,
     _VERIFIED_OPERATIONAL_RELEASE_SEAL, _VERIFIED_OUTPUT_ATTESTATION_SEAL, _canonical_bytes_hook,
     _decode_signature_bytes, _deep_freeze, _facade_attr, _is_canonical_envelope_dict, _is_sha256_hex,
-    _load_strict_json, _parse_time_hook, _plain_authority_value, _text, _verify_domain_signature,
+    _load_strict_json, _parse_time_hook, _plain_authority_value, _resolve_pinned_now_utc, _text, _verify_domain_signature,
 )
 from ._pilot_authority_release import (
     _require, revalidate_pilot_operational_release, verify_operational_release_snapshot,
@@ -585,10 +585,12 @@ def _verify_attestation_binding_and_signature(
     _verify_domain_signature(config.trust_store, payload, PILOT_OUTPUT_ATTESTATION_DOMAIN, signature)
 
 
-def _load_output_attestation_config(current_release: VerifiedPilotOperationalRelease) -> Any:
+def _load_output_attestation_config(
+    current_release: VerifiedPilotOperationalRelease, now_utc: datetime
+) -> Any:
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
-        require_pinned_operational_role,
+        verify_pinned_operational_purpose,
     )
 
     config = load_pinned_operational_trust_config()
@@ -602,7 +604,7 @@ def _load_output_attestation_config(current_release: VerifiedPilotOperationalRel
         "pinned operational trust configuration changed",
         PilotAuthorityUnavailable,
     )
-    require_pinned_operational_role(config, "OUTPUT_ATTESTATION")
+    verify_pinned_operational_purpose(config, "OUTPUT_ATTESTATION", now_utc=now_utc)
     return config
 
 
@@ -621,7 +623,7 @@ def verify_pinned_pilot_output_attestation(
         observed_output, operational_release, build_authority, now
     )
     _verify_observed_output_against_build(observed_output, current_release, build_authority)
-    config = _load_output_attestation_config(current_release)
+    config = _load_output_attestation_config(current_release, _resolve_pinned_now_utc(now))
     _require(type(envelope_bytes) is bytes, "output attestation envelope and independent digest are required")
     _require(
         _is_sha256_hex(expected_digest),

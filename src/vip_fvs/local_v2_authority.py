@@ -349,6 +349,7 @@ def load_local_v2_trust_snapshot(
     owner_local_profile = None
     if config["classification"] == "OWNER_CONTROLLED_LOCAL":
         owner_local_profile = _load_owner_local_deployment_profile()
+        _verify_owner_local_deployment_purpose(owner_local_profile, expected_purpose, now_utc=now)
         approved = owner_local_profile.parsed
         if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
             raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
@@ -396,6 +397,21 @@ def _load_owner_local_deployment_profile():
             or profile.parsed.helper_identity.signer_profile != "APPLE_DEVELOPMENT_LOCAL_V1"):
         raise LocalV2AuthorityDenied("owner-controlled local trust requires the full pinned v3 deployment identity")
     return profile
+
+
+def _verify_owner_local_deployment_purpose(
+    profile: object, expected_purpose: str, *, now_utc: datetime,
+) -> None:
+    """Enforce root-pinned operational role and validity window for owner-local trust."""
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+    from vip_fvs.pilot_trust_config import verify_pinned_operational_purpose
+
+    try:
+        verify_pinned_operational_purpose(profile, expected_purpose, now_utc=now_utc)
+    except PilotAuthorityUnavailable as exc:
+        raise LocalV2AuthorityDenied(
+            f"owner-controlled local trust denies purpose {expected_purpose}: {exc}"
+        ) from exc
 
 
 def _owner_local_profile_matches(config: Mapping[str, object], approved, *, config_start: datetime, config_end: datetime) -> bool:

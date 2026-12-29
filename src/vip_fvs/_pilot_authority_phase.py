@@ -14,8 +14,8 @@ from ._pilot_authority_common import (
     PilotAuthorityUnavailable, PilotBuildAuthority, PilotRetrievalAuthority, PilotTrustSnapshot,
     VerifiedPilotOperationalRelease, _FACADE_MODULE, _VERIFIED_AUTHORITY_SEAL,
     _VERIFIED_OPERATIONAL_RELEASE_SEAL, _canonical_bytes_hook, _decode_signature_bytes, _deep_freeze,
-    _digest, _facade_attr, _is_sha256_hex, _mapping, _parse_time_hook, _plain_authority_value, _text,
-    _verify_domain_signature,
+    _digest, _facade_attr, _is_sha256_hex, _mapping, _parse_time_hook, _plain_authority_value,
+    _resolve_pinned_now_utc, _text, _verify_domain_signature,
 )
 from ._pilot_authority_release import (
     _parse_canonical_envelope, _require, revalidate_pilot_operational_release,
@@ -355,11 +355,11 @@ def _is_sealed_build_authority(authority: Any) -> bool:
 
 
 def _load_matching_pinned_role_config(
-    release: VerifiedPilotOperationalRelease, role: str
+    release: VerifiedPilotOperationalRelease, role: str, now_utc: datetime
 ) -> tuple[Any, PilotTrustSnapshot, IssuerStatus]:
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
-        require_pinned_operational_role,
+        verify_pinned_operational_purpose,
     )
 
     config = load_pinned_operational_trust_config()
@@ -373,7 +373,7 @@ def _load_matching_pinned_role_config(
         "pinned operational trust configuration changed",
         PilotAuthorityUnavailable,
     )
-    require_pinned_operational_role(config, role)
+    verify_pinned_operational_purpose(config, role, now_utc=now_utc)
     status = release.current_status
     _require(
         isinstance(status, IssuerStatus),
@@ -412,7 +412,9 @@ def verify_pinned_pilot_build_authority(
     )
     revalidator = _facade_attr("revalidate_pilot_operational_release", revalidate_pilot_operational_release)
     release = revalidator(operational_release, now=now)
-    config, snapshot, status = _load_matching_pinned_role_config(release, "BUILD")
+    config, snapshot, status = _load_matching_pinned_role_config(
+        release, "BUILD", _resolve_pinned_now_utc(now)
+    )
     build_verifier = _facade_attr("verify_pilot_build_authority", verify_pilot_build_authority)
     verified = build_verifier(
         envelope_bytes,
@@ -565,7 +567,9 @@ def verify_pinned_pilot_retrieval_authority(
         _release_binds_build_digest(current_release, build_authority.digest),
         "operational BUILD release does not match retrieval BUILD authority",
     )
-    config, snapshot, status = _load_matching_pinned_role_config(current_release, "RETRIEVAL")
+    config, snapshot, status = _load_matching_pinned_role_config(
+        current_release, "RETRIEVAL", _resolve_pinned_now_utc(now)
+    )
     retrieval_verifier = _facade_attr("verify_pilot_retrieval_authority", verify_pilot_retrieval_authority)
     verified = retrieval_verifier(
         envelope_bytes,

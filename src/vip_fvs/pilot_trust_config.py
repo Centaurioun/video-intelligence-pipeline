@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -35,6 +35,15 @@ ROLE_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v2"
 OWNER_LOCAL_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v3"
 ROLE_CONFIG_SCOPE = "VIP07-R193-STAGE2"
 OPERATIONAL_ROLES = frozenset({"BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"})
+PURPOSE_TO_OPERATIONAL_ROLE: Mapping[str, str] = MappingProxyType({
+    "BUILD": "BUILD",
+    "OUTPUT_ATTESTATION": "OUTPUT_ATTESTATION",
+    "RETRIEVAL": "RETRIEVAL",
+    "ORDINARY_V2_BUILD": "BUILD",
+    "ORDINARY_V2_SOURCE_RIGHTS": "BUILD",
+    "ORDINARY_V2_OUTPUT_ATTESTATION": "OUTPUT_ATTESTATION",
+    "LOCAL_V2_SERVING": "RETRIEVAL",
+})
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _CONFIG_FIELDS = frozenset({
     "schema_id", "config_id", "issuer_ref", "algorithm", "public_key_x963",
@@ -196,6 +205,67 @@ def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str)
             and role in OPERATIONAL_ROLES and role in config.permitted_roles)
 
 
+def _require_sealed_trust_config(config: object) -> VerifiedOperationalTrustConfig:
+    if type(config) is not VerifiedOperationalTrustConfig:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    if config._seal is not _VERIFIED_CONFIG_SEAL:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    return config
+
+
+def _normalize_utc_now(now_utc: object) -> datetime:
+    if type(now_utc) is not datetime:
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    if now_utc.tzinfo is None or now_utc.utcoffset() is None:
+        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    return now_utc.astimezone(timezone.utc)
+
+
+def _resolve_operational_role(purpose_or_role: object) -> str:
+    if type(purpose_or_role) is not str:
+        raise PilotAuthorityUnavailable("pinned operational trust purpose or role is unsupported")
+    role = PURPOSE_TO_OPERATIONAL_ROLE.get(purpose_or_role)
+    if role is None:
+        raise PilotAuthorityUnavailable(f"unsupported operational trust purpose or role: {purpose_or_role}")
+    return role
+
+
+def _parse_pinned_utc_timestamp(value: object) -> datetime:
+    if type(value) is not str:
+        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is invalid")
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is invalid") from exc
+    if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
+        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is not canonical UTC")
+    return parsed
+
+
+def _require_active_validity_window(parsed: object, current_utc: datetime) -> None:
+    if type(parsed) is not ParsedOperationalTrustConfig:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    effective_at = _parse_pinned_utc_timestamp(parsed.effective_at)
+    expires_at = _parse_pinned_utc_timestamp(parsed.expires_at)
+    if not effective_at <= current_utc < expires_at:
+        raise PilotAuthorityUnavailable("pinned operational trust configuration is outside its validity window")
+
+
+def verify_pinned_operational_purpose(
+    config: VerifiedOperationalTrustConfig,
+    purpose_or_role: str,
+    *,
+    now_utc: datetime,
+) -> str:
+    """Verify seal, validity window, purpose-to-role mapping, and pinned permitted_roles."""
+    sealed = _require_sealed_trust_config(config)
+    current_utc = _normalize_utc_now(now_utc)
+    role = _resolve_operational_role(purpose_or_role)
+    _require_active_validity_window(sealed.parsed, current_utc)
+    require_pinned_operational_role(sealed, role)
+    return role
+
+
 def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
     """Load the config only against its separately root-owned approved digest."""
     for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
@@ -222,5 +292,6 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
 __all__ = [
     "ParsedOperationalTrustConfig", "VerifiedOperationalTrustConfig",
     "load_pinned_operational_trust_config", "parse_operational_trust_config",
-    "require_pinned_operational_role", "OPERATIONAL_ROLES",
+    "require_pinned_operational_role", "verify_pinned_operational_purpose",
+    "OPERATIONAL_ROLES", "PURPOSE_TO_OPERATIONAL_ROLE",
 ]

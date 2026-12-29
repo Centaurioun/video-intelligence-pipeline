@@ -17,7 +17,7 @@ from ._pilot_authority_common import (
     PilotAuthorityError, PilotAuthorityUnavailable, PilotTrustSnapshot, VerifiedPilotOperationalRelease,
     _ENVELOPE_FIELDS, _FACADE_MODULE, _VERIFIED_OPERATIONAL_RELEASE_SEAL, _canonical_bytes_hook,
     _decode_signature_bytes, _deep_freeze, _deep_thaw, _digest, _facade_attr, _is_sha1_hex,
-    _is_sha256_hex, _load_strict_json, _parse_time_hook, _text, _trust_is_test_only,
+    _is_sha256_hex, _load_strict_json, _parse_time_hook, _resolve_pinned_now_utc, _text, _trust_is_test_only,
     _verify_domain_signature,
 )
 
@@ -389,7 +389,7 @@ def verify_pinned_pilot_operational_release(
     from vip_fvs.pilot_operational_status import load_current_operational_status
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
-        require_pinned_operational_role,
+        verify_pinned_operational_purpose,
     )
     _require(
         isinstance(expected_payload, Mapping),
@@ -407,7 +407,7 @@ def verify_pinned_pilot_operational_release(
         "independent operational trust deployment is unavailable",
         PilotAuthorityUnavailable,
     )
-    require_pinned_operational_role(config, "BUILD")
+    verify_pinned_operational_purpose(config, "BUILD", now_utc=_resolve_pinned_now_utc(now))
     initial_status = load_current_operational_status(
         expected_release_sha256=expected_digest,
         expected_attempt_id=str(expected_payload.get("attempt_id", "")),

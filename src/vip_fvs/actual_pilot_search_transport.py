@@ -2111,12 +2111,13 @@ def _open_without_injected_context(
         )
     from .pilot_trust_config import (
         load_pinned_operational_trust_config,
-        require_pinned_operational_role,
+        verify_pinned_operational_purpose,
     )
 
+    now_utc = datetime.now(timezone.utc)
     trust_config = load_pinned_operational_trust_config()
-    require_pinned_operational_role(trust_config, "RETRIEVAL")
-    _check_live_hardware_se_status(config, None, datetime.now(timezone.utc))
+    verify_pinned_operational_purpose(trust_config, "RETRIEVAL", now_utc=now_utc)
+    _check_live_hardware_se_status(config, None, now_utc)
     raise ValueError("ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED")
 
 

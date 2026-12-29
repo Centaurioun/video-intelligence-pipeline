@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import json
 import re
 import sys
@@ -128,6 +129,16 @@ def _mapping(value: Any, name: str) -> Mapping[str, Any]:
 def _parse_time_hook(value: Any) -> Any:
     parser = _facade_attr("_parse_time", _parse_time)
     return parser(value)
+
+
+def _resolve_pinned_now_utc(now: Any) -> datetime:
+    """Resolve a verification clock value to a datetime for pinned trust checks."""
+    if type(now) is datetime:
+        return now
+    try:
+        return _parse_time_hook(now).replace(tzinfo=timezone.utc)
+    except VerificationDenied as exc:
+        raise PilotAuthorityError("invalid verification timestamp") from exc
 
 
 def _canonical_bytes_hook(value: Any) -> bytes:
