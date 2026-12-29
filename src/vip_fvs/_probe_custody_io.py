@@ -143,6 +143,17 @@ def _hash_fd_chunks(stream: object) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
+def _assert_fd_unchanged(
+    fd: int, pre_identity: tuple[int, int], total: int, target: Path, *, reason: str,
+) -> None:
+    post_stat = os.fstat(fd)
+    post_identity = (post_stat.st_dev, post_stat.st_ino)
+    if post_identity != pre_identity or post_stat.st_size != total:
+        raise ProbeCustodyError(
+            reason, f"file identity or size changed during read: {target}",
+        )
+
+
 def _stream_hash_fd_with_identity(
     fd: int, target: Path, *, reason: str,
 ) -> tuple[int, str, tuple[int, int]]:
@@ -152,12 +163,7 @@ def _stream_hash_fd_with_identity(
         with os.fdopen(fd, "rb") as stream:
             fd = -1
             total, digest = _hash_fd_chunks(stream)
-            post_stat = os.fstat(stream.fileno())
-            post_identity = (post_stat.st_dev, post_stat.st_ino)
-            if post_identity != pre_identity or post_stat.st_size != total:
-                raise ProbeCustodyError(
-                    reason, f"file identity or size changed during read: {target}",
-                )
+            _assert_fd_unchanged(stream.fileno(), pre_identity, total, target, reason=reason)
             return total, digest, pre_identity
     finally:
         _close_fd(fd)
@@ -347,6 +353,18 @@ def _create_sibling_temp(target: Path, data: bytes) -> Path:
     return temp_path
 
 
+def _write_chunk_all(dst_fd: int, chunk: bytes) -> None:
+    view = memoryview(chunk)
+    written = 0
+    while written < len(view):
+        written += os.write(dst_fd, view[written:])
+
+
+def _copy_stream_to_fd(src_stream: object, dst_fd: int) -> None:
+    for chunk in iter(lambda: src_stream.read(_CHUNK_SIZE), b""):
+        _write_chunk_all(dst_fd, chunk)
+
+
 def _copy_staged_to_sibling_temp(target: Path, staged_path: Path) -> Path:
     src_fd = _open_nofollow_readonly(staged_path, reason="PROBE_ARTIFACT_REFUSED")
     dst_fd = -1
@@ -357,11 +375,7 @@ def _copy_staged_to_sibling_temp(target: Path, staged_path: Path) -> Path:
         dst_fd = os.open(os.fspath(temp_path), flags, 0o600)
         with os.fdopen(src_fd, "rb") as src_stream:
             src_fd = -1
-            for chunk in iter(lambda: src_stream.read(_CHUNK_SIZE), b""):
-                view = memoryview(chunk)
-                written = 0
-                while written < len(view):
-                    written += os.write(dst_fd, view[written:])
+            _copy_stream_to_fd(src_stream, dst_fd)
         os.fsync(dst_fd)
     except OSError as exc:
         _unlink_quiet(temp_path)

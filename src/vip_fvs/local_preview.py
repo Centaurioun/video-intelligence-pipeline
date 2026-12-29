@@ -219,7 +219,7 @@ def _verify_source_after(
         )
     except (ProbeCustodyError, OSError) as exc:
         raise _refuse("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if after_sha != before_sha or after_size != before_size or post_identity != pre_identity:
+    if (after_size, after_sha, post_identity) != (before_size, before_sha, pre_identity):
         raise _refuse("SOURCE_DIGEST_MISMATCH")
     return after_size, after_sha
 

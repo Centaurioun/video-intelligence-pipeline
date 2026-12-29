@@ -196,6 +196,50 @@ def _write_runner_stdout_to_spool(completed: Any, spool_stream: Any, spool_path:
     spool_stream.flush()
 
 
+def _invoke_probe_command(
+    argv: list[str],
+    *,
+    runner: Callable[..., Any] | None,
+    timeout_seconds: float | None,
+    raw_stream: Any,
+) -> Any:
+    if runner is not None:
+        return runner(
+            argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds,
+        )
+    if timeout_seconds is None:
+        return _run_probe_process(argv, timeout_seconds=timeout_seconds, stdout_file=raw_stream)
+    return subprocess.run(
+        argv,
+        shell=False,
+        stdout=raw_stream,
+        stderr=subprocess.PIPE,
+        check=False,
+        timeout=timeout_seconds,
+    )
+
+
+def _run_probe_into_stream(
+    argv: list[str],
+    *,
+    runner: Callable[..., Any] | None,
+    timeout_seconds: float | None,
+    raw_stream: Any,
+    raw_spool_path: Path,
+) -> None:
+    try:
+        completed = _invoke_probe_command(
+            argv, runner=runner, timeout_seconds=timeout_seconds, raw_stream=raw_stream,
+        )
+    except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+        raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
+    if getattr(completed, "returncode", 1) != 0:
+        stderr = getattr(completed, "stderr", b"")
+        raise _refusal("PROBE_NONZERO_EXIT", _bounded_stderr_detail(stderr))
+    _write_runner_stdout_to_spool(completed, raw_stream, raw_spool_path)
+    os.fsync(raw_stream.fileno())
+
+
 def _execute_probe_to_spool(
     argv: list[str],
     *,
@@ -207,31 +251,13 @@ def _execute_probe_to_spool(
     try:
         with os.fdopen(raw_fd, "wb") as raw_stream:
             raw_fd = -1
-            try:
-                if runner is not None:
-                    completed = runner(
-                        argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds,
-                    )
-                elif timeout_seconds is None:
-                    completed = _run_probe_process(
-                        argv, timeout_seconds=timeout_seconds, stdout_file=raw_stream,
-                    )
-                else:
-                    completed = subprocess.run(
-                        argv,
-                        shell=False,
-                        stdout=raw_stream,
-                        stderr=subprocess.PIPE,
-                        check=False,
-                        timeout=timeout_seconds,
-                    )
-            except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-                raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
-            if getattr(completed, "returncode", 1) != 0:
-                stderr = getattr(completed, "stderr", b"")
-                raise _refusal("PROBE_NONZERO_EXIT", _bounded_stderr_detail(stderr))
-            _write_runner_stdout_to_spool(completed, raw_stream, raw_spool_path)
-            os.fsync(raw_stream.fileno())
+            _run_probe_into_stream(
+                argv,
+                runner=runner,
+                timeout_seconds=timeout_seconds,
+                raw_stream=raw_stream,
+                raw_spool_path=raw_spool_path,
+            )
     except BaseException:
         if raw_fd >= 0:
             os.close(raw_fd)
@@ -303,6 +329,104 @@ def _select_stream(payload: Mapping[str, Any], selected: int | None) -> tuple[Ma
     return stream, index
 
 
+def _validate_probe_timeout(timeout_seconds: float | None) -> None:
+    if timeout_seconds is None:
+        return
+    if type(timeout_seconds) not in (int, float):
+        raise _refusal("INVALID_PROBE_TIMEOUT")
+    if math.isfinite(timeout_seconds) and timeout_seconds > 0:
+        return
+    raise _refusal("INVALID_PROBE_TIMEOUT")
+
+
+def _validate_probe_request(
+    source_path: str | Path,
+    executable: str | Path,
+    source_revision_id: str,
+    policy_identity: str,
+    timeout_seconds: float | None,
+) -> tuple[Path, Path]:
+    raw_locator = str(source_path)
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
+        raise _refusal("LOCAL_SOURCE_REQUIRED")
+    path = Path(source_path)
+    _validate_local_source(path)
+    executable_path = Path(executable)
+    # A bare executable name delegates resolution to the ambient PATH.  The
+    # measured boundary accepts only a caller-provided path (absolute or
+    # explicitly relative with at least one path component).
+    if not str(executable).strip() or executable_path.name == str(executable).strip():
+        raise _refusal("EXPLICIT_EXECUTABLE_REQUIRED")
+    if not isinstance(source_revision_id, str) or not source_revision_id.strip():
+        raise _refusal("SOURCE_REVISION_REQUIRED")
+    if not isinstance(policy_identity, str) or not policy_identity.strip():
+        raise _refusal("POLICY_IDENTITY_REQUIRED")
+    _validate_probe_timeout(timeout_seconds)
+    return path, executable_path
+
+
+def _assert_source_digest_stable(path: Path, expected_size: int, expected_digest: str) -> int:
+    current_size, current_digest = _read_source(path)
+    if (current_size, current_digest) != (expected_size, expected_digest):
+        raise _refusal("SOURCE_DIGEST_MISMATCH")
+    return current_size
+
+
+def _cleanup_spool_artifacts(
+    spool_root: Path,
+    raw_spool_path: Path | None,
+    canonical_spool_path: Path | None,
+    *,
+    keep_spool_root: bool,
+) -> None:
+    if raw_spool_path is not None:
+        unlink_quiet(raw_spool_path)
+    if canonical_spool_path is not None:
+        unlink_quiet(canonical_spool_path)
+    if not keep_spool_root:
+        shutil.rmtree(spool_root, ignore_errors=True)
+
+
+def _run_spooled_probe(
+    path: Path,
+    argv: list[str],
+    *,
+    before_size: int,
+    source_digest: str,
+    selected_stream_index: int | None,
+    validated_run_dir: Path | None,
+    runner: Callable[..., Any] | None,
+    timeout_seconds: float | None,
+) -> tuple[Mapping[str, Any], int, int, int, int, str, Path, Path]:
+    spool_root = _resolve_probe_root(None, path.parent)
+    raw_spool_path: Path | None = None
+    canonical_spool_path: Path | None = None
+    keep_spool_root = False
+    try:
+        raw_spool_path = _execute_probe_to_spool(
+            argv, runner=runner, timeout_seconds=timeout_seconds, spool_root=spool_root,
+        )
+        payload = _load_spooled_probe_json(raw_spool_path)
+        stream, stream_index = _select_stream(payload, selected_stream_index)
+        num, den = _timebase(stream.get("time_base"))
+        after_size = _assert_source_digest_stable(path, before_size, source_digest)
+
+        canonical_spool_path, probe_digest = _stage_canonical_probe(payload, spool_root)
+        root = validated_run_dir if validated_run_dir is not None else spool_root
+        raw_ref, canonical_ref = _publish_probe_artifacts(
+            root / "probe" / probe_digest, raw_spool_path, canonical_spool_path,
+        )
+        # Publication is part of the measured boundary: a source mutation during
+        # artifact creation invalidates the entire observation and fails closed.
+        _assert_source_digest_stable(path, before_size, source_digest)
+        keep_spool_root = validated_run_dir is None
+    finally:
+        _cleanup_spool_artifacts(
+            spool_root, raw_spool_path, canonical_spool_path, keep_spool_root=keep_spool_root,
+        )
+    return payload, stream_index, num, den, after_size, probe_digest, raw_ref, canonical_ref
+
+
 def probe_real_source(
     source_path: str | Path,
     *,
@@ -322,30 +446,9 @@ def probe_real_source(
     :func:`subprocess.run` with shell execution disabled and captured output.
     No URL/protocol locator is ever passed to the subprocess.
     """
-    raw_locator = str(source_path)
-    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
-    path = Path(source_path)
-    _validate_local_source(path)
-    executable_path = Path(executable)
-    # A bare executable name delegates resolution to the ambient PATH.  The
-    # measured boundary accepts only a caller-provided path (absolute or
-    # explicitly relative with at least one path component).
-    if not str(executable).strip() or executable_path.name == str(executable).strip():
-        raise _refusal("EXPLICIT_EXECUTABLE_REQUIRED")
-    if not isinstance(source_revision_id, str) or not source_revision_id.strip():
-        raise _refusal("SOURCE_REVISION_REQUIRED")
-    if not isinstance(policy_identity, str) or not policy_identity.strip():
-        raise _refusal("POLICY_IDENTITY_REQUIRED")
-    if timeout_seconds is not None:
-        valid_timeout = False
-        if type(timeout_seconds) is int:
-            valid_timeout = timeout_seconds > 0
-        elif type(timeout_seconds) is float:
-            valid_timeout = math.isfinite(timeout_seconds) and timeout_seconds > 0
-        if not valid_timeout:
-            raise _refusal("INVALID_PROBE_TIMEOUT")
-
+    path, executable_path = _validate_probe_request(
+        source_path, executable, source_revision_id, policy_identity, timeout_seconds,
+    )
     validated_run_dir = _validate_optional_run_dir(run_dir, path.parent)
     before_size, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
@@ -357,44 +460,18 @@ def probe_real_source(
         "-show_streams", "-show_format", "-show_frames", "-show_packets",
         str(path),
     ]
-    spool_root = _resolve_probe_root(None, path.parent)
-    raw_spool_path: Path | None = None
-    canonical_spool_path: Path | None = None
-    keep_spool_root = False
-    try:
-        raw_spool_path = _execute_probe_to_spool(
-            argv,
-            runner=runner,
-            timeout_seconds=timeout_seconds,
-            spool_root=spool_root,
-        )
-        payload = _load_spooled_probe_json(raw_spool_path)
-        stream, stream_index = _select_stream(payload, selected_stream_index)
-        num, den = _timebase(stream.get("time_base"))
-
-        after_size, after_digest = _read_source(path)
-        if after_size != before_size or after_digest != source_digest:
-            raise _refusal("SOURCE_DIGEST_MISMATCH")
-
-        canonical_spool_path, probe_digest = _stage_canonical_probe(payload, spool_root)
-        root = validated_run_dir if validated_run_dir is not None else spool_root
-        artifact_root = root / "probe" / probe_digest
-        raw_ref, canonical_ref = _publish_probe_artifacts(
-            artifact_root, raw_spool_path, canonical_spool_path,
-        )
-        # Publication is part of the measured boundary: a source mutation during
-        # artifact creation invalidates the entire observation and fails closed.
-        published_size, published_digest = _read_source(path)
-        if published_size != before_size or published_digest != source_digest:
-            raise _refusal("SOURCE_DIGEST_MISMATCH")
-        keep_spool_root = validated_run_dir is None
-    finally:
-        if raw_spool_path is not None:
-            unlink_quiet(raw_spool_path)
-        if canonical_spool_path is not None:
-            unlink_quiet(canonical_spool_path)
-        if not keep_spool_root:
-            shutil.rmtree(spool_root, ignore_errors=True)
+    (
+        payload, stream_index, num, den, after_size, probe_digest, raw_ref, canonical_ref,
+    ) = _run_spooled_probe(
+        path,
+        argv,
+        before_size=before_size,
+        source_digest=source_digest,
+        selected_stream_index=selected_stream_index,
+        validated_run_dir=validated_run_dir,
+        runner=runner,
+        timeout_seconds=timeout_seconds,
+    )
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,

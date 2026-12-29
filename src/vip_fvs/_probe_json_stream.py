@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -72,13 +72,14 @@ class _ChunkedJsonReader:
         self._buf += chunk
         return True
 
+    def _advance_whitespace(self) -> bool:
+        buf_len = len(self._buf)
+        while self._pos < buf_len and self._buf[self._pos] in _WHITESPACE:
+            self._pos += 1
+        return self._pos < buf_len
+
     def _skip_ws(self) -> None:
-        while True:
-            buf_len = len(self._buf)
-            while self._pos < buf_len and self._buf[self._pos] in _WHITESPACE:
-                self._pos += 1
-            if self._pos < buf_len:
-                return
+        while not self._advance_whitespace():
             if not self._refill():
                 return
 
@@ -89,28 +90,38 @@ class _ChunkedJsonReader:
         return self._buf[self._pos]
 
     def consume_char(self, expected: str) -> None:
-        ch = self.peek_char()
-        if ch != expected:
+        if self.peek_char() != expected:
             raise json.JSONDecodeError(f"Expected '{expected}'", self._buf, self._pos)
         self._pos += 1
+
+    def _try_raw_decode(self) -> tuple[bool, Any]:
+        try:
+            value, end = self._decoder.raw_decode(self._buf, self._pos)
+        except json.JSONDecodeError:
+            return False, None
+        self._pos = end
+        return True, value
 
     def decode_value(self) -> Any:
         self._skip_ws()
         while True:
-            try:
+            ok, value = self._try_raw_decode()
+            if ok:
+                return value
+            if not self._refill():
                 value, end = self._decoder.raw_decode(self._buf, self._pos)
                 self._pos = end
                 return value
-            except json.JSONDecodeError:
-                if not self._refill():
-                    raise
 
 
 def _as_pts_tick(value: Any) -> int | None:
     if type(value) is int:
         return value
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value.strip())
+    if not isinstance(value, str):
+        return None
+    stripped = value.strip()
+    if stripped.lstrip("-").isdigit():
+        return int(stripped)
     return None
 
 
@@ -121,9 +132,7 @@ def _stream_identity(value: Any) -> tuple[str, Any]:
         return "int", value
     if isinstance(value, str):
         text = value.strip()
-        if text.lstrip("-").isdigit():
-            return "int", int(text)
-        return "str", text
+        return ("int", int(text)) if text.lstrip("-").isdigit() else ("str", text)
     return "other", repr(value)
 
 
@@ -139,6 +148,16 @@ def _row_identity(row: Mapping[str, Any], aliases: tuple[str, ...]) -> tuple[Any
     return _stream_identity(row.get("stream_index")), _presentation_identity(row, aliases)
 
 
+def _collect_alias_ticks(
+    row: Mapping[str, Any],
+    aliases: tuple[str, ...],
+    *,
+    first_alias_only: bool,
+) -> list[int]:
+    ticks = [tick for name in aliases if (tick := _as_pts_tick(row.get(name))) is not None]
+    return ticks[:1] if first_alias_only else ticks
+
+
 def _extract_row_ticks(
     row: Mapping[str, Any],
     selected_stream_index: int,
@@ -149,17 +168,22 @@ def _extract_row_ticks(
     stream_idx = row.get("stream_index")
     if stream_idx is None or int(stream_idx) != selected_stream_index:
         return []
-    found: list[int] = []
-    for field_name in aliases:
-        tick = _as_pts_tick(row.get(field_name))
-        if tick is not None:
-            found.append(tick)
-            if first_alias_only:
-                break
-    return found
+    return _collect_alias_ticks(row, aliases, first_alias_only=first_alias_only)
 
 
-def _iter_json_array_items(reader: _ChunkedJsonReader, not_array_code: str):
+def _has_more_delimited_items(reader: _ChunkedJsonReader, closing: str) -> bool:
+    ch = reader.peek_char()
+    if ch == ",":
+        reader.consume_char(",")
+        return True
+    if ch == closing:
+        return False
+    raise json.JSONDecodeError(f"Expected ',' or '{closing}'", "", 0)
+
+
+def _iter_json_array_items(
+    reader: _ChunkedJsonReader, not_array_code: str,
+) -> Iterator[tuple[int, Any]]:
     if reader.peek_char() != "[":
         raise FfprobePayloadShapeError(not_array_code)
     reader.consume_char("[")
@@ -168,17 +192,22 @@ def _iter_json_array_items(reader: _ChunkedJsonReader, not_array_code: str):
         return
     index = 0
     while True:
-        item = reader.decode_value()
-        yield index, item
+        yield index, reader.decode_value()
         index += 1
-        ch = reader.peek_char()
-        if ch == ",":
-            reader.consume_char(",")
-            continue
-        if ch == "]":
+        if not _has_more_delimited_items(reader, "]"):
             reader.consume_char("]")
             return
-        raise json.JSONDecodeError("Expected ',' or ']'", "", 0)
+
+
+def _assert_layout_agreement(
+    legacy_ids: list[tuple[Any, Any]] | None,
+    merged_ids: list[tuple[Any, Any]] | None,
+    error_code: str,
+) -> None:
+    if legacy_ids is None or merged_ids is None:
+        return
+    if legacy_ids != merged_ids:
+        raise FfprobePayloadShapeError(error_code)
 
 
 class _StreamPtsCollector:
@@ -196,62 +225,87 @@ class _StreamPtsCollector:
         self._merged_frame_ticks: list[int] = []
         self._merged_packet_ticks: list[int] = []
 
+    def _record_row(
+        self,
+        entry: Mapping[str, Any],
+        ids: list[tuple[Any, Any]],
+        ticks: list[int],
+        aliases: tuple[str, ...],
+        *,
+        first_alias_only: bool,
+    ) -> None:
+        ids.append(_row_identity(entry, aliases))
+        ticks.extend(
+            _extract_row_ticks(entry, self._selected, aliases, first_alias_only=first_alias_only),
+        )
+
     def consume_legacy(self, reader: _ChunkedJsonReader, key: str) -> None:
         is_frame = key == _LEGACY_FRAME_KEY
         aliases = FRAME_PRESENTATION_ALIASES if is_frame else PACKET_PRESENTATION_ALIASES
         first_only = self._first_frame_alias_only if is_frame else True
-        ids: list[tuple[Any, Any]] = []
         ticks = self._legacy_frame_ticks if is_frame else self._legacy_packet_ticks
-        for idx, entry in _iter_json_array_items(reader, f"FFPROBE_PAYLOAD_{key.upper()}_NOT_ARRAY"):
+        ids: list[tuple[Any, Any]] = []
+        upper = key.upper()
+        for idx, entry in _iter_json_array_items(reader, f"FFPROBE_PAYLOAD_{upper}_NOT_ARRAY"):
             if not isinstance(entry, Mapping):
-                raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_{key.upper()}_ROW_{idx}_NOT_OBJECT")
-            ids.append(_row_identity(entry, aliases))
-            ticks.extend(_extract_row_ticks(entry, self._selected, aliases, first_alias_only=first_only))
+                raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_{upper}_ROW_{idx}_NOT_OBJECT")
+            self._record_row(entry, ids, ticks, aliases, first_alias_only=first_only)
         if is_frame:
             self._legacy_frame_ids = ids
         else:
             self._legacy_packet_ids = ids
 
+    def _consume_merged_row(
+        self,
+        idx: int,
+        entry: Any,
+        frame_ids: list[tuple[Any, Any]],
+        packet_ids: list[tuple[Any, Any]],
+    ) -> None:
+        if not isinstance(entry, Mapping):
+            raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_NOT_OBJECT")
+        kind = entry.get("type")
+        if kind == "frame":
+            self._record_row(
+                entry, frame_ids, self._merged_frame_ticks,
+                FRAME_PRESENTATION_ALIASES, first_alias_only=self._first_frame_alias_only,
+            )
+            return
+        if kind == "packet":
+            self._record_row(
+                entry, packet_ids, self._merged_packet_ticks,
+                PACKET_PRESENTATION_ALIASES, first_alias_only=True,
+            )
+            return
+        raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_KIND_UNPROVEN")
+
     def consume_merged(self, reader: _ChunkedJsonReader) -> None:
         frame_ids: list[tuple[Any, Any]] = []
         packet_ids: list[tuple[Any, Any]] = []
-        for idx, entry in _iter_json_array_items(reader, "FFPROBE_PAYLOAD_PACKETS_AND_FRAMES_NOT_ARRAY"):
-            if not isinstance(entry, Mapping):
-                raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_NOT_OBJECT")
-            kind = entry.get("type")
-            if kind == "frame":
-                frame_ids.append(_row_identity(entry, FRAME_PRESENTATION_ALIASES))
-                self._merged_frame_ticks.extend(
-                    _extract_row_ticks(
-                        entry, self._selected, FRAME_PRESENTATION_ALIASES,
-                        first_alias_only=self._first_frame_alias_only,
-                    ),
-                )
-            elif kind == "packet":
-                packet_ids.append(_row_identity(entry, PACKET_PRESENTATION_ALIASES))
-                self._merged_packet_ticks.extend(
-                    _extract_row_ticks(entry, self._selected, PACKET_PRESENTATION_ALIASES, first_alias_only=True),
-                )
-            else:
-                raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{idx}_KIND_UNPROVEN")
+        items = _iter_json_array_items(reader, "FFPROBE_PAYLOAD_PACKETS_AND_FRAMES_NOT_ARRAY")
+        for idx, entry in items:
+            self._consume_merged_row(idx, entry, frame_ids, packet_ids)
         self._merged_frame_ids = frame_ids
         self._merged_packet_ids = packet_ids
 
     def finalize(self) -> tuple[int, ...]:
-        if (
-            self._merged_frame_ids is not None
-            and self._legacy_frame_ids is not None
-            and self._legacy_frame_ids != self._merged_frame_ids
-        ):
-            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_FRAMES_LAYOUT_CONFLICT")
-        if (
-            self._merged_packet_ids is not None
-            and self._legacy_packet_ids is not None
-            and self._legacy_packet_ids != self._merged_packet_ids
-        ):
-            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_LAYOUT_CONFLICT")
-        frames = self._merged_frame_ticks if self._merged_frame_ids is not None else self._legacy_frame_ticks
-        packets = self._merged_packet_ticks if self._merged_packet_ids is not None else self._legacy_packet_ticks
+        _assert_layout_agreement(
+            self._legacy_frame_ids, self._merged_frame_ids, "FFPROBE_PAYLOAD_FRAMES_LAYOUT_CONFLICT",
+        )
+        _assert_layout_agreement(
+            self._legacy_packet_ids, self._merged_packet_ids,
+            "FFPROBE_PAYLOAD_PACKETS_LAYOUT_CONFLICT",
+        )
+        frames = (
+            self._merged_frame_ticks
+            if self._merged_frame_ids is not None
+            else self._legacy_frame_ticks
+        )
+        packets = (
+            self._merged_packet_ticks
+            if self._merged_packet_ids is not None
+            else self._legacy_packet_ticks
+        )
         return tuple(sorted(frames + packets))
 
 
@@ -268,6 +322,41 @@ def _open_regular_text_nofollow(path: Path) -> Any:
         raise
 
 
+def _consume_object_opening(reader: _ChunkedJsonReader) -> None:
+    if reader.peek_char() == "{":
+        reader.consume_char("{")
+        return
+    # Distinguish invalid JSON syntax from a valid non-object JSON value.
+    value = reader.decode_value()
+    if not isinstance(value, Mapping):
+        raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_NOT_OBJECT")
+
+
+def _consume_object_entry(reader: _ChunkedJsonReader, collector: _StreamPtsCollector) -> None:
+    key = reader.decode_value()
+    if not isinstance(key, str):
+        raise json.JSONDecodeError("Expected object key string", "", 0)
+    reader.consume_char(":")
+    if key in (_LEGACY_FRAME_KEY, _LEGACY_PACKET_KEY):
+        collector.consume_legacy(reader, key)
+    elif key == _MERGED_KEY:
+        collector.consume_merged(reader)
+    else:
+        reader.decode_value()
+
+
+def _consume_top_level_object(reader: _ChunkedJsonReader, collector: _StreamPtsCollector) -> None:
+    _consume_object_opening(reader)
+    if reader.peek_char() == "}":
+        reader.consume_char("}")
+        return
+    while True:
+        _consume_object_entry(reader, collector)
+        if not _has_more_delimited_items(reader, "}"):
+            reader.consume_char("}")
+            return
+
+
 def extract_selected_stream_pts_streaming(
     evidence_path: Path,
     selected_stream_index: int,
@@ -280,32 +369,7 @@ def extract_selected_stream_pts_streaming(
     )
     with _open_regular_text_nofollow(evidence_path) as stream:
         reader = _ChunkedJsonReader(stream)
-        if reader.peek_char() != "{":
-            # Distinguish invalid JSON syntax from a valid non-object JSON value.
-            value = reader.decode_value()
-            if not isinstance(value, Mapping):
-                raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_NOT_OBJECT")
-        reader.consume_char("{")
-        if reader.peek_char() != "}":
-            while True:
-                key = reader.decode_value()
-                if not isinstance(key, str):
-                    raise json.JSONDecodeError("Expected object key string", "", 0)
-                reader.consume_char(":")
-                if key in (_LEGACY_FRAME_KEY, _LEGACY_PACKET_KEY):
-                    collector.consume_legacy(reader, key)
-                elif key == _MERGED_KEY:
-                    collector.consume_merged(reader)
-                else:
-                    reader.decode_value()
-                ch = reader.peek_char()
-                if ch == ",":
-                    reader.consume_char(",")
-                    continue
-                if ch == "}":
-                    break
-                raise json.JSONDecodeError("Expected ',' or '}'", "", 0)
-        reader.consume_char("}")
+        _consume_top_level_object(reader, collector)
         if reader.peek_char() != "":
             raise json.JSONDecodeError("Extra data", "", 0)
     return collector.finalize()
