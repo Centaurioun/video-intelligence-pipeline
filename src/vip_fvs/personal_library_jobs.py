@@ -32,6 +32,11 @@ class JobError(RuntimeError):
     """Job state or persistence cannot be trusted or safely changed."""
 
 
+def _require_job(condition: bool, code: str) -> None:
+    if not condition:
+        raise JobError(code)
+
+
 def _is_non_empty_str(value: object) -> bool:
     return isinstance(value, str) and bool(value)
 
@@ -77,12 +82,9 @@ def _ensure_private_database_path(database: str) -> None:
     if database == ":memory:":
         return
     st = _stat_or_create_private_file(database)
-    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
-        raise JobError("JOB_STORE_PATH_UNSAFE")
-    if st.st_uid != os.getuid():
-        raise JobError("JOB_STORE_OWNER_MISMATCH")
-    if stat.S_IMODE(st.st_mode) & 0o077 != 0:
-        raise JobError("JOB_STORE_PERMISSIONS_TOO_OPEN")
+    _require_job(not stat.S_ISLNK(st.st_mode) and stat.S_ISREG(st.st_mode), "JOB_STORE_PATH_UNSAFE")
+    _require_job(st.st_uid == os.getuid(), "JOB_STORE_OWNER_MISMATCH")
+    _require_job(stat.S_IMODE(st.st_mode) & 0o077 == 0, "JOB_STORE_PERMISSIONS_TOO_OPEN")
 
 
 def _counts_valid_for_state(state: str, total_units: int, units: int, checkpoints: int) -> bool:
@@ -227,21 +229,26 @@ class JobStore:
                 indexes.append((name, tuple(db.execute(f'PRAGMA index_xinfo("{escaped}")'))))
         return objects, tuple(tables), tuple(indexes), tuple(foreign_keys)
 
+    def _validate_meta_table(self) -> None:
+        meta = self._db.execute("PRAGMA table_info(job_store_meta)").fetchall()
+        _require_job(len(meta) == 1, "JOB_STORE_SCHEMA_UNSUPPORTED")
+        col = meta[0]
+        _require_job(
+            (col[1], col[2].upper(), col[3]) == ("schema_version", "INTEGER", 1),
+            "JOB_STORE_SCHEMA_UNSUPPORTED",
+        )
+
     def _validate_schema(self) -> None:
         tables = {r[0] for r in self._db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         )}
-        if not _EXPECTED_TABLES.issubset(tables):
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
-        meta = self._db.execute("PRAGMA table_info(job_store_meta)").fetchall()
-        if len(meta) != 1:
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
-        col = meta[0]
-        if (col[1], col[2].upper(), col[3]) != ("schema_version", "INTEGER", 1):
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
+        _require_job(_EXPECTED_TABLES.issubset(tables), "JOB_STORE_SCHEMA_UNSUPPORTED")
+        self._validate_meta_table()
         self._validate_meta()
-        if self._schema_fingerprint(self._db) != self._canonical_schema():
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
+        _require_job(
+            self._schema_fingerprint(self._db) == self._canonical_schema(),
+            "JOB_STORE_SCHEMA_UNSUPPORTED",
+        )
 
     def _validate_integrity(self) -> None:
         if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
@@ -267,15 +274,11 @@ class JobStore:
     @staticmethod
     def _validate_job_row(row: tuple) -> tuple[str, tuple[str, int]]:
         job_id, library_id, state, total_units, execution_id, error_code, created_at, updated_at = row
-        checks = (
-            _all_non_empty_str(job_id, created_at, updated_at),
-            _is_valid_library_id(library_id),
-            state in _STATES,
-            _is_positive_int(total_units),
-            _all_optional_non_empty_str(execution_id, error_code),
-        )
-        if not all(checks):
-            raise JobError("JOB_STORE_DATA_INVALID")
+        _require_job(_all_non_empty_str(job_id, created_at, updated_at), "JOB_STORE_DATA_INVALID")
+        _require_job(_is_valid_library_id(library_id), "JOB_STORE_DATA_INVALID")
+        _require_job(state in _STATES, "JOB_STORE_DATA_INVALID")
+        _require_job(_is_positive_int(total_units), "JOB_STORE_DATA_INVALID")
+        _require_job(_all_optional_non_empty_str(execution_id, error_code), "JOB_STORE_DATA_INVALID")
         return job_id, (state, total_units)
 
     def _validate_job_rows(self) -> dict[str, tuple[str, int]]:
