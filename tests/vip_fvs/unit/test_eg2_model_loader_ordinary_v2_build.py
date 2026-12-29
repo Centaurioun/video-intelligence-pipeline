@@ -22,14 +22,62 @@ def _synthetic_torch_fixture(monkeypatch):
     ))
 
 
+def _populate_synthetic_eg2_artifacts(model_root: Path, monkeypatch) -> tuple[str, str, str, str]:
+    from persistent_local_index.model_space import canonical_json
+    from vip_fvs import eg2_model_loader
+    from vip_fvs._eg2_artifact_io import compute_direct_modality_tokenizer_digest
+
+    defaults = {
+        "config.json": b'{"architectures":["EmbeddingGemma2"]}',
+        "model.safetensors": b"synthetic-eg2-weights-fixture",
+        "modules.json": b"[]",
+        "preprocessor_config.json": b"{}",
+        "processor_config.json": b'{"processor_class":"EmbeddingGemma2Processor"}',
+        "tokenizer.model": b"synthetic-tokenizer-model",
+        "tokenizer_config.json": b"{}",
+        "1_Pooling/config.json": b"{}",
+        "2_Normalize/config.json": b"{}",
+    }
+    for rel_path, content in defaults.items():
+        target = model_root / rel_path
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+    weights_sha = hashlib.sha256((model_root / "model.safetensors").read_bytes()).hexdigest()
+    processor_sha = hashlib.sha256((model_root / "processor_config.json").read_bytes()).hexdigest()
+    patched_required = tuple(
+        (rel, weights_sha if rel == "model.safetensors" else processor_sha if rel == "processor_config.json" else None)
+        for rel, _expected in eg2_model_loader.EG2_REQUIRED_ARTIFACTS
+    )
+    monkeypatch.setattr(eg2_model_loader, "EG2_REQUIRED_ARTIFACTS", patched_required)
+    inventory = eg2_model_loader.verify_eg2_artifact_inventory(model_root)
+    inventory_sha = hashlib.sha256(canonical_json(inventory).encode("utf-8")).hexdigest()
+    tokenizer_sha = compute_direct_modality_tokenizer_digest(
+        model_root, eg2_model_loader._DIRECT_MODALITY_TOKENIZER_NAMES,
+    )
+    return weights_sha, processor_sha, inventory_sha, tokenizer_sha
+
+
 def _build_loader_fixture(
     monkeypatch, tmp_path, *, source_rights=None, window_fingerprints=None,
     prepared_frame_ids=None, generation_id=None, revision_id=None, output_root=None,
 ):
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     from vip_fvs.eg2_runtime import ordered_video_window_fingerprint
     from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
 
     record, model_root, identity, profiles, window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    weights_sha, processor_sha, inventory_sha, tokenizer_sha = _populate_synthetic_eg2_artifacts(
+        model_root, monkeypatch,
+    )
+    identity = replace(
+        identity,
+        weights_sha256=weights_sha,
+        processor_digest=processor_sha,
+        model_inventory_sha256=inventory_sha,
+        tokenizer_inventory_sha256=tokenizer_sha,
+    )
+    profiles = _build_direct_modality_eg2_profiles(identity)
     rights = source_rights or _source_rights(monkeypatch)
     trust = _trust("ORDINARY_V2_BUILD", monkeypatch)
     base_scope = _build_scope(rights.envelope_sha256, trust.status_sha256)
@@ -348,7 +396,7 @@ def test_initial_resource_guard_accepts_unavailable_allocated_telemetry():
     guard.enforce(EG2ResourceSnapshot(.1, 1, None, 1, 1), "a"*64)
 
 
-def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(tmp_path):
+def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(monkeypatch, tmp_path):
     from gate0.canonical_json import canonical_bytes
     from vip_fvs import eg2_model_loader
     from vip_fvs.personal_local_video import (
@@ -366,16 +414,21 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
     ))
     tokenizer = model_root / "tokenizer.json"
     tokenizer.write_bytes(b"test-only loader tokenizer")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
-    tokenizer_sha = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
+    weights_sha, processor_sha, inventory_sha, tokenizer_sha = _populate_synthetic_eg2_artifacts(
+        model_root, monkeypatch,
+    )
     effective_sha = hashlib.sha256(json.dumps(
         {"text": {"enabled": True}}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
     record, _model_root, identity, profiles, _window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
-    identity = replace(identity, tokenizer_inventory_sha256=tokenizer_sha,
-                       effective_modality_config_sha256=effective_sha)
+    identity = replace(
+        identity,
+        weights_sha256=weights_sha,
+        processor_digest=processor_sha,
+        model_inventory_sha256=inventory_sha,
+        tokenizer_inventory_sha256=tokenizer_sha,
+        effective_modality_config_sha256=effective_sha,
+    )
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     profiles = _build_direct_modality_eg2_profiles(identity)
     technical = {
