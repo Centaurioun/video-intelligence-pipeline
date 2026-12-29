@@ -11,9 +11,11 @@ human inspection but is not the authority.
 """
 from __future__ import annotations
 
+import errno
 import fcntl
 import os
 import sqlite3
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -330,52 +332,89 @@ def connect_db(
 # --------------------------------------------------------------------------
 
 
+_LOCK_ERRORS = {errno.ENOENT: "GENERATION_LOCK_MISSING", errno.EISDIR: "WRITER_LOCK_NOT_REGULAR", errno.ELOOP: "WRITER_LOCK_SYMLINK_REFUSED"}
+_PARENT_ERRORS = {errno.ENOENT: "GENERATION_LOCK_MISSING", errno.ELOOP: "WRITER_LOCK_SYMLINK_PARENT"}
+
+
+def _o_nofollow() -> int:
+    val = getattr(os, "O_NOFOLLOW", 0)
+    if type(val) is not int or val <= 0:
+        raise RuntimeError("WRITER_LOCK_O_NOFOLLOW_UNAVAILABLE")
+    return val
+
+
+def _open_lock_parent(parent: Path, create: bool, o_nofollow: int) -> int:
+    if create and not os.path.lexists(parent):
+        parent.mkdir(parents=True, exist_ok=True)
+    try:
+        return os.open(os.fspath(parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | o_nofollow)
+    except OSError as exc:
+        code = ("WRITER_LOCK_SYMLINK_PARENT" if os.path.islink(parent) else "WRITER_LOCK_PARENT_NOT_DIRECTORY") if exc.errno == errno.ENOTDIR else _PARENT_ERRORS.get(exc.errno)
+        if code:
+            raise ValueError(code) from exc
+        raise
+
+
+def _open_lock_target(parent_fd: int, name: str, flags: int, retries: int) -> int:
+    while True:
+        try:
+            return os.open(name, flags, 0o644, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno == errno.ENOENT and retries:
+                retries -= 1
+                continue
+            if exc.errno in _LOCK_ERRORS:
+                raise ValueError(_LOCK_ERRORS[exc.errno]) from exc
+            raise
+
+
+def _validate_and_flock(fd: int, mode: int) -> None:
+    info = os.fstat(fd)
+    err = "WRITER_LOCK_NOT_REGULAR" if not stat.S_ISREG(info.st_mode) else ("WRITER_LOCK_HARDLINK_REFUSED" if info.st_nlink != 1 else None)
+    if err:
+        raise ValueError(err)
+    try:
+        fcntl.flock(fd, mode)
+    except OSError as exc:
+        if isinstance(exc, BlockingIOError) or exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+            raise RuntimeError("CONCURRENT_WRITER") from exc
+        raise
+
+
 class WriterLock:
     """Exclusive advisory writer lock.  A second writer fails closed."""
 
-    def __init__(self, lock_path: Path):
-        self._path = Path(lock_path)
-        self._fd: int | None = None
-        self._shared = False
-        self._create = True
-        self._blocking = False
+    def __init__(self, lock_path: Path, *, shared: bool = False, create: bool = True, blocking: bool = False):
+        self._path, self._fd, self._create, self._retries = Path(lock_path), None, create, 3 if create else 0
+        self._open_flags = (os.O_RDONLY if shared else os.O_RDWR) | (os.O_CREAT if create else 0) | getattr(os, "O_NONBLOCK", 0)
+        self._flock_mode = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (0 if (shared or blocking) else fcntl.LOCK_NB)
 
     @classmethod
     def existing_shared(cls, lock_path: Path) -> "WriterLock":
-        lock = cls(lock_path)
-        lock._shared = True
-        lock._create = False
-        return lock
+        return cls(lock_path, shared=True, create=False)
 
     @classmethod
     def existing_exclusive(cls, lock_path: Path) -> "WriterLock":
-        lock = cls(lock_path)
-        lock._create = False
-        lock._blocking = True
-        return lock
+        return cls(lock_path, create=False, blocking=True)
 
     @classmethod
     def blocking_exclusive(cls, lock_path: Path) -> "WriterLock":
-        lock = cls(lock_path)
-        lock._blocking = True
-        return lock
+        return cls(lock_path, blocking=True)
 
     def __enter__(self) -> "WriterLock":
-        if self._create:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-        flags = os.O_RDONLY if self._shared else os.O_RDWR
-        if self._create:
-            flags |= os.O_CREAT
+        o_nofollow = _o_nofollow()
+        if "\x00" in os.fspath(self._path) or self._path.name in {"", ".", ".."}:
+            raise ValueError("WRITER_LOCK_NOT_REGULAR")
+        parent_fd = _open_lock_parent(self._path.parent, self._create, o_nofollow)
         try:
-            fd = os.open(str(self._path), flags, 0o644)
-        except FileNotFoundError as exc:
-            raise ValueError("GENERATION_LOCK_MISSING") from exc
+            fd = _open_lock_target(parent_fd, self._path.name, self._open_flags | o_nofollow, self._retries)
+        finally:
+            os.close(parent_fd)
         try:
-            operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
-            fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))
-        except OSError as exc:
+            _validate_and_flock(fd, self._flock_mode)
+        except BaseException:
             os.close(fd)
-            raise RuntimeError("CONCURRENT_WRITER") from exc
+            raise
         self._fd = fd
         return self
 
