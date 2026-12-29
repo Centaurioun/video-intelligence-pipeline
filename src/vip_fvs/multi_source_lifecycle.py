@@ -5,11 +5,22 @@ H3-C02 indexing and H3-B02 exact-location removal operations.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
 
-from . import multi_source_lifecycle_ops as _ops
+from ._multi_source_lifecycle_phases import (
+    PreflightConfig,
+    apply_added_or_changed,
+    apply_removals,
+    build_replacement_map,
+    is_complete_reconciliation,
+    partition_operations,
+    run_reconcile_preflight,
+)
 
 
 @dataclass(frozen=True)
@@ -67,7 +78,8 @@ def plan_multi_source_reconciliation(previous: Any, current: Any) -> MultiSource
             kind = "ADDED"
         elif after is None:
             kind = "REMOVED"
-        elif before.source_sha256 == after.source_sha256:
+        elif (before.source_sha256 == after.source_sha256
+              and getattr(before, "selected_stream_index", None) == getattr(after, "selected_stream_index", None)):
             kind = "UNCHANGED"
         else:
             kind = "CHANGED"
@@ -103,26 +115,25 @@ def reconcile_multi_source_manifests(
         raise ValueError("index_entry and remove_location callbacks are required")
     plan = plan_multi_source_reconciliation(previous, current)
     if synthetic_attestations is not None or synthetic_authorizations is not None:
-        _ops.run_reconcile_preflight(
+        run_reconcile_preflight(
             plan,
             current,
-            _ops.ReconcilePreflight(
-                synthetic_attestations=synthetic_attestations,
-                synthetic_authorizations=synthetic_authorizations,
+            PreflightConfig(
+                attestations=synthetic_attestations,
+                authorizations=synthetic_authorizations,
                 authorize_source=authorize_source,
                 output_root=preflight_output_root,
             ),
         )
-
-    added_or_changed, unchanged, removals = _ops.partition_operations(plan)
-    indexed, outcomes = _ops.apply_add_change_operations(added_or_changed, index_entry)
-    for op in unchanged:
-        outcomes.append(OperationDisposition(op.locator, op.kind, "UNCHANGED"))
-    removal_outcomes, deferred = _ops.apply_removal_operations(
-        removals, _ops.replacements_by_digest(added_or_changed), indexed, remove_location
+    added_or_changed, unchanged, removals = partition_operations(plan.operations)
+    indexed, added_outcomes = apply_added_or_changed(added_or_changed, index_entry)
+    replacement_by_digest = build_replacement_map(added_or_changed)
+    removal_outcomes, deferred = apply_removals(
+        removals, replacement_by_digest, indexed, remove_location,
     )
-    outcomes.extend(removal_outcomes)
-
+    outcomes = [OperationDisposition(*item) for item in added_outcomes]
+    outcomes.extend(OperationDisposition(op.locator, op.kind, "UNCHANGED") for op in unchanged)
+    outcomes.extend(OperationDisposition(*item) for item in removal_outcomes)
     sealed_receipt_sha256 = maybe_seal_reconciliation_checkpoint(outcomes, deferred, seal_checkpoint)
     return MultiSourceReconciliationResult(
         plan=plan,
@@ -133,6 +144,24 @@ def reconcile_multi_source_manifests(
         generation_id=generation_id,
         space_id=space_id,
         sealed_receipt_sha256=sealed_receipt_sha256,
+    )
+
+
+def _single_entry_manifest(entry: Any, current: Any):
+    from .source_adapter import MultiSourceManifest
+
+    # The C02 API consumes a closed manifest snapshot. Preserve the exact
+    # entry, and use a deterministic digest for this one-operation view.
+    body = {
+        "locator": str(entry.source_path),
+        "revision_id": entry.revision_id,
+        "source_sha256": entry.source_sha256,
+    }
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return MultiSourceManifest(
+        (entry,),
+        digest,
+        schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
     )
 
 
@@ -152,7 +181,14 @@ def reconcile_multi_source_index(
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import _bind_completed_manifest, _preflight_source_bytes, index_multi_source_manifest
+
+    from .multi_source_index import (
+        _bind_completed_manifest,
+        _check_manifest_binding,
+        _preflight_source_bytes,
+        _ValidatedRecoveryContext,
+        index_multi_source_manifest,
+    )
     from .multi_source_working_window import (
         WorkingSessionRequest,
         open_working_session,
@@ -161,18 +197,25 @@ def reconcile_multi_source_index(
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
-        _ops.run_reconcile_preflight(
-            plan_multi_source_reconciliation(previous, current),
+        plan = plan_multi_source_reconciliation(previous, current)
+        run_reconcile_preflight(
+            plan,
             current,
-            _ops.ReconcilePreflight(
-                synthetic_attestations=synthetic_attestations,
-                synthetic_authorizations=synthetic_authorizations,
+            PreflightConfig(
+                attestations=synthetic_attestations,
+                authorizations=synthetic_authorizations,
                 authorize_source=authorize_source,
                 output_root=index_root,
             ),
         )
 
     spec = engine.build_generation_spec(semantic_space)
+    _check_manifest_binding(index_root, previous, spec.generation_id, spec.space_id)
+    recovery_context = _ValidatedRecoveryContext(
+        index_root=Path(index_root), previous_manifest=previous,
+        current_manifest=current, generation_id=spec.generation_id,
+        space_id=spec.space_id,
+    )
     if opted_in:
         # Generation setup is caller-controlled and may change a bound source.
         # Revalidate the full current batch before indexing or removals begin.
@@ -187,13 +230,13 @@ def reconcile_multi_source_index(
     )
 
     def index_entry(entry: Any) -> Any:
-        # The C02 API consumes a closed manifest snapshot. Preserve the exact
-        # entry, and use a deterministic digest for this one-operation view.
+        one = _single_entry_manifest(entry, current)
         outcome = index_multi_source_manifest(
-            _ops.build_single_entry_manifest(entry, current),
+            one,
             index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
+            _recovery_context=recovery_context,
             _working_window=session.window,
         )
         if len(outcome.results) != 1:
@@ -211,8 +254,7 @@ def reconcile_multi_source_index(
             seal_checkpoint=session.seal_callback(),
         ),
     )
-
-    if _ops.is_clean_reconciliation(result):
+    if is_complete_reconciliation(result):
         _bind_completed_manifest(current, index_root, spec.generation_id, spec.space_id)
     return result
 

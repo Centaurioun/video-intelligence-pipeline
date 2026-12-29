@@ -37,6 +37,8 @@ UNITS = {
 
 PRODUCING_MODULE_PATHS = (
     "__init__.py",
+    "_harness_compat.py",
+    "_harness_generated.py",
     "artifacts.py",
     "canonical_json.py",
     "contracts/__init__.py",

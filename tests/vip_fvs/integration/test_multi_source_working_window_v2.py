@@ -254,23 +254,33 @@ def test_index_multi_source_manifest_v2_refusal_prevents_seal_and_preserves_prio
     harness = _v2_harness(monkeypatch, tmp_path)
     engine, space, session = harness
     index_root = tmp_path / "index"
-    _, published, att1 = _seed_attested_manifest(
-        index_root, _manifest(_source_entry(tmp_path / "base.mp4", "rev-base", b"base-video"), digest_seed="base"),
-        harness, "auth-base",
-    )
+    m_base = _manifest(_source_entry(tmp_path / "base.mp4", "rev-base", b"base-video"), digest_seed="base")
+    _, published, att1 = _seed_attested_manifest(index_root, m_base, harness, "auth-base")
     m_refused = _manifest(
         _source_entry(tmp_path / "ok.mp4", "rev-ok", b"ok-video"),
         _source_entry(tmp_path / "refused.mp4", "rev-refused", b"refused-video"),
         digest_seed="with-refusal",
     )
     seal_calls = _count_finalize_calls(monkeypatch)
+    fresh_root = tmp_path / "fresh-index"
     refused_res = index_multi_source_manifest(
-        m_refused, index_root=index_root, engine=engine, semantic_space=space,
+        m_refused, index_root=fresh_root, engine=engine, semantic_space=space,
         image_embedder=session, authorize_source=lambda e: e.revision_id != "rev-refused",
-        base_attestation_sha256=att1, execution_authorization_ref="auth-refusal",
+        execution_authorization_ref="auth-refusal",
     )
     assert seal_calls == [] and refused_res.sealed_receipt_sha256 is None
     assert {r.revision_id: r.disposition for r in refused_res.results} == {"rev-ok": "INDEXED", "rev-refused": "REFUSED"}
+    assert not (fresh_root / "generations" / refused_res.generation_id).exists()
+    fresh_working = fresh_root / WORKING_GENERATIONS_DIRNAME
+    assert not fresh_working.exists() or list(fresh_working.iterdir()) == []
+
+    re_refused = index_multi_source_manifest(
+        m_base, index_root=index_root, engine=engine, semantic_space=space,
+        image_embedder=session, authorize_source=lambda _e: False,
+        base_attestation_sha256=att1, execution_authorization_ref="auth-refusal-prior",
+    )
+    assert seal_calls == [] and re_refused.sealed_receipt_sha256 is None
+    assert re_refused.results[0].disposition == "REFUSED"
     assert verify_generation_attestation(published, att1).receipt["committed_rows"] == 1
     working_dir = index_root / WORKING_GENERATIONS_DIRNAME
     assert not working_dir.exists() or list(working_dir.iterdir()) == []
@@ -279,20 +289,28 @@ def test_index_multi_source_manifest_v2_refusal_prevents_seal_and_preserves_prio
 def test_index_multi_source_manifest_v2_failure_prevents_seal_and_preserves_prior(monkeypatch, tmp_path: Path):
     harness = _v2_harness(monkeypatch, tmp_path)
     index_root = tmp_path / "index"
-    _, published, att1 = _seed_attested_manifest(
-        index_root, _manifest(_source_entry(tmp_path / "base.mp4", "rev-base", b"base-video"), digest_seed="base"),
-        harness, "auth-base",
-    )
+    m_base = _manifest(_source_entry(tmp_path / "base.mp4", "rev-base", b"base-video"), digest_seed="base")
+    _, published, att1 = _seed_attested_manifest(index_root, m_base, harness, "auth-base")
     engine_fail, space_fail, session_fail = _v2_harness(monkeypatch, tmp_path, fail_on_name="source.snapshot")
     seal_calls = _count_finalize_calls(monkeypatch)
+    m_bad = _manifest(_source_entry(tmp_path / "bad.mp4", "rev-bad", b"bad-video"), digest_seed="with-failure")
+    fresh_root = tmp_path / "fresh-fail-index"
     failed_res = index_multi_source_manifest(
-        _manifest(_source_entry(tmp_path / "bad.mp4", "rev-bad", b"bad-video"), digest_seed="with-failure"),
-        index_root=index_root, engine=engine_fail, semantic_space=space_fail,
+        m_bad, index_root=fresh_root, engine=engine_fail, semantic_space=space_fail,
         image_embedder=session_fail, authorize_source=lambda _e: True,
-        base_attestation_sha256=att1, execution_authorization_ref="auth-failure",
+        execution_authorization_ref="auth-failure",
     )
     assert seal_calls == [] and failed_res.sealed_receipt_sha256 is None
     assert failed_res.results[0].disposition == "FAILED"
+    assert not (fresh_root / "generations" / failed_res.generation_id).exists()
+
+    rec_fail = reconcile_multi_source_index(
+        m_base, m_bad, index_root=index_root, engine=engine_fail, semantic_space=space_fail,
+        image_embedder=session_fail, authorize_source=lambda _e: True,
+        base_attestation_sha256=att1, execution_authorization_ref="auth-reconcile-failure",
+    )
+    assert seal_calls == [] and rec_fail.sealed_receipt_sha256 is None
+    assert any(d.disposition.startswith("FAILED") for d in rec_fail.dispositions)
     assert verify_generation_attestation(published, att1).receipt["committed_rows"] == 1
 
 

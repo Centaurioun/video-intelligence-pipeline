@@ -1,0 +1,222 @@
+"""Authorized MCP views of the shared desktop collection database."""
+from contextlib import closing, contextmanager
+from functools import partial
+from dataclasses import dataclass
+from pathlib import Path
+import sqlite3
+
+from ._personal_mcp_session import PersonalMcpSessionPolicy
+from .personal_folder_access import discover_registered as discover_registered
+from .personal_folder_access import error, folder_rules, settings
+from .personal_index_control import FolderManager, folder_operation
+from .personal_mcp_cursor import (
+    DEFAULT_LIST_LIMIT,
+    CursorContext,
+    collection_list_generation,
+    cursor_error_code,
+    paginate_items,
+    parse_page_request,
+    resolve_client_id,
+)
+
+_GRANT_CAPABILITY = {
+    "collection_read": "allow_collection_read",
+    "collection_write": "allow_collection_write",
+}
+
+
+def _policy_allows(policy, attr: str) -> bool:
+    return isinstance(policy, PersonalMcpSessionPolicy) and getattr(policy, attr, False) is True
+
+
+@contextmanager
+def workspace(service, policy):
+    from .collections import CollectionStore
+    from .personal_delivery import DeliveryService, DeliveryWindowReferenceVerifier, PersonalCollectionWorkspace
+    from .personal_library_registry import PersonalLibraryRegistry
+    from .personal_library_jobs import JobStore
+
+    state = service.state
+    with closing(PersonalLibraryRegistry(state / "registry")) as db, closing(JobStore(state / "jobs")) as jobs:
+        view = DeliveryService(state, db, jobs, service.client, allowed=service.allowed,
+                               desktop=False, session_policy=policy)
+        verifier = DeliveryWindowReferenceVerifier(view)
+        with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
+            yield PersonalCollectionWorkspace(store, view, verifier), {
+                item.library_id for item in db.libraries()
+                if policy.allows_library(item.library_id) and view.is_authorized(item)}
+
+
+def _visible(store, col, allowed):
+    refs = store.list_window_references(col.collection_id, limit=100)
+    if not refs or store.list_window_references(col.collection_id, limit=1, offset=100):
+        return None
+    hits = []
+    for ref in refs:
+        key = ref.hit_key
+        library = key.query_id.removeprefix("personal:")
+        if not key.query_id.startswith("personal:") or library not in allowed:
+            return None
+        hits.append(dict(library_id=library, generation=key.generation_id,
+                         occurrence_id=key.occurrence_id, window_fingerprint=key.window_fingerprint,
+                         start_pts=key.start_pts, end_pts_exclusive=key.end_pts_exclusive,
+                         timebase_num=key.timebase_num, timebase_den=key.timebase_den))
+    return dict(collection_id=col.collection_id, title=col.title, hits=hits, count=len(hits))
+
+
+def _collections(store):
+    offset = 0
+    while page := store.list_collections(limit=100, offset=offset):
+        yield from page
+        offset += len(page)
+
+
+def _key(hit):
+    return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
+
+
+def existing_collection(store, matches, allowed, hits):
+    if len(matches) != 1:
+        return error("COLLECTION_NAME_IN_USE")
+    prior = _visible(store, matches[0], allowed)
+    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+        return error("COLLECTION_NAME_IN_USE")
+    return dict(status="OK", collection_id=matches[0].collection_id, count=len(hits), created=False)
+
+
+def save(workspace_scope, title, query, hits):
+    ws, allowed = workspace_scope
+    if not hits or any(h["library_id"] not in allowed for h in hits):
+        return error("LIBRARY_SCOPE_DENIED")
+    with ws.store.atomic_batch():
+        existing = [c for c in _collections(ws.store) if c.title == title.strip()]
+        if existing:
+            return existing_collection(ws.store, existing, allowed, hits)
+        col = ws.store.create(title)
+        for hit in hits:
+            ws.add_window_reference(col.collection_id, dict(hit, query=query))
+        return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
+
+
+def _visible_collections(store, allowed):
+    return [summary for col in _collections(store) if (summary := _visible(store, col, allowed))]
+
+
+def _collection_context(service, policy, allowed) -> CursorContext:
+    return CursorContext(
+        operation="collection_list",
+        client_id=resolve_client_id(
+            getattr(service, "client", None),
+            getattr(policy, "session_id", None),
+        ),
+        scope=tuple(sorted(allowed)),
+    )
+
+
+def collection_page(store, allowed, request, context):
+    visible = _visible_collections(store, allowed)
+    generation = collection_list_generation(visible)
+    summaries = [{k: item[k] for k in ("collection_id", "title", "count")} for item in visible]
+    page = paginate_items(summaries, context, generation, request)
+    return {
+        "status": "OK",
+        "collections": page["items"],
+        "next_cursor": page["next_cursor"],
+        "has_more": page["has_more"],
+        "total": page["total"],
+    }
+
+
+def _collection_detail(store, collection_id, allowed):
+    item = _visible(store, store.get(collection_id), allowed)
+    return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
+
+
+@dataclass(frozen=True)
+class Management:
+    service: object
+    policy: object
+    path: Path
+
+    def permitted(self, grant):
+        capability = _GRANT_CAPABILITY.get(grant)
+        if capability is None or not _policy_allows(self.policy, capability):
+            return False
+        return settings(self.path).get(grant) is True
+
+    def write(self, search, title, **args):
+        from .personal_shortlist import shortlist
+        if not self.permitted("collection_write"):
+            return error("COLLECTION_ACCESS_DENIED")
+        result = shortlist(search, **args)
+        if result["status"] != "OK":
+            return result
+        if not self.permitted("collection_write"):
+            return error("COLLECTION_ACCESS_DENIED")
+        with workspace(self.service, self.policy) as scope:
+            return save(scope, title, args["english_query"], result["hits"])
+
+    def read(self, collection_id=None, limit=DEFAULT_LIST_LIMIT, cursor=None):
+        if not self.permitted("collection_read"):
+            return error("COLLECTION_ACCESS_DENIED")
+        with workspace(self.service, self.policy) as (ws, allowed):
+            if collection_id is None:
+                request = parse_page_request(limit, cursor)
+                context = _collection_context(self.service, self.policy, allowed)
+                return collection_page(ws.store, allowed, request, context)
+            return _collection_detail(ws.store, collection_id, allowed)
+
+_COLLECTION_SAVE_DOMAIN_ERRORS = frozenset({
+    "LIBRARY_OFFLINE",
+    "STALE_GENERATION",
+    "WINDOW_TIMING_MISMATCH",
+})
+
+
+def _domain_save_error(exc):
+    if type(exc) is not ValueError or len(exc.args) != 1:
+        return None
+    code = exc.args[0]
+    if type(code) is not str:
+        return None
+    return code if code in _COLLECTION_SAVE_DOMAIN_ERRORS else None
+
+
+def _collection_error_code(exc):
+    return cursor_error_code(exc) or _domain_save_error(exc) or "COLLECTION_UNAVAILABLE"
+
+
+def collection_call(handler, **args):
+    try:
+        return handler(**args)
+    except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
+        if "collection_id" in args:
+            return error("COLLECTION_NOT_FOUND")
+        return error(_collection_error_code(exc))
+
+
+_FOLDER_MANAGEMENT_OPS = (
+    "library_folders",
+    "library_register",
+    "library_index",
+    "library_cancel",
+    "library_retry",
+)
+
+
+def _attach_folder_handlers(handlers, service, policy, path):
+    if not _policy_allows(policy, "allow_library_management") or not folder_rules(path):
+        return
+    folders = FolderManager(service, policy, path)
+    for name in _FOLDER_MANAGEMENT_OPS:
+        handlers[name] = partial(folder_operation, folders, name)
+
+
+def attach_management(handlers, service, policy, path):
+    manager = Management(service, policy, path)
+    _attach_folder_handlers(handlers, service, policy, path)
+    if manager.permitted("collection_read"):
+        handlers["collection_list"] = partial(collection_call, manager.read)
+        handlers["collection_detail"] = partial(collection_call, manager.read)
+    if manager.permitted("collection_write") and "library_search" in handlers:
+        handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
