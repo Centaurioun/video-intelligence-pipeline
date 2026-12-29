@@ -802,3 +802,223 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
     }
 }
+
+private final class SyntheticRelinkBookmarkCodec: SecurityScopedBookmarkCodec, @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: [String: URL] = [:]
+    private var counter = 0
+
+    func createBookmarkData(for url: URL) throws -> Data {
+        lock.lock(); defer { lock.unlock() }
+        counter += 1
+        let token = "synth-bm:\(url.path):\(counter)"
+        tokens[token] = url
+        return Data(token.utf8)
+    }
+
+    func resolveBookmarkData(_ data: Data) throws -> SecurityScopedResolvedBookmark {
+        lock.lock(); defer { lock.unlock() }
+        let token = String(decoding: data, as: UTF8.self)
+        guard let url = tokens[token] else {
+            throw NSError(domain: NSCocoaErrorDomain, code: 259)
+        }
+        return SecurityScopedResolvedBookmark(url: url, wasStale: false, refreshedData: nil)
+    }
+}
+
+private final class SyntheticRelinkResourceAccessor: SecurityScopedResourceAccessor, @unchecked Sendable {
+    func startAccessing(_ url: URL) -> Bool { true }
+    func stopAccessing(_ url: URL) {}
+}
+
+@MainActor
+private final class SyntheticRelinkOpenPanelPresenter: OpenPanelPresenting {
+    func selectURL(
+        title: String,
+        prompt: String,
+        canChooseFiles: Bool,
+        canChooseDirectories: Bool,
+        initialDirectory: URL?,
+        showsHiddenFiles: Bool
+    ) -> URL? { nil }
+}
+
+private final class SyntheticRelinkBridgeChild: BridgeChildController, @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = false
+    private var currentConfig: BridgeLaunchConfiguration?
+    private var currentGen: UUID?
+    private var queuedPayloads: [[String: Any]] = []
+    private var recordedRequests: [[String: Any]] = []
+
+    var isRunning: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return running
+    }
+
+    func enqueueResponse(_ result: [String: Any], envelopeStatus: String = "OK") {
+        lock.lock()
+        queuedPayloads.append(["envelopeStatus": envelopeStatus, "result": result])
+        lock.unlock()
+    }
+
+    func recordedRequestList() -> [[String: Any]] {
+        lock.lock(); defer { lock.unlock() }
+        return recordedRequests
+    }
+
+    func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
+        lock.lock(); defer { lock.unlock() }
+        if running, currentConfig == configuration, let currentGen { return currentGen }
+        running = true; currentConfig = configuration; currentGen = generation
+        return generation
+    }
+
+    func writeRequest(_ request: Data, generation: UUID) throws {
+        let obj = try JSONSerialization.jsonObject(with: request) as? [String: Any] ?? [:]
+        lock.lock(); recordedRequests.append(obj); lock.unlock()
+    }
+
+    func readChunk(generation: UUID) throws -> Data {
+        lock.lock()
+        let lastReq = recordedRequests.last
+        let item = queuedPayloads.isEmpty ? nil : queuedPayloads.removeFirst()
+        lock.unlock()
+        let requestID = (lastReq?["request_id"] as? String) ?? "req-1"
+        let envelope: [String: Any] = [
+            "protocol_version": 1,
+            "request_id": requestID,
+            "status": (item?["envelopeStatus"] as? String) ?? "OK",
+            "result": (item?["result"] as? [String: Any]) ?? ["status": "OK"],
+        ]
+        var data = try JSONSerialization.data(withJSONObject: envelope)
+        data.append(0x0a)
+        return data
+    }
+
+    func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool {
+        lock.lock(); running = false; lock.unlock()
+        return true
+    }
+
+    @discardableResult
+    func cleanupAfterExit(generation: UUID?) -> Bool {
+        lock.lock(); running = false; currentConfig = nil; currentGen = nil; lock.unlock()
+        return true
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    @MainActor
+    func testManualRelinkFailurePreservesPriorBookmarkDataAndResolvedURL() async throws {
+        let suiteName = "org.centaurioun.vip.manual.relink.fail.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let codec = SyntheticRelinkBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let accessManager = SecurityScopedAccessManager(accessor: SyntheticRelinkResourceAccessor())
+
+        let priorURL = URL(fileURLWithPath: "/private/tmp/vip-manual-relink-prior", isDirectory: true)
+        let priorData = try store.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = SyntheticRelinkBridgeChild()
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "RELINK_REFUSED"],
+            envelopeStatus: "ERROR"
+        )
+
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/private/tmp/vip-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager,
+            openPanelPresenter: SyntheticRelinkOpenPanelPresenter()
+        )
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1"
+        )
+        libraryModel.playbackPermissionDenied = true
+
+        let invalidURL = URL(fileURLWithPath: "/private/tmp/vip-manual-relink-invalid", isDirectory: true)
+        let ok = await libraryModel.relinkSelectedLibrary(to: invalidURL, using: model)
+
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(
+            store.state(for: .personalLibrary("lib-1")),
+            .authorized(path: priorURL.standardizedFileURL.path)
+        )
+        XCTAssertEqual(
+            model.slotStates[.personalLibrary("lib-1")],
+            .authorized(path: priorURL.standardizedFileURL.path)
+        )
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(priorURL))
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(invalidURL))
+        XCTAssertEqual(accessManager.activeCount(for: invalidURL), 0)
+        XCTAssertTrue(model.reauthorizationPromptQueue.isEmpty)
+        XCTAssertTrue(libraryModel.message.contains("RELINK_REFUSED"))
+        XCTAssertTrue(libraryModel.playbackPermissionDenied)
+        XCTAssertFalse(libraryModel.busy)
+    }
+
+    @MainActor
+    func testManualRelinkClearsPlaybackPermissionDeniedEvenWhenStatusRefreshThrows() async throws {
+        let suiteName = "org.centaurioun.vip.manual.relink.statusfail.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let codec = SyntheticRelinkBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let accessManager = SecurityScopedAccessManager(accessor: SyntheticRelinkResourceAccessor())
+
+        let priorURL = URL(fileURLWithPath: "/private/tmp/vip-statusfail-prior", isDirectory: true)
+        let priorData = try store.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = SyntheticRelinkBridgeChild()
+        child.enqueueResponse([
+            "status": "OK",
+            "library_id": "lib-1",
+        ])
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "STATUS_UNAVAILABLE"],
+            envelopeStatus: "ERROR"
+        )
+
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/private/tmp/vip-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager,
+            openPanelPresenter: SyntheticRelinkOpenPanelPresenter()
+        )
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1"
+        )
+        libraryModel.playbackPermissionDenied = true
+
+        let replacementURL = URL(fileURLWithPath: "/private/tmp/vip-statusfail-replacement", isDirectory: true)
+        var callbackCount = 0
+        var receivedReply: ManagedLibraryReply?
+        let ok = await libraryModel.relinkSelectedLibrary(to: replacementURL, using: model) { reply in
+            callbackCount += 1
+            receivedReply = reply
+        }
+
+        XCTAssertTrue(ok)
+        XCTAssertEqual(callbackCount, 1)
+        XCTAssertNil(receivedReply)
+        XCTAssertFalse(libraryModel.playbackPermissionDenied)
+        XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(
+            model.slotStates[.personalLibrary("lib-1")],
+            .authorized(path: replacementURL.standardizedFileURL.path)
+        )
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(replacementURL))
+        XCTAssertTrue(libraryModel.message.contains("status refresh failed"))
+        XCTAssertTrue(libraryModel.message.contains("STATUS_UNAVAILABLE"))
+        XCTAssertFalse(libraryModel.busy)
+    }
+}

@@ -387,6 +387,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @Published var detail: ManagedLibraryReply?
     @Published var busy = false
     @Published var message = ""
+    @Published var playbackPermissionDenied = false
 
     private var statusObservation = PersonalStatusObservation()
     private let manageHandler: ManageHandler?
@@ -414,6 +415,53 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @discardableResult
     func reconcileInterruptedJob(using handler: ManageHandler? = nil) async -> Bool {
         await perform(.library_reconcile, using: handler)
+    }
+
+    @discardableResult
+    func handleRelinkedLibrary(
+        _ relinkedID: String,
+        refreshedStatus: ManagedLibraryReply?,
+        statusMessage: String
+    ) -> Bool {
+        guard selection == relinkedID else { return false }
+        if let refreshedStatus {
+            detail = refreshedStatus
+            message = ""
+        } else if !statusMessage.isEmpty {
+            message = statusMessage
+        }
+        playbackPermissionDenied = false
+        return true
+    }
+
+    @discardableResult
+    func relinkSelectedLibrary(
+        to url: URL,
+        using model: DiscoveryModel,
+        onRelinked: (@MainActor (ManagedLibraryReply?) -> Void)? = nil
+    ) async -> Bool {
+        guard !busy, !selection.isEmpty else { return false }
+        let targetID = selection
+        busy = true
+        defer { busy = false }
+        invalidateStatusObservation()
+        message = ""
+        let succeeded = await model.reauthorizePersonalLibrary(
+            targetID,
+            url: url,
+            enqueuePromptOnFailure: false
+        ) { [weak self] refreshedStatus in
+            self?.handleRelinkedLibrary(
+                targetID,
+                refreshedStatus: refreshedStatus,
+                statusMessage: model.status
+            )
+            onRelinked?(refreshedStatus)
+        }
+        if !succeeded {
+            message = model.status
+        }
+        return succeeded
     }
 
     @discardableResult
@@ -528,7 +576,6 @@ struct PersonalLibraryManagementView: View {
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
-    @State private var playbackPermissionDenied = false
 
     nonisolated static func shouldEagerlyLoadPersonalLibraries(
         bundleWorkspace: String?,
@@ -756,7 +803,7 @@ struct PersonalLibraryManagementView: View {
                     if destination == .discover,
                        PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
                            detail: detail,
-                           playbackPermissionDenied: playbackPermissionDenied
+                           playbackPermissionDenied: libraryModel.playbackPermissionDenied
                        ) {
                         HStack(spacing: 10) {
                             Image(systemName: "folder.badge.questionmark")
@@ -910,10 +957,12 @@ struct PersonalLibraryManagementView: View {
                 isReauthorizing: model.isReauthorizing,
                 onReauthorize: {
                     model.reauthorizeSlot(prompt.slot) { relinkedID, refreshedStatus in
-                        if libraryModel.selection == relinkedID {
-                            libraryModel.detail = refreshedStatus
-                            playbackPermissionDenied = false
-                        } else if !libraryModel.busy {
+                        let handledSelected = libraryModel.handleRelinkedLibrary(
+                            relinkedID,
+                            refreshedStatus: refreshedStatus,
+                            statusMessage: model.status
+                        )
+                        if !handledSelected, !libraryModel.busy {
                             request(.library_list)
                         }
                     }
@@ -1244,7 +1293,7 @@ struct PersonalLibraryManagementView: View {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 if PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(error) {
-                    playbackPermissionDenied = true
+                    libraryModel.playbackPermissionDenied = true
                 }
                 libraryModel.message = personalPlaybackErrorMessage(error)
             }
@@ -1252,7 +1301,7 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func stopPlayback() {
-        playbackPermissionDenied = false
+        libraryModel.playbackPermissionDenied = false
         model.clearPlayer()
         player?.pause()
         player = nil
@@ -1285,10 +1334,13 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        model.authorizePersonalLibraryURL(
-            url,
-            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
-        )
+        if operation == .library_relink {
+            Task { @MainActor in
+                _ = await libraryModel.relinkSelectedLibrary(to: url, using: model)
+            }
+            return
+        }
+        model.authorizePersonalLibraryURL(url, libraryID: nil)
         request(operation, path: url.path, authorizedURL: url)
     }
 
@@ -1333,9 +1385,6 @@ struct PersonalLibraryManagementView: View {
             }
             if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
                 model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
-            }
-            if succeeded, operation == .library_relink {
-                playbackPermissionDenied = false
             }
         }
     }

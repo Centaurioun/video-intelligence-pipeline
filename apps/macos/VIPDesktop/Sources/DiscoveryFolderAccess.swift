@@ -104,7 +104,8 @@ extension DiscoveryModel {
     func reauthorizePersonalLibrary(
         _ id: String,
         url: URL,
-        onRelinked: (@MainActor (ManagedLibraryReply) -> Void)? = nil
+        enqueuePromptOnFailure: Bool = true,
+        onRelinked: (@MainActor (ManagedLibraryReply?) -> Void)? = nil
     ) async -> Bool {
         guard !isReauthorizing else { return false }
         let slot = SecurityScopedBookmarkSlot.personalLibrary(id)
@@ -116,7 +117,9 @@ extension DiscoveryModel {
             stagedBookmarkData = try bookmarkStore.createStagedBookmarkData(for: url)
         } catch {
             let reason = "Could not persist access for \(slot.displayName)."
-            enqueueReauthorizationPrompt(slot: slot, message: reason)
+            if enqueuePromptOnFailure {
+                enqueueReauthorizationPrompt(slot: slot, message: reason)
+            }
             status = reason
             return false
         }
@@ -131,7 +134,9 @@ extension DiscoveryModel {
             ])
         } catch {
             let failureMessage = personalLibraryErrorMessage(error)
-            enqueueReauthorizationPrompt(slot: slot, message: failureMessage)
+            if enqueuePromptOnFailure {
+                enqueueReauthorizationPrompt(slot: slot, message: failureMessage)
+            }
             status = failureMessage
             return false
         }
@@ -147,19 +152,20 @@ extension DiscoveryModel {
                 "library_id": id,
             ])
             try refreshedStatus.validateStatus(for: id)
-            onRelinked?(refreshedStatus)
             status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
+            onRelinked?(refreshedStatus)
             return true
         } catch {
             let refreshMessage = personalLibraryErrorMessage(error)
             status = "Reauthorized and relinked \(slot.displayName), but status refresh failed: \(refreshMessage)"
+            onRelinked?(nil)
             return true
         }
     }
 
     func reauthorizeSlot(
         _ slot: SecurityScopedBookmarkSlot,
-        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)? = nil
+        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)? = nil
     ) {
         if let choose = startupPicker(for: slot) {
             choose()
@@ -212,7 +218,7 @@ extension DiscoveryModel {
     }
 
     private func promptForLibraryAccess(
-        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)?
+        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)?
     ) {
         if let url = presentOpenPanel(
             title: "Reauthorize Personal Library Folder",

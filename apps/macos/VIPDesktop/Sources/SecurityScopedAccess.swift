@@ -40,6 +40,10 @@ enum SecurityScopedBookmarkSlot: Hashable, Sendable {
         "vip.desktop.security-bookmarks.v1.\(storageKey)"
     }
 
+    var reauthorizationReasonDefaultsKey: String {
+        "vip.desktop.security-bookmarks.v1.reauth.\(storageKey)"
+    }
+
     var displayName: String {
         switch self {
         case .workspaceRoot: "Workspace folder"
@@ -148,6 +152,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
     private let defaults: UserDefaults?
     private let codec: any SecurityScopedBookmarkCodec
     private var transientData: [String: Data] = [:]
+    private var transientReauthorizationReasons: [String: String] = [:]
     private var transientPersonalIDs: [String] = []
     private var states: [SecurityScopedBookmarkSlot: SecurityScopedSlotState] = [:]
 
@@ -171,6 +176,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         writeDataLocked(data, for: slot)
+        deleteReauthorizationReasonLocked(for: slot)
         if case .personalLibrary(let id) = slot {
             registerPersonalLibraryIDLocked(id)
         }
@@ -222,6 +228,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
             }
             writeDataLocked(refreshed, for: slot)
         }
+        deleteReauthorizationReasonLocked(for: slot)
         states[slot] = .authorized(path: resolved.url.standardizedFileURL.path)
     }
 
@@ -229,10 +236,17 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         deleteDataLocked(for: slot)
+        deleteReauthorizationReasonLocked(for: slot)
         if case .personalLibrary(let id) = slot {
             unregisterPersonalLibraryIDLocked(id)
         }
         states[slot] = .notConfigured
+    }
+
+    func persistedReauthorizationReason(for slot: SecurityScopedBookmarkSlot) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return readReauthorizationReasonLocked(for: slot)
     }
 
     func state(for slot: SecurityScopedBookmarkSlot) -> SecurityScopedSlotState {
@@ -241,14 +255,17 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         if let state = states[slot] {
             return state
         }
-        return readDataLocked(for: slot) == nil ? .notConfigured : .persistedUnresolved
+        if readDataLocked(for: slot) != nil {
+            return .persistedUnresolved
+        }
+        if let reason = readReauthorizationReasonLocked(for: slot) {
+            return .reauthorizationRequired(reason: reason)
+        }
+        return .notConfigured
     }
 
     func markReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        deleteDataLocked(for: slot)
-        states[slot] = .reauthorizationRequired(reason: reason)
+        persistReauthorizationRequired(for: slot, reason: reason)
     }
 
     func allPersonalLibraryIDs() -> [String] {
@@ -261,10 +278,41 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
     }
 
     private func clearBookmarkOnFailure(for slot: SecurityScopedBookmarkSlot, reason: String) {
+        persistReauthorizationRequired(for: slot, reason: reason)
+    }
+
+    private func persistReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {
         lock.lock()
         defer { lock.unlock() }
         deleteDataLocked(for: slot)
+        writeReauthorizationReasonLocked(reason, for: slot)
+        if case .personalLibrary(let id) = slot {
+            registerPersonalLibraryIDLocked(id)
+        }
         states[slot] = .reauthorizationRequired(reason: reason)
+    }
+
+    private func readReauthorizationReasonLocked(for slot: SecurityScopedBookmarkSlot) -> String? {
+        if let defaults {
+            return defaults.string(forKey: slot.reauthorizationReasonDefaultsKey)
+        }
+        return transientReauthorizationReasons[slot.reauthorizationReasonDefaultsKey]
+    }
+
+    private func writeReauthorizationReasonLocked(_ reason: String, for slot: SecurityScopedBookmarkSlot) {
+        if let defaults {
+            defaults.set(reason, forKey: slot.reauthorizationReasonDefaultsKey)
+        } else {
+            transientReauthorizationReasons[slot.reauthorizationReasonDefaultsKey] = reason
+        }
+    }
+
+    private func deleteReauthorizationReasonLocked(for slot: SecurityScopedBookmarkSlot) {
+        if let defaults {
+            defaults.removeObject(forKey: slot.reauthorizationReasonDefaultsKey)
+        } else {
+            transientReauthorizationReasons.removeValue(forKey: slot.reauthorizationReasonDefaultsKey)
+        }
     }
 
     private func readDataLocked(for slot: SecurityScopedBookmarkSlot) -> Data? {

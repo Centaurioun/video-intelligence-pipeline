@@ -12,15 +12,14 @@ extension DiscoveryModel {
         for libraryID in bookmarkStore.allPersonalLibraryIDs() {
             let slot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
             do {
-                guard let url = try bookmarkStore.resolveBookmark(for: slot) else { continue }
+                guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
+                    syncSlotStateAndPromptIfNeeded(slot)
+                    continue
+                }
                 resolvedBookmarkURLs[slot] = url
                 slotStates[slot] = bookmarkStore.state(for: slot)
             } catch {
-                let state = bookmarkStore.state(for: slot)
-                slotStates[slot] = state
-                if case .reauthorizationRequired(let reason) = state {
-                    enqueueReauthorizationPrompt(slot: slot, message: reason)
-                }
+                syncSlotStateAndPromptIfNeeded(slot)
             }
         }
     }
@@ -118,7 +117,7 @@ extension DiscoveryModel {
     private func restoreBookmark(_ slot: SecurityScopedBookmarkSlot) {
         do {
             guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
-                slotStates[slot] = bookmarkStore.state(for: slot)
+                syncSlotStateAndPromptIfNeeded(slot)
                 return
             }
             resolvedBookmarkURLs[slot] = url
@@ -136,6 +135,14 @@ extension DiscoveryModel {
             .pythonRuntime: \.pythonPath, .projectRoot: \.projectRoot,
         ]
         return fields[slot]
+    }
+
+    private func syncSlotStateAndPromptIfNeeded(_ slot: SecurityScopedBookmarkSlot) {
+        let state = bookmarkStore.state(for: slot)
+        slotStates[slot] = state
+        if case .reauthorizationRequired(let reason) = state {
+            enqueueReauthorizationPrompt(slot: slot, message: reason)
+        }
     }
 
     private func recordBookmarkFailure(_ slot: SecurityScopedBookmarkSlot) {
