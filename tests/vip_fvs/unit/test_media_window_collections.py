@@ -775,6 +775,7 @@ def test_signed_collection_import_safely_replays_and_rejects_conflicts(tmp_path,
     with pytest.raises(ValueError):
         pc.import_file(receiver, public, package)
     assert not receiver.exists()
+    receiver.mkdir(mode=0o700)  # The installer creates the workspace before reader registration.
     window = dict(hit.to_dict(), occurrence_bindings=[
         dict(occurrence_id=hit.occurrence_id, source_revision_id="current")])
     identity = SimpleNamespace(expected_coverage=[window], video_generation_id="a"*64, video_revision_id="v")

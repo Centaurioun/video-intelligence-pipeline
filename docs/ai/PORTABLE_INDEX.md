@@ -136,3 +136,27 @@ Recipient, get the public key independently from the publisher's Settings and do
 ```
 
 Verify the reported library ID, source count and previews against the expected archive. Stop on missing or mismatched evidence. Ask before replacing an active registration. In Settings → Storage & Backup import NEW_DIRECTORY with the same key. Search and visual grants are separate and local. Reuse the same publisher and library on updates. The managed reader enforces sequence order and rejects forks. Do not reset the reader to bypass this check. Test with library_list, filtered and aggregate library_search and a contact sheet. If no originals are available, mark playback unavailable. Keep collections separate.
+
+## Optional signed window collections
+
+Use the same checkout and runtime as the reader. Collections travel separately from index ZIPs. Titles, original queries and selection details are private and unencrypted. Share only with explicit permission. This transfer supports window references, not point selections. It does not transfer access grants.
+
+On the publisher, set WORKSPACE to the local installation and PRIVATE to a new private directory outside cloud sync. Stop collection edits. Check first. Only repair confirmed stale references with original files available. Repair requires a new backup path and rejects ambiguous matches. Skip the repair command if the check shows no changes.
+
+```sh
+umask 077
+export PYTHONPATH="$PWD/src:$PWD/experiments:$PWD/scripts:$PWD"
+"$PY" -B -m vip_fvs.portable_collections "$WORKSPACE" check /dev/null
+"$PY" -B -m vip_fvs.portable_collections "$WORKSPACE" repair "$PRIVATE/original.sqlite3"
+"$PY" -B -m vip_fvs.portable_collections "$WORKSPACE" export "$PRIVATE/collections.vip"
+```
+
+Keep the SQLite backup and publisher key local. On the recipient, register the corresponding signed libraries from the same publisher using ordinary import. Set PACKAGE to the received collections.vip file and PUBLIC to the independently verified public key in hex.
+
+```sh
+umask 077
+export PYTHONPATH="$PWD/src:$PWD/experiments:$PWD/scripts:$PWD"
+"$PY" -B -m vip_fvs.portable_collections "$WORKSPACE" import "$PACKAGE" --public "$PUBLIC"
+```
+
+An unchanged replay adds zero collections and zero references. Stop on a conflict or signature error. Preserve local edits. Reconnect MCP and check the collection details with the authorized reader grants.
