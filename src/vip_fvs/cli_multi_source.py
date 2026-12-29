@@ -94,15 +94,63 @@ def _new_output_root(raw_path: str) -> Path:
     return path
 
 
-def _run_cli(repo_root: Path, arguments: list[str]) -> subprocess.CompletedProcess[str]:
+_CLI_SUBPROCESS_TIMEOUT_SECONDS = 120.0
+_FFMPEG_VERSION_TIMEOUT_SECONDS = 15.0
+_FFMPEG_GENERATE_TIMEOUT_SECONDS = 60.0
+
+
+def _run_cli(
+    repo_root: Path,
+    arguments: list[str],
+    *,
+    timeout: float | None = None,
+) -> subprocess.CompletedProcess[str]:
+    effective_timeout = _CLI_SUBPROCESS_TIMEOUT_SECONDS if timeout is None else timeout
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
         (str(repo_root / "src"), str(repo_root / "experiments"), env.get("PYTHONPATH", ""))
     ).rstrip(os.pathsep)
-    return subprocess.run(
-        [sys.executable, "-m", "vip_fvs.cli", *arguments], cwd=repo_root, env=env,
-        capture_output=True, text=True, check=False,
-    )
+    try:
+        return subprocess.run(
+            [sys.executable, "-m", "vip_fvs.cli", *arguments], cwd=repo_root, env=env,
+            capture_output=True, text=True, check=False, timeout=effective_timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("CLI_SUBPROCESS_TIMEOUT") from exc
+
+
+def _ffmpeg_version_line(ffmpeg: str) -> str:
+    try:
+        completed = subprocess.run(
+            [ffmpeg, "-version"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=_FFMPEG_VERSION_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("FFMPEG_VERSION_TIMEOUT") from exc
+    lines = completed.stdout.splitlines()
+    if not lines:
+        raise RuntimeError("FFMPEG_VERSION_UNAVAILABLE")
+    return lines[0]
+
+
+def _generate_synthetic_clip(ffmpeg: str, source: Path, colour: str) -> None:
+    try:
+        subprocess.run(
+            [
+                ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
+                f"color=c={colour}:s=64x48:d=1:r=4", "-c:v", "libx264",
+                "-pix_fmt", "yuv420p", str(source),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=_FFMPEG_GENERATE_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        source.unlink(missing_ok=True)
+        raise RuntimeError("FFMPEG_FIXTURE_GENERATION_TIMEOUT") from exc
 
 
 def _synthetic_profile() -> dict[str, object]:
@@ -280,17 +328,11 @@ def _run_operator(args: argparse.Namespace) -> Mapping[str, Any]:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None or shutil.which("ffprobe") is None:
         raise ValueError("FFMPEG_AND_FFPROBE_REQUIRED")
-    ffmpeg_version = subprocess.run(
-        [ffmpeg, "-version"], check=True, capture_output=True, text=True,
-    ).stdout.splitlines()[0]
+    ffmpeg_version = _ffmpeg_version_line(ffmpeg)
     generated_digests: dict[str, str] = {}
     for name in occurrences:
         source = media / f"{name}.mp4"
-        subprocess.run([
-            ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
-            f"color=c={_OCCURRENCES[name]}:s=64x48:d=1:r=4", "-c:v", "libx264",
-            "-pix_fmt", "yuv420p", str(source),
-        ], check=True, capture_output=True)
+        _generate_synthetic_clip(ffmpeg, source, _OCCURRENCES[name])
         info = source.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("GENERATED_SOURCE_IDENTITY_REFUSED")

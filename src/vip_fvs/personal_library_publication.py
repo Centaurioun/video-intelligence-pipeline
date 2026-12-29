@@ -34,7 +34,7 @@ from ._personal_library_search import (
     _validate_search_profile as _validate_search_profile,
     execute_search,
     validate_library_query as validate_library_query,
-    validate_search_arguments,
+    validate_search_options,
 )
 from ._personal_library_storage import (
     directory_for_library as _directory,
@@ -559,18 +559,25 @@ def search(
     top_k: int,
     mode: str = "MOMENT",
     offset: int = 0,
+    include_relative_path: bool = False,
     bounds: PublicationBounds | None = None,
     **limit_kwargs: Any,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
-    validate_search_arguments(query, top_k, mode, offset)
+    validate_library_query(query, top_k)
+    validate_search_options(mode, offset, include_relative_path)
     resolved_bounds, _ = _resolved_bounds_from_kwargs(bounds, limit_kwargs, caller="search")
     manifest, identity, record_token = _search_generation(
         index, library_id, jobs, bounds=resolved_bounds
     )
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    return execute_search(manifest, identity, matrix, (library_id, client, query, top_k, mode, offset))
+    return execute_search(
+        manifest,
+        identity,
+        matrix,
+        (library_id, client, query, top_k, mode, offset, include_relative_path),
+    )
 
 
 def reuse_current(

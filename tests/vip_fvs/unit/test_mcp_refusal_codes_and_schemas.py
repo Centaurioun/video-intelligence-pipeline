@@ -771,3 +771,109 @@ def test_personal_mcp_search_explicit_disclosure_policy_fails_closed(tmp_path):
     finally:
         registry.close()
         jobs.close()
+
+
+def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
+    tmp_path, monkeypatch,
+):
+    import numpy as np
+    from vip_fvs import personal_library_publication as pub
+
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    try:
+        service = LibraryManagement(
+            registry, jobs, tmp_path / "index", (folder,),
+            client=SimpleNamespace(client_id="mcp-five", embed_texts=lambda texts, timeout: [[1.0, 0.0]]),
+        )
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        manifest = SimpleNamespace(sha256="d" * 64, coverage_state="COMPLETE", excluded_occurrences=[])
+        sources = [
+            ("occ-a", "rev-a", "1" * 64, "private/a/clip.mov"),
+            ("occ-b", "rev-b", "2" * 64, "private/b/clip.mov"),
+            ("occ-c", "rev-c", "3" * 64, "private/c/shared.mov"),
+            ("occ-d", "rev-d", "4" * 64, "private/d/shared.mov"),
+            ("occ-e", "rev-e", "5" * 64, "private/e/echo.mov"),
+        ]
+        window_specs = [
+            ("occ-a", "rev-a", "wf-00", 0, 0, 90000, 1, 90000, [1.0, 0.0]),
+            ("occ-a", "rev-a", "wf-01", 0, 45000, 135000, 1, 90000, [0.998, float(np.sqrt(1.0 - 0.998**2))]),
+            ("occ-a", "rev-a", "wf-02", 0, 90000, 180000, 1, 90000, [0.995, float(np.sqrt(1.0 - 0.995**2))]),
+            ("occ-a", "rev-a", "wf-03", 0, 900000, 990000, 1, 90000, [0.990, float(np.sqrt(1.0 - 0.990**2))]),
+            ("occ-a", "rev-a", "wf-04", 1, 50000, 80000, 1, 1000, [0.985, float(np.sqrt(1.0 - 0.985**2))]),
+            ("occ-b", "rev-b", "wf-05", 0, 0, 3003, 1001, 30000, [0.940, float(np.sqrt(1.0 - 0.940**2))]),
+            ("occ-d", "rev-d", "wf-07", 1, 1000, 2000, 1, 1000, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+            ("occ-c", "rev-c", "wf-06", 0, 120, 240, 1, 60, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+            ("occ-e", "rev-e", "wf-08", 0, 15, 45, 1, 30, [0.920, float(np.sqrt(1.0 - 0.920**2))]),
+        ]
+        identity = SimpleNamespace(
+            generation={"qualification_mode": "GENERATED"},
+            video_generation_id="g" * 64,
+            video_revision_id="11111111-1111-4111-8111-111111111111",
+            video_space_id="s" * 64,
+            video_policy_id="p" * 64,
+            runtime_identity={},
+            declared_inventory=[
+                dict(occurrence_id=occ, source_revision_id=rev, source_sha256=sha, relative_path=rel)
+                for occ, rev, sha, rel in sources
+            ],
+            expected_coverage=[
+                dict(
+                    window_fingerprint=wf, expected_ordinal=idx, stream_index=s_idx,
+                    start_pts=s_pts, end_pts_exclusive=e_pts, timebase_num=tb_n, timebase_den=tb_d,
+                    occurrence_bindings=[dict(occurrence_id=occ, source_revision_id=rev)],
+                )
+                for idx, (occ, rev, wf, s_idx, s_pts, e_pts, tb_n, tb_d, _vec) in enumerate(window_specs)
+            ],
+        )
+        matrix = np.array([vec for *_, vec in window_specs], dtype=np.float32)
+        monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *_a: (manifest, identity, "t"))
+        monkeypatch.setattr(pub, "_matrix", lambda *_a, **_kw: matrix)
+
+        server = mcp_server._make_server(service.mcp_handlers([key]))
+
+        def call(args):
+            res = _call_server_tool(server, "library_search", args)
+            assert not res.is_error
+            return json.loads(res.content[0].text)
+
+        video = call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 5})
+        assert video["status"] == "OK" and video["total"] == 5 and video["has_more"] is False
+        assert [h["source_sha256"] for h in video["hits"]] == [sha for _, _, sha, _ in sources]
+        assert all("relative_path" not in h for h in video["hits"])
+        assert str(folder) not in json.dumps(video)
+        assert [(h["stream_index"], h["start_pts"], h["end_pts_exclusive"], h["timebase_num"], h["timebase_den"])
+                for h in video["hits"]] == [
+            (0, 0, 90000, 1, 90000),
+            (0, 0, 3003, 1001, 30000),
+            (0, 120, 240, 1, 60),
+            (1, 1000, 2000, 1, 1000),
+            (0, 15, 45, 1, 30),
+        ]
+
+        moment = call({"library_id": key, "query": "sunset", "mode": "MOMENT", "top_k": 5})
+        assert moment["status"] == "OK" and moment["total"] == 9 and moment["has_more"] is True
+        assert [h["occurrence_id"] for h in moment["hits"]] == ["occ-a"] * 5
+        assert [(h["stream_index"], h["start_pts"], h["end_pts_exclusive"], h["timebase_num"], h["timebase_den"])
+                for h in moment["hits"]] == [(s[3], s[4], s[5], s[6], s[7]) for s in window_specs[:5]]
+
+        # Fewer sources than top_k + cursor continuation across pages in VIDEO mode
+        assert call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 10})["hits"] == video["hits"]
+        p1 = call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 2})
+        p2 = call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 2, "cursor": p1["next_cursor"]})
+        p3 = call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 2, "cursor": p2["next_cursor"]})
+        assert [h["occurrence_id"] for h in (p1["hits"] + p2["hits"] + p3["hits"])] == [
+            "occ-a", "occ-b", "occ-c", "occ-d", "occ-e",
+        ]
+        assert p3["has_more"] is False and p3["next_cursor"] is None
+
+        # Empty matrix / coverage returns empty hits cleanly
+        identity.expected_coverage = []
+        monkeypatch.setattr(pub, "_matrix", lambda *_a, **_kw: np.empty((0, 2), dtype=np.float32))
+        empty = call({"library_id": key, "query": "sunset", "mode": "VIDEO", "top_k": 5})
+        assert empty["status"] == "OK" and empty["hits"] == [] and empty["total"] == 0
+    finally:
+        registry.close()
+        jobs.close()

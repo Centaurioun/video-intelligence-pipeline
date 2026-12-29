@@ -7,6 +7,7 @@ import math
 import re
 import subprocess
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -183,42 +184,59 @@ def resolve_contract_fingerprints(git_root: str | Path) -> dict[str, str]:
     return fingerprints
 
 
+def _extract_schema_version(stripped: str, current: int | None) -> int | None:
+    if not stripped.startswith("schema_version:"):
+        return current
+    raw_version = stripped.split(":", 1)[1].strip()
+    return int(raw_version) if raw_version.isdigit() else current
+
+
+def _split_policy_entry(stripped: str) -> tuple[str, int | str]:
+    if ":" not in stripped:
+        raise ProvenanceError("HEAVY_CPU lease declaration is malformed")
+    key, value = (part.strip() for part in stripped.split(":", 1))
+    return key, int(value) if value.isdigit() else value
+
+
+def _consume_policy_line(
+    raw_line: str,
+    state: dict[str, Any],
+    lease: dict[str, Any],
+) -> None:
+    stripped = raw_line.strip()
+    if not stripped or stripped.startswith("#"):
+        return
+    indent = len(raw_line) - len(raw_line.lstrip(" "))
+    if indent == 0:
+        state["section"] = stripped.rstrip(":")
+        state["subsection"] = ""
+        state["schema_version"] = _extract_schema_version(stripped, state["schema_version"])
+        return
+    if state["section"] != "resource_leases":
+        return
+    if 2 <= indent < 4 and stripped.endswith(":"):
+        state["subsection"] = stripped[:-1]
+        return
+    if indent >= 4 and state["subsection"] == "HEAVY_CPU":
+        key, value = _split_policy_entry(stripped)
+        lease[key] = value
+
+
 def _resource_policy_lease(policy_text: str) -> dict[str, Any]:
     """Extract the HEAVY_CPU lease declaration from resource-policy-v5 YAML.
 
     A deliberately narrow indentation parse keeps the verifier dependency-free
     while still binding the lease semantics to the real consumed policy file.
     """
-    schema_version: int | None = None
-    in_leases = False
+    state: dict[str, Any] = {"schema_version": None, "section": "", "subsection": ""}
     lease: dict[str, Any] = {}
-    in_heavy = False
     for raw_line in policy_text.splitlines():
-        stripped = raw_line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if not raw_line.startswith(" "):
-            in_leases = stripped == "resource_leases:"
-            in_heavy = False
-            if stripped.startswith("schema_version:"):
-                value = stripped.split(":", 1)[1].strip()
-                if value.isdigit():
-                    schema_version = int(value)
-            continue
-        if in_leases:
-            if raw_line.startswith("  ") and not raw_line.startswith("    ") and stripped.endswith(":"):
-                in_heavy = stripped == "HEAVY_CPU:"
-                continue
-            if in_heavy and raw_line.startswith("    "):
-                if ":" not in stripped:
-                    raise ProvenanceError("HEAVY_CPU lease declaration is malformed")
-                key, value = (part.strip() for part in stripped.split(":", 1))
-                lease[key] = int(value) if value.isdigit() else value
-    if schema_version is None:
+        _consume_policy_line(raw_line, state, lease)
+    if state["schema_version"] is None:
         raise ProvenanceError("resource policy schema version is unavailable")
     if not lease:
         raise ProvenanceError("HEAVY_CPU lease declaration is absent from resource policy v5")
-    return {"schema_version": schema_version, "HEAVY_CPU": lease}
+    return {"schema_version": state["schema_version"], "HEAVY_CPU": lease}
 
 
 def resolve_gate2_provenance(git_root_text: str) -> dict[str, Any]:
@@ -230,7 +248,6 @@ def resolve_gate2_provenance(git_root_text: str) -> dict[str, Any]:
     root = Path(git_root_text)
     heads = resolve_accepted_heads(root)
     consumed = resolve_contract_fingerprints(root)
-    policy_path = Path(_F01_CONSUMED_CONTRACT_PATHS["resource_policy_v5"])
     policy_blob = consumed["resource_policy_v5"]
     policy_text = _blob_text(root, policy_blob)
     lease = _resource_policy_lease(policy_text)
@@ -252,89 +269,145 @@ def canonical_digest(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _check_metric_definitions(metrics, errors) -> None:
+def _is_hex_digest(value: object, length: int = 64) -> bool:
+    return isinstance(value, str) and re.fullmatch(rf"[0-9a-f]{{{length}}}", value) is not None
+
+
+def _is_strict_int(value: object) -> bool:
+    return not isinstance(value, bool) and isinstance(value, int)
+
+
+def _is_finite_number(value: object) -> bool:
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def _is_valid_bound(value: object) -> bool:
+    return not isinstance(value, bool) and isinstance(value, (int, float))
+
+
+@dataclass
+class _VerificationContext:
+    expected_contract: Mapping[str, Any]
+    root: Path | None
+    accepted_heads: Mapping[str, dict[str, str]]
+    consumed_contracts: Mapping[str, str] | None
+    resource_policy: Mapping[str, Any]
+    metrics: Any = None
+    declarations: Mapping[str, Any] | None = None
+    envelope_version: Any = None
+    errors: list[str] = field(default_factory=list)
+    counts: Counter[str] = field(default_factory=Counter)
+    measured_counts: Counter[str] = field(default_factory=Counter)
+    repetitions_seen: dict[str, set[int]] = field(default_factory=dict)
+
+
+def _check_single_metric_definition(name: Any, definition: Any, errors: list[str]) -> None:
+    if not isinstance(definition, Mapping):
+        errors.append(f"invalid definition for {name}")
+        return
+    unit = definition.get("unit")
+    if not isinstance(unit, str) or not unit:
+        errors.append(f"invalid unit for {name}")
+    reps = definition.get("repetitions")
+    if not _is_strict_int(reps) or reps < 1:
+        errors.append(f"invalid repetitions for {name}")
+    limits = [definition.get(k) for k in ("min", "max") if k in definition]
+    if not limits or not all(_is_valid_bound(limit) for limit in limits):
+        errors.append(f"invalid numeric bounds for {name}")
+
+
+def _check_metric_definitions(metrics: Mapping[str, Any], errors: list[str]) -> None:
     for name, definition in metrics.items():
-        if not isinstance(definition, Mapping):
-            errors.append(f"invalid definition for {name}")
-            continue
-        unit = definition.get("unit")
-        if not isinstance(unit, str) or not unit:
-            errors.append(f"invalid unit for {name}")
-        reps = definition.get("repetitions")
-        if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
-            errors.append(f"invalid repetitions for {name}")
-        limits = [definition.get(k) for k in ("min", "max") if k in definition]
-        if not limits or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in limits):
-            errors.append(f"invalid numeric bounds for {name}")
+        _check_single_metric_definition(name, definition, errors)
 
 
-def _check_reason_provenance(item, errors) -> None:
+_EVIDENCE_IDENTITY_KEYS = (
+    "metric_id", "repetition", "status", "value", "unit", "dependency_id",
+    "evidence_class", "carrier_path", "carrier_sha256",
+    "dependency_heads", "candidate",
+    "preregistration_digest", "freeze_digest", "workload_digest",
+    "config_digest", "fault_schedule_digest",
+)
+
+
+def _check_reason_state_alignment(status: Any, state: Any, errors: list[str]) -> None:
+    if status == "NOT_OBSERVED" and state not in _NOT_OBSERVED_PROVENANCE_STATES:
+        errors.append(
+            "NOT_OBSERVED reason provenance must be UNAVAILABLE or CONTEXT_INFERENCE-derived"
+        )
+    if status == "MEASURED" and state != "MEASURED":
+        errors.append("MEASURED evidence requires MEASURED reason provenance")
+
+
+def _check_reason_provenance(item: Mapping[str, Any], errors: list[str]) -> None:
     reason_provenance = item.get("reason_provenance")
     if not isinstance(reason_provenance, Mapping):
         errors.append("v2 reason provenance is required")
-    elif set(reason_provenance) != _REASON_PROVENANCE_FIELDS:
+        return
+    if set(reason_provenance) != _REASON_PROVENANCE_FIELDS:
         errors.append("reason provenance has missing or unknown fields")
-    else:
-        state = reason_provenance.get("state")
-        if reason_provenance.get("schema_version") != "gate2.reason-provenance.v1":
-            errors.append("unsupported reason provenance schema version")
-        if not isinstance(state, str) or state not in _REASON_CODES or reason_provenance.get("reason_code") != _REASON_CODES.get(state):
-            errors.append("reason provenance state and reason code conflict")
-        expected_identity = {
-            key: item.get(key)
-            for key in ("metric_id", "repetition", "status", "value", "unit", "dependency_id",
-                        "evidence_class", "carrier_path", "carrier_sha256",
-                        "dependency_heads", "candidate",
-                        "preregistration_digest", "freeze_digest", "workload_digest",
-                        "config_digest", "fault_schedule_digest")
-        }
-        if reason_provenance.get("evidence_identity") != expected_identity:
-            errors.append("reason provenance evidence identity is stale or conflicting")
-        if item.get("status") == "NOT_OBSERVED" and state not in _NOT_OBSERVED_PROVENANCE_STATES:
-            errors.append(
-                "NOT_OBSERVED reason provenance must be UNAVAILABLE or CONTEXT_INFERENCE-derived"
-            )
-        if item.get("status") == "MEASURED" and state != "MEASURED":
-            errors.append("MEASURED evidence requires MEASURED reason provenance")
+        return
+    if reason_provenance.get("schema_version") != "gate2.reason-provenance.v1":
+        errors.append("unsupported reason provenance schema version")
+    state = reason_provenance.get("state")
+    expected_code = _REASON_CODES.get(state) if isinstance(state, str) else None
+    if expected_code is None or reason_provenance.get("reason_code") != expected_code:
+        errors.append("reason provenance state and reason code conflict")
+    expected_identity = {key: item.get(key) for key in _EVIDENCE_IDENTITY_KEYS}
+    if reason_provenance.get("evidence_identity") != expected_identity:
+        errors.append("reason provenance evidence identity is stale or conflicting")
+    _check_reason_state_alignment(item.get("status"), state, errors)
 
 
-def _check_observation_class(item, metric, declarations, errors) -> None:
-    reported_class = item.get("evidence_class")
-    if reported_class is not None and (
-        not isinstance(reported_class, str) or reported_class not in _EVIDENCE_CLASSES
-    ):
-        errors.append(f"invalid evidence class for {metric}")
-    if item.get("status") == "MEASURED" and item.get("evidence_class") != "MEASURED":
+def _check_declared_measured_class(
+    metric: str,
+    reported_class: Any,
+    declarations: Mapping[str, Any] | None,
+    errors: list[str],
+) -> None:
+    if reported_class != "MEASURED":
         errors.append(f"non-measured evidence class for measured carrier {metric}")
-    if isinstance(declarations, Mapping) and item.get("status") == "MEASURED":
-        declared_class = declarations.get(metric)
-        if declared_class is None:
-            errors.append(f"measured carrier has no preregistered evidence declaration for {metric}")
-        elif declared_class != item.get("evidence_class"):
-            errors.append(
-                f"measured evidence class does not match the preregistered declaration for {metric}"
-            )
-    if item.get("status") == "NOT_OBSERVED" and item.get("evidence_class") is not None:
+    if not isinstance(declarations, Mapping):
+        return
+    declared_class = declarations.get(metric)
+    if declared_class is None:
+        errors.append(f"measured carrier has no preregistered evidence declaration for {metric}")
+    elif declared_class != reported_class:
+        errors.append(
+            f"measured evidence class does not match the preregistered declaration for {metric}"
+        )
+
+
+def _check_observation_class(
+    item: Mapping[str, Any],
+    metric: str,
+    declarations: Mapping[str, Any] | None,
+    errors: list[str],
+) -> None:
+    reported_class = item.get("evidence_class")
+    if reported_class is not None and (not isinstance(reported_class, str) or reported_class not in _EVIDENCE_CLASSES):
+        errors.append(f"invalid evidence class for {metric}")
+    status = item.get("status")
+    if status == "NOT_OBSERVED" and reported_class is not None:
         errors.append(f"NOT_OBSERVED must not claim an evidence class for {metric}")
+    if status == "MEASURED":
+        _check_declared_measured_class(metric, reported_class, declarations, errors)
 
 
-def _check_observation_binding(item, metric, expected_contract, errors) -> None:
-    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
-        if item.get(key) != expected_contract.get(key):
-            errors.append(f"carrier {key} mismatch for {metric}")
-    if item.get("dependency_heads") != expected_contract.get("dependency_heads"):
-        errors.append(f"carrier dependency heads mismatch for {metric}")
-    if item.get("candidate") != expected_contract.get("candidate"):
-        errors.append(f"candidate identity mismatch for {metric}")
+def _check_dependency_source_binding(
+    item: Mapping[str, Any],
+    metric: str,
+    expected_contract: Mapping[str, Any],
+    errors: list[str],
+) -> None:
     dependency_id = item.get("dependency_id")
-    dependency_heads = expected_contract.get("dependency_heads", {})
+    dependency_heads = expected_contract.get("dependency_heads")
     if dependency_id not in {"F01", "F02", "F01+F02"}:
         errors.append(f"unknown dependency source for {metric}")
-    elif ("F01" in dependency_id and "F01" not in dependency_heads) or (
-            "F02" in dependency_id and "F02" not in dependency_heads):
+    elif not isinstance(dependency_heads, Mapping) or any(
+        gen not in dependency_heads for gen in dependency_id.split("+")
+    ):
         errors.append(f"dependency source is not pinned for {metric}")
-    if item.get("candidate") != expected_contract.get("candidate"):
-        errors.append(f"dependency source/candidate mismatch for {metric}")
     carrier_path = item.get("carrier_path")
     if isinstance(dependency_id, str) and _ATTEMPT_4.search(_normalize_attempt_token(dependency_id)):
         errors.append(f"historical Attempt-4 cannot provide a current carrier for {metric}")
@@ -342,19 +415,35 @@ def _check_observation_binding(item, metric, expected_contract, errors) -> None:
         errors.append(f"historical Attempt-4 path cannot provide a current carrier for {metric}")
 
 
+def _check_observation_binding(
+    item: Mapping[str, Any],
+    metric: str,
+    expected_contract: Mapping[str, Any],
+    errors: list[str],
+) -> None:
+    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
+        if item.get(key) != expected_contract.get(key):
+            errors.append(f"carrier {key} mismatch for {metric}")
+    if item.get("dependency_heads") != expected_contract.get("dependency_heads"):
+        errors.append(f"carrier dependency heads mismatch for {metric}")
+    if item.get("candidate") != expected_contract.get("candidate"):
+        errors.append(f"candidate identity mismatch for {metric}")
+    _check_dependency_source_binding(item, metric, expected_contract, errors)
+
+
 def _check_carrier_repetition(records, item, metric, errors) -> None:
     rep = item.get("repetition")
     matches = [row for row in records if isinstance(row, Mapping) and row.get("repetition") == rep]
     if len(matches) != 1:
         errors.append(f"carrier repetition missing or ambiguous for {metric}")
-    else:
-        row = matches[0]
-        if row.get("metric_id") != metric:
-            errors.append(
-                f"carrier observation metric identity mismatch for {metric}"
-            )
-        if row.get("unit") != item.get("unit") or row.get("value") != item.get("value"):
-            errors.append(f"carrier observation mismatch for {metric}")
+        return
+    row = matches[0]
+    if row.get("metric_id") != metric:
+        errors.append(
+            f"carrier observation metric identity mismatch for {metric}"
+        )
+    if row.get("unit") != item.get("unit") or row.get("value") != item.get("value"):
+        errors.append(f"carrier observation mismatch for {metric}")
 
 
 def _check_carrier_records(carrier, item, metric, errors) -> None:
@@ -367,13 +456,9 @@ def _check_carrier_records(carrier, item, metric, errors) -> None:
         errors.append(f"carrier metric identity mismatch for {metric}")
 
 
-def _valid_carrier_digest(value: object) -> bool:
-    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
-
-
 def _check_measured_carrier(item, metric, root, errors) -> None:
     carrier_hash = item.get("carrier_sha256")
-    if not isinstance(item.get("carrier_path"), str) or not _valid_carrier_digest(carrier_hash):
+    if not isinstance(item.get("carrier_path"), str) or not _is_hex_digest(carrier_hash, 64):
         errors.append(f"measured carrier provenance missing for {metric}")
         return
     if root is None:
@@ -394,222 +479,349 @@ def _check_measured_carrier(item, metric, root, errors) -> None:
         errors.append(f"carrier unavailable or invalid JSON for {metric}")
 
 
-def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any], *, carrier_root: str | Path | None = None,
-                    git_root: str | Path | None = None) -> dict[str, Any]:
-    """Validate identity, carriers and decision binding; any defect rejects the envelope."""
-    errors: list[str] = []
-    if not isinstance(evidence, Mapping) or not isinstance(expected_contract, Mapping):
-        errors.append("evidence and expected_contract must be objects")
-        return _result(errors)
-    provenance: dict[str, Any] | None = None
+def _resolve_provenance(
+    carrier_root: str | Path | None,
+    git_root: str | Path | None,
+    errors: list[str],
+) -> tuple[dict[str, dict[str, str]], dict[str, str] | None, dict[str, Any]]:
     provenance_source = git_root if git_root is not None else carrier_root
     if provenance_source is None:
         errors.append("git-object provenance unavailable: a repository root is required")
-    else:
-        discovered = discover_git_root(provenance_source)
-        if discovered is None:
-            errors.append("git-object provenance unavailable: evidence root is not inside a Git repository")
-        else:
-            try:
-                provenance = resolve_gate2_provenance(str(discovered))
-            except ProvenanceError as exc:
-                errors.append(f"git-object provenance unavailable: {exc}")
-    accepted_heads = provenance["heads"] if provenance is not None else _ACCEPTED_DEPENDENCY_HEADS
-    consumed_contracts = provenance["consumed"] if provenance is not None else None
-    resource_policy = provenance["resource_policy"] if provenance is not None else _F01_RESOURCE_POLICY
-    if set(expected_contract) != _CONTRACT_FIELDS:
-        errors.append("expected contract is incomplete or has unknown fields")
-    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
-        value = expected_contract.get(key)
-        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
-            errors.append(f"invalid {key}")
-    deps = expected_contract.get("dependency_heads")
-    if not isinstance(deps, Mapping) or set(deps) != {"F01", "F02"} or any(
-        not isinstance(v, Mapping) or len(v.get("sha", "")) != 40 or len(v.get("tree", "")) != 40
+        return _ACCEPTED_DEPENDENCY_HEADS, None, _F01_RESOURCE_POLICY
+    discovered = discover_git_root(provenance_source)
+    if discovered is None:
+        errors.append("git-object provenance unavailable: evidence root is not inside a Git repository")
+        return _ACCEPTED_DEPENDENCY_HEADS, None, _F01_RESOURCE_POLICY
+    try:
+        provenance = resolve_gate2_provenance(str(discovered))
+    except ProvenanceError as exc:
+        errors.append(f"git-object provenance unavailable: {exc}")
+        return _ACCEPTED_DEPENDENCY_HEADS, None, _F01_RESOURCE_POLICY
+    return provenance["heads"], provenance["consumed"], provenance["resource_policy"]
+
+
+def _valid_dep_heads_shape(deps: object) -> bool:
+    if not isinstance(deps, Mapping) or set(deps) != {"F01", "F02"}:
+        return False
+    return all(
+        isinstance(v, Mapping)
+        and isinstance(v.get("sha"), str) and len(v["sha"]) == 40
+        and isinstance(v.get("tree"), str) and len(v["tree"]) == 40
         for v in deps.values()
-    ):
+    )
+
+
+def _valid_candidate_shape(candidate: object) -> bool:
+    return (
+        isinstance(candidate, Mapping)
+        and _is_hex_digest(candidate.get("sha"), 40)
+        and _is_hex_digest(candidate.get("tree"), 40)
+    )
+
+
+def _check_contract_heads_and_candidate(ctx: _VerificationContext) -> None:
+    contract = ctx.expected_contract
+    errors = ctx.errors
+    deps = contract.get("dependency_heads")
+    if not _valid_dep_heads_shape(deps):
         errors.append("invalid dependency heads")
-    elif deps != accepted_heads:
+    elif deps != ctx.accepted_heads:
         errors.append("dependency heads do not match the accepted F01/F02 candidates")
-    candidate = expected_contract.get("candidate")
-    if not isinstance(candidate, Mapping) or any(
-        not isinstance(candidate.get(k), str) or len(candidate[k]) != 40 or any(c not in "0123456789abcdef" for c in candidate[k])
-        for k in ("sha", "tree")
-    ):
+    candidate = contract.get("candidate")
+    if not _valid_candidate_shape(candidate):
         errors.append("invalid candidate identity")
     elif isinstance(deps, Mapping) and candidate != deps.get("F02"):
         errors.append("candidate must match the pinned F02 head")
-    digest = expected_contract.get("decision_digest")
-    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+
+
+def _check_expected_contract(ctx: _VerificationContext) -> None:
+    contract = ctx.expected_contract
+    errors = ctx.errors
+    if set(contract) != _CONTRACT_FIELDS:
+        errors.append("expected contract is incomplete or has unknown fields")
+    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
+        if not _is_hex_digest(contract.get(key), 64):
+            errors.append(f"invalid {key}")
+    _check_contract_heads_and_candidate(ctx)
+    if not _is_hex_digest(contract.get("decision_digest"), 64):
         errors.append("invalid expected decision digest")
-    metrics = expected_contract.get("metric_definitions")
+    metrics = contract.get("metric_definitions")
     if not isinstance(metrics, Mapping) or not metrics:
         errors.append("invalid metric definitions")
     else:
         _check_metric_definitions(metrics, errors)
-    root = Path(carrier_root).resolve() if carrier_root is not None else None
-    payload: Mapping[str, Any] | None = None
-    prereg_path_value = expected_contract.get("preregistration_path")
+    ctx.metrics = metrics
+
+
+def _check_frozen_preregistration(
+    ctx: _VerificationContext,
+    payload: Mapping[str, Any],
+    prereg_bytes: bytes,
+    freeze_digest: Any,
+) -> None:
+    if ctx.consumed_contracts is None:
+        ctx.errors.append("preregistration admission requires resolved git provenance")
+        return
+    frozen = Preregistration.from_payload(
+        payload,
+        consumed_contracts=ctx.consumed_contracts,
+        resource_policy=ctx.resource_policy,
+    ).seal()
+    if not isinstance(freeze_digest, str) or freeze_digest != frozen.freeze_digest:
+        ctx.errors.append("preregistration freeze digest does not match canonical F01 payload")
+    if frozen.canonical_bytes() != prereg_bytes:
+        ctx.errors.append("preregistration bytes are not canonical F01 schema-v1 bytes")
+    if ctx.expected_contract.get("freeze_digest") != frozen.freeze_digest:
+        ctx.errors.append("expected freeze digest does not match F01 preregistration")
+
+
+def _derive_preregistered_metrics(
+    payload: Mapping[str, Any],
+    metrics: Any,
+    errors: list[str],
+) -> None:
+    derived: dict[str, dict[str, Any]] = {}
+    bounds = payload["numeric_bounds"]
+    repetitions = payload["fault_schedule"]["repetitions"]
+    for item in payload["metrics"]:
+        metric_id = item["name"]
+        if metric_id not in bounds:
+            errors.append(f"preregistration has no numeric bound for {metric_id}")
+            continue
+        if metric_id in derived:
+            errors.append(f"duplicate preregistration metric {metric_id}")
+        derived[metric_id] = {
+            "unit": item["unit"],
+            "min": 0,
+            "max": bounds[metric_id],
+            "repetitions": repetitions,
+        }
+    if derived != metrics:
+        errors.append("metric definitions are not preregistration-derived")
+
+
+def _check_preregistration_payload(
+    ctx: _VerificationContext,
+    payload: Mapping[str, Any],
+    prereg_bytes: bytes,
+    freeze_digest: Any,
+) -> None:
+    _check_frozen_preregistration(ctx, payload, prereg_bytes, freeze_digest)
+    contract = ctx.expected_contract
+    errors = ctx.errors
+    if contract.get("workload_digest") != payload["workload_identity"]["digest"]:
+        errors.append("expected workload digest does not match F01 preregistration")
+    if contract.get("config_digest") != payload["configuration_identity"]["digest"]:
+        errors.append("expected configuration digest does not match F01 preregistration")
+    if contract.get("fault_schedule_digest") != canonical_digest(payload["fault_schedule"]):
+        errors.append("expected fault schedule digest does not match F01 preregistration")
+    expected_generations = {
+        "F01": ctx.accepted_heads["F01"]["sha"],
+        "F02": ctx.accepted_heads["F02"]["sha"],
+    }
+    if payload.get("dependency_generations") != expected_generations:
+        errors.append("preregistration generations do not bind accepted F01/F02 heads")
+    _derive_preregistered_metrics(payload, ctx.metrics, errors)
+
+
+def _resolve_preregistration_path(ctx: _VerificationContext) -> Path | None:
+    prereg_path_value = ctx.expected_contract.get("preregistration_path")
     if not isinstance(prereg_path_value, str) or not prereg_path_value:
-        errors.append("invalid preregistration path")
-    elif root is None:
-        errors.append("carrier root required to verify preregistration")
-    else:
-        relative_prereg = Path(prereg_path_value)
-        resolved_prereg = (root / relative_prereg).resolve()
-        if relative_prereg.is_absolute() or not resolved_prereg.is_relative_to(root):
-            errors.append("preregistration path escapes evidence root")
-        else:
-            try:
-                prereg_bytes = resolved_prereg.read_bytes()
-                if hashlib.sha256(prereg_bytes).hexdigest() != expected_contract.get("preregistration_digest"):
-                    errors.append("preregistration digest does not match carrier")
-                preregistration = json.loads(prereg_bytes)
-                if not isinstance(preregistration, Mapping):
-                    errors.append("preregistration must be an object")
-                else:
-                    freeze_digest = preregistration.get("freeze_digest")
-                    payload = {key: value for key, value in preregistration.items() if key != "freeze_digest"}
-                    if consumed_contracts is None:
-                        errors.append("preregistration admission requires resolved git provenance")
-                        frozen = None
-                    else:
-                        frozen = Preregistration.from_payload(
-                            payload,
-                            consumed_contracts=consumed_contracts,
-                            resource_policy=resource_policy,
-                        ).seal()
-                    if frozen is not None and (not isinstance(freeze_digest, str) or freeze_digest != frozen.freeze_digest):
-                        errors.append("preregistration freeze digest does not match canonical F01 payload")
-                    if frozen is not None and frozen.canonical_bytes() != prereg_bytes:
-                        errors.append("preregistration bytes are not canonical F01 schema-v1 bytes")
-                    if frozen is not None and expected_contract.get("freeze_digest") != frozen.freeze_digest:
-                        errors.append("expected freeze digest does not match F01 preregistration")
-                    if expected_contract.get("workload_digest") != payload["workload_identity"]["digest"]:
-                        errors.append("expected workload digest does not match F01 preregistration")
-                    if expected_contract.get("config_digest") != payload["configuration_identity"]["digest"]:
-                        errors.append("expected configuration digest does not match F01 preregistration")
-                    if expected_contract.get("fault_schedule_digest") != canonical_digest(payload["fault_schedule"]):
-                        errors.append("expected fault schedule digest does not match F01 preregistration")
-                    if deps != accepted_heads:
-                        errors.append("expected dependency heads do not match accepted F01/F02 candidates")
-                    if payload.get("dependency_generations") != {
-                        "F01": accepted_heads["F01"]["sha"],
-                        "F02": accepted_heads["F02"]["sha"],
-                    }:
-                        errors.append("preregistration generations do not bind accepted F01/F02 heads")
-                    derived: dict[str, dict[str, Any]] = {}
-                    for item in payload["metrics"]:
-                        metric_id = item["name"]
-                        if metric_id not in payload["numeric_bounds"]:
-                            errors.append(f"preregistration has no numeric bound for {metric_id}")
-                            continue
-                        if metric_id in derived:
-                            errors.append(f"duplicate preregistration metric {metric_id}")
-                        derived[metric_id] = {
-                            "unit": item["unit"],
-                            "min": 0,
-                            "max": payload["numeric_bounds"][metric_id],
-                            "repetitions": payload["fault_schedule"]["repetitions"],
-                        }
-                    if derived != metrics:
-                        errors.append("metric definitions are not preregistration-derived")
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError, KeyError, TypeError, ValueError):
-                errors.append("preregistration unavailable or invalid JSON")
-    if set(evidence) != _EVIDENCE_FIELDS:
-        errors.append("evidence envelope is incomplete or has unknown fields")
-    envelope_version = evidence.get("version")
-    if envelope_version not in _EVIDENCE_VERSIONS:
+        ctx.errors.append("invalid preregistration path")
+        return None
+    if ctx.root is None:
+        ctx.errors.append("carrier root required to verify preregistration")
+        return None
+    relative_prereg = Path(prereg_path_value)
+    resolved_prereg = (ctx.root / relative_prereg).resolve()
+    if relative_prereg.is_absolute() or not resolved_prereg.is_relative_to(ctx.root):
+        ctx.errors.append("preregistration path escapes evidence root")
+        return None
+    return resolved_prereg
+
+
+def _verify_preregistration(ctx: _VerificationContext) -> Mapping[str, Any] | None:
+    resolved_prereg = _resolve_preregistration_path(ctx)
+    if resolved_prereg is None:
+        return None
+    payload: Mapping[str, Any] | None = None
+    try:
+        prereg_bytes = resolved_prereg.read_bytes()
+        if hashlib.sha256(prereg_bytes).hexdigest() != ctx.expected_contract.get("preregistration_digest"):
+            ctx.errors.append("preregistration digest does not match carrier")
+        preregistration = json.loads(prereg_bytes)
+        if not isinstance(preregistration, Mapping):
+            ctx.errors.append("preregistration must be an object")
+            return None
+        freeze_digest = preregistration.get("freeze_digest")
+        payload = {key: value for key, value in preregistration.items() if key != "freeze_digest"}
+        _check_preregistration_payload(ctx, payload, prereg_bytes, freeze_digest)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError, KeyError, TypeError, ValueError):
+        ctx.errors.append("preregistration unavailable or invalid JSON")
+    return payload
+
+
+def _check_evidence_declarations(
+    payload: Mapping[str, Any] | None,
+    errors: list[str],
+) -> Mapping[str, Any] | None:
+    if not isinstance(payload, Mapping):
+        if not errors:
+            errors.append("preregistration payload is required for evidence declarations")
+        return None
+    declared = payload.get("evidence_declarations")
+    if not isinstance(declared, Mapping) or not declared:
+        errors.append("preregistration evidence declarations are required")
+        return None
+    preregistered_metrics = {
+        item["name"] for item in payload.get("metrics", ()) if isinstance(item, Mapping) and "name" in item
+    }
+    if set(declared) != preregistered_metrics:
+        missing = sorted(preregistered_metrics - set(declared))
+        extra = sorted(set(declared) - preregistered_metrics)
         errors.append(
+            "evidence declarations must cover exactly the preregistered metrics"
+            + (f"; missing {missing}" if missing else "")
+            + (f"; undeclared metrics {extra}" if extra else "")
+        )
+    return declared
+
+
+def _check_envelope_identity(
+    ctx: _VerificationContext,
+    evidence: Mapping[str, Any],
+    payload: Mapping[str, Any] | None,
+) -> None:
+    if set(evidence) != _EVIDENCE_FIELDS:
+        ctx.errors.append("evidence envelope is incomplete or has unknown fields")
+    ctx.envelope_version = evidence.get("version")
+    if ctx.envelope_version not in _EVIDENCE_VERSIONS:
+        ctx.errors.append(
             "unsupported evidence envelope version; only f03-evidence.v2 with reason provenance is admitted"
         )
-    declarations: Mapping[str, Any] | None = None
-    if isinstance(payload, Mapping):
-        declared = payload.get("evidence_declarations")
-        if not isinstance(declared, Mapping) or not declared:
-            errors.append("preregistration evidence declarations are required")
-        else:
-            declarations = declared
-            preregistered_metrics = {
-                item["name"] for item in payload.get("metrics", ()) if isinstance(item, Mapping) and "name" in item
-            }
-            if set(declared) != preregistered_metrics:
-                missing = sorted(preregistered_metrics - set(declared))
-                extra = sorted(set(declared) - preregistered_metrics)
-                errors.append(
-                    "evidence declarations must cover exactly the preregistered metrics"
-                    + (f"; missing {missing}" if missing else "")
-                    + (f"; undeclared metrics {extra}" if extra else "")
-                )
-    if not isinstance(payload, Mapping) and not errors:
-        errors.append("preregistration payload is required for evidence declarations")
-    for key in ("dependency_heads", "preregistration_path", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest", "metric_definitions"):
-        if evidence.get(key) != expected_contract.get(key):
-            errors.append(f"{key} identity mismatch")
-    if evidence.get("candidate") != expected_contract.get("candidate"):
-        errors.append("candidate identity mismatch")
+    ctx.declarations = _check_evidence_declarations(payload, ctx.errors)
+    for key in (
+        "dependency_heads", "preregistration_path", "preregistration_digest",
+        "freeze_digest", "workload_digest", "config_digest",
+        "fault_schedule_digest", "metric_definitions",
+    ):
+        if evidence.get(key) != ctx.expected_contract.get(key):
+            ctx.errors.append(f"{key} identity mismatch")
+    if evidence.get("candidate") != ctx.expected_contract.get("candidate"):
+        ctx.errors.append("candidate identity mismatch")
+
+
+def _check_observation_repetition(
+    ctx: _VerificationContext,
+    item: Mapping[str, Any],
+    metric: str,
+    definition: Mapping[str, Any],
+) -> None:
+    repetition = item.get("repetition")
+    expected_reps = definition.get("repetitions")
+    if not _is_strict_int(repetition):
+        ctx.errors.append(f"invalid repetition index for {metric}")
+        return
+    if not _is_strict_int(expected_reps) or not (1 <= repetition <= expected_reps):
+        ctx.errors.append(f"repetition index outside contract for {metric}")
+        return
+    seen = ctx.repetitions_seen.setdefault(metric, set())
+    if repetition in seen:
+        ctx.errors.append(f"duplicate repetition index for {metric}")
+    seen.add(repetition)
+
+
+def _check_observation_payload(
+    ctx: _VerificationContext,
+    item: Mapping[str, Any],
+    metric: str,
+    status: Any,
+) -> None:
+    if status == "MEASURED":
+        _check_measured_carrier(item, metric, ctx.root, ctx.errors)
+        if not _is_finite_number(item.get("value")):
+            ctx.errors.append(f"missing numeric carrier for {metric}")
+        return
+    if any(item.get(key) is not None for key in ("value", "carrier_path", "carrier_sha256")):
+        ctx.errors.append(f"NOT_OBSERVED carrier contains measured value/provenance for {metric}")
+
+
+def _check_observation_item(ctx: _VerificationContext, item: Any) -> None:
+    if not isinstance(item, Mapping):
+        ctx.errors.append("observation must be an object")
+        return
+    unknown_fields = set(item) - _OBSERVATION_FIELDS
+    if unknown_fields:
+        ctx.errors.append(f"unknown observation fields: {sorted(unknown_fields)}")
+        return
+    if ctx.envelope_version in _EVIDENCE_VERSIONS:
+        _check_reason_provenance(item, ctx.errors)
+    metric = item.get("metric_id")
+    if not isinstance(metric, str):
+        ctx.errors.append("invalid observation metric identity")
+        return
+    definition = ctx.metrics.get(metric) if isinstance(ctx.metrics, Mapping) else None
+    if not isinstance(definition, Mapping):
+        ctx.errors.append("unknown metric carrier")
+        return
+    ctx.counts[metric] += 1
+    status = item.get("status")
+    if status == "MEASURED":
+        ctx.measured_counts[metric] += 1
+    if item.get("unit") != definition.get("unit"):
+        ctx.errors.append(f"carrier unit mismatch for {metric}")
+    if status not in {"MEASURED", "NOT_OBSERVED"}:
+        ctx.errors.append(f"invalid evidence status for {metric}")
+    _check_observation_class(item, metric, ctx.declarations, ctx.errors)
+    _check_observation_binding(item, metric, ctx.expected_contract, ctx.errors)
+    _check_observation_payload(ctx, item, metric, status)
+    _check_observation_repetition(ctx, item, metric, definition)
+
+
+def _check_observations_and_repetitions(
+    ctx: _VerificationContext,
+    evidence: Mapping[str, Any],
+) -> None:
     observations = evidence.get("observations")
     if not isinstance(observations, list):
-        errors.append("observations must be an array")
+        ctx.errors.append("observations must be an array")
         observations = []
-    counts: Counter[str] = Counter()
-    measured_counts: Counter[str] = Counter()
-    repetitions_seen: dict[str, set[int]] = {}
     for item in observations:
-        if not isinstance(item, Mapping):
-            errors.append("observation must be an object")
-            continue
-        unknown_fields = set(item) - _OBSERVATION_FIELDS
-        if unknown_fields:
-            errors.append(f"unknown observation fields: {sorted(unknown_fields)}")
-            continue
-        if envelope_version in _EVIDENCE_VERSIONS:
-            _check_reason_provenance(item, errors)
-        metric = item.get("metric_id")
-        if not isinstance(metric, str):
-            errors.append("invalid observation metric identity")
-            continue
-        definition = metrics.get(metric) if isinstance(metrics, Mapping) else None
-        if not isinstance(definition, Mapping):
-            errors.append("unknown metric carrier")
-            continue
-        counts[metric] += 1
-        if item.get("status") == "MEASURED":
-            measured_counts[metric] += 1
-        if item.get("unit") != definition.get("unit"):
-            errors.append(f"carrier unit mismatch for {metric}")
-        if item.get("status") not in {"MEASURED", "NOT_OBSERVED"}:
-            errors.append(f"invalid evidence status for {metric}")
-        _check_observation_class(item, metric, declarations, errors)
-        _check_observation_binding(item, metric, expected_contract, errors)
-        if item.get("status") == "MEASURED":
-            _check_measured_carrier(item, metric, root, errors)
-        elif item.get("value") is not None or item.get("carrier_path") is not None or item.get("carrier_sha256") is not None:
-            errors.append(f"NOT_OBSERVED carrier contains measured value/provenance for {metric}")
-        value = item.get("value")
-        if item.get("status") == "MEASURED" and (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)):
-            errors.append(f"missing numeric carrier for {metric}")
-        if isinstance(item.get("repetition"), bool) or not isinstance(item.get("repetition"), int):
-            errors.append(f"invalid repetition index for {metric}")
-        elif not isinstance(definition.get("repetitions"), int) or item["repetition"] < 1 or item["repetition"] > definition["repetitions"]:
-            errors.append(f"repetition index outside contract for {metric}")
-        else:
-            seen = repetitions_seen.setdefault(metric, set())
-            if item["repetition"] in seen:
-                errors.append(f"duplicate repetition index for {metric}")
-            seen.add(item["repetition"])
-    if isinstance(metrics, Mapping):
-        for metric in metrics:
-            reps = metrics[metric].get("repetitions", 0)
-            if counts[metric] != reps:
-                errors.append(f"carrier repetition count mismatch for {metric}")
-    if evidence.get("decision_digest") != expected_contract.get("decision_digest"):
-        errors.append("decision digest mismatch")
-    declared_without_observation = sorted(
-        metric for metric, declared_class in (declarations or {}).items()
-        if declared_class == "MEASURED" and not measured_counts.get(metric, 0)
+        _check_observation_item(ctx, item)
+    if not isinstance(ctx.metrics, Mapping):
+        return
+    for metric, definition in ctx.metrics.items():
+        reps = definition.get("repetitions", 0) if isinstance(definition, Mapping) else 0
+        if ctx.counts[metric] != reps:
+            ctx.errors.append(f"carrier repetition count mismatch for {metric}")
+
+
+def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any], *, carrier_root: str | Path | None = None,
+                    git_root: str | Path | None = None) -> dict[str, Any]:
+    """Validate identity, carriers and decision binding; any defect rejects the envelope."""
+    if not isinstance(evidence, Mapping) or not isinstance(expected_contract, Mapping):
+        return _result(["evidence and expected_contract must be objects"])
+    errors: list[str] = []
+    accepted_heads, consumed_contracts, resource_policy = _resolve_provenance(carrier_root, git_root, errors)
+    ctx = _VerificationContext(
+        expected_contract=expected_contract,
+        root=Path(carrier_root).resolve() if carrier_root is not None else None,
+        accepted_heads=accepted_heads,
+        consumed_contracts=consumed_contracts,
+        resource_policy=resource_policy,
+        errors=errors,
     )
-    return _result(errors, declared_without_observation=declared_without_observation)
+    _check_expected_contract(ctx)
+    payload = _verify_preregistration(ctx)
+    _check_envelope_identity(ctx, evidence, payload)
+    _check_observations_and_repetitions(ctx, evidence)
+    if evidence.get("decision_digest") != expected_contract.get("decision_digest"):
+        ctx.errors.append("decision digest mismatch")
+    declared_without_observation = sorted(
+        metric for metric, declared_class in (ctx.declarations or {}).items()
+        if declared_class == "MEASURED" and not ctx.measured_counts.get(metric, 0)
+    )
+    return _result(ctx.errors, declared_without_observation=declared_without_observation)
 
 
 def _result(errors: list[str], *, declared_without_observation: list[str] | None = None) -> dict[str, Any]:

@@ -22,10 +22,10 @@ def validate_library_query(query: object, top_k: object) -> None:
     _require_query(len(query.encode("utf-8")) <= 1024, "LIBRARY_QUERY_TOO_LONG")
 
 
-def validate_search_arguments(query: object, top_k: object, mode: object, offset: object) -> None:
-    validate_library_query(query, top_k)
+def validate_search_options(mode: object, offset: object, include_relative_path: object) -> None:
     _require_query(type(mode) is str and mode in ("MOMENT", "VIDEO"))
     _require_query(type(offset) is int and offset >= 0)
+    _require_query(type(include_relative_path) is bool)
 
 
 def _best_per_video(ranked: list[dict[str, Any]], limit: int | None = None) -> list[dict[str, Any]]:
@@ -106,11 +106,20 @@ def _binding_hit(
         "timebase_den": window["timebase_den"],
         "occurrence_id": binding["occurrence_id"],
         "source_revision_id": binding["source_revision_id"],
-        "relative_path": inv.get("relative_path", ""),
         "source_sha256": inv.get("source_sha256", ""),
         "evidence_class": "MATCHED",
         "binding_eligible": binding_eligible,
     }
+
+
+def _hit_with_optional_path(
+    hit: dict[str, Any],
+    inv: dict[str, Any],
+    include_relative_path: bool,
+) -> dict[str, Any]:
+    if include_relative_path:
+        hit["relative_path"] = inv.get("relative_path", "")
+    return hit
 
 
 def _hit_sort_key(hit: dict[str, Any]) -> tuple[float, str, str, str]:
@@ -122,7 +131,12 @@ def _hit_sort_key(hit: dict[str, Any]) -> tuple[float, str, str, str]:
     )
 
 
-def _ranked_windows(identity: Any, scores: Any) -> list[dict[str, Any]]:
+def _ranked_windows(
+    identity: Any,
+    scores: Any,
+    *,
+    include_relative_path: bool = False,
+) -> list[dict[str, Any]]:
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits: list[dict[str, Any]] = []
     for row in range(len(scores)):
@@ -131,7 +145,8 @@ def _ranked_windows(identity: Any, scores: Any) -> list[dict[str, Any]]:
         ctx = (window, row, float(scores[row]), len(bindings) == 1)
         for binding in bindings:
             inv = inventory_by_occ.get(binding["occurrence_id"], {})
-            raw_hits.append(_binding_hit(identity, ctx, binding, inv))
+            hit = _binding_hit(identity, ctx, binding, inv)
+            raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
     raw_hits.sort(key=_hit_sort_key)
     return raw_hits
 
@@ -187,10 +202,11 @@ def execute_search(
     manifest: Any,
     identity: Any,
     matrix: Any,
-    request: tuple[str, Any, str, int, str, int],
+    request: tuple[str, Any, str, int, str, int, bool],
 ) -> dict[str, Any]:
     """Score and rank windows for a validated search generation and vector matrix."""
-    library_id, client, query, top_k, mode, offset = request
+    library_id, client, query, top_k, mode, offset, include_relative_path = request
     scores = _similarities(matrix, client, query)
-    hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
+    ranked = _ranked_windows(identity, scores, include_relative_path=include_relative_path)
+    hits, total = _select_hits(ranked, top_k, mode, offset=offset)
     return _build_search_response(manifest, identity, query, (library_id, hits, total))
