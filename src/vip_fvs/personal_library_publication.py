@@ -6,9 +6,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import stat
-import tempfile
-import threading
 from typing import Any
 
 from persistent_local_index.storage import WriterLock
@@ -16,6 +13,15 @@ from persistent_local_index.video_persistence import (
     _identity_from_persisted,
     _validate_seal_payload,
     video_revision_paths,
+)
+from ._personal_library_cache import (
+    _GENERATION_CACHE as _GENERATION_CACHE,
+    _GENERATION_CACHE_LOCK as _GENERATION_CACHE_LOCK,
+    _LOAD_CONTEXT as _LOAD_CONTEXT,
+    build_cache_entry,
+    load_cached_matrix,
+    lookup_cached_generation,
+    store_cached_generation,
 )
 from ._personal_library_history import record_publication_history
 from ._personal_library_manifest_lookup import resolve_manifest_token
@@ -30,12 +36,22 @@ from ._personal_library_search import (
     validate_library_query as validate_library_query,
     validate_search_arguments,
 )
+from ._personal_library_storage import (
+    directory_for_library as _directory,
+    fstat_tuple as _fstat_tuple,
+    read_current_digest as _current,
+    read_current_for_publish as _read_current_for_publish,
+    read_current_record_token as current_record_token,
+    resolve_load_target as _resolve_load_target,
+    store_atomic as _store,
+    switch_current_pointer as _switch,
+    sync_directory as _sync,
+)
 from ._personal_library_streaming import (
     DEFAULT_MAX_HISTORY_RECORDS,
     DEFAULT_MAX_MANIFEST_BYTES,
     DEFAULT_MAX_RECORD_BYTES,
     PublicationBounds,
-    load_verified_matrix,
     parse_publication_bounds,
     read_regular_file,
     stream_file_digest,
@@ -43,7 +59,6 @@ from ._personal_library_streaming import (
 )
 from ._personal_publication_records import (
     _DIGEST_RE as _DIGEST_RE,
-    _PUBLICATION_RECORD_V2_SCHEMA,
     load_inventory_from_record,
     load_manifest_from_record,
     parse_canonical_record_json as _parse_canonical_record_json,
@@ -65,35 +80,10 @@ from .personal_library_inventory import (
     derive_source_revision_id,
     scan_inventory,
 )
-from .personal_library_registry import LibraryId
-
-
-_GENERATION_CACHE_LOCK = threading.RLock()
-_GENERATION_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
-_LOAD_CONTEXT = threading.local()
-
-
-def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
-    if path.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    if path.resolve(strict=True) != path.absolute():
-        raise ValueError("PUBLICATION_LINK")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
-        meta = os.fstat(fd)
-    finally:
-        os.close(fd)
-    if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
-        raise ValueError("PUBLICATION_METADATA")
-    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
 
 
 def _read(path: Path, limit: int = DEFAULT_MAX_RECORD_BYTES) -> bytes:
     return read_regular_file(path, limit)
-
-
-def _default_limits() -> tuple[int, int]:
-    return DEFAULT_MAX_RECORD_BYTES, DEFAULT_MAX_MANIFEST_BYTES
 
 
 def _resolved_bounds_from_kwargs(
@@ -109,78 +99,6 @@ def _resolved_bounds_from_kwargs(
     if bounds is None and not limit_kwargs:
         return None, resolved
     return PublicationBounds(*resolved), resolved
-
-
-def _directory(index: Path, library_id: str) -> Path:
-    LibraryId(library_id)
-    if index.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    directory = index.resolve(strict=True) / library_id
-    if directory.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    return directory
-
-
-def _sync(directory: Path) -> None:
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _store(path: Path, raw: bytes, *, immutable: bool = False) -> None:
-    if path.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        temp = Path(f.name)
-        try:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-            if immutable and os.path.lexists(path):
-                if _read(path, max(DEFAULT_MAX_RECORD_BYTES, len(raw))) != raw:
-                    raise ValueError("GENERATION_COLLISION")
-            else:
-                if path.is_symlink():
-                    raise ValueError("PUBLICATION_LINK")
-                os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
-    _sync(path.parent)
-
-
-def _switch(directory: Path, digest: str) -> None:
-    _store(directory / "current", digest.encode("ascii"))
-
-
-def _current(directory: Path) -> str:
-    raw = _read(directory / "current", 4096)
-    if len(raw) != 64:
-        raise ValueError("GENERATION_DIGEST_INVALID")
-    try:
-        text = raw.decode("ascii")
-    except UnicodeDecodeError as exc:
-        raise ValueError("GENERATION_DIGEST_INVALID") from exc
-    return _digest(text)
-
-
-def current_record_token(index: Path, library_id: str) -> str | None:
-    """Return the validated 64-hex current record_sha256 token, or None if absent."""
-    LibraryId(library_id)
-    if index.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    if not os.path.lexists(index):
-        return None
-    directory = _directory(index, library_id)
-    if not os.path.lexists(directory):
-        return None
-    current_path = directory / "current"
-    if current_path.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    if not os.path.lexists(current_path):
-        return None
-    return _current(directory)
 
 
 def _verify_snapshot_compatibility(
@@ -256,112 +174,6 @@ class PublicationDigestMismatch(ValueError):
     """A different record format or damaged bytes cannot be admitted."""
 
 
-def _resolve_load_target(
-    directory: Path,
-    digest: str | None,
-) -> tuple[str, tuple[int, int, int, int, int] | None]:
-    if digest is None:
-        current_stat = _fstat_tuple(directory / "current")
-        return _current(directory), current_stat
-    return _digest(digest), None
-
-
-def _cache_metadata_matches(
-    cached: dict[str, Any],
-    token: str,
-    current_stat: tuple[int, int, int, int, int] | None,
-) -> bool:
-    cur_ok = (
-        current_stat is None
-        or cached["current_stat"] is None
-        or current_stat == cached["current_stat"]
-    )
-    return bool(
-        cur_ok
-        and cached.get("schema_id") == _PUBLICATION_RECORD_V2_SCHEMA
-        and cached.get("record_token") == token
-        and cached.get("manifest_sha256") == cached["manifest"].sha256
-    )
-
-
-def _sidecar_stats_match(cached: dict[str, Any], directory: Path) -> bool:
-    for rel_path, expected_stat in cached.get("sidecar_stats", {}).items():
-        if _fstat_tuple(directory / rel_path) != expected_stat:
-            return False
-    return True
-
-
-def _cache_stats_match(
-    cached: dict[str, Any],
-    directory: Path,
-    token: str,
-    limits: tuple[int, int],
-) -> bool:
-    record_limit, manifest_limit = limits
-    rec_stat = _fstat_tuple(directory / token)
-    if rec_stat != cached["record_stat"] or rec_stat[2] > record_limit:
-        return False
-    if not cached.get("manifest_is_sidecar", False) and cached.get("manifest_byte_len", 0) > manifest_limit:
-        return False
-    if not _sidecar_stats_match(cached, directory):
-        return False
-    return all(
-        _fstat_tuple(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
-        for a in cached["manifest"].artifacts
-    )
-
-
-def _validate_cached_entry(
-    cached: dict[str, Any],
-    directory: Path,
-    token: str,
-    current_stat: tuple[int, int, int, int, int] | None,
-    limits: tuple[int, int],
-) -> bool:
-    try:
-        return (
-            _cache_metadata_matches(cached, token, current_stat)
-            and _cache_stats_match(cached, directory, token, limits)
-        )
-    except (OSError, ValueError, KeyError):
-        return False
-
-
-def _lookup_cached_generation(
-    cache_key: tuple[str, str, str],
-    directory: Path,
-    current_stat: tuple[int, int, int, int, int] | None,
-    limits: tuple[int, int],
-):
-    library_id, token = cache_key[1], cache_key[2]
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is None:
-            return None
-        if not _validate_cached_entry(cached, directory, token, current_stat, limits):
-            _GENERATION_CACHE.pop(cache_key, None)
-            return None
-        try:
-            _verify_snapshot_compatibility(
-                library_id,
-                cached["snapshot"],
-                cached.get("source_revision_derivation_id"),
-            )
-        except ValueError:
-            _GENERATION_CACHE.pop(cache_key, None)
-            raise
-        if current_stat is not None and cached["current_stat"] is None:
-            cached["current_stat"] = current_stat
-        _LOAD_CONTEXT.last = (cached["manifest"].sha256, token)
-        return (
-            cached["manifest"],
-            cached["identity"],
-            cached["job_id"],
-            cached["snapshot"],
-            token,
-        )
-
-
 def _load_uncached_record(
     directory: Path,
     library_id: str,
@@ -414,11 +226,6 @@ def _load_uncached_record(
     )
 
 
-def _store_cached_generation(cache_key: tuple[str, str, str], entry: dict[str, Any]) -> None:
-    with _GENERATION_CACHE_LOCK:
-        _GENERATION_CACHE[cache_key] = entry
-
-
 def _load_with_snapshot_and_token(
     index: Path,
     library_id: str,
@@ -427,41 +234,18 @@ def _load_with_snapshot_and_token(
     limits: tuple[int, int] | None = None,
 ):
     """Readers pin one pointer value and revalidate without touching source media."""
-    resolved_limits = _default_limits() if limits is None else limits
+    resolved_limits = (DEFAULT_MAX_RECORD_BYTES, DEFAULT_MAX_MANIFEST_BYTES) if limits is None else limits
     directory = _directory(index, library_id)
     token, current_stat = _resolve_load_target(directory, digest)
     cache_key = (str(index.resolve()), library_id, token)
-    cached_result = _lookup_cached_generation(cache_key, directory, current_stat, resolved_limits)
+    cached_result = lookup_cached_generation(
+        cache_key, directory, (current_stat, resolved_limits), _verify_snapshot_compatibility
+    )
     if cached_result is not None:
         return cached_result
-    (
-        manifest,
-        identity,
-        job_id,
-        snapshot,
-        record_stat,
-        artifact_stats,
-        sidecar_stats,
-        manifest_is_sidecar,
-        manifest_byte_len,
-    ) = _load_uncached_record(directory, library_id, token, resolved_limits)
-    _store_cached_generation(cache_key, {
-        "record_token": token,
-        "schema_id": _PUBLICATION_RECORD_V2_SCHEMA,
-        "source_revision_derivation_id": SOURCE_REVISION_DERIVATION_ID,
-        "manifest_sha256": manifest.sha256,
-        "manifest": manifest,
-        "identity": identity,
-        "job_id": job_id,
-        "snapshot": snapshot,
-        "current_stat": current_stat,
-        "record_stat": record_stat,
-        "artifact_stats": artifact_stats,
-        "sidecar_stats": sidecar_stats,
-        "manifest_is_sidecar": manifest_is_sidecar,
-        "manifest_byte_len": manifest_byte_len,
-        "matrix": None,
-    })
+    loaded = _load_uncached_record(directory, library_id, token, resolved_limits)
+    store_cached_generation(cache_key, build_cache_entry(token, current_stat, loaded))
+    manifest, identity, job_id, snapshot = loaded[:4]
     _LOAD_CONTEXT.last = (manifest.sha256, token)
     return manifest, identity, job_id, snapshot, token
 
@@ -638,18 +422,6 @@ def _verify_inventory_unchanged(root, inventory: InventorySnapshot) -> None:
         raise ValueError("PUBLICATION_INVENTORY_CHANGED")
 
 
-def _read_current_for_publish(directory: Path) -> str | None:
-    current_path = directory / "current"
-    if current_path.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    try:
-        return _current(directory)
-    except FileNotFoundError:
-        if current_path.is_symlink():
-            raise ValueError("PUBLICATION_LINK")
-        return None
-
-
 def _switch_published_pointer(
     directory: Path,
     manifest,
@@ -721,24 +493,7 @@ def publish(
 
 
 def _matrix(index: Path, manifest, identity, *, record_token: str | None = None):
-    artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
-    vec_path = index.resolve() / artifact.relative_path
-    token = record_token if record_token is not None else manifest.sha256
-    cache_key = (str(index.resolve()), manifest.library_id, token)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached["matrix"] is not None:
-            try:
-                if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
-                    return cached["matrix"]
-            except (OSError, ValueError, KeyError):
-                pass
-    matrix = load_verified_matrix(vec_path, artifact.sha256, len(identity.expected_coverage))
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None:
-            cached["matrix"] = matrix
-    return matrix
+    return load_cached_matrix(index, manifest, identity, record_token=record_token)
 
 
 def reusable_windows(
