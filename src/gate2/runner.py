@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import platform
 import resource
@@ -200,10 +201,34 @@ class SyntheticInterruption(RuntimeError):
 # identity and environment helpers
 # ---------------------------------------------------------------------------
 
-def _git(repo_root: Path, *args: str) -> str:
-    completed = subprocess.run(
-        ["git", "-C", str(repo_root), *args], check=True, capture_output=True, text=True
-    )
+_GIT_TIMEOUT_SECONDS = 15.0
+
+
+def _resolve_git_timeout(timeout: float | None) -> float:
+    effective = _GIT_TIMEOUT_SECONDS if timeout is None else timeout
+    if isinstance(effective, bool) or not isinstance(effective, (int, float)):
+        raise RunRefusal(f"invalid git timeout: {effective!r}")
+    value = float(effective)
+    if not math.isfinite(value) or value <= 0:
+        raise RunRefusal(f"invalid git timeout: {effective!r}")
+    return value
+
+
+def _git(repo_root: Path, *args: str, timeout: float | None = None) -> str:
+    effective_timeout = _resolve_git_timeout(timeout)
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=effective_timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        command_text = " ".join(args)
+        raise RunRefusal(
+            f"git {command_text} timed out after {effective_timeout}s"
+        ) from exc
     return completed.stdout.strip()
 
 
@@ -249,13 +274,20 @@ def _dependency_binding(repo_root: Path, accepted_heads: dict[str, dict[str, str
     the current HEAD is recorded as provenance information only: the accepted
     generation identities are frozen contract values, not branch tips.
     """
+    effective_timeout = _resolve_git_timeout(None)
     result: dict[str, Any] = {}
     for generation, head in accepted_heads.items():
-        ancestor = subprocess.run(
-            ["git", "-C", str(repo_root), "merge-base", "--is-ancestor",
-             head["sha"], "HEAD"],
-            capture_output=True, text=True,
-        )
+        try:
+            ancestor = subprocess.run(
+                ["git", "-C", str(repo_root), "merge-base", "--is-ancestor",
+                 head["sha"], "HEAD"],
+                capture_output=True, text=True,
+                timeout=effective_timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RunRefusal(
+                f"git merge-base --is-ancestor {head['sha']} HEAD timed out after {effective_timeout}s"
+            ) from exc
         try:
             merge_base = _git(repo_root, "merge-base", "HEAD", head["sha"])
         except subprocess.CalledProcessError:
