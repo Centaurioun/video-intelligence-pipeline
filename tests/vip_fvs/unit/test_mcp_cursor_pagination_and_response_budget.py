@@ -3,17 +3,22 @@ from __future__ import annotations
 
 import json
 
-from test_mcp_refusal_codes_and_schemas import _sample_point_candidate
-
 import anyio
 import pytest
 from mcp.client.session import ClientSession
 from mcp.shared.message import SessionMessage
+from test_mcp_refusal_codes_and_schemas import _sample_point_candidate
 
-from vip_fvs import mcp_server
+from vip_fvs import mcp_server, personal_delivery
+from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_management import LibraryManagement
 from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.personal_mcp_cursor import (
+    CursorContext,
+    encode_cursor,
+    library_list_generation,
+)
 
 _UNEXPECTED_ENVELOPE = {
     "status": "ERROR",
@@ -274,6 +279,14 @@ def test_collection_list_and_library_folders_transport_errors_and_budget() -> No
         _assert_refusal_result(content, is_err, code)
 
 
+_INVALID_REVIEW_REFS = (
+    "short",
+    "g" * 32,
+    "A" * 32,
+    "a" * 31 + "-",
+    "a" * 31 + " ",
+    "a" * 31 + "\n",
+)
 _INVALID_ALIGNED_SCHEMA_CASES = (
     ("library_register", {"folder": ""}),
     ("library_register", {"folder": "../escape"}),
@@ -283,11 +296,21 @@ _INVALID_ALIGNED_SCHEMA_CASES = (
     ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1", "lib1"], "reviewed_refs": ["a" * 32]}),
     ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["x" * 257], "reviewed_refs": ["a" * 32]}),
     ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["a" * 32, "a" * 32]}),
-    ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["short"]}),
+    *(
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [bad_ref]})
+        for bad_ref in _INVALID_REVIEW_REFS
+    ),
     ("library_shortlist", {"library_ids": ["lib1", "lib1"], "english_query": "q"}),
     ("library_shortlist", {"library_ids": ["x" * 257], "english_query": "q"}),
     ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["b" * 32, "b" * 32]}),
-    ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["short"]}),
+    *(
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": [bad_ref]})
+        for bad_ref in _INVALID_REVIEW_REFS
+    ),
+    *(
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "similar_to": bad_ref})
+        for bad_ref in _INVALID_REVIEW_REFS
+    ),
 )
 
 
@@ -297,6 +320,87 @@ def _assert_schema_dict_strict(node: dict[str, object]) -> None:
     if node.get("type") == "object":
         assert node.get("additionalProperties") is False
         assert isinstance(node.get("properties"), dict)
+
+
+def _forbid_storage_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _fail(*_args, **_kwargs):
+        raise AssertionError("empty-scope library_list must not open storage on disk")
+
+    monkeypatch.setattr("vip_fvs.personal_library_registry.PersonalLibraryRegistry", _fail)
+    monkeypatch.setattr(personal_delivery, "JobStore", _fail)
+
+
+def test_empty_scope_library_list_returns_paginated_envelope_without_disk_io(
+    tmp_path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _forbid_storage_open(monkeypatch)
+    policy = PersonalMcpSessionPolicy(session_id="sess-empty")
+    state = tmp_path / "unused_state"
+    expected = {
+        "status": "OK",
+        "libraries": [],
+        "next_cursor": None,
+        "has_more": False,
+        "total": 0,
+    }
+    for args in ({}, {"limit": 10}):
+        result = personal_delivery._invoke_personal_mcp_operation(
+            state, None, None, "library_list", args, session_policy=policy,
+        )
+        assert result == expected
+    assert not state.exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "expected_code"),
+    [
+        ({"limit": 0}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"limit": 101}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"limit": True}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"limit": "10"}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"limit": None}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"offset": 0}, "BRIDGE_ARGUMENTS_INVALID"),
+        ({"cursor": "not-valid-base64!!!"}, "LIBRARY_CURSOR_INVALID"),
+        ({"cursor": ""}, "LIBRARY_CURSOR_INVALID"),
+    ],
+)
+def test_empty_scope_library_list_rejects_invalid_args_and_malformed_cursors(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, args: dict[str, object], expected_code: str,
+) -> None:
+    _forbid_storage_open(monkeypatch)
+    policy = PersonalMcpSessionPolicy(session_id="sess-empty")
+    state = tmp_path / "unused_state"
+    result = personal_delivery._invoke_personal_mcp_operation(
+        state, None, None, "library_list", args, session_policy=policy,
+    )
+    assert result == {"status": "ERROR", "error_code": expected_code, "libraries": []}
+    assert not state.exists()
+
+
+def test_empty_scope_library_list_rejects_foreign_scope_and_stale_cursors(
+    tmp_path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _forbid_storage_open(monkeypatch)
+    policy = PersonalMcpSessionPolicy(session_id="sess-empty")
+    state = tmp_path / "unused_state"
+    empty_gen = library_list_generation([])
+    empty_ctx = CursorContext(operation="library_list", client_id="sess-empty", scope=())
+    foreign_scope_ctx = CursorContext(operation="library_list", client_id="sess-empty", scope=("lib_a",))
+    foreign_client_ctx = CursorContext(operation="library_list", client_id="sess-other", scope=())
+    non_empty_gen = library_list_generation([{"library_id": "lib_a", "name": "Lib A"}])
+
+    cases = (
+        (encode_cursor(foreign_scope_ctx, empty_gen, 0), "LIBRARY_CURSOR_MISMATCH"),
+        (encode_cursor(foreign_client_ctx, empty_gen, 0), "LIBRARY_CURSOR_MISMATCH"),
+        (encode_cursor(empty_ctx, empty_gen, 1), "LIBRARY_CURSOR_STALE"),
+        (encode_cursor(empty_ctx, non_empty_gen, 0), "LIBRARY_CURSOR_STALE"),
+    )
+    for cursor, expected_code in cases:
+        result = personal_delivery._invoke_personal_mcp_operation(
+            state, None, None, "library_list", {"cursor": cursor}, session_policy=policy,
+        )
+        assert result == {"status": "ERROR", "error_code": expected_code, "libraries": []}
+    assert not state.exists()
 
 
 def _child_schema_nodes(node: object) -> tuple[object, ...]:
@@ -326,9 +430,15 @@ def test_all_27_tool_schemas_strict_and_synchronized() -> None:
     assert tools["collection_save"]["properties"]["title"] == {
         "type": "string", "minLength": 1, "maxLength": 100,
     }
+    expected_ref = {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$",
+    }
     expected_refs = {
         "type": "array",
-        "items": {"type": "string", "minLength": 32, "maxLength": 32},
+        "items": expected_ref,
         "minItems": 1,
         "maxItems": 100,
         "uniqueItems": True,
@@ -343,6 +453,22 @@ def test_all_27_tool_schemas_strict_and_synchronized() -> None:
     for name in ("collection_save", "library_shortlist"):
         assert tools[name]["properties"]["reviewed_refs"] == expected_refs
         assert tools[name]["properties"]["library_ids"] == expected_ids
+    assert tools["library_shortlist"]["properties"]["similar_to"] == expected_ref
+
+
+def test_aligned_schemas_accept_hex_review_references() -> None:
+    import jsonschema
+
+    tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
+    valid_ref = "0123456789abcdef" * 2
+    valid_cases = (
+        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [valid_ref]}),
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": [valid_ref]}),
+        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "similar_to": valid_ref}),
+    )
+    for tool_name, valid_args in valid_cases:
+        jsonschema.validate(instance=valid_args, schema=tools[tool_name])
+        assert mcp_server._valid_arguments(tool_name, valid_args) is True
 
 
 def test_aligned_tool_schemas_reject_same_invalid_inputs_as_validators() -> None:

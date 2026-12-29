@@ -54,9 +54,16 @@ _LIBRARY_IDS_SCHEMA = {
     "maxItems": 8,
     "uniqueItems": True,
 }
+_REVIEW_REF_PATTERN = "^[0-9a-f]{32}$"
+_REVIEW_REF_SCHEMA = {
+    "type": "string",
+    "minLength": 32,
+    "maxLength": 32,
+    "pattern": _REVIEW_REF_PATTERN,
+}
 _REVIEWED_REFS_SCHEMA = {
     "type": "array",
-    "items": {"type": "string", "minLength": 32, "maxLength": 32},
+    "items": _REVIEW_REF_SCHEMA,
     "minItems": 1,
     "maxItems": 100,
     "uniqueItems": True,
@@ -332,7 +339,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "library_ids": _LIBRARY_IDS_SCHEMA,
                 "english_query": {"type": "string"},
                 "diverse": {"type": "boolean", "default": False},
-                "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
+                "similar_to": _REVIEW_REF_SCHEMA,
                 "reviewed_refs": _REVIEWED_REFS_SCHEMA,
                 "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
                 "seconds": {"type": "integer", "enum": [30, 45], "default": 30},
