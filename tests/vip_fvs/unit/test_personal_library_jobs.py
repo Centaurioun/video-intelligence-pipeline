@@ -1,3 +1,11 @@
+import os
+import sqlite3
+import stat
+import subprocess
+import sys
+import threading
+from types import SimpleNamespace
+
 import pytest
 
 from vip_fvs.personal_library_jobs import (
@@ -100,6 +108,7 @@ def test_cancellation_requires_matching_execution_stop_evidence(tmp_path):
 def test_corrupt_job_database_is_not_reinitialized_or_overwritten(tmp_path):
     path = tmp_path / "jobs.sqlite3"
     path.write_bytes(b"not a sqlite database")
+    os.chmod(path, 0o600)
     original = path.read_bytes()
     with pytest.raises(JobError, match="JOB_STORE_CORRUPT"):
         JobStore(path)
@@ -289,3 +298,319 @@ def test_publication_guard_is_method_level_gate_for_unresolved_jobs(tmp_path):
     with store.publication_guard(library_id):
         assert store.latest(library_id).state == "COMPLETE"
     store.close()
+
+
+def _create_custom_job_db(path, *statements):
+    conn = sqlite3.connect(path)
+    try:
+        for statement in statements:
+            conn.executescript(statement)
+        conn.commit()
+    finally:
+        conn.close()
+    os.chmod(path, 0o600)
+
+
+def _assert_open_fails_and_preserves_bytes(path, expected_code):
+    before = path.read_bytes()
+    with pytest.raises(JobError, match=expected_code):
+        JobStore(path)
+    assert path.read_bytes() == before
+
+
+def test_in_memory_job_store_is_supported():
+    store = JobStore(":memory:")
+    try:
+        job = store.create_job("lib_" + "1" * 32, unit_ids=("unit-1",))
+        store.transition(job.job_id, "RUNNING", execution_id="exec-mem-1")
+        store.checkpoint(job.job_id, "unit-1", artifact_ref="artifact-mem-1")
+        assert store.get(job.job_id).completed_unit_ids == ("unit-1",)
+    finally:
+        store.close()
+
+
+def test_new_job_store_is_private_under_permissive_umask(tmp_path):
+    db = tmp_path / "jobs.sqlite3"
+    prior_umask = os.umask(0o022)
+    try:
+        store = JobStore(db)
+    finally:
+        os.umask(prior_umask)
+    try:
+        assert stat.S_IMODE(db.stat().st_mode) == 0o600
+    finally:
+        store.close()
+
+
+def test_concurrent_first_run_threads_succeed_without_corrupt_error(tmp_path):
+    db = tmp_path / "jobs.sqlite3"
+    worker_count = 8
+    barrier = threading.Barrier(worker_count)
+    errors = []
+
+    def open_store():
+        barrier.wait()
+        try:
+            store = JobStore(db)
+            store.close()
+        except Exception as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=open_store) for _ in range(worker_count)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors
+    assert stat.S_IMODE(db.stat().st_mode) == 0o600
+    verified = JobStore(db)
+    verified.close()
+
+
+def test_concurrent_first_run_processes_succeed_without_corrupt_error(tmp_path):
+    db = tmp_path / "jobs.sqlite3"
+    script = (
+        "import sys; "
+        "from vip_fvs.personal_library_jobs import JobStore; "
+        "store = JobStore(sys.argv[1]); "
+        "store.close()"
+    )
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", script, str(db)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(4)
+    ]
+    outputs = [proc.communicate(timeout=15) for proc in procs]
+    for proc, (stdout, stderr) in zip(procs, outputs):
+        assert proc.returncode == 0, f"stdout={stdout!r} stderr={stderr!r}"
+    assert stat.S_IMODE(db.stat().st_mode) == 0o600
+    verified = JobStore(db)
+    verified.close()
+
+
+def test_job_store_rejects_symlink_and_preserves_target(tmp_path):
+    target = tmp_path / "real_jobs.sqlite3"
+    target.write_bytes(b"target-sentinel-bytes")
+    os.chmod(target, 0o600)
+    link = tmp_path / "jobs_link.sqlite3"
+    link.symlink_to(target)
+
+    with pytest.raises(JobError, match="JOB_STORE_PATH_UNSAFE"):
+        JobStore(link)
+    assert target.read_bytes() == b"target-sentinel-bytes"
+
+
+def test_job_store_rejects_directory_and_fifo(tmp_path):
+    directory = tmp_path / "jobs_dir"
+    directory.mkdir()
+    with pytest.raises(JobError, match="JOB_STORE_PATH_UNSAFE"):
+        JobStore(directory)
+
+    fifo = tmp_path / "jobs_fifo"
+    os.mkfifo(fifo, 0o600)
+    with pytest.raises(JobError, match="JOB_STORE_PATH_UNSAFE"):
+        JobStore(fifo)
+
+
+def test_job_store_rejects_wrong_owner_uid(tmp_path, monkeypatch):
+    db = tmp_path / "jobs.sqlite3"
+    JobStore(db).close()
+    original = db.read_bytes()
+    real_stat = os.lstat(db)
+    fake_stat = SimpleNamespace(st_mode=real_stat.st_mode, st_uid=os.getuid() + 1)
+    monkeypatch.setattr(os, "lstat", lambda _path: fake_stat)
+
+    with pytest.raises(JobError, match="JOB_STORE_OWNER_MISMATCH"):
+        JobStore(db)
+    assert db.read_bytes() == original
+
+
+def test_job_store_rejects_overly_open_permissions(tmp_path):
+    db = tmp_path / "jobs.sqlite3"
+    JobStore(db).close()
+    os.chmod(db, 0o644)
+    _assert_open_fails_and_preserves_bytes(db, "JOB_STORE_PERMISSIONS_TOO_OPEN")
+
+
+@pytest.mark.parametrize("mutation", [
+    "DROP TABLE job_checkpoints;",
+    "CREATE TABLE extra (x TEXT);",
+    "ALTER TABLE jobs RENAME COLUMN error_code TO err;",
+    "CREATE INDEX extra_idx ON jobs(library_id);",
+    "CREATE TRIGGER extra_trg AFTER INSERT ON jobs BEGIN SELECT 1; END;",
+    "CREATE VIEW extra_view AS SELECT job_id FROM jobs;",
+])
+def test_adversarial_schema_mutations_rejected_without_altering_file(tmp_path, mutation):
+    db = tmp_path / "jobs.sqlite3"
+    JobStore(db).close()
+    conn = sqlite3.connect(db)
+    conn.executescript(mutation)
+    conn.commit()
+    conn.close()
+    _assert_open_fails_and_preserves_bytes(db, "JOB_STORE_SCHEMA_UNSUPPORTED")
+
+
+_CANONICAL_META = "CREATE TABLE job_store_meta (schema_version INTEGER NOT NULL); INSERT INTO job_store_meta VALUES (1);"
+_CANONICAL_JOBS = """CREATE TABLE jobs (
+    job_id TEXT PRIMARY KEY,
+    library_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    total_units INTEGER NOT NULL CHECK(total_units > 0),
+    execution_id TEXT,
+    error_code TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);"""
+_CANONICAL_CHECKPOINTS = """CREATE TABLE job_checkpoints (
+    job_id TEXT NOT NULL,
+    unit_id TEXT NOT NULL,
+    artifact_ref TEXT NOT NULL,
+    completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(job_id, unit_id),
+    FOREIGN KEY(job_id, unit_id) REFERENCES job_units(job_id, unit_id) ON DELETE CASCADE
+);"""
+_CANONICAL_UNITS = """CREATE TABLE job_units (
+    job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
+    unit_id TEXT NOT NULL,
+    PRIMARY KEY(job_id, unit_id)
+);"""
+
+
+@pytest.mark.parametrize("case,statements", [
+    ("retyped_column", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS.replace("total_units INTEGER NOT NULL", "total_units TEXT NOT NULL"),
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+    ("missing_check_constraint", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS.replace(" CHECK(total_units > 0)", ""),
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+    ("dropped_primary_key", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS.replace("job_id TEXT PRIMARY KEY", "job_id TEXT NOT NULL"),
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+    ("dropped_checkpoint_foreign_key", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS,
+        _CANONICAL_CHECKPOINTS.replace(
+            ",\n    FOREIGN KEY(job_id, unit_id) REFERENCES job_units(job_id, unit_id) ON DELETE CASCADE",
+            "",
+        ),
+        _CANONICAL_UNITS,
+    )),
+    ("dropped_units_foreign_key", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS,
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS.replace(" REFERENCES jobs(job_id) ON DELETE CASCADE", ""),
+    )),
+    ("without_rowid", (
+        _CANONICAL_META,
+        _CANONICAL_JOBS[:-1] + " WITHOUT ROWID;",
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+    ("real_schema_version", (
+        "CREATE TABLE job_store_meta (schema_version REAL NOT NULL); INSERT INTO job_store_meta VALUES (1.0);",
+        _CANONICAL_JOBS,
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+    ("unsupported_schema_version", (
+        "CREATE TABLE job_store_meta (schema_version INTEGER NOT NULL); INSERT INTO job_store_meta VALUES (2);",
+        _CANONICAL_JOBS,
+        _CANONICAL_CHECKPOINTS,
+        _CANONICAL_UNITS,
+    )),
+])
+def test_adversarial_ddl_mutations_rejected_without_altering_file(tmp_path, case, statements):
+    db = tmp_path / f"{case}.sqlite3"
+    _create_custom_job_db(db, *statements)
+    _assert_open_fails_and_preserves_bytes(db, "JOB_STORE_SCHEMA_UNSUPPORTED")
+
+
+_VALID_LIB = "lib_" + "a" * 32
+
+
+@pytest.mark.parametrize("case,tamper_sql,expected_code", [
+    (
+        "invalid_library_id",
+        "INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','bad-lib','QUEUED',1);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "unknown_state",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','BOGUS',1);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "non_positive_total_units",
+        "PRAGMA ignore_check_constraints=ON;"
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','PREPARING',0);",
+        "JOB_STORE_CORRUPT",
+    ),
+    (
+        "non_integer_total_units",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','PREPARING','bad');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "empty_unit_id",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','QUEUED',1);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "empty_artifact_ref",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','RUNNING',1);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1');"
+        "INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES('job_1','u1','');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "inconsistent_unit_count",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','QUEUED',2);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "inconsistent_complete_checkpoint_count",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','COMPLETE',2);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1'),('job_1','u2');"
+        "INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES('job_1','u1','art-1');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "preparing_with_units",
+        f"INSERT INTO jobs(job_id,library_id,state,total_units) VALUES('job_1','{_VALID_LIB}','PREPARING',1);"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('job_1','u1');",
+        "JOB_STORE_DATA_INVALID",
+    ),
+    (
+        "foreign_key_orphan_unit",
+        "PRAGMA foreign_keys=OFF;"
+        "INSERT INTO job_units(job_id,unit_id) VALUES('missing_job','u1');",
+        "JOB_STORE_CORRUPT",
+    ),
+])
+def test_stored_row_tampering_rejected_without_altering_file(tmp_path, case, tamper_sql, expected_code):
+    db = tmp_path / f"{case}.sqlite3"
+    JobStore(db).close()
+    conn = sqlite3.connect(db)
+    conn.executescript(tamper_sql)
+    conn.commit()
+    conn.close()
+    _assert_open_fails_and_preserves_bytes(db, expected_code)
