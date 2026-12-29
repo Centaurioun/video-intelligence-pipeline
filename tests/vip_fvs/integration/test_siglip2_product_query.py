@@ -437,6 +437,7 @@ def test_query_multi_cli_accepts_valid_retrieval_authorization_without_source_pl
     _write_siglip2_query_auth(valid_auth, context, _QueryAuthorizationOptions(manifest_digest="d" * 64))
     fake_rt = SimpleNamespace(
         fake=False,
+        runtime_identity="fixture-real-runtime",
         semantic_space=SimpleNamespace(
             model_identity="google/siglip2-base-patch16-224",
             frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",

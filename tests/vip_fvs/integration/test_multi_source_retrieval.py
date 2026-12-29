@@ -374,3 +374,83 @@ def test_real_mode_retrieve_multi_source_accepts_manifest_bound_authorization(
     assert result.generation_id == engine.spec.generation_id
     assert len(engine.query_calls) == 1
 
+
+@pytest.mark.parametrize("allow_multi", [False, True])
+@pytest.mark.parametrize(
+    "status,thumb_path,expected_error",
+    [
+        (None, None, "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        (123, None, "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        ("UNKNOWN", None, "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        ("PRESENT", None, "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("PRESENT", "", "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("PRESENT", "   ", "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("MISSING", "/fixture/thumb.jpg", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+        ("NOT_OBSERVED", "/fixture/thumb.jpg", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+        ("NOT_REQUESTED", "/fixture/thumb.jpg", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+    ],
+)
+def test_retrieve_multi_source_validates_thumbnail_status_and_path_both_paths(
+    allow_multi: bool, status: object, thumb_path: object, expected_error: str,
+) -> None:
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+
+    path = Path("/fixture/a.mp4")
+    bad_hit = dataclasses.replace(
+        _hit(path),
+        thumbnail_status=status,
+        thumbnail_path=thumb_path,
+    )
+    engine = QueryEngine((bad_hit,))
+    runtime, _ = _runtime()
+    manifest = _manifest(_entry(path))
+    with pytest.raises(ValueError, match=expected_error):
+        retrieve_multi_source(
+            Path("synthetic-index"),
+            manifest,
+            "harbor",
+            runtime=runtime,
+            semantic_space=runtime.semantic_space,
+            engine=engine,
+            top_k=5,
+            allow_verified_multi_occurrence_attribution=allow_multi,
+        )
+
+
+@pytest.mark.parametrize("allow_multi", [False, True])
+@pytest.mark.parametrize(
+    "status,thumb_path",
+    [
+        ("PRESENT", "/fixture/thumb.jpg"),
+        ("MISSING", None),
+        ("NOT_OBSERVED", None),
+        ("NOT_REQUESTED", None),
+    ],
+)
+def test_retrieve_multi_source_accepts_valid_thumbnail_states_both_paths(
+    allow_multi: bool, status: str, thumb_path: str | None,
+) -> None:
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+
+    path = Path("/fixture/a.mp4")
+    good_hit = dataclasses.replace(
+        _hit(path),
+        thumbnail_status=status,
+        thumbnail_path=thumb_path,
+    )
+    engine = QueryEngine((good_hit,))
+    runtime, _ = _runtime()
+    manifest = _manifest(_entry(path))
+    result = retrieve_multi_source(
+        Path("synthetic-index"),
+        manifest,
+        "harbor",
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=engine,
+        top_k=5,
+        allow_verified_multi_occurrence_attribution=allow_multi,
+    )
+    assert len(result.candidates) == 1
+    assert result.candidates[0].thumbnail_status == status
+    assert result.candidates[0].thumbnail_path == thumb_path

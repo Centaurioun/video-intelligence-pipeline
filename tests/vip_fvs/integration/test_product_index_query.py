@@ -417,7 +417,10 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
         "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
     ], cwd=repo, env=env, capture_output=True, text=True, check=False)
     assert refused.returncode != 0
-    assert json.loads(refused.stdout)["error_code"] == "PRODUCT_COMMAND_FAILED"
+    refused_payload = json.loads(refused.stdout)
+    assert refused_payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
+    assert "error_detail" not in refused_payload
+    assert str(index_root) not in refused.stdout
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
     import vip_fvs.coordinator as coordinator
@@ -957,3 +960,157 @@ def test_real_mode_query_local_index_accepts_valid_retrieval_authorization(
     assert result["generation_id"] == engine.spec.generation_id
     assert len(engine.query_calls) == 1
 
+
+def test_product_cli_preserves_structured_refusals_and_sanitizes_details(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vip_fvs import cli
+
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+    source_path = tmp_path / "source.mp4"
+    source_path.write_bytes(b"synthetic")
+
+    # query-local without --fake-embedder and without retrieval authorization -> exact refusal + sanitized output
+    rc = cli.main(["query-local", "--query", "private query text", "--index-root", str(index_root)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "RETRIEVAL_AUTHORIZATION_REQUIRED"
+    assert payload["error"] == "RETRIEVAL_AUTHORIZATION_REQUIRED"
+    assert "error_detail" not in payload
+    assert "private query text" not in json.dumps(payload)
+    assert str(tmp_path) not in json.dumps(payload)
+
+    # query-multi without --fake-embedder and without retrieval authorization -> exact refusal + sanitized output
+    rc = cli.main(["query-multi", "--manifest", str(manifest_path), "--query", "secret query", "--index-root", str(index_root)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "RETRIEVAL_AUTHORIZATION_REQUIRED"
+    assert "error_detail" not in payload
+    assert "secret query" not in json.dumps(payload)
+
+    # index-local without --fake-embedder and without real model flags -> exact refusal + sanitized flags
+    rc = cli.main(["index-local", "--source", str(source_path), "--index-root", str(index_root)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert "--pilot-authorization" in payload["error_detail"]
+    assert "--output-root" in payload["error_detail"]
+
+    # index-multi without synthetic preflight -> exact refusal code preserved
+    rc = cli.main(["index-multi", "--manifest", str(manifest_path), "--index-root", str(index_root), "--fake-embedder"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "CORPUS_SEPARATION_DECLARATION_INVALID"
+    assert "error_detail" not in payload
+
+    # Mismatched model profile on query-local -> MANIFEST_MISSING without leaking path
+    mismatched_profile = _v2_base_profile_payload()
+    mismatched_profile["device_backend"] = "pytorch-cpu"
+    mismatched_profile["frozen_revision"] = "2" * 40
+    mismatched_profile_path = tmp_path / "mismatched-profile.json"
+    mismatched_profile_path.write_text(json.dumps(mismatched_profile), encoding="utf-8")
+    rc = cli.main([
+        "query-local", "--query", "red scene", "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
+    ])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "MANIFEST_MISSING"
+    assert "error_detail" not in payload
+    assert str(index_root) not in json.dumps(payload)
+
+    # Privacy sanitization & unstructured exception fallback
+    assert cli._parse_product_cli_error(
+        ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:--model-root,/Users/alice/secret.mp4,raw query")
+    ) == ("REAL_MODE_EXPLICIT_INPUTS_REQUIRED", "--model-root")
+    assert cli._parse_product_cli_error(
+        ValueError("INDEX_LOCAL_AUTHORIZATION_INVALID:/Users/alice/private/auth.json")
+    ) == ("INDEX_LOCAL_AUTHORIZATION_INVALID", None)
+    assert cli._parse_product_cli_error(
+        ValueError("INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    ) == ("INDEX_LOCAL_AUTHORIZATION_INVALID", "PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    assert cli._parse_product_cli_error(
+        RuntimeError("unexpected failure reading /tmp/private/archive.mp4")
+    ) == ("PRODUCT_COMMAND_FAILED", None)
+
+    # Unstructured exception through CLI falls back to PRODUCT_COMMAND_FAILED with no path leak
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_k: (_ for _ in ()).throw(
+        RuntimeError(f"boom reading {tmp_path}/secret.mp4")
+    ))
+    rc = cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert payload["error_code"] == "PRODUCT_COMMAND_FAILED"
+    assert "error_detail" not in payload
+    assert str(tmp_path) not in json.dumps(payload)
+
+
+def test_query_local_and_query_multi_emit_aligned_parity_metadata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dataclasses as dc
+
+    from vip_fvs import cli, coordinator, multi_source_retrieval, source_adapter
+
+    runtime = _runtime()
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+
+    local_hit = {
+        "query": "harbor", "rank": 1, "score": 0.9, "row_id": 0,
+        "source_path": "/fixture/a.mp4", "source_sha256": "a" * 64,
+        "pts": 1000, "timebase_num": 1, "timebase_den": 1000,
+        "timestamp_human": "00:00:01.000", "thumbnail_path": "/fixture/thumb.jpg",
+        "thumbnail_status": "PRESENT", "stream_index": 0,
+    }
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_k: (runtime, None))
+    monkeypatch.setattr(coordinator, "query_local_index", lambda *_a, **_k: {
+        "operation": "query-local",
+        "generation_id": "gen-1",
+        "space_id": "space-1",
+        "query_count": 1,
+        "hits": [local_hit],
+        "runtime": {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity},
+    })
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 0
+    local_payload = json.loads(capsys.readouterr().out)
+
+    candidate = {
+        "query": "harbor", "rank": 1, "score": 0.9, "revision_id": "rev-a",
+        "content_id": "content-a", "source_path": "/fixture/a.mp4", "source_sha256": "a" * 64,
+        "generation_id": "gen-1", "space_id": "space-1",
+        "source_sample_pts": 1000, "source_timebase_num": 1, "source_timebase_den": 1000,
+        "timestamp_human": "00:00:01.000", "thumbnail_path": "/fixture/thumb.jpg",
+        "thumbnail_status": "PRESENT", "candidate_type": "POINT",
+        "evidence_class": "MATCHED", "binding_eligible": False,
+    }
+    cand_cls = dc.make_dataclass("ParityCandidate", [(k, object) for k in candidate])
+    res_cls = dc.make_dataclass("ParityResult", [
+        ("manifest_digest", str), ("generation_id", str), ("space_id", str), ("candidates", tuple),
+    ], frozen=True)
+    monkeypatch.setattr(source_adapter, "load_multi_source_manifest", lambda _p: object())
+    monkeypatch.setattr(multi_source_retrieval, "retrieve_multi_source", lambda *_a, **_k: res_cls(
+        "c" * 64, "gen-1", "space-1", (cand_cls(**candidate),),
+    ))
+    assert cli.main(["query-multi", "--manifest", str(manifest_path), "--query", "harbor",
+                     "--index-root", str(index_root), "--fake-embedder"]) == 0
+    multi_payload = json.loads(capsys.readouterr().out)
+
+    assert multi_payload["query_count"] == local_payload["query_count"] == 1
+    assert multi_payload["runtime"] == local_payload["runtime"] == {
+        "fake": True, "runtime_identity": runtime.runtime_identity,
+    }
+    assert multi_payload["runtime_mode"] == local_payload["runtime_mode"] == "fake"
+    assert multi_payload["manifest_digest"] == "c" * 64
+    assert len(multi_payload["candidates"]) == 1
+
+    hit = local_payload["hits"][0]
+    assert hit["location_kind"] == "POINT"
+    assert hit["pts"] == 1000
+    for shared_key in ("candidate_type", "evidence_class", "binding_eligible", "thumbnail_path", "thumbnail_status"):
+        assert hit[shared_key] == multi_payload["candidates"][0][shared_key]
