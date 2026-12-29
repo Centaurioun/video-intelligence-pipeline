@@ -1,0 +1,106 @@
+import pytest
+from vip_fvs import portable_snapshot as ps
+
+
+def test_signed_transfer(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "payload").write_bytes(b"original")
+    key = ps.new_key(tmp_path / "key")
+    ps.seal(src, key, "library", ["payload"])
+    assert ps.stage(src, tmp_path / "read", key.public_key()) == "library"
+    assert (tmp_path / "read/payload").read_bytes() == b"original"
+    with pytest.raises(ps.InvalidSignature):
+        ps.stage(src, tmp_path / "untrusted", ps.new_key(tmp_path / "other").public_key())
+    (src / "payload").write_bytes(b"modified")
+    with pytest.raises(ValueError, match="DIGEST"):
+        ps.stage(src, tmp_path / "corrupt", key.public_key())
+
+
+@pytest.mark.parametrize("name", ["/absolute", "../test", "a/../test", "a//x", "a/./x", ""])
+def test_invalid_names(name):
+    with pytest.raises(ValueError):
+        ps.parts(name)
+
+
+def test_no_key_overwrite(tmp_path):
+    ps.new_key(tmp_path / "key")
+    with pytest.raises(FileExistsError):
+        ps.new_key(tmp_path / "key")
+
+
+def test_unpublished_on_failure(tmp_path):
+    dest = tmp_path / "import"
+    with pytest.raises(RuntimeError):
+        with ps.publish(dest) as staging:
+            staging.mkdir()
+            raise RuntimeError
+    assert not dest.exists()
+    dest.mkdir()
+    with pytest.raises(FileExistsError):
+        with ps.publish(dest):
+            pytest.fail("must not replace existing destination")
+
+
+def test_symlink_and_hardlink_rejected(tmp_path):
+    data = tmp_path / "original"
+    data.write_bytes(b"data")
+    (tmp_path / "link").symlink_to(data)
+    with pytest.raises(OSError):
+        ps.read(tmp_path, "link")
+    (tmp_path / "alias").hardlink_to(data)
+    with pytest.raises(ValueError, match="UNSAFE_MEMBER"):
+        ps.read(tmp_path, "alias")
+
+
+def test_wrong_library_not_published(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    key = ps.new_key(tmp_path / "key")
+    ps.seal(src, key, "one", [])
+    with pytest.raises(ValueError, match="WRONG_LIBRARY"):
+        ps.import_snapshot(src, tmp_path / "other", key.public_key(), "two")
+    assert not (tmp_path / "other").exists()
+
+
+def test_invalid_signature_rejected(tmp_path):
+    src = tmp_path / "source"
+    src.mkdir()
+    key = ps.new_key(tmp_path / "key")
+    ps.seal(src, key, "one", [])
+    (src / "snapshot.json").write_text("{}")
+    with pytest.raises(ps.InvalidSignature):
+        ps.stage(src, tmp_path / "dest", key.public_key())
+
+
+def test_backup_history_excludes_damaged_and_unchanged(tmp_path):
+    key = ps.new_key(tmp_path / "key")
+    store = tmp_path / "history"
+    for version in ("a", "b", "c", "c", "d"):
+        source = tmp_path / "source"
+        source.mkdir(exist_ok=True)
+        (source / "payload").write_text(version)
+        ps.seal(source, key, "library", ["payload"])
+        ps.backup(source, store, key.public_key(), "library")
+    versions = ps.history(store, key.public_key(), "library")
+    assert [(v / "payload").read_text() for v in versions] == ["d", "c", "b"]
+    (versions[0] / "payload").write_text("bad")
+    assert ps.history(store, key.public_key(), "library")[0] == versions[1]
+
+
+def test_publish_loses_race_to_empty_directory(tmp_path):
+    dest = tmp_path / "reader"
+    with pytest.raises(FileExistsError):
+        with ps.publish(dest) as staging:
+            staging.mkdir()
+            (staging / "payload").touch()
+            dest.mkdir()
+    assert list(dest.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["signature", "snapshot.json"])
+def test_envelope_members_reserved(tmp_path, name):
+    (tmp_path / name).write_bytes(b"existing")
+    with pytest.raises(ValueError, match="RESERVED"):
+        ps.seal(tmp_path, ps.new_key(tmp_path / "key"), "library", [name])
+    assert (tmp_path / name).read_bytes() == b"existing"
