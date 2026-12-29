@@ -40,8 +40,24 @@ def _is_optional_non_empty_str(value: object) -> bool:
     return value is None or _is_non_empty_str(value)
 
 
+def _all_non_empty_str(*values: object) -> bool:
+    return all(_is_non_empty_str(value) for value in values)
+
+
+def _all_optional_non_empty_str(*values: object) -> bool:
+    return all(_is_optional_non_empty_str(value) for value in values)
+
+
 def _is_positive_int(value: object) -> bool:
     return type(value) is int and value > 0
+
+
+def _is_valid_library_id(value: object) -> bool:
+    try:
+        LibraryId(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _stat_or_create_private_file(database: str) -> os.stat_result:
@@ -251,17 +267,14 @@ class JobStore:
     @staticmethod
     def _validate_job_row(row: tuple) -> tuple[str, tuple[str, int]]:
         job_id, library_id, state, total_units, execution_id, error_code, created_at, updated_at = row
-        if not all(_is_non_empty_str(v) for v in (job_id, created_at, updated_at)):
-            raise JobError("JOB_STORE_DATA_INVALID")
-        try:
-            LibraryId(library_id)
-        except ValueError as exc:
-            raise JobError("JOB_STORE_DATA_INVALID") from exc
-        if state not in _STATES:
-            raise JobError("JOB_STORE_DATA_INVALID")
-        if not _is_positive_int(total_units):
-            raise JobError("JOB_STORE_DATA_INVALID")
-        if not all(_is_optional_non_empty_str(v) for v in (execution_id, error_code)):
+        checks = (
+            _all_non_empty_str(job_id, created_at, updated_at),
+            _is_valid_library_id(library_id),
+            state in _STATES,
+            _is_positive_int(total_units),
+            _all_optional_non_empty_str(execution_id, error_code),
+        )
+        if not all(checks):
             raise JobError("JOB_STORE_DATA_INVALID")
         return job_id, (state, total_units)
 
@@ -274,7 +287,7 @@ class JobStore:
     def _validate_unit_rows(self) -> dict[str, int]:
         counts: dict[str, int] = {}
         for job_id, unit_id in self._db.execute("SELECT job_id,unit_id FROM job_units"):
-            if not _is_non_empty_str(job_id) or not _is_non_empty_str(unit_id):
+            if not _all_non_empty_str(job_id, unit_id):
                 raise JobError("JOB_STORE_DATA_INVALID")
             counts[job_id] = counts.get(job_id, 0) + 1
         return counts
@@ -283,7 +296,7 @@ class JobStore:
         counts: dict[str, int] = {}
         rows = self._db.execute("SELECT job_id,unit_id,artifact_ref,completed_at FROM job_checkpoints")
         for job_id, unit_id, artifact_ref, completed_at in rows:
-            if not all(_is_non_empty_str(v) for v in (job_id, unit_id, artifact_ref, completed_at)):
+            if not _all_non_empty_str(job_id, unit_id, artifact_ref, completed_at):
                 raise JobError("JOB_STORE_DATA_INVALID")
             counts[job_id] = counts.get(job_id, 0) + 1
         return counts
