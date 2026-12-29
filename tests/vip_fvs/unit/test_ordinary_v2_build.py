@@ -1884,3 +1884,244 @@ def test_open_absolute_directory_nofollow_handles_sandbox_eperm_and_refuses_syml
         _read_pinned_build_file(
             alias_parent / "pinned" / "target.json", expected_sha256=digest, max_bytes=64
         )
+
+
+def test_startup_config_validator_preserves_fail_closed_precedence():
+    import copy
+    import hashlib
+    import json
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, load_ordinary_v2_build_startup_config
+
+    base = _build_startup_mapping()
+
+    def load_mutated(payload):
+        raw = canonical_bytes(payload)
+        return load_ordinary_v2_build_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_DIGEST_MISMATCH"):
+        load_ordinary_v2_build_startup_config(b"not-json", expected_config_sha256="0" * 64)
+    noncanonical = json.dumps({"extra": 1}, indent=2).encode("utf-8")
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_NONCANONICAL"):
+        load_ordinary_v2_build_startup_config(noncanonical, expected_config_sha256=hashlib.sha256(noncanonical).hexdigest())
+
+    cases = [
+        ([("build_release", "unexpected", True), ("build_release", "path", "relative/path"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_FIELDS_ARE_NOT_CLOSED"),
+        ([("build_release", "path", "/tmp/../escape"), ("build_trust", "config_sha256", "not-hex"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_PATH_IS_UNSAFE"),
+        ([("build_release", "sha256", "not-hex"), ("build_trust", "issuer_id", ""), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_DIGEST_INVALID"),
+        ([("output", "index_root", "/tmp/other-index"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_EXPECTATION_CROSS_BINDING_MISMATCH"),
+        ([("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_RESERVATION_ROOT_MISMATCH"),
+    ]
+    for mutations, expected_error in cases:
+        bad = copy.deepcopy(base)
+        for section, key, val in mutations:
+            bad[section][key] = val
+        if expected_error == "BUILD_STARTUP_CONFIG_EXPECTATION_CROSS_BINDING_MISMATCH":
+            bad["application"]["implementation_digests"]["../escape.py"] = "bad"
+        with pytest.raises(OrdinaryV2BuildDenied, match=expected_error):
+            load_mutated(bad)
+
+
+def test_current_runtime_identity_preserves_unavailable_and_record_before_identity_ordering(tmp_path):
+    import hashlib
+    import importlib.metadata
+    import json
+    import platform
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _verify_current_build_runtime_identity
+
+    class _ExplodingIdentity:
+        def __getattr__(self, name):
+            raise AssertionError(f"identity attribute {name!r} accessed before record validation")
+
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_UNAVAILABLE"):
+        _verify_current_build_runtime_identity({}, _ExplodingIdentity(), tmp_path)
+
+    lock_file = tmp_path / "runtime.lock"
+    lock_file.write_bytes(b"pinned-lock-bytes\n")
+    lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
+    runtime_cfg = tmp_path / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+    runtime_cfg.parent.mkdir(parents=True)
+    runtime_cfg.write_text(json.dumps({"runtime": {"id": "eg2-test-runtime", "lock_path": "runtime.lock", "lock_sha256": lock_sha}}))
+
+    executable = Path(sys.executable).absolute()
+    observed_record = {
+        "lexical_interpreter": str(executable), "environment_prefix": str(Path(sys.prefix).resolve()),
+        "python_version": sys.version.split()[0], "platform": f"{platform.system().lower()}-{platform.machine().lower()}",
+    }
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_MISMATCH"):
+        _verify_current_build_runtime_identity({**observed_record, "platform": "wrong-platform"}, _ExplodingIdentity(), tmp_path)
+
+    packages = {d.metadata.get("Name").lower().replace("_", "-"): d.version for d in importlib.metadata.distributions() if d.metadata.get("Name")}
+    package_sha = hashlib.sha256(json.dumps(packages, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    matching = SimpleNamespace(
+        lexical_interpreter_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
+        runtime_identity="eg2-test-runtime", runtime_lock_sha256=lock_sha, package_set_sha256=package_sha,
+    )
+    _verify_current_build_runtime_identity(observed_record, matching, tmp_path)
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_MISMATCH"):
+        _verify_current_build_runtime_identity(observed_record, SimpleNamespace(**{**matching.__dict__, "package_set_sha256": "0" * 64}), tmp_path)
+
+
+def _sample_operational_evidence_record():
+    return {
+        "schema_id": "vip07.ordinary-v2-build-evidence.v1", "classification": "OPERATIONAL",
+        "release_sha256": "a" * 64, "source_rights_sha256": "b" * 64,
+        "source_rights_trust_config_sha256": "c" * 64, "source_rights_trust_status_sha256": "d" * 64,
+        "source_id": "source-1", "source_revision": "revision-1",
+        "build_trust_config_sha256": "e" * 64, "build_trust_status_sha256": "f" * 64,
+        "attempt_id": "attempt-1", "derived_reservation_id": "1" * 64,
+        "signed_reservation_id": "signed-reservation-1", "reservation_record_sha256": "2" * 64,
+        "constructor_claim_sha256": "3" * 64, "precall_binding_sha256": "4" * 64,
+        "workload_sha256": "5" * 64, "window_fingerprints": ["6" * 64],
+        "prepared_frame_ids": ["frame-1"], "pts_timebase_evidence_sha256": "7" * 64,
+        "application_commit": "8" * 40, "application_tree": "9" * 40,
+        "implementation_digests": {"src/vip_fvs/ordinary_v2_build.py": "a" * 64},
+        "model_revision": "model-1", "model_inventory_sha256": "b" * 64,
+        "weights_sha256": "c" * 64, "processor_digest": "d" * 64,
+        "runtime_lock_sha256": "e" * 64, "package_set_sha256": "f" * 64,
+        "effective_modality_config_sha256": "0" * 64, "point_profile_fingerprint": "1" * 64,
+        "video_profile_fingerprint": "2" * 64, "encoded_input_count": 1, "constructor_count": 1,
+        "resource_observations": {"rss_bytes": 100, "mps_driver_bytes": 200, "temp_bytes": 300},
+        "resource_ceilings": {"max_model_loads": 1, "max_encoded_inputs": 1, "max_wall_clock_seconds": 60,
+                              "max_rss_bytes": 1000, "max_mps_driver_bytes": 2000, "max_temp_bytes": 4000},
+        "terminal_disposition": "SUCCEEDED", "output_root": "/tmp/index", "generation_id": "generation-1",
+        "revision_id": "revision-1", "output_inventory_sha256": "3" * 64, "seal_raw_sha256": "4" * 64,
+    }
+
+
+def test_operational_completion_validation_preserves_accounting_before_resource_ceiling_order():
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _validate_operational_completion_evidence,
+    )
+
+    record = _sample_operational_evidence_record()
+    scope = SimpleNamespace(
+        window_fingerprints=("6" * 64,), prepared_frame_ids=("frame-1",), max_model_loads=1,
+        max_encoded_inputs=1, max_wall_clock_seconds=60, max_rss_bytes=1000,
+        max_mps_driver_bytes=2000, max_temp_bytes=4000,
+    )
+    with pytest.raises(ValueError, match="digest is invalid: release_sha256"):
+        OrdinaryV2BuildCompletionEvidence.from_mapping({**record, "release_sha256": "bad", "source_id": ""})
+    with pytest.raises(ValueError, match="resource observation is invalid"):
+        OrdinaryV2BuildCompletionEvidence.from_mapping({
+            **record,
+            "resource_observations": {"rss_bytes": -1, "mps_driver_bytes": 0, "temp_bytes": 0},
+            "resource_ceilings": {"max_model_loads": 0},
+        })
+    both_bad = OrdinaryV2BuildCompletionEvidence.from_mapping({
+        **record, "encoded_input_count": 2,
+        "resource_observations": {"rss_bytes": 9999, "mps_driver_bytes": 200, "temp_bytes": 300},
+    })
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_ACCOUNTING_MISMATCH"):
+        _validate_operational_completion_evidence(both_bad, scope=scope)
+    for key, value in (("rss_bytes", 1001), ("mps_driver_bytes", 2001), ("temp_bytes", 4001)):
+        over_budget = OrdinaryV2BuildCompletionEvidence.from_mapping({
+            **record, "resource_observations": {**record["resource_observations"], key: value},
+        })
+        with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_RESOURCE_OBSERVATION_INVALID"):
+            _validate_operational_completion_evidence(over_budget, scope=scope)
+
+
+def test_build_helper_and_operation_budget_deadlines_clip_and_fail_closed():
+    import time
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied,
+        _BuildBudgetTracker,
+        _remaining_build_helper_timeout,
+        _tighten_build_operation_deadline,
+    )
+
+    assert _remaining_build_helper_timeout(None) == 5.0
+    assert 0.0 < _remaining_build_helper_timeout(time.monotonic() + 20.0) <= 5.0
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_VERIFICATION_BUDGET_EXHAUSTED"):
+        _remaining_build_helper_timeout(time.monotonic() - 0.1)
+    now_utc = datetime.now(timezone.utc)
+    tightened = _tighten_build_operation_deadline(
+        operation_started=100.0, current_deadline=160.0, monotonic_now=110.0,
+        max_wall_clock_seconds=60, authority_expiry=now_utc + timedelta(seconds=15), now_utc=now_utc,
+    )
+    assert tightened == pytest.approx(125.0, abs=0.05)
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_DEADLINE_INPUT_INVALID"):
+        _tighten_build_operation_deadline(
+            operation_started=100.0, current_deadline=160.0, monotonic_now=110.0,
+            max_wall_clock_seconds=60, authority_expiry=datetime.now(), now_utc=now_utc,
+        )
+    expired_tracker = _BuildBudgetTracker(
+        started=time.monotonic() - 10.0,
+        expected_scope=SimpleNamespace(
+            max_wall_clock_seconds=1, max_rss_bytes=10**12, max_temp_bytes=10**9, max_mps_driver_bytes=10**9,
+        ),
+        torch_module=None, test_fixture=True, observed={"rss_bytes": 0, "mps_driver_bytes": None, "temp_bytes": 0},
+    )
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_DEADLINE_EXCEEDED"):
+        expired_tracker.sample()
+
+
+def test_staging_state_pending_cleanup_enforces_inode_ownership(tmp_path):
+    import os
+    from vip_fvs.ordinary_v2_build import _StagingState
+
+    output_root = tmp_path / "revision"
+    output_root.mkdir()
+    evidence = output_root / "ordinary-build-evidence.json"
+
+    state = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-1")
+    state.stage(b'{"ok":true}')
+    staged_fd = state.fd
+    assert state.pending_path.exists()
+    state.cleanup_pending(tmp_path)
+    assert not state.pending_path.exists()
+    with pytest.raises(OSError):
+        os.fstat(staged_fd)
+
+    committed = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-2")
+    committed.stage(b'{"committed":true}')
+    committed_fd, committed.committed = committed.fd, True
+    committed.cleanup_pending(tmp_path)
+    assert committed.pending_path.exists()
+    with pytest.raises(OSError):
+        os.fstat(committed_fd)
+
+    swapped = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-3")
+    swapped.stage(b'{"original":true}')
+    swapped.pending_path.unlink()
+    swapped.pending_path.write_bytes(b'{"replacement":true}')
+    swapped.cleanup_pending(tmp_path)
+    assert swapped.pending_path.read_bytes() == b'{"replacement":true}'
+
+
+def test_staging_state_rollback_enforces_inode_ownership(tmp_path):
+    import os
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _StagingState
+
+    output_root = tmp_path / "revision"
+    output_root.mkdir()
+    evidence = output_root / "ordinary-build-evidence.json"
+
+    rb_ok = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-4")
+    rb_ok.stage(b'{"rollback":true}')
+    os.link(rb_ok.pending_path, rb_ok.evidence_path)
+    rb_ok.publication_link_attempted = True
+    rb_ok.rollback_while_locked(output_root)
+    assert not rb_ok.evidence_path.exists()
+    rb_ok.cleanup_pending(tmp_path)
+
+    rb_swapped = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-5")
+    rb_swapped.stage(b'{"mine":true}')
+    rb_swapped.evidence_path.write_bytes(b'{"other":true}')
+    rb_swapped.publication_link_attempted = True
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_PUBLICATION_TERMINAL_UNCERTAIN"):
+        rb_swapped.rollback_while_locked(output_root)
+    assert rb_swapped.evidence_path.read_bytes() == b'{"other":true}'
+    rb_swapped.cleanup_pending(tmp_path)

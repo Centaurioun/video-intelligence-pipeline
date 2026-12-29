@@ -373,3 +373,27 @@ extension PersonalDiscoveryStateTests {
         )
     }
 }
+
+extension PersonalDiscoveryStateTests {
+    func testAllVideosKeepsSameOccurrenceInTwoLibraries() throws {
+        let item = try hit()
+        let hits = ["b", "a"].map { id in
+            AllVideosMatch(library: .init(library_id: id, name: id), generation: id, hit: item)
+        }
+        let ranked = AllVideosMatch.ranked(hits)
+        XCTAssertEqual(ranked.map { $0.library.id }, ["a", "b"])
+        XCTAssertNotEqual(ranked[0].id, ranked[1].id)
+    }
+}
+
+extension PersonalDiscoveryStateTests {
+    func testOverviewOffsetsCoverEntireSourceWithoutRepeats() {
+        XCTAssertEqual(AllVideosMatch.offsets(0), [])
+        XCTAssertEqual(AllVideosMatch.offsets(3), [0, 1, 2])
+        let offsets = AllVideosMatch.offsets(9000)
+        XCTAssertEqual(offsets.first, 0)
+        XCTAssertEqual(offsets.last, 8999)
+        XCTAssertEqual(Set(offsets).count, 12)
+        XCTAssertEqual(offsets, offsets.sorted())
+    }
+}
