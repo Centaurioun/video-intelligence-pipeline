@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +17,11 @@ from types import MappingProxyType
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
+from vip_fvs._pilot_trust_config_window import (
+    parse_utc_timestamp,
+    require_active_trust_window,
+    resolve_loader_verification_time,
+)
 from vip_fvs.pilot_authority import PilotAuthorityUnavailable
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.macos_deployment import root_protected_deployment_path
@@ -127,11 +132,8 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
             raise ValueError("operational trust permitted_roles must be a unique closed role list")
         roles = tuple(declared_roles)
     for field_name in ("effective_at", "expires_at"):
-        value = document[field_name]
-        if type(value) is not str or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
-            raise ValueError(f"operational trust config {field_name} is invalid")
         try:
-            datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+            parse_utc_timestamp(document[field_name])
         except ValueError as exc:
             raise ValueError(f"operational trust config {field_name} is invalid") from exc
     if document["effective_at"] >= document["expires_at"]:
@@ -196,78 +198,13 @@ def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str)
             and role in OPERATIONAL_ROLES and role in config.permitted_roles)
 
 
-_TIMESTAMP_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-
-
-def _parse_utc_timestamp(value: str) -> datetime:
-    """Parse a canonical UTC ISO-8601 second timestamp into an aware UTC datetime."""
-    if type(value) is not str or _TIMESTAMP_RE.fullmatch(value) is None:
-        raise ValueError("timestamp must be canonical UTC seconds")
-    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-
-
-def _normalize_datetime_utc(value: datetime) -> datetime:
-    """Convert a timezone-aware datetime to UTC or fail closed."""
-    if value.tzinfo is None or value.utcoffset() is None:
-        raise PilotAuthorityUnavailable("operational trust verification time must be timezone-aware")
-    return value.astimezone(timezone.utc)
-
-
-def _parse_verification_time_str(value: str) -> datetime:
-    """Parse a canonical UTC timestamp string or fail closed."""
-    try:
-        return _parse_utc_timestamp(value)
-    except ValueError as exc:
-        raise PilotAuthorityUnavailable("operational trust verification time is invalid") from exc
-
-
-def _normalize_verification_time(now_utc: str | datetime) -> datetime:
-    """Convert an aware datetime or canonical UTC string into an aware UTC datetime."""
-    if isinstance(now_utc, datetime):
-        return _normalize_datetime_utc(now_utc)
-    if type(now_utc) is str:
-        return _parse_verification_time_str(now_utc)
-    raise PilotAuthorityUnavailable("operational trust verification time is invalid")
-
-
-def _reject_now_utc_for_audit(now_utc: str | datetime | None) -> None:
-    """Fail closed if audit bypass is combined with an explicit verification timestamp."""
-    if now_utc is not None:
-        raise PilotAuthorityUnavailable("cannot combine now_utc with allow_inactive_for_audit=True")
-    return None
-
-
-def _resolve_loader_verification_time(
-    now_utc: str | datetime | None,
-    allow_inactive_for_audit: bool,
-) -> datetime | None:
-    """Validate loader time arguments and fail closed unless audit bypass is explicit."""
-    if type(allow_inactive_for_audit) is not bool:
-        raise PilotAuthorityUnavailable("allow_inactive_for_audit must be a boolean")
-    if allow_inactive_for_audit:
-        return _reject_now_utc_for_audit(now_utc)
-    if now_utc is None:
-        raise PilotAuthorityUnavailable("now_utc is required to load pinned operational trust config")
-    return _normalize_verification_time(now_utc)
-
-
-def _require_active_trust_window(parsed: ParsedOperationalTrustConfig, now_utc: datetime | None) -> None:
-    """Fail closed when the pinned trust config is outside [effective_at, expires_at)."""
-    if now_utc is None:
-        return
-    effective_at = _parse_utc_timestamp(parsed.effective_at)
-    expires_at = _parse_utc_timestamp(parsed.expires_at)
-    if not (effective_at <= now_utc < expires_at):
-        raise PilotAuthorityUnavailable("operational trust configuration is outside its validity window")
-
-
 def load_pinned_operational_trust_config(
     *,
     now_utc: str | datetime | None = None,
     allow_inactive_for_audit: bool = False,
 ) -> VerifiedOperationalTrustConfig:
     """Load the config only against its separately root-owned approved digest."""
-    effective_now = _resolve_loader_verification_time(now_utc, allow_inactive_for_audit)
+    effective_now = resolve_loader_verification_time(now_utc, allow_inactive_for_audit)
     for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
         if not root_protected_deployment_path(path):
             raise PilotAuthorityUnavailable("operational trust deployment root or helper is unavailable")
@@ -283,7 +220,7 @@ def load_pinned_operational_trust_config(
             raise ValueError("operational deployment requires the full v3 helper identity profile")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
-    _require_active_trust_window(parsed, effective_now)
+    require_active_trust_window(parsed.effective_at, parsed.expires_at, effective_now)
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
         parsed.issuer_ref, parsed.fingerprint_sha256, parsed.public_key,
     )}, MacOSSignatureVerifier(HelperRuntime(HELPER_PATH, parsed.helper_identity)))
