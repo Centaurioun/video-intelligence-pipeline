@@ -390,6 +390,9 @@ def load_production_config_and_settings(workspace: Path):
     model, = settings["models"]
     if model["revision"] != _PINNED_MODEL["model_revision"]:
         raise ValueError("MODEL_REVISION_MISMATCH")
-    config = ProductionConfig(settings["authority"], Path(model["path"]))
+    model_path = Path(model["path"])
+    if model_path.parts[:1] == ("~",):
+        model_path = model_path.expanduser()
+    config = ProductionConfig(settings["authority"], model_path)
     allowed = Path(settings["allowed_root"]) if settings["allowed_root"] else None
     return settings, config, allowed
