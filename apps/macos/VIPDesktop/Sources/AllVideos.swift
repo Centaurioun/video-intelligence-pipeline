@@ -4,6 +4,7 @@ struct AllVideosMatch: Identifiable {
     let library: ManagedLibraryReply.Item
     let generation: String
     let hit: ManagedLibraryReply.Hit
+    var workspace: URL? = nil
     var id: String { library.id + ":" + generation + ":" + hit.id }
 
     static func ranked(_ input: [Self]) -> [Self] {
@@ -30,9 +31,8 @@ private struct AllVideosThumbnail: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .task(id: match.id) {
             image = nil
-            let result = await model.fetchPersonalPreviewImage(
-                libraryID: match.library.id, generationID: match.generation, hit: match.hit)
-            if !Task.isCancelled, case .available(let value) = result { image = value }
+            let value = await match.preview(model: model)
+            if !Task.isCancelled { image = value }
         }
     }
 }
@@ -40,8 +40,11 @@ private struct AllVideosThumbnail: View {
 struct AllVideosView: View {
     @ObservedObject var model: DiscoveryModel
     let libraries: [ManagedLibraryReply.Item]
+    var workspace: URL? = nil
+    var portable: [ManagedLibraryReply.Item] = []
     @Binding var query: String
     let inspect: (AllVideosMatch) -> Void
+    @State private var portableDetail: AllVideosMatch?
     @State private var overviewID: String?
     private var display: WorkspaceDisplay { model.workspacePresentation.display }
     private var showOverview: Bool { display == .filmstrip || display == .contactSheet }
@@ -60,17 +63,17 @@ struct AllVideosView: View {
                     .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if searching { ProgressView().controlSize(.small) }
             }
-            Text(message.isEmpty ? "Search across \(libraries.count) folders" : message)
+            Text(message.isEmpty ? "Search across \(libraries.count + portable.count) folders" : message)
                 .font(.callout).foregroundStyle(.secondary)
             if showOverview, let selected = results.first(where: { $0.id == overviewID }) ?? results.first {
-                AllVideosOverview(model: model, match: selected, display: display, inspect: inspect)
+                AllVideosOverview(model: model, match: selected, display: display, inspect: openMatch)
                     .id(selected.id)
             }
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(results) { match in
                         Button {
-                            if showOverview { overviewID = match.id } else { inspect(match) }
+                            if showOverview { overviewID = match.id } else { openMatch(match) }
                         } label: {
                             HStack(spacing: 14) {
                                 if display != .list { AllVideosThumbnail(match: match, model: model) }
@@ -87,11 +90,19 @@ struct AllVideosView: View {
                 }
             }
         }
+        .sheet(item: $portableDetail) { match in
+            PortableMomentDetail(match: match, model: model)
+        }
         .onChange(of: query) { reset() }
         .task(id: request) {
             guard let token = request else { return }
             await run(token)
         }
+    }
+
+    private func openMatch(_ match: AllVideosMatch) {
+        if match.workspace != nil { portableDetail = match }
+        else { inspect(match) }
     }
 
     private func reset() {
@@ -113,23 +124,32 @@ struct AllVideosView: View {
         let text = query
         var found: [AllVideosMatch] = []
         var missing = 0
-        for library in libraries {
+        for (library, location) in libraries.map({ ($0, Optional<URL>.none) })
+            + portable.compactMap({ library in workspace.map { (library, Optional($0)) } }) {
             guard !Task.isCancelled, token == request else { return }
             do {
-                let reply = try await model.manageLibrary(.library_search,
-                    ["library_id": library.id, "query": text, "top_k": 10])
+                let reply: ManagedLibraryReply
+                if let location {
+                    reply = try await AllVideosMatch.portableReply(location, [
+                        "action": "search", "library_id": library.id, "query": text
+                    ])
+                } else {
+                    reply = try await model.manageLibrary(.library_search,
+                        ["library_id": library.id, "query": text, "top_k": 10])
+                }
+                guard reply.library_id == library.id else { missing += 1; continue }
                 guard let generation = reply.generation, let hits = reply.hits else {
                     missing += 1
                     continue
                 }
                 if reply.coverage == "PARTIAL" { missing += 1 }
-                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0) }
+                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
             } catch { missing += 1 }
         }
         guard !Task.isCancelled, token == request, text == query else { return }
         results = AllVideosMatch.ranked(found)
         searching = false
-        message = "\(results.count) moments across \(libraries.count) folders"
+        message = "\(results.count) moments across \(libraries.count + portable.count) folders"
         if missing > 0 { message += " · \(missing) incomplete or unavailable" }
     }
 }
@@ -149,7 +169,7 @@ extension AllVideosMatch {
             end_pts_exclusive: item.end_pts_exclusive, timebase_num: item.timebase_num,
             timebase_den: item.timebase_den, source_revision_id: hit.source_revision_id,
             relative_path: hit.relative_path)
-        return Self(library: library, generation: generation, hit: window)
+        return Self(library: library, generation: generation, hit: window, workspace: workspace)
     }
 }
 
@@ -188,11 +208,20 @@ private struct AllVideosOverview: View {
 
     private func page(_ offset: Int, revision: String) async throws -> ManagedLibraryReply {
         try Task.checkCancellation()
-        let reply = try await model.manageLibrary(.library_samples, [
+        let reply: ManagedLibraryReply
+        if let workspace = match.workspace {
+            reply = try await AllVideosMatch.portableReply(workspace, [
+                "action": "samples", "library_id": match.library.id, "generation": match.generation,
+                "occurrence_id": match.hit.occurrence_id, "source_revision_id": revision,
+                "limit": "32", "offset": String(offset)
+            ])
+        } else {
+            reply = try await model.manageLibrary(.library_samples, [
             "library_id": match.library.id, "generation": match.generation,
             "occurrence_id": match.hit.occurrence_id, "source_revision_id": revision,
             "limit": 32, "offset": offset
-        ])
+            ])
+        }
         guard reply.library_id == match.library.id, reply.generation == match.generation,
               reply.occurrence_id == match.hit.occurrence_id, reply.source_revision_id == revision,
               reply.offset == offset, let count = reply.total, count >= offset,
@@ -216,5 +245,65 @@ private struct AllVideosOverview: View {
             }
             if !Task.isCancelled { samples = found }
         } catch { samples = [] }
+    }
+}
+
+extension AllVideosMatch {
+    static func portableReply(_ workspace: URL, _ arguments: [String: String]) async throws -> ManagedLibraryReply {
+        let data = try await VIPStorage.request(workspace, arguments)
+        try Task.checkCancellation()
+        return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
+    }
+
+    func preview(model: DiscoveryModel) async -> NSImage? {
+        guard !Task.isCancelled else { return nil }
+        if let workspace {
+            guard let revision = hit.source_revision_id else { return nil }
+            do {
+                let data = try await VIPStorage.request(workspace, [
+                    "action": "preview", "library_id": library.id, "generation": generation,
+                    "occurrence_id": hit.occurrence_id, "source_revision_id": revision,
+                    "window_fingerprint": hit.window_fingerprint
+                ])
+                struct Preview: Decodable { let image: String }
+                let reply = try JSONDecoder().decode(Preview.self, from: data)
+                guard !Task.isCancelled, let bytes = Data(base64Encoded: reply.image),
+                      let image = NSImage(data: bytes) else { return nil }
+                return image
+            } catch { return nil }
+        }
+        let result = await model.fetchPersonalPreviewImage(
+            libraryID: library.id, generationID: generation, hit: hit)
+        guard !Task.isCancelled, case .available(let image) = result else { return nil }
+        return image
+    }
+}
+
+private struct PortableMomentDetail: View {
+    let match: AllVideosMatch
+    let model: DiscoveryModel
+    @State private var image: NSImage?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(match.hit.relative_path ?? match.library.name).font(.headline)
+            if let image {
+                Image(nsImage: image).resizable().scaledToFit()
+            } else {
+                ContentUnavailableView("Preview unavailable", systemImage: "film")
+                    .frame(height: 220)
+            }
+            Text(match.library.name).foregroundStyle(.secondary)
+            Text(match.hit.windowTiming).font(.caption)
+            HStack { Spacer(); Button("Done") { dismiss() } }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .task(id: match.id) {
+            image = nil
+            let value = await match.preview(model: model)
+            if !Task.isCancelled { image = value }
+        }
     }
 }
