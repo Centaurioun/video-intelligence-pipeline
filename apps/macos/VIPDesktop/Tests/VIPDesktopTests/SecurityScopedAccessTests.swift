@@ -816,15 +816,14 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertTrue(model.status.localizedCaseInsensitiveContains("invalid"))
     }
 
-    func testReauthorizationStatePersistsAcrossStoreInstancesAndClearsOnCommitAndRemove() throws {
+    func testFailedResolutionPersistsReauthorizationStateAcrossStoreInstances() throws {
         let codec = MockBookmarkCodec()
-        let suiteName = "org.centaurioun.vip.f12.reauth.persist.\(UUID().uuidString)"
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.fail.\(UUID().uuidString)"
         defer { cleanupIsolatedSuite(suiteName) }
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
 
         let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
         let wsURL = URL(fileURLWithPath: "/private/tmp/f12-persist-ws", isDirectory: true)
-        let libSlot = SecurityScopedBookmarkSlot.personalLibrary("lib-persist")
         _ = try store.saveBookmark(for: wsURL, slot: .workspaceRoot)
 
         // Failed resolution triggers clearBookmarkOnFailure and persists reauthorization state.
@@ -832,39 +831,62 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertThrowsError(try store.resolveBookmark(for: .workspaceRoot))
         XCTAssertNil(store.rawBookmarkData(for: .workspaceRoot))
 
-        // Explicit markReauthorizationRequired persists state for startup and personal library slots.
+        // Verify keys are additive under vip.desktop.security-bookmarks.v1. and isolated from .standard.
+        let key = SecurityScopedBookmarkSlot.workspaceRoot.reauthorizationReasonDefaultsKey
+        XCTAssertTrue(key.hasPrefix("vip.desktop.security-bookmarks.v1."))
+        XCTAssertNil(UserDefaults.standard.string(forKey: key))
+
+        // Fresh store sharing the same UserDefaults suite observes the persisted reauthorization record.
+        let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let wsReason = reloadedStore.persistedReauthorizationReason(for: .workspaceRoot) ?? ""
+        XCTAssertFalse(wsReason.isEmpty)
+        XCTAssertEqual(reloadedStore.state(for: .workspaceRoot), .reauthorizationRequired(reason: wsReason))
+    }
+
+    func testMarkReauthorizationRequiredPersistsAcrossStoreInstancesAndClearsOnRemove() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.remove.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let libSlot = SecurityScopedBookmarkSlot.personalLibrary("lib-persist")
         store.markReauthorizationRequired(for: .sourceDirectory, reason: "Source folder revoked.")
         store.markReauthorizationRequired(for: libSlot, reason: "Personal library moved.")
 
-        // Verify keys are additive under vip.desktop.security-bookmarks.v1. and isolated from .standard.
-        XCTAssertTrue(SecurityScopedBookmarkSlot.workspaceRoot.reauthorizationReasonDefaultsKey.hasPrefix("vip.desktop.security-bookmarks.v1."))
-        XCTAssertNil(UserDefaults.standard.string(forKey: SecurityScopedBookmarkSlot.workspaceRoot.reauthorizationReasonDefaultsKey))
-
-        // Fresh store sharing the same UserDefaults suite observes persisted reauthorization records.
         let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
-        let wsReason = try XCTUnwrap(reloadedStore.persistedReauthorizationReason(for: .workspaceRoot))
-        XCTAssertEqual(reloadedStore.state(for: .workspaceRoot), .reauthorizationRequired(reason: wsReason))
         XCTAssertEqual(reloadedStore.state(for: .sourceDirectory), .reauthorizationRequired(reason: "Source folder revoked."))
         XCTAssertEqual(reloadedStore.state(for: libSlot), .reauthorizationRequired(reason: "Personal library moved."))
         XCTAssertTrue(reloadedStore.allPersonalLibraryIDs().contains("lib-persist"))
-
-        // commitStagedBookmarkData clears the persisted reauthorization record.
-        let replacementWS = URL(fileURLWithPath: "/private/tmp/f12-persist-ws-new", isDirectory: true)
-        let stagedData = try reloadedStore.createStagedBookmarkData(for: replacementWS)
-        reloadedStore.commitStagedBookmarkData(stagedData, for: replacementWS, slot: .workspaceRoot)
 
         // removeBookmark clears persisted reauthorization records and unregisters personal libraries.
         reloadedStore.removeBookmark(for: .sourceDirectory)
         reloadedStore.removeBookmark(for: libSlot)
 
         let postCleanupStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
-        XCTAssertNil(postCleanupStore.persistedReauthorizationReason(for: .workspaceRoot))
-        XCTAssertEqual(postCleanupStore.state(for: .workspaceRoot), .persistedUnresolved)
         XCTAssertNil(postCleanupStore.persistedReauthorizationReason(for: .sourceDirectory))
         XCTAssertEqual(postCleanupStore.state(for: .sourceDirectory), .notConfigured)
         XCTAssertNil(postCleanupStore.persistedReauthorizationReason(for: libSlot))
         XCTAssertEqual(postCleanupStore.state(for: libSlot), .notConfigured)
         XCTAssertFalse(postCleanupStore.allPersonalLibraryIDs().contains("lib-persist"))
+    }
+
+    func testCommitStagedBookmarkDataClearsPersistedReauthorizationState() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.commit.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        store.markReauthorizationRequired(for: .workspaceRoot, reason: "Workspace moved.")
+
+        let replacementWS = URL(fileURLWithPath: "/private/tmp/f12-persist-ws-new", isDirectory: true)
+        let stagedData = try store.createStagedBookmarkData(for: replacementWS)
+        store.commitStagedBookmarkData(stagedData, for: replacementWS, slot: .workspaceRoot)
+
+        let postCommitStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertNil(postCommitStore.persistedReauthorizationReason(for: .workspaceRoot))
+        XCTAssertEqual(postCommitStore.state(for: .workspaceRoot), .persistedUnresolved)
     }
 
     @MainActor
@@ -913,14 +935,14 @@ final class SecurityScopedAccessTests: XCTestCase {
             relaunchedModel.reauthorizationPromptQueue.map(\.slot),
             [.workspaceRoot, .personalLibrary("lib-relaunch")]
         )
-        if case .reauthorizationRequired = relaunchedModel.slotStates[.workspaceRoot] {
-        } else {
-            XCTFail("Expected startup slot to remain .reauthorizationRequired across relaunch")
-        }
-        if case .reauthorizationRequired = relaunchedModel.slotStates[.personalLibrary("lib-relaunch")] {
-        } else {
-            XCTFail("Expected personal library slot to remain .reauthorizationRequired across relaunch")
-        }
+        assertReauthorizationRequired(
+            relaunchedModel.slotStates[.workspaceRoot],
+            "Expected startup slot to remain .reauthorizationRequired across relaunch"
+        )
+        assertReauthorizationRequired(
+            relaunchedModel.slotStates[.personalLibrary("lib-relaunch")],
+            "Expected personal library slot to remain .reauthorizationRequired across relaunch"
+        )
 
         // Calling restorePersonalLibraryBookmarks again (e.g. view onAppear) does not duplicate prompts.
         relaunchedModel.restorePersonalLibraryBookmarks()
@@ -928,5 +950,17 @@ final class SecurityScopedAccessTests: XCTestCase {
             relaunchedModel.reauthorizationPromptQueue.map(\.slot),
             [.workspaceRoot, .personalLibrary("lib-relaunch")]
         )
+    }
+
+    private func assertReauthorizationRequired(
+        _ state: SecurityScopedSlotState?,
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        guard case .reauthorizationRequired = state else {
+            XCTFail(message, file: file, line: line)
+            return
+        }
     }
 }
