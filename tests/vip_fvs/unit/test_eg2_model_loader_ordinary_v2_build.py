@@ -62,6 +62,11 @@ def _build_loader_fixture(
     return model_root, identity, profiles, release, reservation, binding, scope
 
 
+def _verify_test_bundle(model_root: Path):
+    from vip_fvs import eg2_model_loader
+    return eg2_model_loader.verify_eg2_model_bundle(model_root, _allow_unpinned_digests_for_test=True)
+
+
 def test_actual_shared_loader_constructs_once_with_verified_test_only_build_authority(monkeypatch, tmp_path):
     from vip_fvs import eg2_model_loader
     from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
@@ -124,15 +129,11 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
                 def is_available():
                     return True
 
-    verified_bundle = eg2_model_loader.verify_eg2_model_bundle(
-        model_root, _allow_unpinned_digests_for_test=True,
-    )
     with _ordinary_v2_build_test_scope(release, reservation):
         point_runtime, video_runtime = eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-            processor_observations_out=[], verified_model_bundle=verified_bundle,
-            artifact_inventory_sha256=identity.model_inventory_sha256,
+            processor_observations_out=[], verified_model_bundle=_verify_test_bundle(model_root), artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2", direct_modality_identity=identity,
             expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
             precall_binding=binding, expected_binding_digest=binding.sha256,
@@ -154,8 +155,7 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
             eg2_model_loader.load_controlled_local_eg2_runtime(
                 model_root=model_root, model_revision=identity.model_revision,
                 weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
-                processor_observations_out=[], verified_model_bundle=verified_bundle,
-                artifact_inventory_sha256=identity.model_inventory_sha256,
+                processor_observations_out=[], verified_model_bundle=_verify_test_bundle(model_root), artifact_inventory_sha256=identity.model_inventory_sha256,
                 representation_version="direct-modality-v2", direct_modality_identity=identity,
                 expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
                 precall_binding=binding, expected_binding_digest=binding.sha256,

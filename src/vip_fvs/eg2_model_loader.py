@@ -6,13 +6,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-import errno
 import hashlib
 import json
 import math
 import os
 import resource
-import stat
 import sys
 import tempfile
 import time
@@ -26,6 +24,17 @@ if TYPE_CHECKING:
 import numpy as np
 
 from persistent_local_index.model_space import SemanticSpace, canonical_json
+
+from ._eg2_bundle_io import (
+    _open_regular_file_nofollow,
+    _read_regular_bytes_nofollow,
+    _reject_symlink_ancestors,
+    _sha256_file,
+    _sha256_file_with_stat,
+    _stat_identity,
+    _verify_direct_modality_disk_configs,
+    _verify_model_root_dir,
+)
 
 from .eg2_runtime import (
     EG2ResourceSnapshot,
@@ -97,100 +106,64 @@ class VerifiedEG2ModelBundle:
         return [dict(entry) for entry in self.artifact_inventory]
 
 
-def _reject_symlink_ancestors(
-    path: Path, *, error_code: str, not_found_code: str | None = None,
-) -> Path:
-    """Walk every prefix from filesystem anchor and reject parent traversal or symlinks."""
-    if ".." in path.parts:
-        raise ValueError(f"{error_code}:PARENT_TRAVERSAL")
-    candidate = path if path.is_absolute() else Path.cwd() / path
-    if ".." in candidate.parts:
-        raise ValueError(f"{error_code}:PARENT_TRAVERSAL")
-    current = Path(candidate.anchor)
-    for part in candidate.parts[1:]:
-        current = current / part
-        try:
-            info = os.lstat(current)
-        except FileNotFoundError as exc:
-            code = not_found_code or error_code
-            raise FileNotFoundError(f"{code}:{path}") from exc
-        if stat.S_ISLNK(info.st_mode):
-            raise ValueError(f"{error_code}:SYMLINK:{current}")
-    return candidate
+def _check_artifact_digest_match(
+    rel_path: str, expected_sha: str | None, matched: bool, *, allow_unpinned: bool,
+) -> bool:
+    if expected_sha is None or matched:
+        return True
+    if not allow_unpinned:
+        raise ValueError(f"EG2_ARTIFACT_DIGEST_MISMATCH:{rel_path}")
+    return False
 
 
-def _verify_model_root_dir(model_root: str | Path) -> Path:
-    """Verify model_root has no symlink ancestors/leaf and is a real directory."""
-    canonical = _reject_symlink_ancestors(
-        Path(model_root),
-        error_code="EG2_MODEL_ROOT_INVALID",
-        not_found_code="EG2_MODEL_ROOT_NOT_FOUND",
-    )
-    flags = (
-        os.O_RDONLY
-        | getattr(os, "O_NOFOLLOW", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-        | getattr(os, "O_DIRECTORY", 0)
-    )
+def _verify_single_eg2_artifact(
+    canonical_root: Path,
+    rel_path: str,
+    expected_sha: str | None,
+    *,
+    allow_unpinned: bool,
+) -> tuple[dict[str, object], tuple[int, int, int, int], bool]:
     try:
-        fd = os.open(canonical, flags)
+        observed_sha, stat_id = _sha256_file_with_stat(
+            canonical_root / rel_path, error_code=f"EG2_ARTIFACT_INVALID:{rel_path}",
+        )
     except FileNotFoundError as exc:
-        raise FileNotFoundError(f"EG2_MODEL_ROOT_NOT_FOUND:{model_root}") from exc
-    except OSError as exc:
-        raise ValueError(f"EG2_MODEL_ROOT_INVALID:{model_root}") from exc
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISDIR(info.st_mode):
-            raise ValueError(f"EG2_MODEL_ROOT_INVALID:{model_root}")
-    finally:
-        os.close(fd)
-    return canonical
+        raise FileNotFoundError(f"EG2_ARTIFACT_MISSING:{rel_path}") from exc
+    matched = expected_sha is not None and observed_sha == expected_sha
+    pinned_ok = _check_artifact_digest_match(
+        rel_path, expected_sha, matched, allow_unpinned=allow_unpinned,
+    )
+    record: dict[str, object] = {
+        "path": rel_path,
+        "expected_sha256": expected_sha,
+        "observed_sha256": observed_sha,
+        "matched_prior_commitment": matched,
+        "upstream_authenticity_established": False,
+    }
+    return record, stat_id, pinned_ok
 
 
-def _open_regular_file_nofollow(path: Path, *, error_code: str) -> tuple[int, os.stat_result]:
-    """Open a regular file without following symlinks and without blocking on FIFOs."""
-    canonical = _reject_symlink_ancestors(path, error_code=error_code)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    try:
-        fd = os.open(canonical, flags)
-    except OSError as exc:
-        if exc.errno == errno.ENOENT:
-            raise FileNotFoundError(f"{error_code}:{path}") from exc
-        raise ValueError(f"{error_code}:OPEN_FAILED:{path}") from exc
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError(f"{error_code}:NON_REGULAR_FILE:{path}")
-    except BaseException:
-        os.close(fd)
-        raise
-    return fd, info
-
-
-def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int]:
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
-
-
-def _sha256_file_with_stat(
-    path: Path, *, error_code: str = "EG2_ARTIFACT_INVALID",
-) -> tuple[str, tuple[int, int, int, int]]:
-    fd, info = _open_regular_file_nofollow(path, error_code=error_code)
-    h = hashlib.sha256()
-    with os.fdopen(fd, "rb") as handle:
-        while chunk := handle.read(1024 * 1024):
-            h.update(chunk)
-    return h.hexdigest(), _stat_identity(info)
-
-
-def _read_regular_bytes_nofollow(path: Path, *, error_code: str) -> bytes:
-    fd, _info = _open_regular_file_nofollow(path, error_code=error_code)
-    with os.fdopen(fd, "rb") as handle:
-        return handle.read()
-
-
-def _sha256_file(path: Path) -> str:
-    digest, _stat_id = _sha256_file_with_stat(path)
-    return digest
+def _build_verified_model_bundle(
+    canonical_root: Path,
+    inventory_records: list[dict[str, object]],
+    artifact_stats: dict[str, tuple[int, int, int, int]],
+    *,
+    pinned_digests_verified: bool,
+) -> VerifiedEG2ModelBundle:
+    by_path = {str(entry["path"]): str(entry["observed_sha256"]) for entry in inventory_records}
+    inventory_sha256 = hashlib.sha256(
+        canonical_json(inventory_records).encode("utf-8")
+    ).hexdigest()
+    return VerifiedEG2ModelBundle(
+        model_root=canonical_root,
+        weights_sha256=by_path.get("model.safetensors", ""),
+        processor_digest=by_path.get("processor_config.json", ""),
+        artifact_inventory_sha256=inventory_sha256,
+        artifact_inventory=tuple(MappingProxyType(entry) for entry in inventory_records),
+        artifact_stats=MappingProxyType(artifact_stats),
+        pinned_digests_verified=pinned_digests_verified,
+        _seal=_EG2_MODEL_BUNDLE_SEAL,
+    )
 
 
 def verify_eg2_model_bundle(
@@ -202,50 +175,19 @@ def verify_eg2_model_bundle(
     canonical_root = _verify_model_root_dir(model_root)
     inventory_records: list[dict[str, object]] = []
     artifact_stats: dict[str, tuple[int, int, int, int]] = {}
-    all_pinned_matched = True
-    weights_sha256 = ""
-    processor_digest = ""
-
+    pinned_flags: list[bool] = []
     for rel_path, expected_sha in EG2_REQUIRED_ARTIFACTS:
-        target = canonical_root / rel_path
-        try:
-            observed_sha, stat_id = _sha256_file_with_stat(
-                target, error_code=f"EG2_ARTIFACT_INVALID:{rel_path}",
-            )
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(f"EG2_ARTIFACT_MISSING:{rel_path}") from exc
-        matched = expected_sha is not None and observed_sha == expected_sha
-        if expected_sha is not None and not matched:
-            if not _allow_unpinned_digests_for_test:
-                raise ValueError(f"EG2_ARTIFACT_DIGEST_MISMATCH:{rel_path}")
-            all_pinned_matched = False
-        if rel_path == "model.safetensors":
-            weights_sha256 = observed_sha
-        elif rel_path == "processor_config.json":
-            processor_digest = observed_sha
-        artifact_stats[rel_path] = stat_id
-        inventory_records.append(
-            {
-                "path": rel_path,
-                "expected_sha256": expected_sha,
-                "observed_sha256": observed_sha,
-                "matched_prior_commitment": matched,
-                "upstream_authenticity_established": False,
-            }
+        record, stat_id, pinned_ok = _verify_single_eg2_artifact(
+            canonical_root, rel_path, expected_sha, allow_unpinned=_allow_unpinned_digests_for_test,
         )
-
-    inventory_sha256 = hashlib.sha256(
-        canonical_json(inventory_records).encode("utf-8")
-    ).hexdigest()
-    return VerifiedEG2ModelBundle(
-        model_root=canonical_root,
-        weights_sha256=weights_sha256,
-        processor_digest=processor_digest,
-        artifact_inventory_sha256=inventory_sha256,
-        artifact_inventory=tuple(MappingProxyType(entry) for entry in inventory_records),
-        artifact_stats=MappingProxyType(artifact_stats),
-        pinned_digests_verified=all_pinned_matched,
-        _seal=_EG2_MODEL_BUNDLE_SEAL,
+        pinned_flags.append(pinned_ok)
+        artifact_stats[rel_path] = stat_id
+        inventory_records.append(record)
+    return _build_verified_model_bundle(
+        canonical_root,
+        inventory_records,
+        artifact_stats,
+        pinned_digests_verified=all(pinned_flags),
     )
 
 
@@ -274,6 +216,43 @@ def _matches_pinned_eg2_digests(
     )
 
 
+def _require_pinned_or_test_bundle(
+    verified: VerifiedEG2ModelBundle, *, allow_unpinned_for_test: bool,
+) -> None:
+    if verified.pinned_digests_verified:
+        return
+    if not allow_unpinned_for_test:
+        raise ValueError("EG2_MODEL_BUNDLE_PINNED_DIGESTS_REQUIRED")
+
+
+def _is_unpinned_test_bundle_with_pinned_contract(
+    verified: VerifiedEG2ModelBundle,
+    *,
+    weights_sha256: str,
+    processor_digest: str,
+    artifact_inventory_sha256: str | None,
+    allow_unpinned_for_test: bool,
+) -> bool:
+    if not allow_unpinned_for_test or verified.pinned_digests_verified:
+        return False
+    return _matches_pinned_eg2_digests(weights_sha256, processor_digest, artifact_inventory_sha256)
+
+
+def _verify_bundle_digest_commitments(
+    verified: VerifiedEG2ModelBundle,
+    *,
+    weights_sha256: str,
+    processor_digest: str,
+    artifact_inventory_sha256: str | None,
+) -> None:
+    if weights_sha256 != verified.weights_sha256:
+        raise ValueError("EG2_MODEL_BUNDLE_WEIGHTS_MISMATCH")
+    if processor_digest != verified.processor_digest:
+        raise ValueError("EG2_MODEL_BUNDLE_PROCESSOR_MISMATCH")
+    if artifact_inventory_sha256 not in (None, verified.artifact_inventory_sha256):
+        raise ValueError("EG2_MODEL_BUNDLE_INVENTORY_MISMATCH")
+
+
 def _validate_verified_model_bundle(
     bundle: object,
     *,
@@ -285,24 +264,44 @@ def _validate_verified_model_bundle(
 ) -> Path:
     """Validate module seal, canonical root, and digest commitments of a VerifiedEG2ModelBundle."""
     verified = _require_sealed_model_bundle(bundle)
-    if not verified.pinned_digests_verified and not allow_unpinned_for_test:
-        raise ValueError("EG2_MODEL_BUNDLE_PINNED_DIGESTS_REQUIRED")
+    _require_pinned_or_test_bundle(verified, allow_unpinned_for_test=allow_unpinned_for_test)
     canonical_root = _verify_model_root_dir(model_root)
     if canonical_root != verified.model_root:
         raise ValueError("EG2_MODEL_BUNDLE_ROOT_MISMATCH")
-    if (
-        allow_unpinned_for_test
-        and not verified.pinned_digests_verified
-        and _matches_pinned_eg2_digests(weights_sha256, processor_digest, artifact_inventory_sha256)
+    if _is_unpinned_test_bundle_with_pinned_contract(
+        verified,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=artifact_inventory_sha256,
+        allow_unpinned_for_test=allow_unpinned_for_test,
     ):
         return canonical_root
-    if weights_sha256 != verified.weights_sha256:
-        raise ValueError("EG2_MODEL_BUNDLE_WEIGHTS_MISMATCH")
-    if processor_digest != verified.processor_digest:
-        raise ValueError("EG2_MODEL_BUNDLE_PROCESSOR_MISMATCH")
-    if artifact_inventory_sha256 is not None and artifact_inventory_sha256 != verified.artifact_inventory_sha256:
-        raise ValueError("EG2_MODEL_BUNDLE_INVENTORY_MISMATCH")
+    _verify_bundle_digest_commitments(
+        verified,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=artifact_inventory_sha256,
+    )
     return canonical_root
+
+
+def _expected_digests_by_path(bundle: VerifiedEG2ModelBundle) -> dict[str, str]:
+    return {str(entry["path"]): str(entry["observed_sha256"]) for entry in bundle.artifact_inventory}
+
+
+def _reverify_single_artifact_after_load(
+    canonical_root: Path,
+    rel_path: str,
+    expected_stat: tuple[int, int, int, int] | None,
+    expected_sha: str | None,
+) -> None:
+    observed_sha, observed_stat = _sha256_file_with_stat(
+        canonical_root / rel_path, error_code=f"EG2_POSTLOAD_ARTIFACT_INVALID:{rel_path}",
+    )
+    if observed_stat != expected_stat:
+        raise ValueError(f"EG2_POSTLOAD_ARTIFACT_STAT_CHANGED:{rel_path}")
+    if observed_sha != expected_sha:
+        raise ValueError(f"EG2_POSTLOAD_ARTIFACT_DIGEST_CHANGED:{rel_path}")
 
 
 def _reverify_model_bundle_after_load(bundle: VerifiedEG2ModelBundle) -> None:
@@ -310,81 +309,14 @@ def _reverify_model_bundle_after_load(bundle: VerifiedEG2ModelBundle) -> None:
     canonical_root = _verify_model_root_dir(bundle.model_root)
     if canonical_root != bundle.model_root:
         raise ValueError("EG2_POSTLOAD_MODEL_ROOT_CHANGED")
-    expected_by_path = {
-        str(entry["path"]): str(entry["observed_sha256"])
-        for entry in bundle.artifact_inventory
-    }
+    expected_by_path = _expected_digests_by_path(bundle)
     for rel_path, _ in EG2_REQUIRED_ARTIFACTS:
-        target = canonical_root / rel_path
-        observed_sha, observed_stat = _sha256_file_with_stat(
-            target, error_code=f"EG2_POSTLOAD_ARTIFACT_INVALID:{rel_path}",
+        _reverify_single_artifact_after_load(
+            canonical_root,
+            rel_path,
+            bundle.artifact_stats.get(rel_path),
+            expected_by_path.get(rel_path),
         )
-        if observed_stat != bundle.artifact_stats.get(rel_path):
-            raise ValueError(f"EG2_POSTLOAD_ARTIFACT_STAT_CHANGED:{rel_path}")
-        if observed_sha != expected_by_path.get(rel_path):
-            raise ValueError(f"EG2_POSTLOAD_ARTIFACT_DIGEST_CHANGED:{rel_path}")
-
-
-def _verify_direct_modality_disk_configs(
-    canonical_root: Path, direct_modality_identity: DirectModalityEG2Identity,
-) -> None:
-    """Read and verify direct-modality config, prompt, and tokenizer files without following symlinks."""
-    config_raw = _read_regular_bytes_nofollow(
-        canonical_root / "sentence_bert_config.json",
-        error_code="EG2_DIRECT_MODALITY_CONFIG_INVALID",
-    )
-    sentence_config = json.loads(config_raw.decode("utf-8"))
-    modality_config = sentence_config.get("modality_config")
-    if not isinstance(modality_config, dict) or "message" not in modality_config:
-        raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
-    effective_config = {key: value for key, value in modality_config.items() if key != "message"}
-    effective_digest = hashlib.sha256(json.dumps(
-        effective_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-        allow_nan=False,
-    ).encode("utf-8")).hexdigest()
-    if effective_digest != direct_modality_identity.effective_modality_config_sha256:
-        raise ValueError("EG2_DIRECT_MODALITY_CONFIG_DIGEST_MISMATCH")
-
-    st_config_raw = _read_regular_bytes_nofollow(
-        canonical_root / "config_sentence_transformers.json",
-        error_code="EG2_DIRECT_MODALITY_PROMPT_CONFIG_INVALID",
-    )
-    st_config = json.loads(st_config_raw.decode("utf-8"))
-    prompts = st_config.get("prompts")
-    if (not isinstance(prompts, dict)
-            or prompts.get(direct_modality_identity.prompt_name) != direct_modality_identity.prompt_text):
-        raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
-
-    tokenizer_names = {
-        "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
-        "spiece.model", "tokenizer.model", "added_tokens.json",
-    }
-    tokenizer_entries: list[dict[str, str]] = []
-    for dirpath, dirnames, filenames in os.walk(canonical_root, followlinks=False):
-        dir_root = Path(dirpath)
-        for dirname in dirnames:
-            if stat.S_ISLNK(os.lstat(dir_root / dirname).st_mode):
-                raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_INVALID")
-        dirnames.sort()
-        for filename in sorted(filenames):
-            if filename not in tokenizer_names:
-                continue
-            target = dir_root / filename
-            raw = _read_regular_bytes_nofollow(
-                target, error_code="EG2_DIRECT_MODALITY_TOKENIZER_INVALID",
-            )
-            tokenizer_entries.append({
-                "path": target.relative_to(canonical_root).as_posix(),
-                "sha256": hashlib.sha256(raw).hexdigest(),
-            })
-    tokenizer_entries.sort(key=lambda item: item["path"])
-    if not tokenizer_entries:
-        raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_INVENTORY_MISSING")
-    tokenizer_digest = hashlib.sha256(json.dumps(
-        tokenizer_entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode("utf-8")).hexdigest()
-    if tokenizer_digest != direct_modality_identity.tokenizer_inventory_sha256:
-        raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_DIGEST_MISMATCH")
 
 
 def sample_local_mps_resources(

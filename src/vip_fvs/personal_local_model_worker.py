@@ -44,16 +44,39 @@ class _ProcessHandle:
             pass
 
 
+def _load_worker_eg2_runtime(
+    config: object,
+    direct_identity: object,
+    profiles: tuple[object, object] | None,
+    binding: object,
+):
+    from .eg2_model_loader import load_controlled_local_eg2_runtime, verify_eg2_model_bundle
+
+    expected_fingerprints = (
+        (profiles[0].profile_fingerprint, profiles[1].profile_fingerprint)
+        if profiles is not None else None
+    )
+    verified_bundle = verify_eg2_model_bundle(config.model_root)
+    _point_runtime, runtime = load_controlled_local_eg2_runtime(
+        model_root=config.model_root, model_revision=config.model_revision,
+        weights_sha256=config.weights_sha256, processor_digest=config.processor_digest,
+        processor_observations_out=[], model_entry_observations_out=[],
+        verified_model_bundle=verified_bundle,
+        artifact_inventory_sha256=config.model_inventory_sha256,
+        representation_version=config.representation_version,
+        direct_modality_identity=direct_identity,
+        expected_profile_fingerprints=expected_fingerprints,
+        precall_binding=binding, expected_binding_digest=config.expected_precall_binding_sha256,
+    )
+    return runtime
+
+
 def _worker_main(connection: Connection, config_path: str, config_sha256: str) -> None:
     """Construct the qualified runtime in the child and serve text batches."""
     try:
         from .personal_local_retrieval import load_personal_local_retrieval_config
         from .eg2_candidate_identity import EG2CandidatePrecallBinding, LocalV2ServingPrecallBinding
-        from .eg2_model_loader import (
-            _build_direct_modality_eg2_profiles,
-            load_controlled_local_eg2_runtime,
-            verify_eg2_model_bundle,
-        )
+        from .eg2_model_loader import _build_direct_modality_eg2_profiles
         from .local_semantic import DirectModalityEG2Identity
         from .actual_pilot_search_transport import _read_pinned_regular_file
         import hashlib
@@ -83,19 +106,7 @@ def _worker_main(connection: Connection, config_path: str, config_sha256: str) -
                 binding = EG2CandidatePrecallBinding.from_json(binding_raw)
             if binding.sha256 != config.expected_precall_binding_sha256:
                 raise ValueError("PERSONAL_LOCAL_PRECALL_BINDING_SHA256_MISMATCH")
-        verified_bundle = verify_eg2_model_bundle(config.model_root)
-        _point_runtime, runtime = load_controlled_local_eg2_runtime(
-            model_root=config.model_root, model_revision=config.model_revision,
-            weights_sha256=config.weights_sha256, processor_digest=config.processor_digest,
-            processor_observations_out=[], model_entry_observations_out=[],
-            verified_model_bundle=verified_bundle,
-            artifact_inventory_sha256=config.model_inventory_sha256,
-            representation_version=config.representation_version,
-            direct_modality_identity=direct_identity,
-            expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint)
-            if profiles is not None else None,
-            precall_binding=binding, expected_binding_digest=config.expected_precall_binding_sha256,
-        )
+        runtime = _load_worker_eg2_runtime(config, direct_identity, profiles, binding)
         if (runtime.profile.runtime_identity != config.runtime_identity
                 or runtime.profile.profile_fingerprint != config.profile_fingerprint):
             raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")

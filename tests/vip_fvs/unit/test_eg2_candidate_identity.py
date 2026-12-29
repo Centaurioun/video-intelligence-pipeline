@@ -596,6 +596,37 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
     assert calls == []
 
 
+_SYNTHETIC_TOKENIZER_FILENAMES = frozenset({
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model",
+    "tokenizer.model",
+    "added_tokens.json",
+})
+
+
+def _synthetic_eg2_artifact_overrides(
+    modality: dict[str, object], prompt: str, tokenizer_bytes: bytes,
+) -> dict[str, bytes]:
+    return {
+        "sentence_bert_config.json": json.dumps({"modality_config": modality}).encode("utf-8"),
+        "config_sentence_transformers.json": json.dumps({"prompts": {"Retrieval-query": prompt}}).encode("utf-8"),
+        "tokenizer.json": tokenizer_bytes,
+    }
+
+
+def _synthetic_tokenizer_inventory_sha256(model_root: Path) -> str:
+    rows = [
+        {"path": name, "sha256": hashlib.sha256((model_root / name).read_bytes()).hexdigest()}
+        for name in sorted(_SYNTHETIC_TOKENIZER_FILENAMES)
+        if (model_root / name).is_file()
+    ]
+    return hashlib.sha256(
+        json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+    ).hexdigest()
+
+
 def _populate_synthetic_eg2_model_root(
     model_root: Path,
     *,
@@ -606,32 +637,13 @@ def _populate_synthetic_eg2_model_root(
     from vip_fvs.eg2_model_loader import EG2_REQUIRED_ARTIFACTS, verify_eg2_model_bundle
 
     model_root.mkdir(parents=True, exist_ok=True)
+    overrides = _synthetic_eg2_artifact_overrides(modality, prompt, tokenizer_bytes)
     for rel_path, _ in EG2_REQUIRED_ARTIFACTS:
         target = model_root / rel_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        if rel_path == "sentence_bert_config.json":
-            target.write_text(json.dumps({"modality_config": modality}), encoding="utf-8")
-        elif rel_path == "config_sentence_transformers.json":
-            target.write_text(json.dumps({"prompts": {"Retrieval-query": prompt}}), encoding="utf-8")
-        elif rel_path == "tokenizer.json":
-            target.write_bytes(tokenizer_bytes)
-        else:
-            target.write_bytes(f"synthetic-eg2-artifact:{rel_path}\n".encode("utf-8"))
-    tokenizer_names = {
-        "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
-        "spiece.model", "tokenizer.model", "added_tokens.json",
-    }
-    tokenizer_rows = [
-        {
-            "path": path.relative_to(model_root).as_posix(),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        }
-        for path in sorted(model_root.rglob("*"))
-        if path.is_file() and not path.is_symlink() and path.name in tokenizer_names
-    ]
-    tokenizer_sha = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
+        payload = overrides.get(rel_path, f"synthetic-eg2-artifact:{rel_path}\n".encode("utf-8"))
+        target.write_bytes(payload)
+    tokenizer_sha = _synthetic_tokenizer_inventory_sha256(model_root)
     bundle = verify_eg2_model_bundle(model_root, _allow_unpinned_digests_for_test=True)
     return bundle, tokenizer_sha
 

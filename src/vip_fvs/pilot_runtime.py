@@ -548,6 +548,34 @@ class TestOnlyOperationalFakeResult:
 _TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN = object()
 
 
+def _load_pilot_eg2_runtime_in_scope(
+    *,
+    model_root: Path,
+    binding: object,
+    status_revalidator: object,
+    consume_reservation: object,
+    allow_unpinned_for_test: bool = False,
+    test_only_harness_token: object | None = None,
+    loader_kwargs: dict[str, object],
+):
+    verified_bundle = verify_eg2_model_bundle(
+        model_root, _allow_unpinned_digests_for_test=allow_unpinned_for_test,
+    )
+    scope_kwargs: dict[str, object] = {
+        "status_revalidator": status_revalidator,
+        "consume_reservation": consume_reservation,
+        "now_utc": lambda: datetime.now(timezone.utc),
+    }
+    if test_only_harness_token is not None:
+        scope_kwargs["_test_only_harness_token"] = test_only_harness_token
+    with eg2_candidate_identity.operational_release_scope(binding, **scope_kwargs):
+        return load_controlled_local_eg2_runtime(
+            model_root=model_root,
+            verified_model_bundle=verified_bundle,
+            **loader_kwargs,
+        )
+
+
 def run_test_only_operational_fake_constructor(
     *, binding: EG2CandidatePrecallBinding, expected_values: Mapping[str, object],
     operational_release: object, reservation_dir: str | Path,
@@ -712,38 +740,34 @@ def run_test_only_operational_fake_constructor(
         reservation_dir=str(reservation_dir),
     )
     try:
-        verified_bundle = verify_eg2_model_bundle(
-            model_root_path, _allow_unpinned_digests_for_test=True,
-        )
-        with eg2_candidate_identity.operational_release_scope(
-            binding,
+        point_runtime, video_runtime = _load_pilot_eg2_runtime_in_scope(
+            model_root=model_root_path,
+            binding=binding,
             status_revalidator=status_revalidator,
             consume_reservation=consume_reservation,
-            now_utc=lambda: datetime.now(timezone.utc),
-            _test_only_harness_token=_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
-        ):
-            point_runtime, video_runtime = load_controlled_local_eg2_runtime(
-                model_root=model_root_path,
-                model_revision=str(binding.canonical_record()["model_revision"]),
-                weights_sha256=str(binding.canonical_record()["weights_sha256"]),
-                processor_digest=str(binding.canonical_record()["processor_digest"]),
-                processor_observations_out=processor_observations,
-                verified_model_bundle=verified_bundle,
-                artifact_inventory_sha256=str(binding.canonical_record()["model_inventory_sha256"]),
-                representation_version="direct-modality-v2",
-                direct_modality_identity=direct_modality_identity,
-                expected_profile_fingerprints=(
+            allow_unpinned_for_test=True,
+            test_only_harness_token=_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+            loader_kwargs={
+                "model_revision": str(binding.canonical_record()["model_revision"]),
+                "weights_sha256": str(binding.canonical_record()["weights_sha256"]),
+                "processor_digest": str(binding.canonical_record()["processor_digest"]),
+                "processor_observations_out": processor_observations,
+                "artifact_inventory_sha256": str(binding.canonical_record()["model_inventory_sha256"]),
+                "representation_version": "direct-modality-v2",
+                "direct_modality_identity": direct_modality_identity,
+                "expected_profile_fingerprints": (
                     _build_direct_modality_eg2_profiles(direct_modality_identity)[0].profile_fingerprint,
                     _build_direct_modality_eg2_profiles(direct_modality_identity)[1].profile_fingerprint,
                 ),
-                precall_binding=binding,
-                expected_binding_digest=binding.sha256,
-                expected_binding_values=expected_values,
-                model_entry_observations_out=model_entry_observations,
-                _sentence_transformer_cls=FixedSentenceTransformer,
-                _torch_module=FixedTorch(),
-                _offline_override_for_test=True,
-            )
+                "precall_binding": binding,
+                "expected_binding_digest": binding.sha256,
+                "expected_binding_values": expected_values,
+                "model_entry_observations_out": model_entry_observations,
+                "_sentence_transformer_cls": FixedSentenceTransformer,
+                "_torch_module": FixedTorch(),
+                "_offline_override_for_test": True,
+            },
+        )
         video_batch = video_runtime.encode_video_windows(ordered_windows)
     except Exception as exc:
         if constructor_calls:
@@ -995,28 +1019,26 @@ def _load_actual_pilot_runtime(
         stage_limits, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
     )
     try:
-        verified_bundle = verify_eg2_model_bundle(model_root)
-        with eg2_candidate_identity.operational_release_scope(
-            binding, status_revalidator=status_revalidator,
+        point_runtime, video_runtime = _load_pilot_eg2_runtime_in_scope(
+            model_root=model_root,
+            binding=binding,
+            status_revalidator=status_revalidator,
             consume_reservation=consume_reservation,
-            now_utc=lambda: datetime.now(timezone.utc),
-        ):
-            point_runtime, video_runtime = load_controlled_local_eg2_runtime(
-                model_root=model_root,
-                model_revision=str(binding_record["model_revision"]),
-                weights_sha256=str(binding_record["weights_sha256"]),
-                processor_digest=str(binding_record["processor_digest"]),
-                processor_observations_out=processor_observations,
-                verified_model_bundle=verified_bundle,
-                artifact_inventory_sha256=str(binding_record["model_inventory_sha256"]),
-                representation_version="direct-modality-v2",
-                direct_modality_identity=direct_modality_identity,
-                expected_profile_fingerprints=expected_profile_fingerprints,
-                precall_binding=binding,
-                expected_binding_digest=expected_binding_sha256,
-                expected_binding_values=expected_values,
-                model_entry_observations_out=model_entry_observations,
-            )
+            loader_kwargs={
+                "model_revision": str(binding_record["model_revision"]),
+                "weights_sha256": str(binding_record["weights_sha256"]),
+                "processor_digest": str(binding_record["processor_digest"]),
+                "processor_observations_out": processor_observations,
+                "artifact_inventory_sha256": str(binding_record["model_inventory_sha256"]),
+                "representation_version": "direct-modality-v2",
+                "direct_modality_identity": direct_modality_identity,
+                "expected_profile_fingerprints": expected_profile_fingerprints,
+                "precall_binding": binding,
+                "expected_binding_digest": expected_binding_sha256,
+                "expected_binding_values": expected_values,
+                "model_entry_observations_out": model_entry_observations,
+            },
+        )
     except Exception as exc:
         budget.terminate("ACTUAL_STARTUP_FAILED")
         raise PilotRuntimeError("PILOT_OPERATIONAL_STARTUP_FAILED") from exc

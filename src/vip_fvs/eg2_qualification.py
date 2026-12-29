@@ -880,6 +880,24 @@ def _validate_candidate_bound_b12_harness(binding: object, observer_sha256: str)
         raise ValueError("EG2_B12_QUALIFICATION_HARNESS_MISMATCH")
 
 
+def _verify_direct_modality_model_bundle(
+    model_root_arg: str, expected_root: str, expected_inventory_sha: str,
+) -> tuple[Path, object, list[dict[str, object]], str]:
+    from .eg2_model_loader import verify_eg2_model_bundle
+
+    model_root = Path(model_root_arg)
+    if model_root.is_symlink():
+        raise ValueError("EG2_MODEL_ROOT_BINDING_MISMATCH")
+    if str(model_root.resolve()) != expected_root:
+        raise ValueError("EG2_MODEL_ROOT_BINDING_MISMATCH")
+    verified_bundle = verify_eg2_model_bundle(model_root)
+    artifact_inventory = verified_bundle.inventory_records()
+    inventory_sha = verified_bundle.artifact_inventory_sha256
+    if (inventory_sha, len(artifact_inventory)) != (expected_inventory_sha, 12):
+        raise ValueError("EG2_MODEL_INVENTORY_BINDING_MISMATCH")
+    return model_root, verified_bundle, artifact_inventory, inventory_sha
+
+
 def _run_direct_modality_attempt(args: object) -> int:
     """Validate a mode-bound R223 release before either preflight or execution."""
     import importlib.metadata
@@ -897,7 +915,6 @@ def _run_direct_modality_attempt(args: object) -> int:
         _build_direct_modality_eg2_profiles,
         load_controlled_local_eg2_runtime,
         sample_local_mps_resources,
-        verify_eg2_model_bundle,
     )
     from .eg2_runtime import OrderedVideoFrame
     from .local_semantic import DirectModalityEG2Identity
@@ -1017,15 +1034,11 @@ def _run_direct_modality_attempt(args: object) -> int:
             or package_sha != record["package_set_sha256"]):
         raise ValueError("EG2_V2_EXECUTION_RUNTIME_MISMATCH")
 
-    model_root = Path(args.model_root)
-    if model_root.is_symlink() or str(model_root.resolve()) != record["model_root"]:
-        raise ValueError("EG2_MODEL_ROOT_BINDING_MISMATCH")
-    verified_bundle = verify_eg2_model_bundle(model_root)
-    artifact_inventory = verified_bundle.inventory_records()
-    inventory_sha = verified_bundle.artifact_inventory_sha256
-    if (inventory_sha != record["model_inventory_sha256"]
-            or len(artifact_inventory) != 12):
-        raise ValueError("EG2_MODEL_INVENTORY_BINDING_MISMATCH")
+    model_root, verified_bundle, artifact_inventory, inventory_sha = (
+        _verify_direct_modality_model_bundle(
+            args.model_root, record["model_root"], record["model_inventory_sha256"],
+        )
+    )
     prompts = json.loads((model_root / "config_sentence_transformers.json").read_text()).get("prompts", {})
     prompt_text = prompts.get("Retrieval-query")
     if not isinstance(prompt_text, str) or not prompt_text:
