@@ -62,7 +62,7 @@ def _decode_manifest_json(raw: bytes) -> object:
 def parse_manifest_envelope(
     raw: bytes,
     expected_sha256: str,
-    max_bytes: int,
+    max_bytes: int | None,
 ) -> tuple[dict[str, Any], str]:
     validate_manifest_size(raw, max_bytes)
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")

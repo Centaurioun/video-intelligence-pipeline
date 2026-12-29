@@ -14,6 +14,7 @@ import pytest
 from gate0.canonical_json import canonical_bytes
 from vip_fvs import _personal_library_manifest_validation as manifest_val
 from vip_fvs import _personal_library_streaming as streaming
+from vip_fvs import _personal_publication_records as pub_records
 from vip_fvs import personal_library_publication as pub
 from vip_fvs._personal_library_streaming import (
     DEFAULT_MAX_HISTORY_RECORDS,
@@ -193,20 +194,28 @@ def test_v2_record_default_limit_and_explicit_bounded_override_for_25000_entries
     jobs = JobStore(tmp_path / "jobs.sqlite3")
     try:
         job_id = _complete_job(jobs, _LIB_ID, identity)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_TOO_LARGE"):
-            pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
         with pytest.raises(ValueError, match="GENERATION_RECORD_BOUND_INVALID"):
             pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None, max_record_bytes=None)  # type: ignore[arg-type]
 
-        override = 16_000_000
-        manifest = pub.publish(
-            index, root, snapshot, jobs, job_id, identity, expected_current=None, max_record_bytes=override
-        )
-        token = pub.current_record_token(index, _LIB_ID)
-        assert token is not None
-        record_path = index / _LIB_ID / token
+        # v3 publish succeeds with default max_record_bytes for 25,000 entries and keeps record compact.
+        manifest = pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
+        v3_token = pub.current_record_token(index, _LIB_ID)
+        assert v3_token is not None
+        assert (index / _LIB_ID / v3_token).stat().st_size < 4096
+
+        # Legacy v2 record for 25,000 entries still enforces default 8 MB limit and explicit override.
+        v2_raw, v2_token = pub_records.serialize_v2_record(snapshot, manifest, identity, job_id)
+        lib_dir = index / _LIB_ID
+        record_path = lib_dir / v2_token
+        record_path.write_bytes(v2_raw)
+        (lib_dir / "current").write_bytes(v2_token.encode("ascii"))
+        for suffix in ("", "-wal", "-shm"):
+            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
+        (lib_dir / v3_token).unlink(missing_ok=True)
+        _clear_pub_cache()
         assert record_path.stat().st_size > 10_000_000
 
+        override = 16_000_000
         with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
             pub._read(record_path)
         with pytest.raises(ValueError, match="PUBLICATION_METADATA"):
@@ -218,7 +227,7 @@ def test_v2_record_default_limit_and_explicit_bounded_override_for_25000_entries
             pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256)
 
         assert pub.reopen(index, _LIB_ID, max_record_bytes=override) == manifest
-        assert pub.reopen(index, _LIB_ID, token, max_record_bytes=override) == manifest
+        assert pub.reopen(index, _LIB_ID, v2_token, max_record_bytes=override) == manifest
         assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_record_bytes=override) == manifest
         _assert_invalid_record_bounds(index, record_path, manifest.sha256)
     finally:
@@ -259,12 +268,16 @@ def test_validate_manifest_default_limit_explicit_override_and_pre_parse_digest(
 
     with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
         validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot)
-    for bad_bound in (None, 0, True):
+    for bad_bound in (0, -1, True):
         with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
             validate_library_generation_manifest(
                 raw, expected_sha256=digest, inventory=snapshot, max_bytes=bad_bound  # type: ignore[arg-type]
             )
 
+    validated_unbounded = validate_library_generation_manifest(
+        raw, expected_sha256=digest, inventory=snapshot, max_bytes=None
+    )
+    assert validated_unbounded.sha256 == digest
     validated = validate_library_generation_manifest(
         raw, expected_sha256=digest, inventory=snapshot, max_bytes=len(raw)
     )
@@ -387,8 +400,8 @@ def _assert_early_stop_scan(lib_dir: Path, monkeypatch) -> None:
     monkeypatch.setattr(streaming.os, "scandir", spy_scandir)
     with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
         ordered_manifest_candidates(lib_dir, 3, pub._DIGEST_RE)
-    # 3 allowed records + 1 exceeding record + at most 2 metadata entries (current, .publisher.lock).
-    assert yielded[0] <= 6
+    # 3 allowed records + 1 exceeding record + metadata entries (current, .publisher.lock, inventory, manifest).
+    assert yielded[0] <= 8
 
 
 def _assert_pre_parse_digest_check(
@@ -525,6 +538,9 @@ def test_legacy_rebuild_without_reuse_cas_immutable_old_record_and_bounded_reads
         assert pub.current_record_token(index, _LIB_ID) == new_token
         assert (lib_dir / legacy_token).read_bytes() == old_bytes
 
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
+        for suffix in ("", "-wal", "-shm"):
+            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
         with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
             pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256)
     finally:
@@ -560,9 +576,16 @@ def test_reopen_by_manifest_default_history_bound_early_stop_and_override(
         current_tok = pub.current_record_token(index, _LIB_ID)
         assert current_tok is not None
         lib_dir = index / _LIB_ID
-        base_record = json.loads((lib_dir / current_tok).read_bytes())
+        v2_base_raw, _ = pub_records.serialize_v2_record(snapshot, manifest, identity, job_id)
+        base_record = json.loads(v2_base_raw)
         hist_tokens = _write_historical_v2_records(lib_dir, base_record, 300)
 
+        # With history.sqlite3 present, reopen_by_manifest resolves in O(1) without directory scan.
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
+
+        # Removing history.sqlite3 exercises the legacy bounded directory-scan fallback.
+        for suffix in ("", "-wal", "-shm"):
+            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
         with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
             pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256)
         for bad_bound in (None, 0, True):

@@ -135,10 +135,12 @@ def load_verified_matrix(path: Path, expected_sha256: str, rows: int) -> Any:
 
 def validate_manifest_size(
     raw: object,
-    max_bytes: int = DEFAULT_MAX_MANIFEST_BYTES,
+    max_bytes: int | None = DEFAULT_MAX_MANIFEST_BYTES,
 ) -> None:
     if type(raw) is not bytes or not raw:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    if max_bytes is None:
+        return
     bound = validate_positive_bound(max_bytes, "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
     if len(raw) > bound:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")

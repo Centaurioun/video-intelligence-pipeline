@@ -21,6 +21,7 @@ from .personal_library_registry import ContentId, LibraryId, OccurrenceId, Sourc
 
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _PUBLICATION_RECORD_V2_SCHEMA = "vip.personal-local.library-publication-record.v2"
+_PUBLICATION_RECORD_V3_SCHEMA = "vip.personal-local.library-publication-record.v3"
 _PUBLICATION_RECORD_V2_FIELDS = frozenset({
     "schema_id",
     "source_revision_derivation_id",
@@ -31,6 +32,18 @@ _PUBLICATION_RECORD_V2_FIELDS = frozenset({
     "job_id",
     "manifest",
 })
+_PUBLICATION_RECORD_V3_FIELDS = frozenset({
+    "schema_id",
+    "source_revision_derivation_id",
+    "manifest_sha256",
+    "manifest_ref",
+    "inventory_sha256",
+    "inventory_ref",
+    "generation",
+    "revision",
+    "job_id",
+})
+_SIDECAR_REF_FIELDS = frozenset({"relative_path", "sha256", "byte_count"})
 _PUBLICATION_RECORD_V1_FIELDS = frozenset({
     "inventory",
     "generation",
@@ -204,6 +217,21 @@ def verify_snapshot_compatibility(
         )
 
 
+def validate_sidecar_ref(
+    raw_ref: object,
+    subdir: str,
+    expected_sha256: str,
+) -> dict[str, Any]:
+    ref = _require_closed_dict(raw_ref, _SIDECAR_REF_FIELDS, "GENERATION_RECORD_INVALID")
+    sha256 = validate_digest(ref["sha256"], "GENERATION_RECORD_INVALID")
+    _require(sha256 == expected_sha256, "GENERATION_MISMATCH")
+    expected_rel = f"{subdir}/{expected_sha256}.json"
+    _require(ref["relative_path"] == expected_rel, "GENERATION_RECORD_INVALID")
+    byte_count = ref["byte_count"]
+    _require(type(byte_count) is int and byte_count > 0, "GENERATION_RECORD_INVALID")
+    return ref
+
+
 def validate_v2_envelope(record: dict[str, Any]) -> str:
     is_v2 = (
         frozenset(record) == _PUBLICATION_RECORD_V2_FIELDS
@@ -217,17 +245,58 @@ def validate_v2_envelope(record: dict[str, Any]) -> str:
     return validate_digest(record["manifest_sha256"], "GENERATION_RECORD_INVALID")
 
 
-def validate_v2_record(record: dict[str, Any]) -> dict[str, Any]:
+def validate_v3_envelope(record: dict[str, Any]) -> str:
+    is_v3 = (
+        frozenset(record) == _PUBLICATION_RECORD_V3_FIELDS
+        and record["schema_id"] == _PUBLICATION_RECORD_V3_SCHEMA
+    )
+    _require(is_v3, "GENERATION_SCHEMA_UNSUPPORTED")
+    _require(
+        record["source_revision_derivation_id"] == SOURCE_REVISION_DERIVATION_ID,
+        "SOURCE_REVISION_DERIVATION_UNSUPPORTED",
+    )
+    return validate_digest(record["manifest_sha256"], "GENERATION_RECORD_INVALID")
+
+
+def _require_not_v1(record: dict[str, Any]) -> None:
     _require(
         set(record) != _PUBLICATION_RECORD_V1_FIELDS and "schema_id" in record,
         "GENERATION_RECORD_INCOMPATIBLE_V1",
     )
-    validate_v2_envelope(record)
+
+
+def _validate_common_record_fields(record: dict[str, Any]) -> None:
     validate_digest(record["generation"], "GENERATION_RECORD_INVALID")
     _require_nonempty_str(record["revision"], "GENERATION_RECORD_INVALID")
     _require_nonempty_str(record["job_id"], "GENERATION_RECORD_INVALID")
+
+
+def validate_v2_record(record: dict[str, Any]) -> dict[str, Any]:
+    _require_not_v1(record)
+    validate_v2_envelope(record)
+    _validate_common_record_fields(record)
     _require(type(record["manifest"]) is dict, "GENERATION_RECORD_INVALID")
     return record
+
+
+def validate_v3_record(record: dict[str, Any]) -> dict[str, Any]:
+    _require_not_v1(record)
+    manifest_sha = validate_v3_envelope(record)
+    inventory_sha = validate_digest(record["inventory_sha256"], "GENERATION_RECORD_INVALID")
+    _validate_common_record_fields(record)
+    validate_sidecar_ref(record["manifest_ref"], "manifest", manifest_sha)
+    validate_sidecar_ref(record["inventory_ref"], "inventory", inventory_sha)
+    return record
+
+
+def validate_publication_record(record: dict[str, Any]) -> dict[str, Any]:
+    _require_not_v1(record)
+    schema_id = record["schema_id"]
+    if schema_id == _PUBLICATION_RECORD_V3_SCHEMA:
+        return validate_v3_record(record)
+    if schema_id == _PUBLICATION_RECORD_V2_SCHEMA:
+        return validate_v2_record(record)
+    raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
 
 
 def _v1_record_matches_manifest(
@@ -253,6 +322,9 @@ def classify_manifest_candidate(
     if "schema_id" not in record:
         _require(token == manifest_sha256, "GENERATION_RECORD_INVALID")
         return "V1_MATCH"
+    if record["schema_id"] == _PUBLICATION_RECORD_V3_SCHEMA:
+        record_manifest_sha = validate_v3_envelope(record)
+        return "V3_MATCH" if record_manifest_sha == manifest_sha256 else "NONE"
     record_manifest_sha = validate_v2_envelope(record)
     return "V2_MATCH" if record_manifest_sha == manifest_sha256 else "NONE"
 
@@ -272,5 +344,25 @@ def serialize_v2_record(
         revision=identity.video_revision_id,
         job_id=job_id,
         manifest=json.loads(manifest.canonical_bytes),
+    ))
+    return raw, hashlib.sha256(raw).hexdigest()
+
+
+def serialize_v3_record(
+    inventory_ref: dict[str, Any],
+    manifest_ref: dict[str, Any],
+    identity: Any,
+    job_id: str,
+) -> tuple[bytes, str]:
+    raw = canonical_bytes(dict(
+        schema_id=_PUBLICATION_RECORD_V3_SCHEMA,
+        source_revision_derivation_id=SOURCE_REVISION_DERIVATION_ID,
+        manifest_sha256=manifest_ref["sha256"],
+        manifest_ref=manifest_ref,
+        inventory_sha256=inventory_ref["sha256"],
+        inventory_ref=inventory_ref,
+        generation=identity.video_generation_id,
+        revision=identity.video_revision_id,
+        job_id=job_id,
     ))
     return raw, hashlib.sha256(raw).hexdigest()

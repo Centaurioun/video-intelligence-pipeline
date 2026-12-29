@@ -28,16 +28,26 @@ from ._personal_library_streaming import (
     stream_file_digest,
     validate_positive_bound,
 )
+from ._personal_publication_history import (
+    lookup_history_records,
+    record_published_history,
+)
 from ._personal_publication_records import (
     _DIGEST_RE,
     _PUBLICATION_RECORD_V2_SCHEMA,
+    _PUBLICATION_RECORD_V3_SCHEMA,
     classify_manifest_candidate,
     parse_canonical_record_json as _parse_canonical_record_json,
-    serialize_v2_record,
+    serialize_v3_record,
     validate_digest as _digest,
     validate_inventory_payload as _validate_inventory_payload,
-    validate_v2_record,
+    validate_publication_record,
     verify_snapshot_compatibility,
+)
+from ._personal_publication_sidecars import (
+    prepare_v3_sidecars,
+    read_verified_sidecar,
+    write_v3_sidecars,
 )
 from .personal_library_generation import (
     inventory_issue_occurrence_id,
@@ -58,6 +68,10 @@ from .personal_library_registry import LibraryId
 _GENERATION_CACHE_LOCK = threading.RLock()
 _GENERATION_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
 _LOAD_CONTEXT = threading.local()
+_SUPPORTED_RECORD_SCHEMAS = frozenset({
+    _PUBLICATION_RECORD_V2_SCHEMA,
+    _PUBLICATION_RECORD_V3_SCHEMA,
+})
 
 
 def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
@@ -171,7 +185,7 @@ def _verify_snapshot_compatibility(
 
 
 def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str,
-                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES):
+                *, max_manifest_bytes: int | None = DEFAULT_MAX_MANIFEST_BYTES):
     paths = video_revision_paths(index, generation, revision)
     artifacts = []
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
@@ -248,9 +262,16 @@ def _cache_metadata_matches(
     )
     return bool(
         cur_ok
-        and cached.get("schema_id") == _PUBLICATION_RECORD_V2_SCHEMA
+        and cached.get("schema_id") in _SUPPORTED_RECORD_SCHEMAS
         and cached.get("record_token") == token
         and cached.get("manifest_sha256") == cached["manifest"].sha256
+    )
+
+
+def _sidecar_stats_match(cached: dict[str, Any], directory: Path) -> bool:
+    return all(
+        _fstat_tuple(directory / rel_path) == expected_stat
+        for rel_path, expected_stat in cached.get("sidecar_stats", {}).items()
     )
 
 
@@ -262,6 +283,8 @@ def _cache_stats_match(
 ) -> bool:
     rec_stat = _fstat_tuple(directory / token)
     if rec_stat != cached["record_stat"] or rec_stat[2] > record_limit:
+        return False
+    if not _sidecar_stats_match(cached, directory):
         return False
     return all(
         _fstat_tuple(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
@@ -320,18 +343,24 @@ def _lookup_cached_generation(
         )
 
 
-def _load_uncached_record(
+@dataclass(frozen=True, slots=True)
+class _LoadedRecord:
+    manifest: Any
+    identity: Any
+    job_id: str
+    snapshot: InventorySnapshot
+    record_stat: tuple[int, int, int, int, int]
+    artifact_stats: dict[str, tuple[int, int, int, int, int]]
+    schema_id: str
+    sidecar_stats: dict[str, tuple[int, int, int, int, int]]
+
+
+def _load_v2_payload(
     directory: Path,
     library_id: str,
-    token: str,
+    record: dict[str, Any],
     record_limit: int,
-):
-    record_path = directory / token
-    record_stat = _fstat_tuple(record_path)
-    raw = _read(record_path, record_limit)
-    if hashlib.sha256(raw).hexdigest() != token:
-        raise PublicationDigestMismatch("GENERATION_DIGEST_MISMATCH")
-    record = validate_v2_record(_parse_canonical_record_json(raw))
+) -> tuple[Any, Any, InventorySnapshot, dict[str, tuple[int, int, int, int, int]]]:
     snapshot = _validate_inventory_payload(library_id, record["inventory"])
     _verify_snapshot_compatibility(
         library_id,
@@ -349,11 +378,75 @@ def _load_uncached_record(
     if (record["manifest_sha256"] != manifest.sha256
             or canonical_bytes(record["manifest"]) != manifest.canonical_bytes):
         raise ValueError("GENERATION_MISMATCH")
+    return manifest, identity, snapshot, {}
+
+
+def _load_v3_payload(
+    directory: Path,
+    library_id: str,
+    record: dict[str, Any],
+) -> tuple[Any, Any, InventorySnapshot, dict[str, tuple[int, int, int, int, int]]]:
+    inv_ref = record["inventory_ref"]
+    man_ref = record["manifest_ref"]
+    inv_raw, inv_stat = read_verified_sidecar(directory, inv_ref, record["inventory_sha256"])
+    man_raw, man_stat = read_verified_sidecar(directory, man_ref, record["manifest_sha256"])
+    snapshot = _validate_inventory_payload(library_id, _parse_canonical_record_json(inv_raw))
+    _verify_snapshot_compatibility(
+        library_id,
+        snapshot,
+        record["source_revision_derivation_id"],
+    )
+    manifest, identity = _generation(
+        directory.parent,
+        snapshot,
+        record["generation"],
+        record["revision"],
+        record["job_id"],
+        max_manifest_bytes=None,
+    )
+    if record["manifest_sha256"] != manifest.sha256 or man_raw != manifest.canonical_bytes:
+        raise ValueError("GENERATION_MISMATCH")
+    sidecar_stats = {
+        inv_ref["relative_path"]: inv_stat,
+        man_ref["relative_path"]: man_stat,
+    }
+    return manifest, identity, snapshot, sidecar_stats
+
+
+def _load_uncached_record(
+    directory: Path,
+    library_id: str,
+    token: str,
+    record_limit: int,
+) -> _LoadedRecord:
+    record_path = directory / token
+    record_stat = _fstat_tuple(record_path)
+    raw = _read(record_path, record_limit)
+    if hashlib.sha256(raw).hexdigest() != token:
+        raise PublicationDigestMismatch("GENERATION_DIGEST_MISMATCH")
+    record = validate_publication_record(_parse_canonical_record_json(raw))
+    if record["schema_id"] == _PUBLICATION_RECORD_V3_SCHEMA:
+        manifest, identity, snapshot, sidecar_stats = _load_v3_payload(
+            directory, library_id, record
+        )
+    else:
+        manifest, identity, snapshot, sidecar_stats = _load_v2_payload(
+            directory, library_id, record, record_limit
+        )
     artifact_stats = {
         a.kind: _fstat_tuple(directory.parent / a.relative_path)
         for a in manifest.artifacts
     }
-    return manifest, identity, record["job_id"], snapshot, record_stat, artifact_stats
+    return _LoadedRecord(
+        manifest=manifest,
+        identity=identity,
+        job_id=record["job_id"],
+        snapshot=snapshot,
+        record_stat=record_stat,
+        artifact_stats=artifact_stats,
+        schema_id=record["schema_id"],
+        sidecar_stats=sidecar_stats,
+    )
 
 
 def _store_cached_generation(cache_key: tuple[str, str, str], entry: dict[str, Any]) -> None:
@@ -371,25 +464,24 @@ def _load_with_snapshot_and_token(index: Path, library_id: str, digest: str | No
     cached_result = _lookup_cached_generation(cache_key, directory, current_stat, record_limit)
     if cached_result is not None:
         return cached_result
-    manifest, identity, job_id, snapshot, record_stat, artifact_stats = _load_uncached_record(
-        directory, library_id, token, record_limit
-    )
+    loaded = _load_uncached_record(directory, library_id, token, record_limit)
     _store_cached_generation(cache_key, {
         "record_token": token,
-        "schema_id": _PUBLICATION_RECORD_V2_SCHEMA,
+        "schema_id": loaded.schema_id,
         "source_revision_derivation_id": SOURCE_REVISION_DERIVATION_ID,
-        "manifest_sha256": manifest.sha256,
-        "manifest": manifest,
-        "identity": identity,
-        "job_id": job_id,
-        "snapshot": snapshot,
+        "manifest_sha256": loaded.manifest.sha256,
+        "manifest": loaded.manifest,
+        "identity": loaded.identity,
+        "job_id": loaded.job_id,
+        "snapshot": loaded.snapshot,
         "current_stat": current_stat,
-        "record_stat": record_stat,
-        "artifact_stats": artifact_stats,
+        "record_stat": loaded.record_stat,
+        "artifact_stats": loaded.artifact_stats,
+        "sidecar_stats": loaded.sidecar_stats,
         "matrix": None,
     })
-    _LOAD_CONTEXT.last = (manifest.sha256, token)
-    return manifest, identity, job_id, snapshot, token
+    _LOAD_CONTEXT.last = (loaded.manifest.sha256, token)
+    return loaded.manifest, loaded.identity, loaded.job_id, loaded.snapshot, token
 
 
 def _load_with_snapshot(index: Path, library_id: str, digest: str | None = None,
@@ -429,6 +521,34 @@ def _inspect_manifest_candidate(
     return classify_manifest_candidate(record, token, manifest_sha256)
 
 
+def _resolve_manifest_candidates(
+    directory: Path,
+    manifest_sha256: str,
+    max_records: int,
+) -> list[str]:
+    indexed = lookup_history_records(directory, manifest_sha256)
+    if indexed is not None:
+        return indexed
+    return ordered_manifest_candidates(directory, max_records, _DIGEST_RE)
+
+
+def _collect_manifest_matches(
+    directory: Path,
+    candidates: list[str],
+    manifest_sha256: str,
+    record_limit: int,
+) -> tuple[bool, list[str]]:
+    v1_matched = False
+    matches: list[str] = []
+    for token in candidates:
+        outcome = _inspect_manifest_candidate(directory, token, manifest_sha256, record_limit)
+        if outcome == "V1_MATCH":
+            v1_matched = True
+        elif outcome in {"V2_MATCH", "V3_MATCH"}:
+            matches.append(token)
+    return v1_matched, matches
+
+
 def reopen_by_manifest(
     index: Path,
     library_id: str,
@@ -437,28 +557,22 @@ def reopen_by_manifest(
     max_records: int = DEFAULT_MAX_HISTORY_RECORDS,
     max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES,
 ):
-    """Explicit supported manifest-digest lookup with finite fail-closed bounds."""
+    """Explicit supported manifest-digest lookup with SQLite history index and bounded fallback."""
     record_limit = validate_positive_bound(max_record_bytes, "GENERATION_RECORD_BOUND_INVALID")
+    bound_records = validate_positive_bound(max_records, "GENERATION_DIRECTORY_BOUND_INVALID")
     manifest_sha256 = _digest(manifest_sha256)
     directory = _directory(index, library_id)
-    candidates = ordered_manifest_candidates(directory, max_records, _DIGEST_RE)
-
-    v1_matched = False
-    v2_matches: list[str] = []
-    for token in candidates:
-        outcome = _inspect_manifest_candidate(directory, token, manifest_sha256, record_limit)
-        if outcome == "V1_MATCH":
-            v1_matched = True
-        elif outcome == "V2_MATCH":
-            v2_matches.append(token)
-
+    candidates = _resolve_manifest_candidates(directory, manifest_sha256, bound_records)
+    v1_matched, matches = _collect_manifest_matches(
+        directory, candidates, manifest_sha256, record_limit
+    )
     if v1_matched:
         raise ValueError("GENERATION_RECORD_INCOMPATIBLE_V1")
-    if len(v2_matches) > 1:
+    if len(matches) > 1:
         raise ValueError("GENERATION_AMBIGUOUS")
-    if len(v2_matches) == 1:
+    if len(matches) == 1:
         return _load_with_snapshot(
-            index, library_id, v2_matches[0], max_record_bytes=record_limit
+            index, library_id, matches[0], max_record_bytes=record_limit
         )[0]
     raise FileNotFoundError(str(directory / manifest_sha256))
 
@@ -541,6 +655,13 @@ def _switch_published_pointer(
     if _read_current_for_publish(directory) != expected_current:
         raise ValueError("PUBLICATION_STALE")
     verify_generation_artifacts(directory.parent, manifest)
+    record_published_history(
+        directory,
+        record_sha256,
+        manifest.sha256,
+        _PUBLICATION_RECORD_V3_SCHEMA,
+    )
+    _sync(directory)
     _switch(directory, record_sha256)
 
 
@@ -553,7 +674,7 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
     _validate_publish_job(root.library_id, inventory, jobs, job_id, identity)
     manifest, sealed = _generation(
         directory.parent, inventory, identity.video_generation_id, identity.video_revision_id, job_id,
-        max_manifest_bytes=_effective_manifest_bound(record_limit),
+        max_manifest_bytes=None,
     )
     if sealed.immutable_manifest_sha256 != identity.immutable_manifest_sha256:
         raise ValueError("PUBLICATION_IDENTITY_MISMATCH")
@@ -561,10 +682,14 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
         raise ValueError("PUBLICATION_LINK")
     directory.mkdir(mode=0o700, exist_ok=True)
     _sync(directory.parent)
-    raw, record_sha256 = serialize_v2_record(inventory, manifest, identity, job_id)
+    inventory_sidecar, manifest_sidecar = prepare_v3_sidecars(inventory, manifest)
+    raw, record_sha256 = serialize_v3_record(
+        inventory_sidecar.as_ref(), manifest_sidecar.as_ref(), identity, job_id
+    )
     if len(raw) > record_limit:
         raise ValueError("GENERATION_RECORD_TOO_LARGE")
     with WriterLock(directory / ".publisher.lock"):
+        write_v3_sidecars(directory, (inventory_sidecar, manifest_sidecar), _store, _sync)
         _store(directory / record_sha256, raw, immutable=True)
         reopen(index, root.library_id, record_sha256, max_record_bytes=record_limit)
         _verify_inventory_unchanged(root, inventory)

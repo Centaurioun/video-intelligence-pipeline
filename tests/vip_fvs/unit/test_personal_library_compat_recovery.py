@@ -13,6 +13,7 @@ import pytest
 
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.storage import WriterLock
+from vip_fvs import _personal_publication_records as pub_records
 from vip_fvs import personal_library_inventory as inv
 from vip_fvs import personal_library_publication as pub
 from vip_fvs.personal_library_inventory import (
@@ -220,13 +221,14 @@ def test_v2_envelope_schema_current_token_and_reopen_domains(tmp_path, monkeypat
             "schema_id",
             "source_revision_derivation_id",
             "manifest_sha256",
-            "inventory",
+            "manifest_ref",
+            "inventory_sha256",
+            "inventory_ref",
             "generation",
             "revision",
             "job_id",
-            "manifest",
         }
-        assert record["schema_id"] == "vip.personal-local.library-publication-record.v2"
+        assert record["schema_id"] == "vip.personal-local.library-publication-record.v3"
         assert record["source_revision_derivation_id"] == SOURCE_REVISION_DERIVATION_ID
         assert record["manifest_sha256"] == manifest.sha256
 
@@ -265,11 +267,13 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
                 "job_id": fx["job_id"],
                 "generation": v2_record["generation"],
                 "revision": v2_record["revision"],
-                "manifest": v2_record["manifest"],
+                "manifest": json.loads(manifest.canonical_bytes),
             }
         )
         v1_token = hashlib.sha256(v1_raw).hexdigest()
         lib_dir = index / lib_id
+        for suffix in ("", "-wal", "-shm"):
+            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
         v1_path = lib_dir / v1_token
         v1_path.write_bytes(v1_raw)
         (lib_dir / "current").write_bytes(v1_token.encode("ascii"))
@@ -309,7 +313,7 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
         )
         index = fx["index"]
         lib_id = fx["library_id"]
-        pub.publish(
+        manifest = pub.publish(
             index, fx["root"], fx["inventory"], fx["jobs"], fx["job_id"], fx["identity"], expected_current=None
         )
         token = pub.current_record_token(index, lib_id)
@@ -358,11 +362,15 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
             pub.reopen(index, lib_id, bad_deriv_tok)
 
         # 6. Legacy digest-only source_revision_id inside v2 envelope
-        bad_inv = json.loads(json.dumps(orig_record["inventory"]))
+        v2_orig_raw, _ = pub_records.serialize_v2_record(
+            fx["inventory"], manifest, fx["identity"], fx["job_id"]
+        )
+        v2_orig = json.loads(v2_orig_raw)
+        bad_inv = json.loads(json.dumps(v2_orig["inventory"]))
         ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
         e0 = bad_inv["entries"][0]
         e0["source_revision_id"] = "rev_" + uuid.uuid5(ns, f"{e0['sha256']}:{e0['size_bytes']}:{e0['modified_ns']}").hex
-        bad_rev_rec = dict(orig_record, inventory=bad_inv)
+        bad_rev_rec = dict(v2_orig, inventory=bad_inv)
         bad_rev_raw = canonical_bytes(bad_rev_rec)
         bad_rev_tok = hashlib.sha256(bad_rev_raw).hexdigest()
         (lib_dir / bad_rev_tok).write_bytes(bad_rev_raw)
@@ -370,9 +378,9 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
             pub.reopen(index, lib_id, bad_rev_tok)
 
         # 7. Malformed entry (bool size_bytes)
-        bad_entry_inv = json.loads(json.dumps(orig_record["inventory"]))
+        bad_entry_inv = json.loads(json.dumps(v2_orig["inventory"]))
         bad_entry_inv["entries"][0]["size_bytes"] = True
-        bad_entry_rec = dict(orig_record, inventory=bad_entry_inv)
+        bad_entry_rec = dict(v2_orig, inventory=bad_entry_inv)
         bad_entry_raw = canonical_bytes(bad_entry_rec)
         bad_entry_tok = hashlib.sha256(bad_entry_raw).hexdigest()
         (lib_dir / bad_entry_tok).write_bytes(bad_entry_raw)
@@ -415,12 +423,14 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
             pub.reopen_by_manifest(index, lib_id, m1.sha256, max_records=0)
         with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
             pub.reopen_by_manifest(index, lib_id, m1.sha256, max_records=True)
-        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
-            pub.reopen_by_manifest(index, lib_id, m1.sha256, max_records=1)
         with pytest.raises(FileNotFoundError):
             pub.reopen_by_manifest(index, lib_id, "f" * 64)
 
         lib_dir = index / lib_id
+        for suffix in ("", "-wal", "-shm"):
+            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+            pub.reopen_by_manifest(index, lib_id, m1.sha256, max_records=1)
         # Valid non-matching v1 sibling does NOT block valid v2 lookup for m2
         v1_other = canonical_bytes(
             {

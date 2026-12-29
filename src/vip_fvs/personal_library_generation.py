@@ -126,7 +126,7 @@ def _build_validated_manifest(
 
 
 def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int = DEFAULT_MAX_MANIFEST_BYTES
+                                         max_bytes: int | None = DEFAULT_MAX_MANIFEST_BYTES
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
     item, actual = parse_manifest_envelope(raw, expected_sha256, max_bytes)
