@@ -207,6 +207,9 @@ def _producer_source_root() -> Path:
     return Path(__file__).resolve().parent
 
 
+_GIT_REVISION_TIMEOUT_SECONDS = 10.0
+
+
 def _producer_source_sha() -> str:
     try:
         return subprocess.run(
@@ -215,8 +218,9 @@ def _producer_source_sha() -> str:
             check=True,
             capture_output=True,
             text=True,
+            timeout=_GIT_REVISION_TIMEOUT_SECONDS,
         ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
 
 

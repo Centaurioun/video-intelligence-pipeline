@@ -917,6 +917,8 @@ def main():
     if mode == "owner":
         run_owner(state, config)
         return
+    from .portable_catalog import grants
+    reader_ids = grants(workspace) if mode == "mcp" and allowed is None else frozenset()
     allow_frames = settings.get("allow_mcp_frame_disclosure") is True
     run_surface(
         mode,
@@ -927,6 +929,7 @@ def main():
         session_policy=PersonalMcpSessionPolicy(
             session_id=f"mcp-{uuid.uuid4().hex}",
             allow_all_registered=allowed is not None,
+            allowed_library_ids=reader_ids,
             allow_frame_bytes=allow_frames,
         ),
         frame_policy=FrameDisclosurePolicy(allow_frame_disclosure=allow_frames),

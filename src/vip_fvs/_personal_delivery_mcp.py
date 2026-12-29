@@ -1,18 +1,29 @@
 """Private MCP surface policy, dispatch, and error helpers for personal_delivery."""
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
-import uuid
 
-from .personal_frame_evidence import FrameDisclosurePolicy, inspect_personal_frame_evidence
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
     apply_trusted_local_capabilities,
     validate_personal_mcp_policy,
 )
-
+from .personal_frame_evidence import (
+    FrameDisclosurePolicy,
+    inspect_personal_frame_evidence,
+)
+from .personal_mcp_cursor import (
+    DEFAULT_LIST_LIMIT,
+    CursorContext,
+    PageRequest,
+    library_list_generation,
+    paginate_items,
+    parse_page_request,
+    resolve_client_id,
+)
 
 PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_SCOPE_DENIED",
@@ -49,8 +60,37 @@ class McpDispatchContext:
     moment_opener: object
 
 
+_EMPTY_LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
+
+
 def _frame_disclosure_allowed(session_policy, effective_policy: FrameDisclosurePolicy) -> bool:
     return bool(session_policy.allow_frame_bytes) and effective_policy.allow_frame_disclosure is True
+
+
+def _parse_empty_library_list_request(args: object) -> PageRequest:
+    if type(args) is not dict or set(args) - _EMPTY_LIST_ALLOWED_KEYS:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return parse_page_request(args.get("limit", DEFAULT_LIST_LIMIT), args.get("cursor"))
+
+
+def _empty_library_list_response(ctx: McpDispatchContext) -> dict[str, object]:
+    try:
+        request = _parse_empty_library_list_request(ctx.args)
+        context = CursorContext(
+            operation="library_list",
+            client_id=resolve_client_id(None, ctx.session_policy.session_id),
+            scope=(),
+        )
+        page = paginate_items([], context, library_list_generation([]), request)
+    except ValueError as exc:
+        return personal_mcp_error_response("library_list", exc)
+    return {
+        "status": "OK",
+        "libraries": page["items"],
+        "next_cursor": page["next_cursor"],
+        "has_more": page["has_more"],
+        "total": page["total"],
+    }
 
 
 def check_personal_mcp_preconditions(ctx: McpDispatchContext) -> dict | None:
@@ -58,12 +98,20 @@ def check_personal_mcp_preconditions(ctx: McpDispatchContext) -> dict | None:
     if denied is not None:
         return denied
     if ctx.operation == "library_list" and not ctx.session_policy.has_any_library_access():
-        return {"status": "OK", "libraries": []}
-    if ctx.operation == "library_inspect_frame" and not _frame_disclosure_allowed(
+        return _empty_library_list_response(ctx)
+    if ctx.operation in ("library_inspect_frame", "library_filmstrip", "library_contact_sheet") and not _frame_disclosure_allowed(
         ctx.session_policy, ctx.effective_policy,
     ):
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
     return None
+
+
+def _portable_result(view, ids, ctx):
+    if isinstance(getattr(view, "state", None), Path):
+        from .portable_mcp import dispatch
+        result = dispatch(view, ids, ctx)
+        if result is not None:
+            return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
 
 
 def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
@@ -73,6 +121,9 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
         return ctx.moment_opener.open(view, ids, ctx.args)
     if ctx.operation == "library_inspect_frame":
         return inspect_personal_frame_evidence(view, ids, ctx.args, ctx.effective_policy)
+    result = _portable_result(view, ids, ctx)
+    if result is not None:
+        return result
     result = view.mcp_handlers(
         ids,
         client_id=ctx.session_policy.session_id,
@@ -116,7 +167,7 @@ def personal_mcp_operations(
 ) -> tuple[str, ...]:
     ops = tuple(service.mcp_handlers([]))
     if personal_mcp_allows_frame_inspect(policy, frame_policy):
-        ops += ("library_inspect_frame",)
+        ops += ("library_inspect_frame", "library_filmstrip", "library_contact_sheet")
     if personal_mcp_allows_moment_open(policy, moment_opener):
         ops += ("library_open_moment",)
     return ops

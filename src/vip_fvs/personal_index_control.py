@@ -65,7 +65,9 @@ class FolderManager:
         return dict(status="OK", library_id=item.library_id, created=False)
 
     def _create_library(self, rule):
-        root = pinned_folder(rule, self.service.state, self.service.allowed)
+        root = _try_pin_folder(self.service, rule)
+        if root is None:
+            return error("LIBRARY_OFFLINE")
         result = desktop_call(self.service.state, "library_create", {"path": str(root)})
         if result["status"] == "OK":
             result.update(created=True, requires_session_refresh=True)

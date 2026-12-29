@@ -534,3 +534,164 @@ def test_video_query_cli_rejects_wrong_generation_without_query_embedding(monkey
     assert output["error"] == "GENERATION_LOCK_MISSING"
     assert str(tmp_path) not in json.dumps(output)
     assert embed_calls == []
+
+
+def test_video_serving_preserves_multi_source_windows_and_native_pts_without_path_leakage(
+    monkeypatch, capsys, tmp_path,
+):
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision, AdmissionTrustExpectation, VideoBuildSpec, append_video_window,
+        begin_video_finalization, build_video_identity, open_video_revision,
+        publish_video_admission, resume_video_finalization, temporal_binding_sha256,
+        video_revision_paths,
+    )
+    import vip_fvs.cli as cli
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt,
+        ordered_video_window_fingerprint,
+    )
+    from vip_fvs.local_semantic import SyntheticEG2Profile, resolve_synthetic_eg2_runtime
+    from vip_fvs.video_serving import search_admitted_video
+
+    profile = SyntheticEG2Profile(
+        profile_id="vip07-query-video-synthetic-v1",
+        model_identity="vip07-query-video-model-synthetic-v1",
+        processor_identity="vip07-query-video-processor-synthetic-v1",
+        encoder_contract_id="vip07-query-video-encoder-contract-v1",
+        preprocessing_id="vip07-query-video-preprocessing-v1",
+        dimension=4, normalization_tolerance=1e-6,
+        runtime_identity="vip07-query-video-runtime-v1",
+    )
+    sources = [f"{i + 1}" * 64 for i in range(5)]
+    specs = [
+        # src_0 contributes 5 top-scoring overlapping + VFR jump + stream-1 mixed-timebase windows
+        (0, sources[0], "occ-0", "rev-0", 0, 0, 90000, 1, 90000, [1.0, 0.0, 0.0, 0.0]),
+        (1, sources[0], "occ-0", "rev-0", 0, 45000, 135000, 1, 90000, [0.99, 0.14106736, 0.0, 0.0]),
+        (2, sources[0], "occ-0", "rev-0", 0, 90000, 180000, 1, 90000, [0.98, 0.19899749, 0.0, 0.0]),
+        (3, sources[0], "occ-0", "rev-0", 0, 900000, 990000, 1, 90000, [0.97, 0.24310492, 0.0, 0.0]),
+        (4, sources[0], "occ-0", "rev-0", 1, 50000, 80000, 1, 1000, [0.96, 0.28, 0.0, 0.0]),
+        # src_1..src_4 follow with distinct timebases
+        (5, sources[1], "occ-1", "rev-1", 0, 0, 3003, 1001, 30000, [0.94, 0.34117444, 0.0, 0.0]),
+        (6, sources[2], "occ-2", "rev-2", 0, 120, 240, 1, 60, [0.93, 0.36755952, 0.0, 0.0]),
+        (7, sources[3], "occ-3", "rev-3", 1, 1000, 2000, 1, 1000, [0.92, 0.39191836, 0.0, 0.0]),
+        (8, sources[4], "occ-4", "rev-4", 0, 15, 45, 1, 30, [0.91, 0.41460825, 0.0, 0.0]),
+    ]
+    declared_inventory = [
+        {
+            "inventory_ordinal": i, "occurrence_id": f"occ-{i}",
+            "source_revision_id": f"rev-{i}", "source_sha256": src,
+            "authorization_ref": f"synthetic-authorization-{i}",
+        }
+        for i, src in enumerate(sources)
+    ]
+    expected_coverage = []
+    windows = []
+    receipts = []
+    vectors = []
+    for ordinal, src, occ, rev, stream_idx, s_pts, e_pts, tb_n, tb_d, raw_vec in specs:
+        frame_id = f"frame-{ordinal}"
+        frame = OrderedVideoFrame(frame_id, s_pts, "b" * 64, None)
+        win = OrderedVideoWindow(
+            src, stream_idx, s_pts, e_pts, tb_n, tb_d,
+            profile.window_construction_id, profile.sampling_policy_id,
+            profile.sampling_policy_version, (frame,),
+        )
+        wf = ordered_video_window_fingerprint(win)
+        tb = temporal_binding_sha256(
+            window_fingerprint=wf, occurrence_id=occ, source_revision_id=rev,
+            source_sha256=src, authorization_ref=f"synthetic-authorization-{occ.split('-')[1]}",
+            stream_index=stream_idx, start_pts=s_pts, end_pts_exclusive=e_pts,
+            timebase_num=tb_n, timebase_den=tb_d,
+        )
+        binding = {
+            "occurrence_id": occ, "source_revision_id": rev,
+            "authorization_ref": f"synthetic-authorization-{occ.split('-')[1]}",
+            "temporal_binding_sha256": tb,
+        }
+        expected_coverage.append({
+            "expected_ordinal": ordinal, "window_fingerprint": wf, "source_sha256": src,
+            "stream_index": stream_idx, "start_pts": s_pts, "end_pts_exclusive": e_pts,
+            "timebase_num": tb_n, "timebase_den": tb_d,
+            "construction_id": profile.window_construction_id,
+            "sampling_policy_id": profile.sampling_policy_id,
+            "sampling_policy_version": profile.sampling_policy_version,
+            "occurrence_bindings": (binding,),
+        })
+        windows.append(win)
+        receipts.append(ProcessorReceipt(wf, (frame_id,), ("b" * 64,), 1, None, "preflight", None, None))
+        vec = np.asarray(raw_vec, dtype=np.float64)
+        vectors.append((vec / np.linalg.norm(vec)).astype(np.float32))
+
+    template = VideoBuildSpec(
+        runtime_identity=profile.runtime_identity,
+        space={
+            "schema_id": "vip07.video-space.v1", "representation_kind": "VIDEO_WINDOW",
+            "model_identity": profile.model_identity, "processor_identity": profile.processor_identity,
+            "encoder_contract_id": profile.encoder_contract_id, "d01_fingerprint": profile.d01_fingerprint,
+            "dimension": profile.dimension, "dtype": "<f4",
+            "normalization_tolerance": profile.normalization_tolerance,
+        },
+        policy={
+            "schema_id": "vip07.video-policy.v1", "window_construction_id": profile.window_construction_id,
+            "sampling_policy_id": profile.sampling_policy_id,
+            "sampling_policy_version": profile.sampling_policy_version,
+            "preprocessing_id": profile.preprocessing_id,
+            "stream_selection_policy_id": profile.stream_selection_policy_id,
+            "source_time_policy_id": profile.source_time_policy_id,
+        },
+        declared_inventory=tuple(declared_inventory),
+        expected_coverage=tuple(expected_coverage),
+        qualification_mode="SYNTHETIC",
+    )
+    runtime = resolve_synthetic_eg2_runtime(
+        profile=profile,
+        text_encoder=lambda texts: np.tile(np.asarray([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32), (len(texts), 1)),
+        video_encoder=lambda _windows: None,
+    )
+    spec = runtime.bind_video_build_spec(template)
+    identity = build_video_identity(spec)
+    index_root = tmp_path / "index"
+    paths = video_revision_paths(index_root, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        for win, receipt, cov, vec in zip(windows, receipts, spec.expected_coverage, vectors, strict=True):
+            append_video_window(store, win, receipt, cov["occurrence_bindings"], vec)
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    canonical = lambda value: json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+    admission = {
+        "schema_id": "vip07.video-admission-receipt.v1",
+        "generation_id": identity.video_generation_id, "revision_id": identity.video_revision_id,
+        "seal_receipt_sha256": hashlib.sha256(b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + canonical(seal)).hexdigest(),
+        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+        "logical_records_sha256": seal["logical_records_sha256"],
+        "coverage_state": "COMPLETE", "decision": "ADMITTED",
+        "trusted_authorization_ref": "query-video-synthetic-trust",
+    }
+    trust = AdmissionTrustExpectation(
+        identity.video_generation_id, identity.video_revision_id,
+        hashlib.sha256(b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + canonical(admission)).hexdigest(),
+    )
+    publish_video_admission(paths, seal, AdmissionDecision("ADMITTED", "query-video-synthetic-trust"), trust)
+
+    served_top5 = search_admitted_video(
+        index_root=index_root, generation_id=identity.video_generation_id,
+        revision_id=identity.video_revision_id, admission_receipt_sha256=trust.admission_receipt_sha256,
+        runtime=runtime, query="find moments", top_k=5,
+    )
+    assert [hit["source_sha256"] for hit in served_top5["hits"]] == [sources[0]] * 5
+
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_kw: (runtime, None))
+    assert cli.main([
+        "query-video", "--query", "find moments", "--index-root", str(index_root),
+        "--generation-id", identity.video_generation_id, "--revision-id", identity.video_revision_id,
+        "--admission-receipt-sha256", trust.admission_receipt_sha256,
+        "--runtime-profile", profile.profile_id, "--top-k", "12",
+    ]) == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert str(tmp_path) not in json.dumps(cli_out)
+    assert len(cli_out["hits"]) == 9
+    assert [hit["source_sha256"] for hit in cli_out["hits"][5:]] == sources[1:]
+    assert [(hit["stream_index"], hit["start_pts"], hit["end_pts_exclusive"],
+             hit["timebase_num"], hit["timebase_den"]) for hit in cli_out["hits"]] == [
+        (s[4], s[5], s[6], s[7], s[8]) for s in specs
+    ]
