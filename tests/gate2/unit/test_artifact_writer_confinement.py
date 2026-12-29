@@ -1,4 +1,7 @@
 import hashlib
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -135,3 +138,77 @@ def test_verifier_does_not_accept_linked_matching_artifact(tmp_path):
     assert result["verified"] is False
     assert result["mismatches"] == 1
     assert sentinel.read_bytes() == artifact
+
+
+def test_git_helper_times_out_on_hung_child_and_refuses_run(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_git = bin_dir / "git"
+    fake_git.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(1.0)\n", encoding="utf-8")
+    fake_git.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{bin_dir}")
+    monkeypatch.setattr(runner, "_GIT_TIMEOUT_SECONDS", 0.05, raising=False)
+
+    started = time.monotonic()
+    with pytest.raises(runner.RunRefusal, match="timed out"):
+        runner._git(tmp_path, "rev-parse", "HEAD")
+    assert time.monotonic() - started < 0.5
+
+
+def test_source_binding_does_not_swallow_merge_base_timeout(tmp_path, monkeypatch):
+    seen_timeouts: list[float | None] = []
+
+    def fake_run(cmd, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        subcmd = cmd[3]
+        if subcmd == "merge-base":
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs.get("timeout", 15.0))
+        return subprocess.CompletedProcess(cmd, 0, stdout="deadbeef\n" if subcmd == "rev-parse" else "", stderr="")
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    with pytest.raises(runner.RunRefusal, match="timed out"):
+        runner._source_binding(tmp_path, None)
+    assert seen_timeouts == [15.0, 15.0, 15.0, 15.0]
+
+
+def test_dependency_binding_times_out_on_is_ancestor_check(tmp_path, monkeypatch):
+    seen_timeouts: list[float | None] = []
+
+    def fake_run(cmd, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs.get("timeout", 15.0))
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    with pytest.raises(runner.RunRefusal, match="timed out"):
+        runner._dependency_binding(tmp_path, {"F01": {"sha": "1" * 40, "tree": "2" * 40}})
+    assert seen_timeouts == [15.0]
+
+
+@pytest.mark.parametrize("bad_timeout", [0, -1.0, float("nan"), float("inf"), True])
+def test_git_helper_rejects_invalid_timeout(tmp_path, bad_timeout):
+    with pytest.raises(runner.RunRefusal, match="invalid git timeout"):
+        runner._git(tmp_path, "rev-parse", "HEAD", timeout=bad_timeout)
+
+
+def test_cli_run_refuses_on_git_timeout_without_creating_output(tmp_path, monkeypatch, capsys):
+    from gate2.cli import main
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_git = bin_dir / "git"
+    fake_git.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(1.0)\n", encoding="utf-8")
+    fake_git.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{bin_dir}")
+    monkeypatch.setattr(runner, "_GIT_TIMEOUT_SECONDS", 0.05, raising=False)
+
+    out_dir = tmp_path / "cli-timeout"
+    started = time.monotonic()
+    rc = main(["run", "--out", str(out_dir)])
+    elapsed = time.monotonic() - started
+
+    err = capsys.readouterr().err
+    assert rc == 2
+    assert "gate2: " in err
+    assert "timed out" in err
+    assert elapsed < 0.5
+    assert not out_dir.exists()
