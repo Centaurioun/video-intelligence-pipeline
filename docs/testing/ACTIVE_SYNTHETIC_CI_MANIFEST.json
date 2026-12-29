@@ -944,6 +944,16 @@
       "shard": "vip-controller-and-gate1"
     },
     {
+      "test_path": "tests/vip_controller/test_local_registry_optional_fixes.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_local_registry_transactions.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
       "test_path": "tests/vip_controller/test_protocol.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-controller-and-gate1"
@@ -1808,6 +1818,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_pilot_execution_phase3_regressions.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_pilot_index.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1866,6 +1881,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_preview_receipt_optional_fixes.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -2008,6 +2028,16 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_synthetic_recipe.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_task9_real_preview_receipt_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_task9_real_preview_receipt_lineage.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
