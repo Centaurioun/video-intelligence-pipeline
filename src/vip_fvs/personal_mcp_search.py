@@ -212,6 +212,8 @@ def _format_search_page(
 def mcp_search(service, scope, search, arguments):
     """Check the authorized library before revealing model or publication state."""
     authorized_ids, client_id = _unpack_session_scope(scope)
+    if "library_id" not in arguments:
+        return _all_videos(service, scope, search, arguments)
     request = _parse_search_request(service, scope, arguments)
     context = _search_context(service, authorized_ids, client_id, request)
     decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
@@ -227,3 +229,61 @@ def mcp_search(service, scope, search, arguments):
     except MissingSearchPublication:
         return _missing_publication(service.index / request.key / "current")
     return _format_search_page(result, request, context, decoded)
+
+
+def _all_videos(service, scope, search, arguments):
+    import hashlib
+    import json
+    authorized, client_id = _unpack_session_scope(scope)
+    keys = sorted(item.library_id for item in service.registry.libraries()
+                  if authorized is not None and item.library_id in authorized)
+    if not keys:
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    req = _parse_search_request(service, scope, dict(arguments, library_id=keys[0]))
+    ctx = CursorContext("library_search_all", resolve_client_id(service.client, client_id),
+                        tuple(keys), query=req.query, mode=req.mode)
+    cursor = decode_and_validate_cursor(req.cursor, ctx) if req.cursor is not None else None
+    offset = cursor.offset if cursor else 0
+    if service.client is None:
+        return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
+    groups, unavailable = {}, {}
+    for key in keys:
+        service._scoped_library(key, authorized)
+        try:
+            groups[key] = search(service.index, key, service.jobs, service.client, req.query,
+                                 top_k=req.top_k, mode=req.mode, _prefix=offset)
+        except MissingSearchPublication:
+            unavailable[key] = _missing_publication(service.index / key / "current")["error_code"]
+        except PublicationDigestMismatch:
+            unavailable[key] = "LIBRARY_INDEX_VERIFICATION_FAILED"
+    authorized_now = getattr(service, "is_authorized", None)
+    if authorized_now and not all(authorized_now(service.registry.get(k)) for k in keys):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    if not groups:
+        return dict(status="ERROR", hits=[], error_code=next(iter(unavailable.values())),
+                    unavailable=unavailable)
+    if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
+        raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED")
+    generations = {k: g["generation"] for k, g in groups.items()}
+    generation = hashlib.sha256(json.dumps([generations, unavailable], sort_keys=True).encode()).hexdigest()
+    total = sum(g["total"] for g in groups.values())
+    if cursor:
+        validate_cursor_generation(cursor, generation, total)
+    hits = _combined_page(groups, req, offset)
+    more = offset + len(hits) < total
+    partial = unavailable or any(g["coverage"] != "COMPLETE" for g in groups.values())
+    return dict(status="OK", hits=hits, generations=generations, unavailable=unavailable,
+                coverage="PARTIAL" if partial else "COMPLETE", total=total, has_more=more,
+                next_cursor=_next_page_cursor(ctx, generation, offset + len(hits), more))
+
+
+def _combined_page(groups, request, offset):
+    ranked = []
+    for key, group in groups.items():
+        projected = project_search_result(group, compact=request.compact,
+                                          allow_relative_path_disclosure=request.allow_relative_path)
+        ranked.extend(dict(hit, library_id=key, generation=group["generation"])
+                      for hit in projected["hits"])
+    ranked.sort(key=lambda h: (-h["score"], h["library_id"], h["rank"]))
+    return [dict(hit, rank=i) for i, hit in
+            enumerate(ranked[offset:offset + request.top_k], offset + 1)]
