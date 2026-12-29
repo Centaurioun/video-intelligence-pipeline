@@ -456,15 +456,10 @@ def test_all_27_tool_schemas_strict_and_synchronized() -> None:
     assert tools["library_shortlist"]["properties"]["similar_to"] == expected_ref
 
 
-def test_aligned_tool_schemas_reject_same_invalid_inputs_as_validators() -> None:
+def test_aligned_schemas_accept_hex_review_references() -> None:
     import jsonschema
 
     tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
-    for tool_name, bad_args in _INVALID_ALIGNED_SCHEMA_CASES:
-        with pytest.raises(jsonschema.ValidationError):
-            jsonschema.validate(instance=bad_args, schema=tools[tool_name])
-        assert mcp_server._valid_arguments(tool_name, bad_args) is False
-
     valid_ref = "0123456789abcdef" * 2
     valid_cases = (
         ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [valid_ref]}),
@@ -474,3 +469,13 @@ def test_aligned_tool_schemas_reject_same_invalid_inputs_as_validators() -> None
     for tool_name, valid_args in valid_cases:
         jsonschema.validate(instance=valid_args, schema=tools[tool_name])
         assert mcp_server._valid_arguments(tool_name, valid_args) is True
+
+
+def test_aligned_tool_schemas_reject_same_invalid_inputs_as_validators() -> None:
+    import jsonschema
+
+    tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
+    for tool_name, bad_args in _INVALID_ALIGNED_SCHEMA_CASES:
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(instance=bad_args, schema=tools[tool_name])
+        assert mcp_server._valid_arguments(tool_name, bad_args) is False
