@@ -480,6 +480,7 @@ def test_library_shortlist_description_documents_scaled_similar_to():
         "type": "string",
         "minLength": 32,
         "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$",
     }
 
 
