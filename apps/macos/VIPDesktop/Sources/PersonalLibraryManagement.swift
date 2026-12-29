@@ -558,6 +558,56 @@ struct PersonalLibraryManagementView: View {
         var id: Self { self }
     }
 
+    @State private var pendingInspection: AllVideosMatch?
+    @State private var allVideos = true
+    @State private var readers: [ManagedLibraryReply.Item] = []
+    @State private var readerSelection = ""
+    @State private var storageRevision = 0
+    private var storageURL: URL? { discoveryWorkspace.map { URL(fileURLWithPath: $0) } }
+    private var showingAll: Bool { destination == .discover && (allVideos || !readerSelection.isEmpty) }
+
+    private func refreshReaders() async {
+        guard let url = storageURL, let data = try? await VIPStorage.request(url, ["action":"status"]),
+              let status = try? JSONDecoder().decode(StorageBackupStatus.self, from: data),
+              !Task.isCancelled else { return }
+        readers = status.readers.map { .init(library_id: $0.library_id, name: $0.name) }
+        if !readerSelection.isEmpty && !readers.contains(where: { $0.id == readerSelection }) {
+            readerSelection = ""
+            allVideos = true
+        }
+    }
+
+    private var folderSelection: Binding<String> {
+        Binding(get: { showingAll ? readerSelection : libraryModel.selection }, set: { key in
+            pendingInspection = nil
+            if destination == .discover {
+                readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
+                allVideos = key.isEmpty
+                if !readerSelection.isEmpty { stopPlayback(); return }
+            }
+            if !key.isEmpty { libraryModel.selection = key }
+            stopPlayback()
+        })
+    }
+
+    private func inspectMatch(_ match: AllVideosMatch) {
+        stopPlayback()
+        readerSelection = ""
+        allVideos = false
+        if libraryModel.selection != match.library.id {
+            pendingInspection = match
+            libraryModel.selection = match.library.id
+            return
+        }
+        guard libraryModel.detail?.generation == match.generation else {
+            libraryModel.message = "The index changed. Search again to see current results."
+            return
+        }
+        presentationState.selectLibrary(match.library.id)
+        let token = presentationState.beginSearch()
+        _ = presentationState.accept(token, generation: match.generation, hits: [match.hit])
+    }
+
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
     @State private var focusScope: ResearchFocusScope = .sameOccurrence
@@ -600,6 +650,9 @@ struct PersonalLibraryManagementView: View {
                             coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
                             totalWindows: libraryModel.detail?.total)
                         if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
+                        if let url = storageURL {
+                            StorageBackupView(workspace: url, libraries: libraryModel.libraries) { storageRevision += 1 }
+                        }
                         DisclosureGroup("Advanced settings file") {
                             DesktopSettingsFileControls(model: model)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -617,8 +670,11 @@ struct PersonalLibraryManagementView: View {
                         }
                         Button("Refresh libraries", systemImage: "arrow.clockwise") { request(.library_list) }
                             .labelStyle(.iconOnly).help("Refresh libraries")
-                        if !libraryModel.libraries.isEmpty {
-                            Picker("Library", selection: $libraryModel.selection) {
+                        if !libraryModel.libraries.isEmpty || (destination == .discover && !readers.isEmpty) {
+                            Picker("Library", selection: folderSelection) {
+                                if destination == .discover { Text("All Videos").tag("")
+                                    ForEach(readers) { Text("Portable · " + $0.name).tag($0.id) }
+                                }
                                 ForEach(libraryModel.libraries) { Text($0.name).tag($0.id) }
                             }.frame(maxWidth: 360).onChange(of: libraryModel.selection) { _, _ in
                                 libraryModel.invalidateStatusObservation()
@@ -633,7 +689,7 @@ struct PersonalLibraryManagementView: View {
                         }
                     }.disabled(libraryModel.busy || model.isWorking)
                 }
-                if destination == .discover && libraryModel.libraries.isEmpty && !libraryModel.busy {
+                if destination == .discover && libraryModel.libraries.isEmpty && readers.isEmpty && !libraryModel.busy {
                     VStack(alignment: .leading, spacing: 20) {
                         Image(systemName: "film.stack").font(.system(size: 38)).foregroundStyle(Color.accentColor)
                         Text("Find moments in your videos").font(.largeTitle.bold())
@@ -656,7 +712,14 @@ struct PersonalLibraryManagementView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
                 }
-                if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
+                if showingAll && (!libraryModel.libraries.isEmpty || !readers.isEmpty) {
+                    AllVideosView(model: model, libraries: readerSelection.isEmpty ? libraryModel.libraries : [],
+                        workspace: storageURL, portable: readers.filter { readerSelection.isEmpty || $0.id == readerSelection },
+                        query: Binding(get: { presentationState.query }, set: { presentationState.setQuery($0) }),
+                        inspect: inspectMatch)
+                        .id((libraryModel.libraries + readers).map(\.id) + [readerSelection, String(storageRevision)])
+                        .disabled(libraryModel.busy || model.isWorking)
+                } else if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
                     if destination == .discover && !["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         ContentUnavailableView {
                             Label("Search needs a published index", systemImage: "externaldrive")
@@ -813,7 +876,7 @@ struct PersonalLibraryManagementView: View {
                 if destination == .collections {
                     CollectionsWorkspaceView(model: model).frame(minHeight: 420)
                 }
-                if destination == .discover, !presentationState.hits.isEmpty {
+                if destination == .discover, !allVideos, !presentationState.hits.isEmpty {
                     DisclosureGroup("Save to collection", isExpanded: $showCollectionActions) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
@@ -879,7 +942,7 @@ struct PersonalLibraryManagementView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            if destination == .index || destination == .library || destination == .discover,
+            if !showingAll, destination == .index || destination == .library || destination == .discover,
                let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
                 Divider()
                 HStack(spacing: 16) {
@@ -945,6 +1008,7 @@ struct PersonalLibraryManagementView: View {
             stopPlayback()
             if target == .collections { model.loadCollections() }
         }
+        .task(id: storageRevision) { await refreshReaders() }
         .onAppear {
             model.restorePersonalLibraryBookmarks()
             if Self.shouldEagerlyLoadPersonalLibraries(
@@ -1299,6 +1363,24 @@ struct PersonalLibraryManagementView: View {
         request(.library_search)
     }
 
+    private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
+        let previouslyVisible = visiblePreviewIDs
+        cancelPreviewWork()
+        previewStates = [:]
+        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
+        for hit in found where previouslyVisible.contains(hit.id) {
+            enqueuePreviewIfNeeded(hit)
+        }
+    }
+
+    private func finishInspection(_ succeeded: Bool) {
+        guard let pending = pendingInspection else { return }
+        pendingInspection = nil
+        guard succeeded, destination == .discover, !allVideos,
+              libraryModel.selection == pending.library.id else { return }
+        inspectMatch(pending)
+    }
+
     private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
@@ -1321,19 +1403,14 @@ struct PersonalLibraryManagementView: View {
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
-                        let previouslyVisible = visiblePreviewIDs
-                        cancelPreviewWork()
-                        previewStates = [:]
-                        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
-                        for hit in found where previouslyVisible.contains(hit.id) {
-                            enqueuePreviewIfNeeded(hit)
-                        }
+                        refreshVisiblePreviews(found, generationID: generationID)
                     }
                 }
             }
             if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
                 model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
             }
+            if operation == .library_status { finishInspection(succeeded) }
             if succeeded, operation == .library_relink {
                 playbackPermissionDenied = false
             }
