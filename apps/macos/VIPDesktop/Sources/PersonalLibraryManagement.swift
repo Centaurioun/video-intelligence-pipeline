@@ -165,8 +165,23 @@ struct ManagedLibraryReply: Decodable {
     }
     var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
     var mayReconcile: Bool { state == "INTERRUPTED_UNCERTAIN" && job_id?.isEmpty == false }
+    var needsIndexRebuild: Bool {
+        coverage == "INVALID" && error_code == "LIBRARY_INDEX_VERIFICATION_FAILED" &&
+            (state == "COMPLETE" || state == "IDLE")
+    }
+
+    var indexActionTitle: String {
+        if state == "FAILED" || state == "CANCELLED" { return "Retry" }
+        return needsIndexRebuild ? "Rebuild index" : "Index folder"
+    }
+
     var recoveryGuidance: String? {
         if availability == "OFFLINE" { return "Reconnect the drive or relink the original folder." }
+        if needsIndexRebuild {
+            return mayStart
+                ? "This index could not be verified. Choose Rebuild index in Index & System to scan the original videos again."
+                : "This index could not be verified. Check indexing permissions in Settings."
+        }
         switch state {
         case "INTERRUPTED_UNCERTAIN": return "Check the interrupted job before starting another index."
         case "FAILED", "CANCELLED": return "Check folder access, then retry indexing."
@@ -178,13 +193,14 @@ struct ManagedLibraryReply: Decodable {
     var summary: String {
         var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
                      : (state ?? "Idle").capitalized]
+        if coverage == "INVALID" && state == "COMPLETE" { parts.removeAll() }
         if availability == "OFFLINE" { parts.append("Folder offline. Reconnect or relink it.") }
         if coverage == "INVALID" { parts.append("Index verification failed.") }
         if coverage == "UNPUBLISHED" { parts.append("No published index.") }
         if coverage == "PARTIAL" { parts.append("Partial coverage") }
         if let included { parts.append("\(included) indexed") }
         if let excluded { parts.append("\(excluded) excluded") }
-        if let error_code {
+        if let error_code, !(coverage == "INVALID" && error_code == "LIBRARY_INDEX_VERIFICATION_FAILED") {
             parts.append(error_code.replacingOccurrences(of: "_", with: " ").capitalized)
         }
         return parts.joined(separator: " · ")
@@ -776,7 +792,7 @@ struct PersonalLibraryManagementView: View {
                         }
                         HStack {
                             let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
-                            Button(retry ? "Retry" : "Index folder") {
+                            Button(detail.indexActionTitle) {
                                 request(retry ? .library_retry : .library_index)
                             }.disabled(!detail.mayStart)
                             Button("Cancel indexing") { request(.library_cancel) }.disabled(!detail.mayCancel)

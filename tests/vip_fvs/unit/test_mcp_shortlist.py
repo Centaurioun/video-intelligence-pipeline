@@ -281,15 +281,64 @@ def test_similar_to_returns_frame_evidence_unavailable_when_reference_fails():
     assert calls == ["hit-0"]
 
 
-def test_shortlist_identifies_only_uniform_index_verification_failures():
+@pytest.mark.parametrize(
+    "error_code",
+    [
+        "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "LIBRARY_OFFLINE",
+        "LIBRARY_MODEL_UNAVAILABLE",
+        "LIBRARY_NOT_INDEXED",
+        "LIBRARY_GENERATION_INVALID",
+        "LIBRARY_UNAUTHORIZED",
+        "LIBRARY_SCOPE_DENIED",
+    ],
+)
+def test_shortlist_preserves_uniform_allowlisted_library_failures(error_code):
     from vip_fvs.personal_shortlist import shortlist
 
     def search(library_id, **_):
-        code = "LIBRARY_OFFLINE" if library_id == "offline" else "LIBRARY_INDEX_VERIFICATION_FAILED"
-        return dict(status="ERROR", error_code=code)
+        return {"status": "ERROR", "error_code": error_code}
 
-    assert shortlist(search, ["a", "b"], "dance")["error_code"] == "LIBRARY_INDEX_VERIFICATION_FAILED"
-    assert shortlist(search, ["a", "offline"], "dance")["error_code"] == "DISCOVERY_FAILED"
+    result = shortlist(search, ["a", "b"], "dance")
+    assert result == {
+        "status": "ERROR",
+        "error_code": error_code,
+        "unavailable": [
+            {"library_id": "a", "error_code": error_code},
+            {"library_id": "b", "error_code": error_code},
+        ],
+    }
+
+
+def test_shortlist_collapses_mixed_or_non_allowlisted_failures_to_discovery_failed():
+    from vip_fvs.personal_shortlist import shortlist
+
+    def mixed_search(library_id, **_):
+        code = "LIBRARY_OFFLINE" if library_id == "offline" else "LIBRARY_INDEX_VERIFICATION_FAILED"
+        return {"status": "ERROR", "error_code": code}
+
+    mixed = shortlist(mixed_search, ["a", "offline"], "dance")
+    assert mixed == {
+        "status": "ERROR",
+        "error_code": "DISCOVERY_FAILED",
+        "unavailable": [
+            {"library_id": "a", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED"},
+            {"library_id": "offline", "error_code": "LIBRARY_OFFLINE"},
+        ],
+    }
+
+    def unknown_search(library_id, **_):
+        return {"status": "ERROR", "error_code": "LIBRARY_BUSY"}
+
+    unknown = shortlist(unknown_search, ["a", "b"], "dance")
+    assert unknown == {
+        "status": "ERROR",
+        "error_code": "DISCOVERY_FAILED",
+        "unavailable": [
+            {"library_id": "a", "error_code": "LIBRARY_BUSY"},
+            {"library_id": "b", "error_code": "LIBRARY_BUSY"},
+        ],
+    }
 
 
 def _make_hits(count, seconds=8):
@@ -480,6 +529,7 @@ def test_library_shortlist_description_documents_scaled_similar_to():
         "type": "string",
         "minLength": 32,
         "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$",
     }
 
 
@@ -501,3 +551,15 @@ def test_diverse_groups_share_top_ranked_seeds_and_compare_each_pair_once(monkey
     groups = [s["indices"] for s in result["selections"]]
     assert [g[0] for g in groups] == [0, 1]
     assert sorted(groups[0] + groups[1]) == list(range(8))
+
+
+@pytest.mark.parametrize("bad_code", [["untrusted"], "/private/unavailable.mp4", None])
+def test_shortlist_never_includes_unstructured_error_details(bad_code):
+    from vip_fvs.personal_shortlist import shortlist
+
+    def failed(**kwargs):
+        return {"status": "ERROR", "error_code": bad_code}
+
+    result = shortlist(failed, ["a"], "dance")
+    assert result["error_code"] == "DISCOVERY_FAILED"
+    assert result["unavailable"] == [{"library_id": "a", "error_code": "DISCOVERY_FAILED"}]

@@ -31,3 +31,13 @@ For the standard personal MCP entry point, package the executable at
 `config/playback.json` in the private workspace for the library array, e.g.
 `{"playback_library_ids":["<authorized-library-id>"]}`. No launcher code
 changes are needed there. Never modify a sealed release in place.
+
+### Reproduce the timing checks without a media library
+
+On macOS with Xcode and FFmpeg (libx264), run
+`python3 apps/macos/VIPMomentPlayer/check_synthetic.py` from the repository root.
+It generates an edit list, a five-second stream offset with four identifiable
+colors, and variable presentation intervals in a private temporary directory.
+It builds a temporary helper, checks hidden seeks and stale identity rejection,
+and runs the desktop playback and saved-window timing tests. It leaves the
+installed helper, personal library and playback permissions untouched.
