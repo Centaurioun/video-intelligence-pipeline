@@ -8,7 +8,7 @@ import math
 import re
 from pathlib import PurePath
 from types import MappingProxyType
-from typing import Any, ClassVar, Mapping
+from typing import Any, Callable, ClassVar, Iterable, Mapping
 
 from gate0.canonical_json import canonical_bytes
 
@@ -40,6 +40,13 @@ _RETENTION_KEYS = {
     "retain_source_media", "retain_prepared_inputs", "retain_vectors",
     "retain_debug_artifacts", "expires_after_days",
 }
+_RETENTION_BOOL_KEYS = frozenset(_RETENTION_KEYS - {"expires_after_days"})
+_PREVIEW_IDENTITY_PAIRS = (
+    ("application_identity", "application"),
+    ("model_identity", "model"),
+    ("processor_identity", "processor"),
+    ("runtime_identity", "runtime"),
+)
 _ACCOUNTING_KEYS = frozenset({
     "physical_constructor_entries",
     "build_encoding_attempts",
@@ -67,6 +74,10 @@ class PersonalLocalContractError(ValueError):
     """A Personal Local record is malformed, stale, or not independently pinned."""
 
 
+def _is_bool(value: object) -> bool:
+    return type(value) is bool
+
+
 def _is_nonempty_str(value: object) -> bool:
     return type(value) is str and bool(value)
 
@@ -91,6 +102,10 @@ def _is_nonnegative_strict_int(value: object) -> bool:
     return type(value) is int and value >= 0
 
 
+def _is_optional_nonnegative_strict_int(value: object) -> bool:
+    return value is None or _is_nonnegative_strict_int(value)
+
+
 def _is_positive_finite_number(value: object) -> bool:
     if type(value) not in (int, float):
         return False
@@ -108,6 +123,34 @@ def _is_safe_absolute_pure_path(raw_path: str) -> bool:
         return False
     parsed = PurePath(raw_path)
     return parsed.is_absolute() and ".." not in parsed.parts
+
+
+def _all_fields_match(
+    document: Mapping[str, Any],
+    keys: Iterable[str],
+    predicate: Callable[[Any], bool],
+) -> bool:
+    return all(predicate(document[key]) for key in keys)
+
+
+def _require_mapping_keys(
+    value: Any,
+    expected_keys: set[str] | frozenset[str],
+    error_code: str,
+) -> None:
+    if type(value) is not dict or set(value) != expected_keys:
+        raise PersonalLocalContractError(error_code)
+
+
+def _require_fields(
+    document: Mapping[str, Any],
+    keys: Iterable[str],
+    predicate: Callable[[Any], bool],
+    error_template: str,
+) -> None:
+    for key in keys:
+        if not predicate(document[key]):
+            raise PersonalLocalContractError(error_template.format(key=key.upper()))
 
 
 def _parse_timestamp(value: object, code: str) -> None:
@@ -236,8 +279,11 @@ class _PinnedRecord(metaclass=_RecordMeta):
 
 
 def _validate_technical_section(section: str, record: Any, expected_keys: set[str]) -> None:
-    if type(record) is not dict or set(record) != expected_keys:
-        raise PersonalLocalContractError(f"PERSONAL_LOCAL_TECHNICAL_{section.upper()}_FIELD_SET_INVALID")
+    _require_mapping_keys(
+        record,
+        expected_keys,
+        f"PERSONAL_LOCAL_TECHNICAL_{section.upper()}_FIELD_SET_INVALID",
+    )
     digest_keys = _TECHNICAL_DIGEST_KEYS[section]
     for key, item in record.items():
         valid = _is_sha256_str(item) if key in digest_keys else _is_nonempty_str(item)
@@ -246,26 +292,33 @@ def _validate_technical_section(section: str, record: Any, expected_keys: set[st
 
 
 def _validate_technical_commitments(value: Any) -> None:
-    if type(value) is not dict or set(value) != set(_TECHNICAL_KEYS):
-        raise PersonalLocalContractError("PERSONAL_LOCAL_TECHNICAL_COMMITMENTS_FIELD_SET_INVALID")
+    _require_mapping_keys(
+        value,
+        set(_TECHNICAL_KEYS),
+        "PERSONAL_LOCAL_TECHNICAL_COMMITMENTS_FIELD_SET_INVALID",
+    )
     for section, expected_keys in _TECHNICAL_KEYS.items():
         _validate_technical_section(section, value[section], expected_keys)
 
 
 def _validate_resource_ceilings(value: Any) -> None:
-    if type(value) is not dict or set(value) != _RESOURCE_KEYS:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_RESOURCE_CEILINGS_FIELD_SET_INVALID")
-    for key, item in value.items():
-        if not _is_positive_strict_int(item):
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_RESOURCE_CEILING_{key.upper()}_INVALID")
+    _require_mapping_keys(value, _RESOURCE_KEYS, "PERSONAL_LOCAL_RESOURCE_CEILINGS_FIELD_SET_INVALID")
+    _require_fields(
+        value,
+        _RESOURCE_KEYS,
+        _is_positive_strict_int,
+        "PERSONAL_LOCAL_RESOURCE_CEILING_{key}_INVALID",
+    )
 
 
 def _validate_retention_policy(value: Any) -> None:
-    if type(value) is not dict or set(value) != _RETENTION_KEYS:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_RETENTION_POLICY_FIELD_SET_INVALID")
-    for key in _RETENTION_KEYS - {"expires_after_days"}:
-        if type(value[key]) is not bool:
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_RETENTION_{key.upper()}_INVALID")
+    _require_mapping_keys(value, _RETENTION_KEYS, "PERSONAL_LOCAL_RETENTION_POLICY_FIELD_SET_INVALID")
+    _require_fields(
+        value,
+        _RETENTION_BOOL_KEYS,
+        _is_bool,
+        "PERSONAL_LOCAL_RETENTION_{key}_INVALID",
+    )
     if not _is_positive_strict_int(value["expires_after_days"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_RETENTION_EXPIRY_INVALID")
 
@@ -275,9 +328,9 @@ def _validate_preview_scalars_and_paths(
     string_fields: frozenset[str],
     hash_fields: frozenset[str],
 ) -> None:
-    if not all(_is_nonempty_str(d[key]) for key in string_fields):
+    if not _all_fields_match(d, string_fields, _is_nonempty_str):
         raise PersonalLocalContractError("PERSONAL_LOCAL_TYPE_PREVIEW_STRING")
-    if any(_SHA256.fullmatch(d[key]) is None for key in hash_fields):
+    if not _all_fields_match(d, hash_fields, _is_sha256_str):
         raise PersonalLocalContractError("PERSONAL_LOCAL_TYPE_PREVIEW_DIGEST")
     if type(d["operations"]) is not list or d["operations"] != ["build", "query"]:
         raise PersonalLocalContractError("PERSONAL_LOCAL_TYPE_PREVIEW_OPERATIONS")
@@ -285,12 +338,15 @@ def _validate_preview_scalars_and_paths(
 
 
 def _validate_preview_budgets_and_paths(d: dict[str, Any]) -> None:
-    for key in ("top_k", "constructor_budget", "encoding_budget"):
-        if not _is_positive_strict_int(d[key]):
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_TYPE_PREVIEW_{key.upper()}")
+    _require_fields(
+        d,
+        ("top_k", "constructor_budget", "encoding_budget"),
+        _is_positive_strict_int,
+        "PERSONAL_LOCAL_TYPE_PREVIEW_{key}",
+    )
     if not _is_positive_finite_number(d["max_wall_clock_seconds"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_TYPE_PREVIEW_WALL_CLOCK")
-    if not all(_is_safe_absolute_pure_path(d[k]) for k in ("model_root", "output_root")):
+    if not _all_fields_match(d, ("model_root", "output_root"), _is_safe_absolute_pure_path):
         raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_PATH_INVALID")
     if not _is_attempt_id_str(d["attempt_namespace"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_ATTEMPT_NAMESPACE_INVALID")
@@ -298,14 +354,7 @@ def _validate_preview_budgets_and_paths(d: dict[str, Any]) -> None:
 
 def _validate_preview_cross_bindings(d: dict[str, Any]) -> None:
     tech = d["technical_commitments"]
-    if d["application_identity"] != tech["application"]["identity"]:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_APPLICATION_IDENTITY_MISMATCH")
-    identity_pairs = (
-        ("model_identity", "model"),
-        ("processor_identity", "processor"),
-        ("runtime_identity", "runtime"),
-    )
-    for public_key, section in identity_pairs:
+    for public_key, section in _PREVIEW_IDENTITY_PAIRS:
         if d[public_key] != tech[section]["identity"]:
             raise PersonalLocalContractError(f"PERSONAL_LOCAL_PREVIEW_{public_key.upper()}_MISMATCH")
     ceilings = d["resource_ceilings"]
@@ -349,12 +398,10 @@ def _validate_startup_scalars_and_paths(d: dict[str, Any]) -> None:
     required_strs = (
         "application_identity", "runtime_identity", "model_root", "output_root", "attempt_namespace",
     )
-    for key in required_strs:
-        if not _is_nonempty_str(d[key]):
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_STARTUP_{key.upper()}_INVALID")
+    _require_fields(d, required_strs, _is_nonempty_str, "PERSONAL_LOCAL_STARTUP_{key}_INVALID")
     if not _is_attempt_id_str(d["attempt_namespace"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_ATTEMPT_NAMESPACE_INVALID")
-    if not all(_is_safe_absolute_pure_path(d[k]) for k in ("model_root", "output_root")):
+    if not _all_fields_match(d, ("model_root", "output_root"), _is_safe_absolute_pure_path):
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_PATH_INVALID")
     if not _is_positive_finite_number(d["max_wall_clock_seconds"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_WALL_CLOCK_INVALID")
@@ -388,21 +435,24 @@ def _is_valid_delegated_reference(value: object) -> bool:
 
 
 def _validate_delegated_consent_fields(d: dict[str, Any]) -> str:
-    if not _is_nonempty_str(d["authorization_id"]):
-        raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
-    if d["authorization_mode"] != "DELEGATED_OWNER_AUTHORIZED":
-        raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
-    if not _is_valid_delegated_reference(d["authorization_reference"]):
-        raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
-    if not _is_attempt_id_str(d["attempt_id"]):
+    checks = (
+        _is_nonempty_str(d["authorization_id"]),
+        d["authorization_mode"] == "DELEGATED_OWNER_AUTHORIZED",
+        _is_valid_delegated_reference(d["authorization_reference"]),
+        _is_attempt_id_str(d["attempt_id"]),
+    )
+    if not all(checks):
         raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
     return "authorized_at"
 
 
 def _validate_direct_consent_fields(d: dict[str, Any]) -> str:
-    for key in ("consent_id", "accepted_at", "active_session_id"):
-        if not _is_nonempty_str(d[key]):
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_CONSENT_{key.upper()}_INVALID")
+    _require_fields(
+        d,
+        ("consent_id", "accepted_at", "active_session_id"),
+        _is_nonempty_str,
+        "PERSONAL_LOCAL_CONSENT_{key}_INVALID",
+    )
     if d["accepted"] is not True:
         raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_NOT_ACCEPTED")
     return "accepted_at"
@@ -487,9 +537,9 @@ def _is_valid_batch_member_entry(
 ) -> bool:
     if type(member) is not dict or set(member) != _BATCH_MEMBER_FIELDS:
         return False
-    if not all(_is_nonempty_str(member[k]) for k in ("source_identity", "source_revision_id")):
+    if not _all_fields_match(member, ("source_identity", "source_revision_id"), _is_nonempty_str):
         return False
-    if not all(_is_sha256_str(member[k]) for k in ("source_sha256", "preview_sha256")):
+    if not _all_fields_match(member, ("source_sha256", "preview_sha256"), _is_sha256_str):
         return False
     if member["source_identity"] in seen_sources:
         return False
@@ -523,12 +573,18 @@ class PersonalLocalBatchGrant(_PinnedRecord):
 
     @classmethod
     def _validate_header(cls, d: dict[str, Any]) -> None:
-        for key in ("grant_id", "active_session_id", "accepted_at"):
-            if not _is_nonempty_stripped_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_BATCH_{key.upper()}_INVALID")
-        for key in ("proposal_sha256", "profile_sha256", "limits_sha256"):
-            if not _is_sha256_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_BATCH_{key.upper()}_INVALID")
+        _require_fields(
+            d,
+            ("grant_id", "active_session_id", "accepted_at"),
+            _is_nonempty_stripped_str,
+            "PERSONAL_LOCAL_BATCH_{key}_INVALID",
+        )
+        _require_fields(
+            d,
+            ("proposal_sha256", "profile_sha256", "limits_sha256"),
+            _is_sha256_str,
+            "PERSONAL_LOCAL_BATCH_{key}_INVALID",
+        )
         if d["accepted"] is not True:
             raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_NOT_ACCEPTED")
         _parse_timestamp(d["accepted_at"], "PERSONAL_LOCAL_BATCH_TIME_INVALID")
@@ -583,12 +639,18 @@ class PersonalLocalAttemptRecord(_PinnedRecord):
 
     @classmethod
     def _validate(cls, d: dict[str, Any]) -> None:
-        for key in ("attempt_id", "output_namespace", "created_at"):
-            if not _is_nonempty_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_ATTEMPT_{key.upper()}_INVALID")
-        for key in ("preview_sha256", "consent_sha256"):
-            if not _is_sha256_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_ATTEMPT_{key.upper()}_INVALID")
+        _require_fields(
+            d,
+            ("attempt_id", "output_namespace", "created_at"),
+            _is_nonempty_str,
+            "PERSONAL_LOCAL_ATTEMPT_{key}_INVALID",
+        )
+        _require_fields(
+            d,
+            ("preview_sha256", "consent_sha256"),
+            _is_sha256_str,
+            "PERSONAL_LOCAL_ATTEMPT_{key}_INVALID",
+        )
         if type(d["state"]) is not str or d["state"] not in _ATTEMPT_STATES:
             raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_STATE_INVALID")
 
@@ -596,48 +658,52 @@ class PersonalLocalAttemptRecord(_PinnedRecord):
 def _is_nonnegative_accounting_mapping(accounting: object) -> bool:
     if not isinstance(accounting, Mapping) or set(accounting) != _ACCOUNTING_KEYS:
         return False
-    return all(_is_nonnegative_strict_int(accounting[key]) for key in _ACCOUNTING_KEYS)
+    return _all_fields_match(accounting, _ACCOUNTING_KEYS, _is_nonnegative_strict_int)
 
 
 def _is_valid_completion_accounting(accounting: object, encoded_input_count: int) -> bool:
     if type(accounting) is not dict or not _is_nonnegative_accounting_mapping(accounting):
         return False
-    if accounting["physical_constructor_entries"] != 1:
-        return False
-    if accounting["build_encoding_successes"] > accounting["build_encoding_attempts"]:
-        return False
-    if (accounting["query_encoding_attempts"], accounting["query_encoding_successes"]) != (1, 1):
-        return False
-    if accounting["build_encoding_successes"] != accounting["persisted_window_count"]:
-        return False
-    total_successes = accounting["build_encoding_successes"] + accounting["query_encoding_successes"]
-    return encoded_input_count == total_successes
+    checks = (
+        accounting["physical_constructor_entries"] == 1,
+        accounting["build_encoding_successes"] <= accounting["build_encoding_attempts"],
+        (accounting["query_encoding_attempts"], accounting["query_encoding_successes"]) == (1, 1),
+        accounting["build_encoding_successes"] == accounting["persisted_window_count"],
+        encoded_input_count == accounting["build_encoding_successes"] + accounting["query_encoding_successes"],
+    )
+    return all(checks)
 
 
 def _validate_completion_resource_observations(observations: object) -> None:
-    if type(observations) is not dict or set(observations) != _RESOURCE_OBSERVATION_ALL_KEYS:
-        raise PersonalLocalContractError(
-            "PERSONAL_LOCAL_COMPLETION_RESOURCE_OBSERVATIONS_FIELD_SET_INVALID"
-        )
+    _require_mapping_keys(
+        observations,
+        _RESOURCE_OBSERVATION_ALL_KEYS,
+        "PERSONAL_LOCAL_COMPLETION_RESOURCE_OBSERVATIONS_FIELD_SET_INVALID",
+    )
     classification = observations["classification"]
     if classification not in ("SAMPLED", "UNAVAILABLE"):
         raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_RESOURCE_CLASSIFICATION_INVALID")
     _validate_resource_observation_metrics(observations, classification)
 
 
+def _has_any_metric_present(observations: Mapping[str, Any]) -> bool:
+    return any(observations[key] is not None for key in _RESOURCE_OBSERVATION_METRIC_KEYS)
+
+
 def _validate_resource_observation_metrics(
     observations: Mapping[str, Any],
     classification: str,
 ) -> None:
-    for key in _RESOURCE_OBSERVATION_METRIC_KEYS:
-        value = observations[key]
-        if value is not None and not _is_nonnegative_strict_int(value):
-            raise PersonalLocalContractError(f"PERSONAL_LOCAL_COMPLETION_RESOURCE_{key.upper()}_INVALID")
-    if classification == "UNAVAILABLE":
-        if any(observations[key] is not None for key in _RESOURCE_OBSERVATION_METRIC_KEYS):
-            raise PersonalLocalContractError(
-                "PERSONAL_LOCAL_COMPLETION_RESOURCE_CLASSIFICATION_MISMATCH"
-            )
+    _require_fields(
+        observations,
+        _RESOURCE_OBSERVATION_METRIC_KEYS,
+        _is_optional_nonnegative_strict_int,
+        "PERSONAL_LOCAL_COMPLETION_RESOURCE_{key}_INVALID",
+    )
+    if classification == "UNAVAILABLE" and _has_any_metric_present(observations):
+        raise PersonalLocalContractError(
+            "PERSONAL_LOCAL_COMPLETION_RESOURCE_CLASSIFICATION_MISMATCH"
+        )
 
 
 class PersonalLocalCompletionReceipt(_PinnedRecord):
@@ -657,12 +723,8 @@ class PersonalLocalCompletionReceipt(_PinnedRecord):
 
     @classmethod
     def _validate_identifiers(cls, d: dict[str, Any]) -> None:
-        for key in cls._STR_KEYS:
-            if not _is_nonempty_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_COMPLETION_{key.upper()}_INVALID")
-        for key in cls._HASH_KEYS:
-            if not _is_sha256_str(d[key]):
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_COMPLETION_{key.upper()}_INVALID")
+        _require_fields(d, cls._STR_KEYS, _is_nonempty_str, "PERSONAL_LOCAL_COMPLETION_{key}_INVALID")
+        _require_fields(d, cls._HASH_KEYS, _is_sha256_str, "PERSONAL_LOCAL_COMPLETION_{key}_INVALID")
 
     @classmethod
     def _validate(cls, d: dict[str, Any]) -> None:
@@ -691,6 +753,13 @@ _SHARED_STARTUP_PREVIEW_FIELDS = (
 )
 
 
+def _shared_startup_preview_mismatch(
+    startup: PersonalLocalStartupConfig,
+    preview: PersonalLocalWorkloadPreview,
+) -> bool:
+    return any(getattr(startup, key) != getattr(preview, key) for key in _SHARED_STARTUP_PREVIEW_FIELDS)
+
+
 def require_personal_local_startup_matches_preview(
     startup: PersonalLocalStartupConfig,
     preview: PersonalLocalWorkloadPreview,
@@ -702,5 +771,5 @@ def require_personal_local_startup_matches_preview(
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_PREVIEW_TYPE_INVALID")
     startup.validate_independently(expected_sha256=expected_startup_sha256 or startup.sha256)
     preview.validate_independently(expected_sha256=expected_preview_sha256 or preview.sha256)
-    if any(getattr(startup, key) != getattr(preview, key) for key in _SHARED_STARTUP_PREVIEW_FIELDS):
+    if _shared_startup_preview_mismatch(startup, preview):
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_PREVIEW_MISMATCH")
