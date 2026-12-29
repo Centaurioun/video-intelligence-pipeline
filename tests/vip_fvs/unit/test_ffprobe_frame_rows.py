@@ -294,12 +294,14 @@ def test_real_ffprobe_merged_payload_exposes_all_presentation_rows(tmp_path):
         check=True, capture_output=True,
     )
     payload = json.loads(completed.stdout)
-    if "packets_and_frames" not in payload:
-        pytest.skip("installed ffprobe still emits the legacy frames/packets layout")
+    if "packets_and_frames" in payload:
+        assert "frames" not in payload and "packets" not in payload
+        rows = payload["packets_and_frames"]
+        assert {row["type"] for row in rows} == {"frame", "packet"}
+    else:
+        assert isinstance(payload.get("frames"), list)
+        assert isinstance(payload.get("packets"), list)
 
-    assert "frames" not in payload and "packets" not in payload
-    rows = payload["packets_and_frames"]
-    assert {row["type"] for row in rows} == {"frame", "packet"}
     frame_rows = normalized_frame_rows(payload)
     assert len(frame_rows) == 60
     assert len(normalized_packet_rows(payload)) == 60

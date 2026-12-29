@@ -253,7 +253,9 @@ def test_real_probe_single_byte_toctou_after_probe_refuses_in_assert_unchanged(t
 
 @pytest.mark.skipif(os.name != "posix", reason="executable script double requires POSIX")
 def test_real_probe_spools_subprocess_stdout_to_disk_and_cleans_staging(tmp_path):
-    source = _synthetic_source(tmp_path)
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source = _synthetic_source(source_dir)
     payload = {
         "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
         "format": {"format_name": "mp4"},
@@ -290,7 +292,9 @@ def test_real_probe_spools_subprocess_stdout_to_disk_and_cleans_staging(tmp_path
 
 @pytest.mark.skipif(os.name != "posix", reason="executable script double requires POSIX")
 def test_real_probe_cleans_staged_file_on_subprocess_failure(tmp_path):
-    source = _synthetic_source(tmp_path)
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source = _synthetic_source(source_dir)
     executable = tmp_path / "failing-ffprobe"
     executable.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(2)\n", encoding="utf-8")
     executable.chmod(0o700)
@@ -305,7 +309,9 @@ def test_real_probe_cleans_staged_file_on_subprocess_failure(tmp_path):
 
 
 def test_real_probe_tracemalloc_heap_stays_bounded_on_multi_mb_source(tmp_path):
-    source = tmp_path / "large-synthetic-source.mp4"
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source = source_dir / "large-synthetic-source.mp4"
     expected_sha = _write_large_fixture(source, size_mib=12)
     observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "format": {}}
 

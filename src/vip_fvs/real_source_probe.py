@@ -7,18 +7,28 @@ and refuses ambiguous or malformed timing evidence.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
-from ._streaming_digest import stream_file_sha256
+from ._probe_custody_io import (
+    ProbeCustodyError,
+    create_isolated_probe_root,
+    ensure_private_directory,
+    seal_probe_artifact,
+    seal_staged_probe_artifact,
+    stream_hash_regular_nofollow,
+    validate_explicit_run_dir,
+    validate_regular_source,
+)
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 PROBE_SHOW_ENTRIES = (
@@ -82,10 +92,56 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
+def _validate_local_source(path: Path) -> None:
+    try:
+        validate_regular_source(path, reason="LOCAL_SOURCE_REQUIRED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _validate_optional_run_dir(run_dir: str | Path | None, source_parent: Path) -> Path | None:
+    if run_dir is None:
+        return None
+    try:
+        return validate_explicit_run_dir(run_dir, source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _resolve_probe_root(validated_run_dir: Path | None, source_parent: Path) -> Path:
+    if validated_run_dir is not None:
+        return validated_run_dir
+    try:
+        return create_isolated_probe_root(source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _ensure_private_dir(directory: Path) -> None:
+    try:
+        ensure_private_directory(directory, reason="PROBE_ARTIFACT_REFUSED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _seal_probe_artifact(path: Path, data: bytes) -> None:
+    try:
+        seal_probe_artifact(path, data)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _seal_staged_probe_artifact(staged_path: Path, path: Path) -> None:
+    try:
+        seal_staged_probe_artifact(staged_path, path)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
 def _read_source(path: Path) -> tuple[int, str]:
     try:
-        return stream_file_sha256(path)
-    except (OSError, ValueError) as exc:
+        return stream_hash_regular_nofollow(path, reason="LOCAL_SOURCE_REQUIRED")
+    except (ProbeCustodyError, OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
 
 
@@ -113,6 +169,52 @@ def _rmdir_if_empty(directory: Path) -> None:
         pass
 
 
+@dataclass(frozen=True)
+class _ProbeStaging:
+    root: Path
+    probe_dir: Path
+    staged_path: Path
+    root_existed: bool
+    probe_dir_existed: bool
+
+
+def _prepare_probe_staging(
+    validated_run_dir: Path | None,
+    source_parent: Path,
+) -> _ProbeStaging:
+    root_existed = validated_run_dir is not None and validated_run_dir.exists()
+    root = _resolve_probe_root(validated_run_dir, source_parent)
+    probe_dir = root / "probe"
+    probe_dir_existed = probe_dir.exists()
+    try:
+        _ensure_private_dir(probe_dir)
+        fd, raw_temp = tempfile.mkstemp(prefix=".probe-raw.", suffix=".tmp", dir=str(probe_dir))
+        os.close(fd)
+    except BaseException:
+        if not probe_dir_existed:
+            _rmdir_if_empty(probe_dir)
+        if not root_existed:
+            _rmdir_if_empty(root)
+        raise
+    return _ProbeStaging(
+        root=root,
+        probe_dir=probe_dir,
+        staged_path=Path(raw_temp),
+        root_existed=root_existed,
+        probe_dir_existed=probe_dir_existed,
+    )
+
+
+def _cleanup_probe_staging(staging: _ProbeStaging | None) -> None:
+    if staging is None:
+        return
+    staging.staged_path.unlink(missing_ok=True)
+    if not staging.probe_dir_existed:
+        _rmdir_if_empty(staging.probe_dir)
+    if not staging.root_existed:
+        _rmdir_if_empty(staging.root)
+
+
 def _execute_probe(
     argv: list[str],
     runner: Callable[..., Any] | None,
@@ -124,10 +226,14 @@ def _execute_probe(
     assert staged_path is not None
     with staged_path.open("wb") as handle:
         if timeout_seconds is None:
-            return _run_probe_process(argv, timeout_seconds=timeout_seconds, stdout=handle)
-        return subprocess.run(
-            argv, shell=False, stdout=handle, stderr=subprocess.PIPE, check=False, timeout=timeout_seconds
-        )
+            completed = _run_probe_process(argv, timeout_seconds=timeout_seconds, stdout=handle)
+        else:
+            completed = subprocess.run(
+                argv, shell=False, stdout=handle, stderr=subprocess.PIPE, check=False, timeout=timeout_seconds
+            )
+        handle.flush()
+        os.fsync(handle.fileno())
+        return completed
 
 
 def _read_staged_probe_json(staged_path: Path | None) -> tuple[Any, None]:
@@ -164,17 +270,14 @@ def _publish_probe_artifacts(
     staged_path: Path | None,
     raw_probe: bytes | None,
 ) -> tuple[Path, Path]:
-    artifact_root.mkdir(parents=True, exist_ok=True)
+    _ensure_private_dir(artifact_root)
     raw_ref = artifact_root / "probe-raw.json"
     canonical_ref = artifact_root / "probe-canonical.json"
     if raw_probe is None and staged_path is not None:
-        try:
-            os.link(staged_path, raw_ref)
-        except FileExistsError:
-            pass
+        _seal_staged_probe_artifact(staged_path, raw_ref)
     else:
-        raw_ref.write_bytes(raw_probe if raw_probe is not None else b"")
-    canonical_ref.write_bytes(canonical)
+        _seal_probe_artifact(raw_ref, raw_probe if raw_probe is not None else b"")
+    _seal_probe_artifact(canonical_ref, canonical)
     return raw_ref, canonical_ref
 
 
@@ -241,8 +344,7 @@ def probe_real_source(
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
         raise _refusal("LOCAL_SOURCE_REQUIRED")
     path = Path(source_path)
-    if not path.is_file():
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
+    _validate_local_source(path)
     executable_path = Path(executable)
     # A bare executable name delegates resolution to the ambient PATH.  The
     # measured boundary accepts only a caller-provided path (absolute or
@@ -262,7 +364,8 @@ def probe_real_source(
         if not valid_timeout:
             raise _refusal("INVALID_PROBE_TIMEOUT")
 
-    before_count, source_digest = _read_source(path)
+    validated_run_dir = _validate_optional_run_dir(run_dir, path.parent)
+    before_size, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
     # preparation can bind its endpoints to observed frame/packet PTS rather
@@ -273,17 +376,9 @@ def probe_real_source(
         "-show_entries", PROBE_SHOW_ENTRIES,
         str(path),
     ]
-    root = Path(run_dir) if run_dir is not None else path.parent / ".vip-fvs-probes"
-    root_existed = root.exists()
-    probe_dir = root / "probe"
-    probe_dir_existed = probe_dir.exists()
-    staged_path: Path | None = None
+    staging = _prepare_probe_staging(validated_run_dir, path.parent) if runner is None else None
+    staged_path = staging.staged_path if staging is not None else None
     try:
-        if runner is None:
-            probe_dir.mkdir(parents=True, exist_ok=True)
-            fd, raw_temp = tempfile.mkstemp(prefix=".probe-raw.", suffix=".tmp", dir=str(probe_dir))
-            os.close(fd)
-            staged_path = Path(raw_temp)
         try:
             completed = _execute_probe(argv, runner, timeout_seconds, staged_path)
         except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
@@ -297,24 +392,25 @@ def probe_real_source(
         stream, stream_index = _select_stream(payload, selected_stream_index)
         num, den = _timebase(stream.get("time_base"))
 
-        after_count, after_digest = _read_source(path)
-        if after_count != before_count or after_digest != source_digest:
+        after_size, after_digest = _read_source(path)
+        if after_size != before_size or after_digest != source_digest:
             raise _refusal("SOURCE_DIGEST_MISMATCH")
 
         canonical = (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
         probe_digest = _sha256(canonical)
-        artifact_root = probe_dir / probe_digest
+        root = staging.root if staging is not None else _resolve_probe_root(validated_run_dir, path.parent)
+        artifact_root = root / "probe" / probe_digest
         raw_ref, canonical_ref = _publish_probe_artifacts(artifact_root, canonical, staged_path, raw_probe)
         # Publication is part of the measured boundary: a source mutation during
         # artifact creation invalidates the entire observation and fails closed.
-        published_count, published_digest = _read_source(path)
-        if published_count != before_count or published_digest != source_digest:
+        published_size, published_digest = _read_source(path)
+        if published_size != before_size or published_digest != source_digest:
             raise _refusal("SOURCE_DIGEST_MISMATCH")
         return RealSourceProbeBinding(
             source_path=path,
             source_revision_id=source_revision_id,
             source_sha256=source_digest,
-            source_byte_count=after_count,
+            source_byte_count=after_size,
             selected_stream_index=stream_index,
             timebase_num=num,
             timebase_den=den,
@@ -328,19 +424,16 @@ def probe_real_source(
             snapshot_evidence=dict(snapshot_evidence) if snapshot_evidence is not None else None,
         )
     finally:
-        if staged_path is not None:
-            staged_path.unlink(missing_ok=True)
-        if not probe_dir_existed:
-            _rmdir_if_empty(probe_dir)
-        if not root_existed:
-            _rmdir_if_empty(root)
+        _cleanup_probe_staging(staging)
 
 
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
     """Re-hash a measured source and refuse if its bytes changed."""
     try:
-        byte_count, digest = stream_file_sha256(binding.source_path)
-    except OSError as exc:
+        current_size, current_digest = stream_hash_regular_nofollow(
+            binding.source_path, reason="SOURCE_DIGEST_MISMATCH",
+        )
+    except (ProbeCustodyError, OSError) as exc:
         raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if byte_count != binding.source_byte_count or digest != binding.source_sha256:
+    if current_size != binding.source_byte_count or current_digest != binding.source_sha256:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
