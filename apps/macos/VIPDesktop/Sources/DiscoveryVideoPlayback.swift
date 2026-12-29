@@ -20,6 +20,8 @@ extension DiscoveryModel {
             return
         }
         let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
+        let playbackID = UUID()
+        activeVideoPlaybackID = playbackID
         preparePlayback(for: owner)
         ensureBridgeAccessLease()
         isWorking = true
@@ -27,7 +29,7 @@ extension DiscoveryModel {
         let settings = startupSettings
         let requestContextID = startupContextID
         Task {
-            defer { isWorking = false }
+            defer { finishVideoPlayback(playbackID) }
             do {
                 let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
                     try await bridge.performOnIOWorker {
@@ -44,35 +46,61 @@ extension DiscoveryModel {
                     occurrenceID: occurrenceID,
                     sourceRevisionID: sourceRevisionID
                 )
-                guard startupContextID == requestContextID,
-                      startupSettings == settings,
-                      selectedVideoHit == hit,
-                      let locator = playback.source_locator else {
+                guard isVideoPlaybackCurrent(
+                    playbackID, hit: hit, settings: settings, requestContextID: requestContextID
+                ) else {
+                    return
+                }
+                guard let locator = playback.source_locator else {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
                 let assetURL = URL(fileURLWithPath: locator)
                 let playbackLease = acquirePlaybackLease(for: assetURL)
-                let target = try await mappedTarget(presentationTime, url: assetURL)
-                guard startupContextID == requestContextID,
-                      startupSettings == settings,
-                      selectedVideoHit == hit else {
-                    setPlaybackFailure("Original source playback unavailable.", for: owner)
+                let target: CMTime
+                do {
+                    target = try await mappedTarget(presentationTime, url: assetURL)
+                } catch {
+                    playbackLease?.release()
+                    throw error
+                }
+                guard isVideoPlaybackCurrent(
+                    playbackID, hit: hit, settings: settings, requestContextID: requestContextID
+                ) else {
+                    playbackLease?.release()
                     return
                 }
                 await seekVideoHit(hit, player: makePlaybackPlayer(assetURL), target: target,
-                                   lease: playbackLease, settings: settings, requestContextID: requestContextID)
+                                   lease: playbackLease, settings: settings,
+                                   requestContextID: requestContextID, playbackID: playbackID)
             } catch {
-                guard startupContextID == requestContextID,
-                      selectedVideoHit == hit else { return }
+                guard isVideoPlaybackCurrent(
+                    playbackID, hit: hit, settings: settings, requestContextID: requestContextID
+                ) else { return }
                 setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
             }
         }
     }
 
+    private func isVideoPlaybackCurrent(
+        _ playbackID: UUID, hit: BridgeVideoHit, settings: BridgeStartupSettings, requestContextID: UUID
+    ) -> Bool {
+        activeVideoPlaybackID == playbackID
+            && startupContextID == requestContextID
+            && startupSettings == settings
+            && selectedVideoHit == hit
+    }
+
+    private func finishVideoPlayback(_ playbackID: UUID) {
+        if activeVideoPlaybackID == playbackID {
+            activeVideoPlaybackID = nil
+            isWorking = false
+        }
+    }
+
     private func seekVideoHit(_ hit: BridgeVideoHit, player: AVPlayer, target: CMTime,
                               lease playbackLease: SecurityScopedAccessLease?, settings: BridgeStartupSettings,
-                              requestContextID: UUID) async {
+                              requestContextID: UUID, playbackID: UUID) async {
         let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
         bindPlayer(player, to: owner, accessLease: playbackLease)
         previewStatus = SourceTimingFormatting.seekInProgress(
@@ -81,9 +109,9 @@ extension DiscoveryModel {
             timebaseDenominator: hit.timebase_den
         )
         let outcome = await performSeekWhenReady(player: player, to: target)
-        let isCurrent = startupContextID == requestContextID
-            && startupSettings == settings
-            && selectedVideoHit == hit
+        let isCurrent = isVideoPlaybackCurrent(
+            playbackID, hit: hit, settings: settings, requestContextID: requestContextID
+        )
             && playerPresentationOwner == owner
             && self.player === player
         finalizePlaybackSeek(

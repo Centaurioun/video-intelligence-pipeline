@@ -204,5 +204,8 @@ struct PersonalLocalDiscoveryView: View {
             }
         }
         .padding(24)
+        .onDisappear {
+            model.stopPlayback()
+        }
     }
 }

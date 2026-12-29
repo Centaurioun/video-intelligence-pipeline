@@ -2,13 +2,31 @@ import Foundation
 import AVKit
 
 extension DiscoveryModel {
+    private func isCandidatePlaybackCurrent(
+        _ playbackID: UUID, candidate: BridgeCandidate, settings: BridgeStartupSettings, requestContextID: UUID
+    ) -> Bool {
+        activeCandidatePlaybackID == playbackID
+            && startupContextID == requestContextID
+            && startupSettings == settings
+            && selectedCandidate?.id == candidate.id
+    }
+
+    private func finishCandidatePlayback(_ playbackID: UUID) {
+        if activeCandidatePlaybackID == playbackID {
+            activeCandidatePlaybackID = nil
+            isWorking = false
+        }
+    }
+
     private func resolvePreviewLocator(
         for candidate: BridgeCandidate, ref: String?, owner: PlaybackPresentationOwner,
-        settings: BridgeStartupSettings, requestContextID: UUID
+        settings: BridgeStartupSettings, requestContextID: UUID, playbackID: UUID
     ) async throws -> String? {
         if let ref {
-            return try await resolveCandidateReference(ref, candidate: candidate, owner: owner,
-                                                       settings: settings, requestContextID: requestContextID)
+            return try await resolveCandidateReference(
+                ref, candidate: candidate, owner: owner,
+                settings: settings, requestContextID: requestContextID, playbackID: playbackID
+            )
         } else if let occurrenceID = candidate.occurrence_id,
                   let sourceRevisionID = candidate.source_revision_id,
                   candidate.hasVerifiedSourceIdentity {
@@ -27,14 +45,22 @@ extension DiscoveryModel {
                 occurrenceID: occurrenceID,
                 sourceRevisionID: sourceRevisionID
             )
-            guard startupContextID == requestContextID,
-                  selectedCandidate?.id == candidate.id,
-                  let resolvedLocator = playback.source_locator else {
+            guard isCandidatePlaybackCurrent(
+                playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+            ) else {
+                return nil
+            }
+            guard let resolvedLocator = playback.source_locator else {
                 setPlaybackFailure("Original source playback unavailable.", for: owner)
                 return nil
             }
             return resolvedLocator
         } else {
+            guard isCandidatePlaybackCurrent(
+                playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+            ) else {
+                return nil
+            }
             setPlaybackFailure("Original source playback unavailable.", for: owner)
             return nil
         }
@@ -42,7 +68,7 @@ extension DiscoveryModel {
 
     private func resolveCandidateReference(
         _ ref: String, candidate: BridgeCandidate, owner: PlaybackPresentationOwner,
-        settings: BridgeStartupSettings, requestContextID: UUID
+        settings: BridgeStartupSettings, requestContextID: UUID, playbackID: UUID
     ) async throws -> String? {
         let data = try await Task.detached(priority: .userInitiated) { [bridge] in
             return try await bridge.performOnIOWorker {
@@ -50,8 +76,9 @@ extension DiscoveryModel {
             }
         }.value
         let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-        guard startupContextID == requestContextID,
-              selectedCandidate?.id == candidate.id,
+        guard isCandidatePlaybackCurrent(
+            playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+        ),
               selectedCandidate?.candidate_ref == ref else {
             return nil
         }
@@ -66,14 +93,21 @@ extension DiscoveryModel {
     }
 
     private func previewTarget(
-        _ presentationTime: CMTime, url: URL, owner: PlaybackPresentationOwner
+        _ presentationTime: CMTime, url: URL, candidate: BridgeCandidate, owner: PlaybackPresentationOwner,
+        settings: BridgeStartupSettings, requestContextID: UUID, playbackID: UUID
     ) async throws -> CMTime? {
         do {
             return try await mappedTarget(presentationTime, url: url, requirePlayable: true)
         } catch SourcePlaybackMapper.Failure.unsupported {
+            guard isCandidatePlaybackCurrent(
+                playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+            ) else { return nil }
             setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
             return nil
         } catch SourcePlaybackMapper.Failure.unmapped {
+            guard isCandidatePlaybackCurrent(
+                playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+            ) else { return nil }
             setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
             return nil
         }
@@ -85,6 +119,8 @@ extension DiscoveryModel {
         let hasVerifiedIdentity = candidate.hasVerifiedSourceIdentity
         guard ref != nil || hasVerifiedIdentity else { return }
         let owner = PlaybackPresentationOwner.candidate(candidate.playbackOwnerID)
+        let playbackID = UUID()
+        activeCandidatePlaybackID = playbackID
         preparePlayback(for: owner)
         ensureBridgeAccessLease()
         isWorking = true
@@ -93,15 +129,20 @@ extension DiscoveryModel {
         let settings = startupSettings
         let requestContextID = startupContextID
         Task {
-            defer { isWorking = false }
+            defer { finishCandidatePlayback(playbackID) }
             do {
                 guard let locator = try await resolvePreviewLocator(
-                    for: candidate, ref: ref, owner: owner, settings: settings, requestContextID: requestContextID
+                    for: candidate, ref: ref, owner: owner,
+                    settings: settings, requestContextID: requestContextID, playbackID: playbackID
                 ) else { return }
-                try await playResolvedPreview(URL(fileURLWithPath: locator), candidate: candidate,
-                                              settings: settings, requestContextID: requestContextID)
+                try await playResolvedPreview(
+                    URL(fileURLWithPath: locator), candidate: candidate,
+                    settings: settings, requestContextID: requestContextID, playbackID: playbackID
+                )
             } catch {
-                if startupContextID == requestContextID, selectedCandidate?.id == candidate.id {
+                if isCandidatePlaybackCurrent(
+                    playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+                ) {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                 }
             }
@@ -109,7 +150,8 @@ extension DiscoveryModel {
     }
 
     private func playResolvedPreview(
-        _ url: URL, candidate: BridgeCandidate, settings: BridgeStartupSettings, requestContextID: UUID
+        _ url: URL, candidate: BridgeCandidate, settings: BridgeStartupSettings,
+        requestContextID: UUID, playbackID: UUID
     ) async throws {
         let owner = PlaybackPresentationOwner.candidate(candidate.playbackOwnerID)
         let playbackLease = acquirePlaybackLease(for: url)
@@ -119,22 +161,46 @@ extension DiscoveryModel {
            let den = candidate.source_timebase_den,
            let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: num, timebaseDenominator: den) else {
             let asset = AVURLAsset(url: url)
-            guard try await asset.load(.isPlayable) else {
-                setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
+            let isPlayable: Bool
+            do {
+                isPlayable = try await asset.load(.isPlayable)
+            } catch {
+                playbackLease?.release()
+                throw error
+            }
+            guard isCandidatePlaybackCurrent(
+                playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+            ) else {
+                playbackLease?.release()
                 return
             }
-            guard startupContextID == requestContextID,
-                  selectedCandidate?.id == candidate.id else {
+            guard isPlayable else {
+                playbackLease?.release()
+                setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
                 return
             }
             bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
             previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
             return
         }
-        guard let target = try await previewTarget(presentationTime, url: url, owner: owner) else { return }
-        guard startupContextID == requestContextID,
-              selectedCandidate?.id == candidate.id else {
-            setPlaybackFailure("Original source playback unavailable.", for: owner)
+        let target: CMTime?
+        do {
+            target = try await previewTarget(
+                presentationTime, url: url, candidate: candidate, owner: owner,
+                settings: settings, requestContextID: requestContextID, playbackID: playbackID
+            )
+        } catch {
+            playbackLease?.release()
+            throw error
+        }
+        guard let target else {
+            playbackLease?.release()
+            return
+        }
+        guard isCandidatePlaybackCurrent(
+            playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+        ) else {
+            playbackLease?.release()
             return
         }
         let player = makePlaybackPlayer(url)
@@ -143,9 +209,9 @@ extension DiscoveryModel {
             pts: pts, timebaseNumerator: num, timebaseDenominator: den
         )
         let outcome = await performSeekWhenReady(player: player, to: target)
-        let isCurrent = startupContextID == requestContextID
-            && startupSettings == settings
-            && selectedCandidate?.id == candidate.id
+        let isCurrent = isCandidatePlaybackCurrent(
+            playbackID, candidate: candidate, settings: settings, requestContextID: requestContextID
+        )
             && playerPresentationOwner == owner
             && self.player === player
         finalizePlaybackSeek(
