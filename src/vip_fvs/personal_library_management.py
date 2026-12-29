@@ -6,6 +6,12 @@ import re
 from fractions import Fraction
 from pathlib import Path
 
+from ._personal_library_streaming import (
+    DEFAULT_MAX_HISTORY_RECORDS,
+    DEFAULT_MAX_RECORD_BYTES,
+    PublicationBounds,
+    publication_limit_kwargs,
+)
 from .personal_library_publication import (
     PublicationDigestMismatch, completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
@@ -67,14 +73,28 @@ class LibraryManagement:
             if execution is not None and (type(execution) is not str or not execution.strip()):
                 raise ValueError("LIBRARY_RECONCILE_DENIED")
 
-    def __init__(self, registry, jobs, index, generated_roots, *, client=None, enqueue=None, reconcile=None):
+    def __init__(self, registry, jobs, index, generated_roots, *, client=None, enqueue=None, reconcile=None,
+                 publication_bounds: PublicationBounds | None = None):
         self.registry, self.jobs, self.index = registry, jobs, index
         self.client, self.enqueue, self._reconcile = client, enqueue, reconcile
+        self.publication_bounds = publication_bounds
+        self.max_record_bytes = (
+            publication_bounds.max_record_bytes if publication_bounds is not None else DEFAULT_MAX_RECORD_BYTES
+        )
+        self.max_manifest_bytes = (
+            publication_bounds.max_manifest_bytes if publication_bounds is not None else None
+        )
+        self.max_history_records = (
+            publication_bounds.max_history_records if publication_bounds is not None else DEFAULT_MAX_HISTORY_RECORDS
+        )
         self._roots = {}
         for path in generated_roots:
             if path.is_symlink() or not path.is_dir():
                 raise ValueError("LIBRARY_ROOT_INVALID")
             self._roots[path.resolve()] = path.stat()
+
+    def _publication_limit_kwargs(self) -> dict[str, object]:
+        return publication_limit_kwargs(self)
 
     def _available(self, path):
         try:
@@ -129,7 +149,9 @@ class LibraryManagement:
 
     def _describe_publication(self, key, result):
         try:
-            manifest, _ = completed_generation(self.index, key, self.jobs)
+            manifest, _ = completed_generation(
+                self.index, key, self.jobs, **self._publication_limit_kwargs()
+            )
         except PublicationDigestMismatch:
             result["coverage"] = "INVALID"
             result.setdefault("error_code", "LIBRARY_INDEX_VERIFICATION_FAILED")
@@ -163,8 +185,11 @@ class LibraryManagement:
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
-            return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+            return dict(status="OK", **search(
+                self.index, key, self.jobs, self.client,
+                args["query"], top_k=args.get("top_k", 10),
+                **self._publication_limit_kwargs(),
+            ))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)
@@ -183,7 +208,9 @@ class LibraryManagement:
             items = []
             generation = None
             try:
-                manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
+                manifest, _, inventory = completed_generation_with_inventory(
+                    self.index, key, self.jobs, **self._publication_limit_kwargs()
+                )
             except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
                 pass
             else:
@@ -206,7 +233,9 @@ class LibraryManagement:
             generation = args["generation"]
             occurrence_id, source_revision_id = args["occurrence_id"], args["source_revision_id"]
             try:
-                manifest, identity = completed_generation(self.index, key, self.jobs)
+                manifest, identity = completed_generation(
+                    self.index, key, self.jobs, **self._publication_limit_kwargs()
+                )
             except FileNotFoundError as exc:
                 raise ValueError("LIBRARY_GENERATION_UNAVAILABLE") from exc
             except (OSError, TypeError, KeyError, ValueError) as exc:

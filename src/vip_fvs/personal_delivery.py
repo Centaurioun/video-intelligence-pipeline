@@ -74,10 +74,12 @@ from ._personal_mcp_session import PersonalMcpSessionPolicy
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None):
+    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None,
+                 publication_bounds=None, allow_sidecars: bool = True):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
+        self.allow_sidecars = allow_sidecars
         self.threads = []
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
@@ -87,6 +89,7 @@ class DeliveryService(LibraryManagement):
             registry, jobs, state / "index", (), client=client,
             enqueue=self.start if desktop else None,
             reconcile=self.reconcile_interrupted_execution,
+            publication_bounds=publication_bounds,
         )
         for item in registry.libraries():
             if session_policy is None or session_policy.allows_library(item.library_id):
@@ -352,10 +355,14 @@ class DeliveryService(LibraryManagement):
                     self._active_live.pop(key, None)
 
     def _publish_index_generation(self, source, inventory, jobs, key: str, identity, expected_current):
+        limits = self._publication_limit_kwargs()
         try:
             return publish(
                 self.index, source, inventory, jobs, key, identity,
                 expected_current=expected_current,
+                max_record_bytes=limits["max_record_bytes"],
+                max_manifest_bytes=limits["max_manifest_bytes"],
+                allow_sidecars=self.allow_sidecars,
             )
         except Exception as exc:
             code = _bounded_job_error_code(exc, "PUBLICATION_FAILED")
@@ -397,7 +404,9 @@ class DeliveryService(LibraryManagement):
         with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
             inventory = scan_inventory(source)
             from .personal_library_publication import plan_index_refresh
-            refresh = plan_index_refresh(self.index, source, inventory, jobs, job)
+            refresh = plan_index_refresh(
+                self.index, source, inventory, jobs, job, **self._publication_limit_kwargs()
+            )
             if refresh.reused:
                 return
             preview_sink, preview_state["staged"] = self._make_preview_sink(job.library_id, staging_generation_id)

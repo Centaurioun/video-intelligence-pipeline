@@ -1641,6 +1641,11 @@
       "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_plumbed_limits_and_history.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_publication_rcs.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1652,6 +1657,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_library_reuse.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_sidecar_streaming.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

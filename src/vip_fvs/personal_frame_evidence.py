@@ -213,13 +213,14 @@ def _load_verified_generation(
     view: Any,
     library_id: str,
 ) -> tuple[object, object, object] | dict[str, object]:
+    from ._personal_library_streaming import publication_limit_kwargs
     from .personal_delivery import _is_synthetic_identity
     from .personal_library_publication import completed_generation_with_inventory
     from .personal_production import validate_identity
 
     try:
         manifest, identity, snapshot = completed_generation_with_inventory(
-            view.index, library_id, view.jobs,
+            view.index, library_id, view.jobs, **publication_limit_kwargs(view),
         )
     except FileNotFoundError:
         pointer = view.index / library_id / "current"

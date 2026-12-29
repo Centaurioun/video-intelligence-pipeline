@@ -1265,6 +1265,7 @@ def _personal_identity_playback_response(
         "error_code": "SOURCE_PLAYBACK_UNAVAILABLE",
     }
     try:
+        from ._personal_library_streaming import publication_limit_kwargs
         from .personal_delivery import _is_synthetic_identity, resolve_playback
         from .personal_library_inventory import InventoryRoot
         from .personal_library_publication import completed_generation_with_inventory
@@ -1280,7 +1281,8 @@ def _personal_identity_playback_response(
                 continue
             try:
                 _manifest, identity, snapshot = completed_generation_with_inventory(
-                    service.index, item.library_id, service.jobs
+                    service.index, item.library_id, service.jobs,
+                    **publication_limit_kwargs(service),
                 )
             except FileNotFoundError:
                 continue

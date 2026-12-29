@@ -8,7 +8,7 @@ import re
 from typing import Any, Callable
 
 from gate0.canonical_json import canonical_bytes
-from ._personal_library_streaming import validate_manifest_size
+from ._personal_library_streaming import validate_manifest_size, validate_positive_bound
 
 
 _MANIFEST_SCHEMA = "vip.personal-local.library-generation-manifest.v1"
@@ -59,17 +59,65 @@ def _decode_manifest_json(raw: bytes) -> object:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_JSON_INVALID") from exc
 
 
+def _stream_canonical_list(hasher: Any, items: list[Any]) -> int:
+    hasher.update(b"[")
+    total = 1
+    for index, element in enumerate(items):
+        if index > 0:
+            hasher.update(b",")
+            total += 1
+        encoded = canonical_bytes(element)
+        hasher.update(encoded)
+        total += len(encoded)
+    hasher.update(b"]")
+    return total + 1
+
+
+def _stream_canonical_field(hasher: Any, key: str, value: Any, first: bool) -> int:
+    prefix = (b"" if first else b",") + canonical_bytes(key) + b":"
+    hasher.update(prefix)
+    if type(value) is list:
+        return len(prefix) + _stream_canonical_list(hasher, value)
+    encoded = canonical_bytes(value)
+    hasher.update(encoded)
+    return len(prefix) + len(encoded)
+
+
+def stream_manifest_canonical_digest(item: dict[str, Any]) -> tuple[str, int]:
+    """Compute canonical JSON SHA-256 and byte length incrementally without full-copy buffering."""
+    hasher = hashlib.sha256()
+    hasher.update(b"{")
+    total = 1
+    for index, key in enumerate(sorted(item)):
+        total += _stream_canonical_field(hasher, key, item[key], index == 0)
+    hasher.update(b"}")
+    return hasher.hexdigest(), total + 1
+
+
 def parse_manifest_envelope(
-    raw: bytes,
+    raw: bytes | dict[str, Any],
     expected_sha256: str,
-    max_bytes: int,
+    max_bytes: int | None,
 ) -> tuple[dict[str, Any], str]:
-    validate_manifest_size(raw, max_bytes)
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
+    if type(raw) is dict:
+        item = _closed(raw, _MANIFEST_FIELDS, "LIBRARY_GENERATION_MANIFEST_FIELDS_INVALID")
+        actual, streamed_len = stream_manifest_canonical_digest(item)
+        if max_bytes is not None:
+            bound = validate_positive_bound(max_bytes, "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+            _require(0 < streamed_len <= bound, "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+        _require(actual == expected, "LIBRARY_GENERATION_MANIFEST_DIGEST_MISMATCH")
+        _require(item["schema_id"] == _MANIFEST_SCHEMA, "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
+        return item, actual
+    validate_manifest_size(raw, max_bytes)
     actual = hashlib.sha256(raw).hexdigest()
     _require(actual == expected, "LIBRARY_GENERATION_MANIFEST_DIGEST_MISMATCH")
     item = _closed(_decode_manifest_json(raw), _MANIFEST_FIELDS, "LIBRARY_GENERATION_MANIFEST_FIELDS_INVALID")
-    _require(canonical_bytes(item) == raw, "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
+    streamed_sha, streamed_len = stream_manifest_canonical_digest(item)
+    _require(
+        streamed_len == len(raw) and streamed_sha == actual,
+        "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID",
+    )
     _require(item["schema_id"] == _MANIFEST_SCHEMA, "LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
     return item, actual
 

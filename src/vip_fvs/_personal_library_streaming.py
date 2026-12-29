@@ -1,12 +1,17 @@
 """Streaming SHA-256 verification, memmap loading, and bounded metadata helpers."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import stat
-from typing import Any
+import tempfile
+from typing import Any, Iterable, Iterator
+
+from gate0.canonical_json import canonical_bytes
 
 
 # Finite default bounds for JSON metadata reads and publication history scans.
@@ -247,3 +252,224 @@ def ordered_manifest_candidates(
     bound = validate_positive_bound(max_records, "GENERATION_DIRECTORY_BOUND_INVALID")
     candidates = _scan_record_names(directory, bound, digest_re)
     return _prioritize_current(candidates, _peek_current_token(directory, digest_re))
+
+
+_SIDECAR_DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationBounds:
+    """Explicit finite bounds for publication record, manifest, and history reads."""
+
+    max_record_bytes: int | None = DEFAULT_MAX_RECORD_BYTES
+    max_manifest_bytes: int | None = None
+    max_history_records: int = DEFAULT_MAX_HISTORY_RECORDS
+
+
+@dataclass(frozen=True, slots=True)
+class SidecarRef:
+    """Digest-bound reference to a canonical JSONL sidecar file."""
+
+    relative_path: str
+    sha256: str
+    byte_count: int
+    line_count: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "relative_path": self.relative_path,
+            "sha256": self.sha256,
+            "byte_count": self.byte_count,
+            "line_count": self.line_count,
+        }
+
+
+def publication_limit_kwargs(source: object) -> dict[str, Any]:
+    """Extract configured publication limit kwargs from a service or view object."""
+    bounds = getattr(source, "publication_bounds", None)
+    if isinstance(bounds, PublicationBounds):
+        return {
+            "max_record_bytes": bounds.max_record_bytes,
+            "max_manifest_bytes": bounds.max_manifest_bytes,
+            "max_history_records": bounds.max_history_records,
+        }
+    return {
+        "max_record_bytes": getattr(source, "max_record_bytes", DEFAULT_MAX_RECORD_BYTES),
+        "max_manifest_bytes": getattr(source, "max_manifest_bytes", None),
+        "max_history_records": getattr(source, "max_history_records", DEFAULT_MAX_HISTORY_RECORDS),
+    }
+
+
+def _fsync_dir(directory: Path) -> None:
+    dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def _assert_real_directory(path: Path) -> None:
+    if path.is_symlink() or path.resolve(strict=True) != path.absolute():
+        raise ValueError("PUBLICATION_LINK")
+
+
+def _ensure_safe_sidecar_subdir(directory: Path, subdir_name: str, *, create: bool) -> Path:
+    _assert_real_directory(directory)
+    subdir = directory / subdir_name
+    if subdir.is_symlink():
+        raise ValueError("PUBLICATION_LINK")
+    if create:
+        subdir.mkdir(mode=0o700, exist_ok=True)
+        _fsync_dir(directory)
+    _assert_real_directory(subdir)
+    return subdir
+
+
+def _stream_items_to_temp(
+    subdir: Path,
+    items: Iterable[dict[str, Any]],
+) -> tuple[Path, str, int, int]:
+    hasher = hashlib.sha256()
+    byte_count = 0
+    line_count = 0
+    with tempfile.NamedTemporaryFile(dir=subdir, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            for item in items:
+                line = canonical_bytes(item) + b"\n"
+                handle.write(line)
+                hasher.update(line)
+                byte_count += len(line)
+                line_count += 1
+            handle.flush()
+            os.fsync(handle.fileno())
+        except Exception:
+            temp.unlink(missing_ok=True)
+            raise
+    return temp, hasher.hexdigest(), byte_count, line_count
+
+
+def _commit_immutable_sidecar(
+    temp: Path,
+    target: Path,
+    expected_digest: str,
+    expected_bytes: int,
+) -> None:
+    try:
+        if target.is_symlink():
+            raise ValueError("PUBLICATION_LINK")
+        if os.path.lexists(target):
+            actual_digest, actual_bytes = stream_file_digest(target)
+            if actual_digest != expected_digest or actual_bytes != expected_bytes:
+                raise ValueError("GENERATION_COLLISION")
+        else:
+            os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
+    _fsync_dir(target.parent)
+
+
+def write_canonical_jsonl_sidecar(
+    directory: Path,
+    subdir_name: str,
+    items: Iterable[dict[str, Any]],
+) -> SidecarRef:
+    """Stream canonical JSONL lines to <directory>/<subdir_name>/<sha256>.jsonl."""
+    subdir = _ensure_safe_sidecar_subdir(directory, subdir_name, create=True)
+    temp, digest, byte_count, line_count = _stream_items_to_temp(subdir, items)
+    target = subdir / f"{digest}.jsonl"
+    _commit_immutable_sidecar(temp, target, digest, byte_count)
+    return SidecarRef(
+        relative_path=f"{subdir_name}/{digest}.jsonl",
+        sha256=digest,
+        byte_count=byte_count,
+        line_count=line_count,
+    )
+
+
+def _unique_jsonl_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("GENERATION_DIGEST_MISMATCH")
+        result[key] = value
+    return result
+
+
+def _reject_jsonl_constant(_value: str) -> Any:
+    raise ValueError("GENERATION_DIGEST_MISMATCH")
+
+
+def _parse_canonical_jsonl_line(line_bytes: bytes) -> dict[str, Any]:
+    try:
+        parsed = json.loads(
+            line_bytes.decode("utf-8"),
+            object_pairs_hook=_unique_jsonl_object,
+            parse_constant=_reject_jsonl_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("GENERATION_DIGEST_MISMATCH") from exc
+    if type(parsed) is not dict or canonical_bytes(parsed) != line_bytes:
+        raise ValueError("GENERATION_DIGEST_MISMATCH")
+    return parsed
+
+
+def _iter_jsonl_fd_lines(fd: int, hasher: Any) -> Iterator[tuple[dict[str, Any], int]]:
+    pending = b""
+    total = 0
+    while True:
+        chunk = os.read(fd, _STREAM_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        hasher.update(chunk)
+        pending += chunk
+        parts = pending.split(b"\n")
+        pending = parts.pop()
+        for line in parts:
+            yield _parse_canonical_jsonl_line(line), total
+    if pending:
+        raise ValueError("GENERATION_DIGEST_MISMATCH")
+
+
+def _open_verified_sidecar_fd(
+    directory: Path,
+    expected_subdir: str,
+    ref: SidecarRef,
+) -> tuple[int, tuple[int, int, int, int, int]]:
+    expected_rel = f"{expected_subdir}/{ref.sha256}.jsonl"
+    if _SIDECAR_DIGEST_RE.fullmatch(ref.sha256) is None or ref.relative_path != expected_rel:
+        raise ValueError("GENERATION_RECORD_INVALID")
+    subdir = _ensure_safe_sidecar_subdir(directory, expected_subdir, create=False)
+    fd = open_regular_fd(subdir / f"{ref.sha256}.jsonl")
+    try:
+        before = regular_fstat(fd)
+    except Exception:
+        os.close(fd)
+        raise
+    if before[2] != ref.byte_count:
+        os.close(fd)
+        raise ValueError("GENERATION_DIGEST_MISMATCH")
+    return fd, before
+
+
+def read_verified_jsonl_sidecar(
+    directory: Path,
+    expected_subdir: str,
+    ref: SidecarRef,
+) -> tuple[list[dict[str, Any]], tuple[int, int, int, int, int]]:
+    """Stream-read and cryptographically verify a canonical JSONL sidecar in 1 MiB chunks."""
+    fd, before = _open_verified_sidecar_fd(directory, expected_subdir, ref)
+    hasher = hashlib.sha256()
+    items: list[dict[str, Any]] = []
+    total = 0
+    try:
+        for parsed, running_total in _iter_jsonl_fd_lines(fd, hasher):
+            items.append(parsed)
+            total = running_total
+        _assert_unchanged_fstat(fd, before, total, "PUBLICATION_CHANGED")
+    finally:
+        os.close(fd)
+    if hasher.hexdigest() != ref.sha256 or len(items) != ref.line_count:
+        raise ValueError("GENERATION_DIGEST_MISMATCH")
+    return items, before

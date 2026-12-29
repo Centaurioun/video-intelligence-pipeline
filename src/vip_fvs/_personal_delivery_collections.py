@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
+from ._personal_library_streaming import publication_limit_kwargs
 from .personal_library_inventory import InventoryRoot
 
 
@@ -85,7 +86,9 @@ def _generation_matches_hit(service, library_id: str, hit_key) -> bool:
     from .personal_library_publication import completed_generation
 
     try:
-        manifest, _identity = completed_generation(service.index, library_id, service.jobs)
+        manifest, _identity = completed_generation(
+            service.index, library_id, service.jobs, **publication_limit_kwargs(service),
+        )
     except Exception:
         return False
     return manifest.sha256 in (hit_key.generation_id, hit_key.snapshot_sha256)
@@ -175,7 +178,9 @@ def verify_window_reference(service, candidate) -> object:
 
     library_id = _require_resolved_library_id(service, candidate.hit_key)
     _load_online_library(service, library_id)
-    _manifest, identity = completed_generation(service.index, library_id, service.jobs)
+    _manifest, identity = completed_generation(
+        service.index, library_id, service.jobs, **publication_limit_kwargs(service),
+    )
     _validate_non_synthetic_identity(identity)
     _require_verified_binding(identity, candidate.hit_key)
     return VerifiedWindowReference(
@@ -314,7 +319,7 @@ def build_candidate_from_hit_dict(service, hit: dict):
     library_id, generation, _occ, _fp = _validate_hit_dict_shape(hit)
     _load_online_library(service, library_id)
     manifest, identity, snapshot = completed_generation_with_inventory(
-        service.index, library_id, service.jobs,
+        service.index, library_id, service.jobs, **publication_limit_kwargs(service),
     )
     _validate_non_synthetic_identity(identity)
     if manifest.sha256 != generation:
@@ -371,7 +376,7 @@ def _require_playback_generation(service, item, arguments: dict) -> tuple:
     from .personal_library_publication import completed_generation_with_inventory
 
     manifest, identity, snapshot = completed_generation_with_inventory(
-        service.index, item.library_id, service.jobs,
+        service.index, item.library_id, service.jobs, **publication_limit_kwargs(service),
     )
     _validate_non_synthetic_identity(identity)
     if manifest.sha256 != arguments["generation"]:
@@ -467,7 +472,7 @@ def _resolve_verified_seek_hit(service, hit, playback_resolver) -> dict | None:
     if item is None:
         return None
     _manifest, identity, snapshot = completed_generation_with_inventory(
-        service.index, item.library_id, service.jobs,
+        service.index, item.library_id, service.jobs, **publication_limit_kwargs(service),
     )
     _validate_non_synthetic_identity(identity)
     found = _match_seek_window_and_entry(identity, snapshot, hit)
@@ -554,7 +559,9 @@ def _load_catalog_library_generation(service, library):
     if not service.restore(library):
         raise ValueError("LIBRARY_OFFLINE")
     try:
-        return completed_generation_with_inventory(service.index, library.library_id, service.jobs)
+        return completed_generation_with_inventory(
+            service.index, library.library_id, service.jobs, **publication_limit_kwargs(service),
+        )
     except FileNotFoundError:
         if os.path.lexists(service.index / library.library_id / "current"):
             raise ValueError("LIBRARY_GENERATION_INVALID")

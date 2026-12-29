@@ -592,6 +592,7 @@ class PersonalPreviewService:
         occurrence_id: str,
         window_fingerprint: str,
     ):
+        from ._personal_library_streaming import publication_limit_kwargs
         from .personal_library_inventory import InventoryRoot
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
@@ -606,7 +607,7 @@ class PersonalPreviewService:
         if not service.restore(item):
             raise ValueError("LIBRARY_OFFLINE")
         manifest, identity, snapshot = completed_generation_with_inventory(
-            service.index, library_id, service.jobs
+            service.index, library_id, service.jobs, **publication_limit_kwargs(service),
         )
         generation = getattr(identity, "generation", None)
         if not (isinstance(generation, dict) and generation.get("qualification_mode") == "SYNTHETIC"):

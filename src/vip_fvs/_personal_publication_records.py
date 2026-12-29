@@ -4,11 +4,17 @@ from __future__ import annotations
 from dataclasses import asdict
 import hashlib
 import json
+from pathlib import Path
 import re
-from typing import Any
+from typing import Any, Iterator
 import uuid
 
 from gate0.canonical_json import canonical_bytes
+from ._personal_library_streaming import (
+    SidecarRef,
+    read_verified_jsonl_sidecar,
+    write_canonical_jsonl_sidecar,
+)
 from .personal_library_inventory import (
     InventoryEntry,
     InventoryIssue,
@@ -263,6 +269,11 @@ def serialize_v2_record(
     identity: Any,
     job_id: str,
 ) -> tuple[bytes, str]:
+    manifest_payload = (
+        json.loads(manifest.canonical_bytes)
+        if manifest.canonical_bytes
+        else manifest_to_dict(manifest)
+    )
     raw = canonical_bytes(dict(
         schema_id=_PUBLICATION_RECORD_V2_SCHEMA,
         source_revision_derivation_id=SOURCE_REVISION_DERIVATION_ID,
@@ -271,6 +282,174 @@ def serialize_v2_record(
         generation=identity.video_generation_id,
         revision=identity.video_revision_id,
         job_id=job_id,
-        manifest=json.loads(manifest.canonical_bytes),
+        manifest=manifest_payload,
+    ))
+    return raw, hashlib.sha256(raw).hexdigest()
+
+
+_SIDECAR_REF_FIELDS = frozenset({"relative_path", "sha256", "byte_count", "line_count"})
+_INVENTORY_SIDECAR_FIELDS = frozenset({"library_id", "entries_sidecar", "issues"})
+_MANIFEST_SIDECAR_FIELDS = frozenset({
+    "schema_id", "generation_id", "library_id", "inventory_id",
+    "inventory_revision_id", "inventory_sha256", "inventory_state",
+    "coverage_state", "occurrences_sidecar", "artifacts",
+})
+_INCLUDED_LINE_FIELDS = frozenset({"kind", "occurrence_id"})
+_EXCLUDED_LINE_FIELDS = frozenset({"kind", "occurrence_id", "reason_code"})
+
+
+def parse_sidecar_ref(data: object, expected_subdir: str) -> SidecarRef:
+    raw = _require_closed_dict(data, _SIDECAR_REF_FIELDS, "GENERATION_RECORD_INVALID")
+    sha256 = validate_digest(raw["sha256"], "GENERATION_RECORD_INVALID")
+    expected_rel = f"{expected_subdir}/{sha256}.jsonl"
+    _require(raw["relative_path"] == expected_rel, "GENERATION_RECORD_INVALID")
+    byte_count = raw["byte_count"]
+    line_count = raw["line_count"]
+    _require(type(byte_count) is int and byte_count >= 0, "GENERATION_RECORD_INVALID")
+    _require(type(line_count) is int and line_count >= 0, "GENERATION_RECORD_INVALID")
+    return SidecarRef(expected_rel, sha256, byte_count, line_count)
+
+
+def load_inventory_from_record(
+    directory: Path,
+    library_id: str,
+    data: object,
+) -> tuple[InventorySnapshot, dict[str, tuple[int, int, int, int, int]]]:
+    if type(data) is dict and "entries_sidecar" in data:
+        payload = _require_closed_dict(data, _INVENTORY_SIDECAR_FIELDS, "GENERATION_RECORD_INVALID")
+        _require(payload["library_id"] == library_id, "GENERATION_RECORD_INVALID")
+        _require(type(payload["issues"]) is list, "GENERATION_RECORD_INVALID")
+        ref = parse_sidecar_ref(payload["entries_sidecar"], "inventory")
+        raw_entries, fstat_info = read_verified_jsonl_sidecar(directory, "inventory", ref)
+        entries = tuple(_parse_inventory_entry(item) for item in raw_entries)
+        issues = tuple(_parse_inventory_issue(item) for item in payload["issues"])
+        return InventorySnapshot(library_id, entries, issues), {ref.relative_path: fstat_info}
+    return validate_inventory_payload(library_id, data), {}
+
+
+def _append_occurrence_line(
+    line: dict[str, Any],
+    included: list[str],
+    excluded: list[dict[str, str]],
+) -> None:
+    kind = line.get("kind")
+    if kind == "included":
+        _require(frozenset(line) == _INCLUDED_LINE_FIELDS, "GENERATION_RECORD_INVALID")
+        included.append(_require_nonempty_str(line["occurrence_id"], "GENERATION_RECORD_INVALID"))
+        return
+    if kind == "excluded":
+        _require(frozenset(line) == _EXCLUDED_LINE_FIELDS, "GENERATION_RECORD_INVALID")
+        occ_id = _require_nonempty_str(line["occurrence_id"], "GENERATION_RECORD_INVALID")
+        reason = _require_nonempty_str(line["reason_code"], "GENERATION_RECORD_INVALID")
+        excluded.append({"occurrence_id": occ_id, "reason_code": reason})
+        return
+    raise ValueError("GENERATION_RECORD_INVALID")
+
+
+def load_manifest_from_record(
+    directory: Path,
+    data: object,
+) -> tuple[dict[str, Any], dict[str, tuple[int, int, int, int, int]], bool]:
+    if type(data) is dict and "occurrences_sidecar" in data:
+        header = _require_closed_dict(data, _MANIFEST_SIDECAR_FIELDS, "GENERATION_RECORD_INVALID")
+        ref = parse_sidecar_ref(header["occurrences_sidecar"], "manifest")
+        raw_lines, fstat_info = read_verified_jsonl_sidecar(directory, "manifest", ref)
+        included: list[str] = []
+        excluded: list[dict[str, str]] = []
+        for line in raw_lines:
+            _append_occurrence_line(line, included, excluded)
+        manifest_dict = {k: v for k, v in header.items() if k != "occurrences_sidecar"}
+        manifest_dict["included_occurrence_ids"] = included
+        manifest_dict["excluded_occurrences"] = excluded
+        return manifest_dict, {ref.relative_path: fstat_info}, True
+    _require(type(data) is dict, "GENERATION_RECORD_INVALID")
+    return data, {}, False
+
+
+def manifest_to_dict(manifest: Any) -> dict[str, Any]:
+    return {
+        "schema_id": "vip.personal-local.library-generation-manifest.v1",
+        "generation_id": manifest.generation_id,
+        "library_id": manifest.library_id,
+        "inventory_id": manifest.inventory_id,
+        "inventory_revision_id": manifest.inventory_revision_id,
+        "inventory_sha256": manifest.inventory_sha256,
+        "inventory_state": "VERIFIED",
+        "coverage_state": manifest.coverage_state,
+        "included_occurrence_ids": list(manifest.included_occurrence_ids),
+        "excluded_occurrences": [
+            {"occurrence_id": occ_id, "reason_code": reason}
+            for occ_id, reason in manifest.excluded_occurrences
+        ],
+        "artifacts": [
+            {
+                "artifact_id": art.artifact_id,
+                "kind": art.kind,
+                "relative_path": art.relative_path,
+                "sha256": art.sha256,
+                "byte_count": art.byte_count,
+            }
+            for art in manifest.artifacts
+        ],
+    }
+
+
+def _iter_inventory_entry_dicts(inventory: InventorySnapshot) -> Iterator[dict[str, Any]]:
+    for entry in inventory.entries:
+        yield {
+            "relative_path": entry.relative_path,
+            "occurrence_id": entry.occurrence_id,
+            "content_id": entry.content_id,
+            "source_revision_id": entry.source_revision_id,
+            "size_bytes": entry.size_bytes,
+            "modified_ns": entry.modified_ns,
+            "sha256": entry.sha256,
+            "relocation_candidate_for": entry.relocation_candidate_for,
+        }
+
+
+def _iter_manifest_occurrence_lines(manifest: Any) -> Iterator[dict[str, Any]]:
+    for occ_id in manifest.included_occurrence_ids:
+        yield {"kind": "included", "occurrence_id": occ_id}
+    for occ_id, reason in manifest.excluded_occurrences:
+        yield {"kind": "excluded", "occurrence_id": occ_id, "reason_code": reason}
+
+
+def _build_manifest_sidecar_header(manifest: Any, ref: SidecarRef) -> dict[str, Any]:
+    header = manifest_to_dict(manifest)
+    header.pop("included_occurrence_ids")
+    header.pop("excluded_occurrences")
+    header["occurrences_sidecar"] = ref.to_dict()
+    return header
+
+
+def serialize_v2_sidecar_record(
+    directory: Path,
+    inventory: InventorySnapshot,
+    manifest: Any,
+    identity_and_job: tuple[Any, str],
+) -> tuple[bytes, str]:
+    """Spill bulk inventory entries and manifest occurrence lists to JSONL sidecars."""
+    identity, job_id = identity_and_job
+    inv_ref = write_canonical_jsonl_sidecar(
+        directory, "inventory", _iter_inventory_entry_dicts(inventory)
+    )
+    man_ref = write_canonical_jsonl_sidecar(
+        directory, "manifest", _iter_manifest_occurrence_lines(manifest)
+    )
+    inventory_header = {
+        "library_id": inventory.library_id,
+        "entries_sidecar": inv_ref.to_dict(),
+        "issues": [{"path": issue.path, "code": issue.code} for issue in inventory.issues],
+    }
+    raw = canonical_bytes(dict(
+        schema_id=_PUBLICATION_RECORD_V2_SCHEMA,
+        source_revision_derivation_id=SOURCE_REVISION_DERIVATION_ID,
+        manifest_sha256=manifest.sha256,
+        inventory=inventory_header,
+        generation=identity.video_generation_id,
+        revision=identity.video_revision_id,
+        job_id=job_id,
+        manifest=_build_manifest_sidecar_header(manifest, man_ref),
     ))
     return raw, hashlib.sha256(raw).hexdigest()

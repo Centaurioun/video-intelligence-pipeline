@@ -27,8 +27,65 @@ from ._personal_library_streaming import (
 )
 
 
+def _entry_to_canonical_dict(entry: Any) -> dict[str, Any]:
+    return {
+        "relative_path": entry.relative_path,
+        "occurrence_id": entry.occurrence_id,
+        "content_id": entry.content_id,
+        "source_revision_id": entry.source_revision_id,
+        "size_bytes": entry.size_bytes,
+        "modified_ns": entry.modified_ns,
+        "sha256": entry.sha256,
+        "relocation_candidate_for": entry.relocation_candidate_for,
+    }
+
+
+def _validate_inventory_entries(raw_entries: tuple[Any, ...], entry_cls: type) -> list[Any]:
+    seen_paths: set[str] = set()
+    seen_occs: set[str] = set()
+    entries: list[Any] = []
+    for entry in raw_entries:
+        if type(entry) is not entry_cls:
+            raise ValueError("LIBRARY_GENERATION_INVENTORY_ENTRY_INVALID")
+        if entry.relative_path in seen_paths or entry.occurrence_id in seen_occs:
+            raise ValueError("LIBRARY_GENERATION_INVENTORY_DUPLICATE_ENTRY")
+        seen_paths.add(entry.relative_path)
+        seen_occs.add(entry.occurrence_id)
+        entries.append(entry)
+    entries.sort(key=lambda item: (item.relative_path.casefold(), item.relative_path))
+    return entries
+
+
+def _validate_inventory_issues(raw_issues: tuple[Any, ...], issue_cls: type) -> list[Any]:
+    issues: list[Any] = []
+    for issue in raw_issues:
+        if type(issue) is not issue_cls:
+            raise ValueError("LIBRARY_GENERATION_INVENTORY_ISSUE_INVALID")
+        issues.append(issue)
+    issues.sort(key=lambda item: (item.path.casefold(), item.path, item.code))
+    return issues
+
+
+def _stream_inventory_digest(library_id: str, entries: list[Any], issues: list[Any]) -> str:
+    hasher = hashlib.sha256()
+    hasher.update(b'{"entries":[')
+    for idx, entry in enumerate(entries):
+        if idx > 0:
+            hasher.update(b",")
+        hasher.update(canonical_bytes(_entry_to_canonical_dict(entry)))
+    hasher.update(b'],"issues":[')
+    for idx, issue in enumerate(issues):
+        if idx > 0:
+            hasher.update(b",")
+        hasher.update(canonical_bytes({"code": issue.code, "path": issue.path}))
+    hasher.update(b'],"library_id":')
+    hasher.update(canonical_bytes(library_id))
+    hasher.update(b',"schema_id":"vip.personal-local.inventory-snapshot.v1"}')
+    return hasher.hexdigest()
+
+
 def inventory_snapshot_sha256(inventory: object) -> str:
-    """Commit to the full CP05-B inventory snapshot, including scan issues."""
+    """Commit to the full CP05-B inventory snapshot via streaming canonical SHA-256."""
     from .personal_library_inventory import InventoryEntry, InventoryIssue, InventorySnapshot
 
     if type(inventory) is not InventorySnapshot:
@@ -37,33 +94,9 @@ def inventory_snapshot_sha256(inventory: object) -> str:
         raise ValueError("LIBRARY_GENERATION_INVENTORY_ID_INVALID")
     if type(inventory.entries) is not tuple or type(inventory.issues) is not tuple:
         raise ValueError("LIBRARY_GENERATION_INVENTORY_RECORD_INVALID")
-    entries = []
-    for entry in inventory.entries:
-        if type(entry) is not InventoryEntry:
-            raise ValueError("LIBRARY_GENERATION_INVENTORY_ENTRY_INVALID")
-        entries.append({
-            "relative_path": entry.relative_path, "occurrence_id": entry.occurrence_id,
-            "content_id": entry.content_id, "source_revision_id": entry.source_revision_id,
-            "size_bytes": entry.size_bytes, "modified_ns": entry.modified_ns,
-            "sha256": entry.sha256, "relocation_candidate_for": entry.relocation_candidate_for,
-        })
-    issues = []
-    for issue in inventory.issues:
-        if type(issue) is not InventoryIssue:
-            raise ValueError("LIBRARY_GENERATION_INVENTORY_ISSUE_INVALID")
-        issues.append({"path": issue.path, "code": issue.code})
-    entries.sort(key=lambda item: (item["relative_path"].casefold(), item["relative_path"]))
-    issues.sort(key=lambda item: (item["path"].casefold(), item["path"], item["code"]))
-    if (len({item["relative_path"] for item in entries}) != len(entries)
-            or len({item["occurrence_id"] for item in entries}) != len(entries)):
-        raise ValueError("LIBRARY_GENERATION_INVENTORY_DUPLICATE_ENTRY")
-    raw = canonical_bytes({
-        "schema_id": "vip.personal-local.inventory-snapshot.v1",
-        "library_id": inventory.library_id,
-        "entries": entries,
-        "issues": issues,
-    })
-    return hashlib.sha256(raw).hexdigest()
+    entries = _validate_inventory_entries(inventory.entries, InventoryEntry)
+    issues = _validate_inventory_issues(inventory.issues, InventoryIssue)
+    return _stream_inventory_digest(inventory.library_id, entries, issues)
 
 
 def inventory_issue_occurrence_id(inventory: object, issue: object) -> str:
@@ -125,8 +158,8 @@ def _build_validated_manifest(
     return result
 
 
-def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int = DEFAULT_MAX_MANIFEST_BYTES
+def validate_library_generation_manifest(raw: bytes | dict[str, Any], *, expected_sha256: str, inventory: object,
+                                         max_bytes: int | None = DEFAULT_MAX_MANIFEST_BYTES
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
     item, actual = parse_manifest_envelope(raw, expected_sha256, max_bytes)
@@ -137,8 +170,9 @@ def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, in
         item, inventory, state, inventory_issue_occurrence_id
     )
     artifacts = validate_manifest_artifacts(item["artifacts"], GenerationArtifactReference)
+    canonical_payload = raw if type(raw) is bytes else b""
     return _build_validated_manifest(
-        item, state, (included, excluded, artifacts), (actual, raw)
+        item, state, (included, excluded, artifacts), (actual, canonical_payload)
     )
 
 
