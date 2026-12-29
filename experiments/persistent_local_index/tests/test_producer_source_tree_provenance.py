@@ -247,3 +247,58 @@ def test_verify_receipt_preserves_compatibility_with_valid_lowercase_hex_tree_sh
         finding="valid historical lowercase hex tree sha",
     )
     assert len(att_sha) == 64
+
+
+def test_producer_source_sha_bounds_git_timeout_and_handles_hung_child(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import subprocess
+    import sys
+    import time
+
+    seen_timeouts: list[object] = []
+    real_run = subprocess.run
+
+    def spy_run(cmd, *args, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(provenance_module.subprocess, "run", spy_run)
+    revision = provenance_module._producer_source_sha()
+    assert len(revision) == 40
+    assert seen_timeouts == [10.0]
+
+    # Slow valid work within small test budget succeeds
+    monkeypatch.setattr(provenance_module, "_GIT_REVISION_TIMEOUT_SECONDS", 0.5)
+    monkeypatch.setattr(
+        provenance_module.subprocess,
+        "run",
+        lambda cmd, *a, **k: real_run(
+            [sys.executable, "-c", f"import time; time.sleep(0.03); print({'a' * 40!r})"],
+            check=True, capture_output=True, text=True, timeout=k.get("timeout"),
+        ),
+    )
+    assert provenance_module._producer_source_sha() == "a" * 40
+
+    # Hung synthetic child fails closed with PRODUCER_SOURCE_REVISION_UNAVAILABLE
+    monkeypatch.setattr(provenance_module, "_GIT_REVISION_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(
+        provenance_module.subprocess,
+        "run",
+        lambda cmd, *a, **k: real_run(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            check=True, capture_output=True, text=True, timeout=k.get("timeout"),
+        ),
+    )
+    started = time.monotonic()
+    with pytest.raises(ValueError, match="PRODUCER_SOURCE_REVISION_UNAVAILABLE"):
+        provenance_module._producer_source_sha()
+    assert time.monotonic() - started < 1.5
+
+    # Direct TimeoutExpired mock also fails closed cleanly
+    def raise_timeout(cmd, *a, **k):
+        raise subprocess.TimeoutExpired(cmd, k.get("timeout", 10.0))
+
+    monkeypatch.setattr(provenance_module.subprocess, "run", raise_timeout)
+    with pytest.raises(ValueError, match="PRODUCER_SOURCE_REVISION_UNAVAILABLE"):
+        provenance_module._producer_source_sha()
