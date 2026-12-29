@@ -6,7 +6,7 @@ point and video persistence/retrieval, and incompatible-identity refusal.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 import hashlib
 import io
@@ -773,6 +773,11 @@ def run_with_process_watchdog(
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Supervise a single qualification subprocess with an external wall-clock timeout."""
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        raise ValueError("EG2_WATCHDOG_TIMEOUT_INVALID")
+    bounded_timeout = float(timeout_seconds)
+    if not math.isfinite(bounded_timeout) or bounded_timeout <= 0:
+        raise ValueError("EG2_WATCHDOG_TIMEOUT_INVALID")
     work_root = Path(work_root)
     if work_root.exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
@@ -796,8 +801,10 @@ def run_with_process_watchdog(
             proc.kill()
         proc.wait(timeout=2)
         work_root.mkdir(parents=True, exist_ok=True)
-        (work_root / "stdout.partial.log").write_bytes(exc.stdout or b"")
-        (work_root / "stderr.partial.log").write_bytes(exc.stderr or b"")
+        partial_stdout = exc.stdout.encode("utf-8", errors="replace") if isinstance(exc.stdout, str) else (exc.stdout or b"")
+        partial_stderr = exc.stderr.encode("utf-8", errors="replace") if isinstance(exc.stderr, str) else (exc.stderr or b"")
+        (work_root / "stdout.partial.log").write_bytes(partial_stdout)
+        (work_root / "stderr.partial.log").write_bytes(partial_stderr)
         (work_root / "eg2_failure_receipt.json").write_text(
             json.dumps(
                 {
@@ -880,12 +887,46 @@ def _validate_candidate_bound_b12_harness(binding: object, observer_sha256: str)
         raise ValueError("EG2_B12_QUALIFICATION_HARNESS_MISMATCH")
 
 
+_EG2_GIT_TIMEOUT_SECONDS = 15.0
+
+
+def _git_rev_parse(repo: Path, *argv: str, timeout: float) -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(repo), *argv], text=True, timeout=timeout,
+        ).strip()
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("EG2_CANDIDATE_GIT_TIMEOUT") from exc
+
+
+def _verify_candidate_git_identity(
+    repo: Path,
+    release: Mapping[str, object],
+    record: Mapping[str, object],
+    *,
+    timeout: float = _EG2_GIT_TIMEOUT_SECONDS,
+) -> str:
+    observed_commit = _git_rev_parse(repo, "rev-parse", "HEAD", timeout=timeout)
+    observed_tree = _git_rev_parse(repo, "rev-parse", "HEAD^{tree}", timeout=timeout)
+    expected_commit = (release["candidate_commit"], record["source_commit"])
+    expected_tree = (release["candidate_tree"], record["source_tree"])
+    if (observed_commit, observed_commit) != expected_commit or (observed_tree, observed_tree) != expected_tree:
+        raise ValueError("EG2_CANDIDATE_SOURCE_IDENTITY_MISMATCH")
+    try:
+        subprocess.check_call(
+            ["git", "-C", str(repo), "verify-commit", observed_commit],
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("EG2_CANDIDATE_GIT_TIMEOUT") from exc
+    return observed_commit
+
+
 def _run_direct_modality_attempt(args: object) -> int:
     """Validate a mode-bound R223 release before either preflight or execution."""
     import importlib.metadata
     import platform
     import stat
-    import subprocess
     from .eg2_candidate_identity import (
         b12_synthetic_qualification_loader_scope,
         load_trusted_precall_binding,
@@ -951,17 +992,7 @@ def _run_direct_modality_attempt(args: object) -> int:
     if Path(args.work_root).exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
 
-    def git(*argv: str) -> str:
-        return subprocess.check_output(["git", "-C", str(repo), *argv], text=True).strip()
-
-    observed_commit = git("rev-parse", "HEAD")
-    observed_tree = git("rev-parse", "HEAD^{tree}")
-    if (observed_commit != release["candidate_commit"]
-            or observed_tree != release["candidate_tree"]
-            or observed_commit != record["source_commit"]
-            or observed_tree != record["source_tree"]):
-        raise ValueError("EG2_CANDIDATE_SOURCE_IDENTITY_MISMATCH")
-    subprocess.check_call(["git", "-C", str(repo), "verify-commit", observed_commit])
+    _verify_candidate_git_identity(repo, release, record)
     source_digests = _verify_candidate_source_implementation_digests(
         repo, record["source_implementation_digests"],
     )
