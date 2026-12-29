@@ -5,6 +5,7 @@ worker target supplied by the Controller and application adapters.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import fcntl
 import math
 import multiprocessing
@@ -15,9 +16,26 @@ from pathlib import Path
 import stat
 import threading
 import time
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, NoReturn
 
 from .personal_model_resources import ProcessRSSMonitor, ResourceMonitorError
+
+_STARTUP_PROGRESS_KINDS = frozenset({"starting", "lock_acquired", "constructing"})
+
+
+def _is_positive_finite(value: Any) -> bool:
+    if type(value) not in (int, float):
+        return False
+    return math.isfinite(value) and value > 0
+
+
+def _close_quietly(connection: Connection | None) -> None:
+    if connection is None:
+        return
+    try:
+        connection.close()
+    except OSError:
+        pass
 
 
 class GuardianError(RuntimeError):
@@ -169,6 +187,394 @@ def _start_worker(
     return process, guardian_end, {"kind": "starting"}
 
 
+@dataclass
+class _PendingRequest:
+    cmd_seq: int | None
+    req_id: Any
+    deadline: float
+    aborted: bool = False
+
+
+@dataclass
+class _GuardianRuntime:
+    context: multiprocessing.context.BaseContext
+    controller_connection: Connection
+    lock_path: str
+    worker_target: Callable[..., Any]
+    worker_args: tuple[Any, ...]
+    startup_timeout: float
+    termination_grace: float
+    stop_event: Any
+    max_rss_bytes: int | None
+    rss_sample_interval: float
+    abort_recv: Connection | None = None
+    worker_process: multiprocessing.Process | None = None
+    worker_connection: Connection | None = None
+    worker_failure_code: str | None = None
+    rss_monitor: ProcessRSSMonitor | None = None
+
+    def has_live_worker(self) -> bool:
+        if self.worker_process is None or self.worker_connection is None:
+            return False
+        return self.worker_process.is_alive()
+
+    def stop_owned_worker(self) -> bool:
+        if self.worker_process is None or self.worker_connection is None:
+            return True
+        process, connection = self.worker_process, self.worker_connection
+        stopped = _stop_owned_worker(
+            process, connection, termination_grace=self.termination_grace,
+        )
+        if not stopped:
+            return False
+        process.join()
+        self.worker_process = None
+        self.worker_connection = None
+        return True
+
+    def retain_owner_until_worker_exit(self) -> None:
+        """After bounded termination attempts, keep ownership until wait confirms exit."""
+        process = self.worker_process
+        if process is None:
+            return
+        while process.is_alive():
+            process.join(0.1)
+        process.join()
+        _close_quietly(self.worker_connection)
+        self.worker_process = None
+        self.worker_connection = None
+
+    def stop_or_retain_worker(self) -> bool:
+        if self.worker_process is None or self.worker_connection is None:
+            return True
+        if self.stop_owned_worker():
+            return True
+        self.retain_owner_until_worker_exit()
+        return False
+
+    def resource_failure(self, *, force: bool = False) -> str | None:
+        if self.worker_process is None or not self.worker_process.is_alive():
+            return None
+        if self.rss_monitor is None or self.stop_event.is_set():
+            return None
+        try:
+            threshold = self.rss_monitor.check(self.worker_process.pid, force=force)
+        except ResourceMonitorError:
+            logging.error(
+                "Worker RSS unavailable pid=%d alive=%s exitcode=%s t=%d",
+                self.worker_process.pid,
+                self.worker_process.is_alive(),
+                self.worker_process.exitcode,
+                time.monotonic_ns(),
+            )
+            return "WORKER_RSS_MONITOR_UNAVAILABLE"
+        if threshold is not None:
+            return "WORKER_RSS_THRESHOLD_EXCEEDED"
+        return None
+
+    def send(self, value: Mapping[str, Any], *, seq: int | None = None) -> bool:
+        payload = dict(value)
+        payload["seq"] = seq
+        try:
+            self.controller_connection.send(payload)
+            return True
+        except (BrokenPipeError, EOFError, OSError):
+            return False
+
+    def close_channels(self) -> None:
+        _close_quietly(self.abort_recv)
+        _close_quietly(self.controller_connection)
+
+    def _check_startup_abort(self) -> dict[str, Any] | None:
+        if self.stop_event.is_set():
+            stopped = self.stop_owned_worker()
+            code = "EMERGENCY_STOPPED" if stopped else "WORKER_REAP_UNCONFIRMED"
+            return {"kind": "error", "code": code}
+        resource_error = self.resource_failure()
+        if resource_error:
+            stopped = self.stop_owned_worker()
+            code = resource_error if stopped else "WORKER_REAP_UNCONFIRMED"
+            self.worker_failure_code = code
+            return {"kind": "error", "code": code}
+        return None
+
+    def _is_construction_blocked(self, deadline: float) -> bool:
+        if self.stop_event.is_set() or time.monotonic() >= deadline:
+            return True
+        if self.worker_process is None or not self.worker_process.is_alive():
+            return True
+        latest = None if self.rss_monitor is None else self.rss_monitor.latest
+        return latest is None or latest.process_id != self.worker_process.pid
+
+    def _handle_lock_acquired(
+        self, status: dict[str, Any], deadline: float,
+    ) -> dict[str, Any] | None:
+        nonce = status.get("nonce")
+        if status.get("kind") != "lock_acquired":
+            return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
+        if not isinstance(nonce, str) or len(nonce) != 32:
+            return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
+        self.rss_monitor = ProcessRSSMonitor(
+            self.max_rss_bytes or (2**63 - 1), interval=self.rss_sample_interval,
+        )
+        error = self.resource_failure()
+        if error:
+            return {"kind": "error", "code": error}
+        if self._is_construction_blocked(deadline):
+            return {"kind": "error", "code": "WORKER_CONSTRUCTION_BLOCKED"}
+        try:
+            assert self.worker_connection is not None
+            self.worker_connection.send({"kind": "construct", "nonce": nonce})
+        except (EOFError, OSError):
+            return {"kind": "error", "code": "WORKER_START_FAILED"}
+        return None
+
+    def _handle_worker_ready(
+        self, status: dict[str, Any], deadline: float,
+    ) -> dict[str, Any]:
+        # Fast construction may finish inside a periodic sample interval.
+        error = self.resource_failure(force=True)
+        if error:
+            return {"kind": "error", "code": error}
+        if self.stop_event.is_set() or time.monotonic() >= deadline:
+            return {"kind": "error", "code": "WORKER_START_FAILED"}
+        if self.worker_process is None or not self.worker_process.is_alive():
+            return {"kind": "error", "code": "WORKER_START_FAILED"}
+        self.worker_failure_code = None
+        return status
+
+    def _handle_startup_message(self, deadline: float) -> dict[str, Any] | None:
+        assert self.worker_connection is not None
+        assert self.worker_process is not None
+        try:
+            status = self.worker_connection.recv()
+        except (EOFError, OSError):
+            self.worker_process.join(self.termination_grace)
+            return {"kind": "error", "code": "WORKER_START_FAILED"}
+        if type(status) is not dict:
+            return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
+        if status.get("kind") == "error":
+            self.worker_process.join(self.termination_grace)
+            return status
+        if self.rss_monitor is None:
+            return self._handle_lock_acquired(status, deadline)
+        kind = status.get("kind")
+        if kind == "ready":
+            return self._handle_worker_ready(status, deadline)
+        if kind == "lock_acquired":
+            return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
+        if not self.send(status, seq=None):
+            return {"kind": "error", "code": "CONTROLLER_DISCONNECTED"}
+        return None
+
+    def start_worker(self) -> dict[str, Any]:
+        self.rss_monitor = None
+        deadline = time.monotonic() + self.startup_timeout
+        self.worker_process, self.worker_connection, _ = _start_worker(
+            self.context, self.lock_path, self.worker_target,
+            self.worker_args, self.stop_event, deadline,
+        )
+        while time.monotonic() < deadline:
+            aborted = self._check_startup_abort()
+            if aborted is not None:
+                return aborted
+            remaining = max(0.0, deadline - time.monotonic())
+            if self.worker_connection.poll(min(0.05, remaining)):
+                result = self._handle_startup_message(deadline)
+                if result is not None:
+                    return result
+            elif not self.worker_process.is_alive():
+                self.worker_process.join()
+                return {"kind": "error", "code": "WORKER_EXITED_DURING_STARTUP"}
+        return {"kind": "error", "code": "WORKER_START_TIMEOUT"}
+
+
+def _drain_matching_abort(
+    abort_recv: Connection | None, cmd_seq: int | None, req_id: Any,
+) -> bool:
+    if abort_recv is None:
+        return False
+    matched = False
+    try:
+        while abort_recv.poll(0):
+            abort_msg = abort_recv.recv()
+            if type(abort_msg) is not dict:
+                continue
+            if abort_msg.get("seq") == cmd_seq and abort_msg.get("request_id") == req_id:
+                matched = True
+    except (EOFError, OSError):
+        pass
+    return matched
+
+
+def _is_valid_request_command(command: Mapping[str, Any]) -> bool:
+    if command.get("kind") != "request" or type(command.get("message")) is not dict:
+        return False
+    return _is_positive_finite(command.get("timeout"))
+
+
+def _abort_for_emergency_stop(runtime: _GuardianRuntime, cmd_seq: int | None) -> bool:
+    stopped = runtime.stop_owned_worker()
+    code = "EMERGENCY_STOPPED" if stopped else "WORKER_REAP_UNCONFIRMED"
+    runtime.send({"kind": "error", "code": code}, seq=cmd_seq)
+    if not stopped:
+        runtime.retain_owner_until_worker_exit()
+    return False
+
+
+def _stop_worker_for_error(
+    runtime: _GuardianRuntime, error_code: str, cmd_seq: int | None,
+) -> bool:
+    stopped = runtime.stop_owned_worker()
+    runtime.worker_failure_code = error_code if stopped else "WORKER_REAP_UNCONFIRMED"
+    if not runtime.send({"kind": "error", "code": runtime.worker_failure_code}, seq=cmd_seq):
+        return False
+    if not stopped:
+        runtime.retain_owner_until_worker_exit()
+        return False
+    return True
+
+
+def _cancel_active_request(runtime: _GuardianRuntime, cmd_seq: int | None) -> bool:
+    # Wait up to 2.0s for clean worker exit before forceful stop.
+    if runtime.worker_process is not None and runtime.worker_process.is_alive():
+        runtime.worker_process.join(2.0)
+    stopped = runtime.stop_owned_worker()
+    if stopped:
+        runtime.worker_failure_code = "WORKER_REQUEST_CANCELED"
+        return runtime.send({"kind": "error", "code": "WORKER_REQUEST_CANCELED"}, seq=cmd_seq)
+    runtime.worker_failure_code = "WORKER_REAP_UNCONFIRMED"
+    if not runtime.send({"kind": "error", "code": "WORKER_REAP_UNCONFIRMED"}, seq=cmd_seq):
+        return False
+    runtime.retain_owner_until_worker_exit()
+    return False
+
+
+def _handle_request_transport_error(
+    runtime: _GuardianRuntime, cmd_seq: int | None,
+) -> bool:
+    stopped = runtime.stop_owned_worker()
+    runtime.worker_failure_code = "WORKER_UNAVAILABLE" if stopped else "WORKER_REAP_UNCONFIRMED"
+    runtime.send({"kind": "error", "code": runtime.worker_failure_code}, seq=cmd_seq)
+    if not stopped:
+        runtime.retain_owner_until_worker_exit()
+        return False
+    # Explicit restart remains available after confirmed teardown;
+    # the failed request is terminal and is never replayed.
+    return True
+
+
+def _await_worker_response(
+    runtime: _GuardianRuntime, pending: _PendingRequest,
+) -> bool:
+    assert runtime.worker_connection is not None
+    while time.monotonic() < pending.deadline:
+        if runtime.stop_event.is_set():
+            return _abort_for_emergency_stop(runtime, pending.cmd_seq)
+        if _drain_matching_abort(runtime.abort_recv, pending.cmd_seq, pending.req_id):
+            pending.aborted = True
+        if pending.aborted:
+            return _cancel_active_request(runtime, pending.cmd_seq)
+        resource_error = runtime.resource_failure()
+        if resource_error:
+            return _stop_worker_for_error(runtime, resource_error, pending.cmd_seq)
+        remaining = max(0.0, pending.deadline - time.monotonic())
+        if runtime.worker_connection.poll(min(0.05, remaining)):
+            response = runtime.worker_connection.recv()
+            payload = response if type(response) is dict else {
+                "kind": "error", "code": "WORKER_PROTOCOL_INVALID",
+            }
+            return runtime.send(payload, seq=pending.cmd_seq)
+    return _stop_worker_for_error(runtime, "WORKER_REQUEST_TIMEOUT", pending.cmd_seq)
+
+
+def _handle_close_command(runtime: _GuardianRuntime, cmd_seq: int | None) -> bool:
+    stopped = runtime.stop_owned_worker()
+    if not stopped:
+        runtime.send({"kind": "error", "code": "WORKER_REAP_FAILED"}, seq=cmd_seq)
+        runtime.retain_owner_until_worker_exit()
+        return False
+    runtime.send({"kind": "stopped"}, seq=cmd_seq)
+    return False
+
+
+def _handle_restart_command(runtime: _GuardianRuntime, cmd_seq: int | None) -> bool:
+    if runtime.worker_process is not None or runtime.worker_connection is not None:
+        return runtime.send(
+            {"kind": "error", "code": "WORKER_OWNERSHIP_UNCONFIRMED"}, seq=cmd_seq,
+        )
+    status = runtime.start_worker()
+    if not runtime.send(status, seq=cmd_seq):
+        return False
+    if status.get("kind") != "ready":
+        if not runtime.stop_or_retain_worker():
+            return False
+        runtime.worker_failure_code = str(status.get("code", "WORKER_RESTART_FAILED"))
+    return True
+
+
+def _handle_request_command(
+    runtime: _GuardianRuntime, command: Mapping[str, Any], cmd_seq: int | None,
+) -> bool:
+    if not _is_valid_request_command(command):
+        return runtime.send({"kind": "error", "code": "GUARDIAN_COMMAND_INVALID"}, seq=cmd_seq)
+    if not runtime.has_live_worker():
+        code = runtime.worker_failure_code or "WORKER_UNAVAILABLE"
+        return runtime.send({"kind": "error", "code": code}, seq=cmd_seq)
+    # Drain stale abort frames from earlier requests before dispatching this request.
+    req_id = command["message"].get("request_id")
+    pending = _PendingRequest(
+        cmd_seq=cmd_seq,
+        req_id=req_id,
+        deadline=time.monotonic() + float(command["timeout"]),
+        aborted=_drain_matching_abort(runtime.abort_recv, cmd_seq, req_id),
+    )
+    try:
+        assert runtime.worker_connection is not None
+        runtime.worker_connection.send(command["message"])
+        pending.deadline = time.monotonic() + float(command["timeout"])
+        return _await_worker_response(runtime, pending)
+    except (BrokenPipeError, EOFError, OSError):
+        return _handle_request_transport_error(runtime, cmd_seq)
+
+
+def _check_idle_health(runtime: _GuardianRuntime) -> bool:
+    if runtime.stop_event.is_set():
+        return _abort_for_emergency_stop(runtime, None)
+    if runtime.worker_process is not None and not runtime.worker_process.is_alive():
+        runtime.worker_process.join()  # Reap before exposing replacement eligibility.
+        exitcode = runtime.worker_process.exitcode
+        _close_quietly(runtime.worker_connection)
+        runtime.worker_process = None
+        runtime.worker_connection = None
+        if not runtime.send({"kind": "worker_exited", "exitcode": exitcode}, seq=None):
+            return False
+    resource_error = runtime.resource_failure()
+    if resource_error:
+        stopped = runtime.stop_owned_worker()
+        runtime.worker_failure_code = resource_error if stopped else "WORKER_REAP_UNCONFIRMED"
+        if not stopped:
+            if not runtime.send({"kind": "error", "code": runtime.worker_failure_code}):
+                return False
+            runtime.retain_owner_until_worker_exit()
+            return False
+    return True
+
+
+def _dispatch_command(runtime: _GuardianRuntime, command: Any) -> bool:
+    if type(command) is not dict:
+        return runtime.send({"kind": "error", "code": "GUARDIAN_COMMAND_INVALID"})
+    cmd_seq = command.get("seq")
+    if type(cmd_seq) is not int:
+        cmd_seq = None
+    kind = command.get("kind")
+    if kind == "close":
+        return _handle_close_command(runtime, cmd_seq)
+    if kind == "restart":
+        return _handle_restart_command(runtime, cmd_seq)
+    return _handle_request_command(runtime, command, cmd_seq)
+
+
 def _guardian_main(
     controller_connection: Connection,
     lock_path: str,
@@ -182,328 +588,71 @@ def _guardian_main(
     abort_recv: Connection | None = None,
 ) -> None:
     """Own one worker directly and reap it before any explicit replacement."""
-    context = multiprocessing.get_context("spawn")
-    worker_process: multiprocessing.Process | None = None
-    worker_connection: Connection | None = None
-    worker_failure_code: str | None = None
-    rss_monitor = None
-
-    def stop_owned_worker() -> bool:
-        nonlocal worker_process, worker_connection
-        if worker_process is None or worker_connection is None:
-            return True
-        process, connection = worker_process, worker_connection
-        stopped = _stop_owned_worker(process, connection,
-                                     termination_grace=termination_grace)
-        if not stopped:
-            return False
-        process.join()
-        worker_process = None
-        worker_connection = None
-        return True
-
-    def retain_owner_until_worker_exit() -> None:
-        """After bounded termination attempts, keep ownership until wait confirms exit."""
-        nonlocal worker_process, worker_connection
-        process = worker_process
-        if process is None:
-            return
-        while process.is_alive():
-            process.join(0.1)
-        process.join()
-        if worker_connection is not None:
-            try:
-                worker_connection.close()
-            except OSError:
-                pass
-        worker_process = None
-        worker_connection = None
-
-    def resource_failure(*, force=False) -> str | None:
-        if worker_process is None or not worker_process.is_alive() or rss_monitor is None:
-            return None
-        if stop_event.is_set():
-            return None
-        try:
-            threshold = rss_monitor.check(worker_process.pid, force=force)
-        except ResourceMonitorError:
-            logging.error("Worker RSS unavailable pid=%d alive=%s exitcode=%s t=%d",
-                          worker_process.pid, worker_process.is_alive(), worker_process.exitcode, time.monotonic_ns())
-            return "WORKER_RSS_MONITOR_UNAVAILABLE"
-        if threshold is not None:
-            return "WORKER_RSS_THRESHOLD_EXCEEDED"
-        return None
-
-    def send(value: Mapping[str, Any], *, seq: int | None = None) -> bool:
-        payload = dict(value)
-        payload["seq"] = seq
-        try:
-            controller_connection.send(payload)
-            return True
-        except (BrokenPipeError, EOFError, OSError):
-            return False
-
-    def start_worker() -> dict[str, Any]:
-        nonlocal worker_process, worker_connection, worker_failure_code, rss_monitor
-        rss_monitor = None
-        deadline = time.monotonic() + startup_timeout
-        worker_process, worker_connection, _ = _start_worker(
-            context, lock_path, worker_target, worker_args, stop_event, deadline,
-        )
-        while time.monotonic() < deadline:
-            if stop_event.is_set():
-                stopped = stop_owned_worker()
-                return {"kind": "error", "code":
-                        "EMERGENCY_STOPPED" if stopped else "WORKER_REAP_UNCONFIRMED"}
-            resource_error = resource_failure()
-            if resource_error:
-                stopped = stop_owned_worker()
-                code = resource_error if stopped else "WORKER_REAP_UNCONFIRMED"
-                worker_failure_code = code
-                return {"kind": "error", "code": code}
-            remaining = max(0.0, deadline - time.monotonic())
-            if worker_connection.poll(min(0.05, remaining)):
-                try:
-                    status = worker_connection.recv()
-                except (EOFError, OSError):
-                    worker_process.join(termination_grace)
-                    return {"kind": "error", "code": "WORKER_START_FAILED"}
-                if type(status) is not dict:
-                    return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
-                if status.get("kind") == "error":
-                    worker_process.join(termination_grace)
-                    return status
-                if rss_monitor is None:
-                    nonce = status.get("nonce")
-                    if status.get("kind") != "lock_acquired" or not isinstance(nonce, str) or len(nonce) != 32:
-                        return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
-                    rss_monitor = ProcessRSSMonitor(max_rss_bytes or (2**63 - 1), interval=rss_sample_interval)
-                    error = resource_failure()
-                    if error:
-                        return {"kind": "error", "code": error}
-                    if (stop_event.is_set() or time.monotonic() >= deadline or not worker_process.is_alive()
-                            or rss_monitor.latest is None or rss_monitor.latest.process_id != worker_process.pid):
-                        return {"kind": "error", "code": "WORKER_CONSTRUCTION_BLOCKED"}
-                    try:
-                        worker_connection.send({"kind": "construct", "nonce": nonce})
-                    except (EOFError, OSError):
-                        return {"kind": "error", "code": "WORKER_START_FAILED"}
-                    continue
-                if status.get("kind") == "ready":
-                    # Fast construction may finish inside a periodic sample interval.
-                    error = resource_failure(force=True)
-                    if error:
-                        return {"kind": "error", "code": error}
-                    if stop_event.is_set() or not worker_process.is_alive() or time.monotonic() >= deadline:
-                        return {"kind": "error", "code": "WORKER_START_FAILED"}
-                    worker_failure_code = None
-                    return status
-                if status.get("kind") == "lock_acquired":
-                    return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
-                if not send(status, seq=None):
-                    return {"kind": "error", "code": "CONTROLLER_DISCONNECTED"}
-            elif not worker_process.is_alive():
-                worker_process.join()
-                return {"kind": "error", "code": "WORKER_EXITED_DURING_STARTUP"}
-        return {"kind": "error", "code": "WORKER_START_TIMEOUT"}
-
+    runtime = _GuardianRuntime(
+        context=multiprocessing.get_context("spawn"),
+        controller_connection=controller_connection,
+        lock_path=lock_path,
+        worker_target=worker_target,
+        worker_args=worker_args,
+        startup_timeout=startup_timeout,
+        termination_grace=termination_grace,
+        stop_event=stop_event,
+        max_rss_bytes=max_rss_bytes,
+        rss_sample_interval=rss_sample_interval,
+        abort_recv=abort_recv,
+    )
     try:
-        initial = start_worker()
-        if not send(initial, seq=None):
+        initial = runtime.start_worker()
+        if not runtime.send(initial, seq=None) or initial.get("kind") != "ready":
             # A disconnected Controller still leaves this Guardian responsible
             # for its registered child. Startup may have reached READY just
             # before the client disappeared.
-            if worker_process is not None and worker_connection is not None:
-                if not stop_owned_worker():
-                    retain_owner_until_worker_exit()
+            runtime.stop_or_retain_worker()
             return
-        if initial.get("kind") != "ready":
-            if worker_process is not None and worker_connection is not None:
-                if not stop_owned_worker():
-                    retain_owner_until_worker_exit()
-            return
-
-        while True:
-            if stop_event.is_set():
-                stopped = stop_owned_worker()
-                send({"kind": "error", "code":
-                      "EMERGENCY_STOPPED" if stopped else "WORKER_REAP_UNCONFIRMED"})
-                if not stopped:
-                    retain_owner_until_worker_exit()
-                return
-            if worker_process is not None and not worker_process.is_alive():
-                worker_process.join()  # Reap before exposing replacement eligibility.
-                exitcode = worker_process.exitcode
-                if worker_connection is not None:
-                    try:
-                        worker_connection.close()
-                    except OSError:
-                        pass
-                worker_process = None
-                worker_connection = None
-                if not send({"kind": "worker_exited", "exitcode": exitcode}, seq=None):
-                    return
-
-            resource_error = resource_failure()
-            if resource_error:
-                stopped = stop_owned_worker()
-                worker_failure_code = resource_error if stopped else "WORKER_REAP_UNCONFIRMED"
-                if not stopped:
-                    if not send({"kind": "error", "code": worker_failure_code}):
-                        return
-                    retain_owner_until_worker_exit()
-                    return
-
+        while _check_idle_health(runtime):
             if not controller_connection.poll(0.05):
                 continue
             try:
                 command = controller_connection.recv()
             except (EOFError, OSError):
                 return
-            if type(command) is not dict:
-                if not send({"kind": "error", "code": "GUARDIAN_COMMAND_INVALID"}):
-                    return
-                continue
-
-            cmd_seq = command.get("seq")
-            if type(cmd_seq) is not int:
-                cmd_seq = None
-            kind = command.get("kind")
-            if kind == "close":
-                stopped = stop_owned_worker()
-                if not stopped:
-                    send({"kind": "error", "code": "WORKER_REAP_FAILED"}, seq=cmd_seq)
-                    retain_owner_until_worker_exit()
-                    return
-                send({"kind": "stopped"}, seq=cmd_seq)
+            if not _dispatch_command(runtime, command):
                 return
-
-            if kind == "restart":
-                if worker_process is not None or worker_connection is not None:
-                    if not send({"kind": "error", "code": "WORKER_OWNERSHIP_UNCONFIRMED"}, seq=cmd_seq):
-                        return
-                    continue
-                status = start_worker()
-                if not send(status, seq=cmd_seq):
-                    return
-                if status.get("kind") != "ready":
-                    if worker_process is not None and worker_connection is not None:
-                        if not stop_owned_worker():
-                            retain_owner_until_worker_exit()
-                            return
-                    worker_failure_code = str(status.get("code", "WORKER_RESTART_FAILED"))
-                continue
-
-            request_timeout = command.get("timeout")
-            if (kind != "request" or type(command.get("message")) is not dict
-                    or type(request_timeout) not in (int, float)
-                    or not math.isfinite(request_timeout) or request_timeout <= 0):
-                if not send({"kind": "error", "code": "GUARDIAN_COMMAND_INVALID"}, seq=cmd_seq):
-                    return
-                continue
-            if worker_process is None or worker_connection is None or not worker_process.is_alive():
-                if not send({"kind": "error", "code": worker_failure_code or "WORKER_UNAVAILABLE"}, seq=cmd_seq):
-                    return
-                continue
-            # Drain stale abort frames from earlier requests before dispatching this request.
-            req_id = command["message"].get("request_id")
-            aborted = False
-            if abort_recv is not None:
-                try:
-                    while abort_recv.poll(0):
-                        abort_msg = abort_recv.recv()
-                        if (type(abort_msg) is dict
-                                and abort_msg.get("seq") == cmd_seq
-                                and abort_msg.get("request_id") == req_id):
-                            aborted = True
-                except (EOFError, OSError):
-                    pass
-            try:
-                worker_connection.send(command["message"])
-                deadline = time.monotonic() + float(request_timeout)
-                while time.monotonic() < deadline:
-                    if stop_event.is_set():
-                        stopped = stop_owned_worker()
-                        send({"kind": "error", "code":
-                              "EMERGENCY_STOPPED" if stopped else "WORKER_REAP_UNCONFIRMED"}, seq=cmd_seq)
-                        if not stopped:
-                            retain_owner_until_worker_exit()
-                        return
-                    if abort_recv is not None:
-                        try:
-                            while abort_recv.poll(0):
-                                abort_msg = abort_recv.recv()
-                                if (type(abort_msg) is dict
-                                        and abort_msg.get("seq") == cmd_seq
-                                        and abort_msg.get("request_id") == req_id):
-                                    aborted = True
-                        except (EOFError, OSError):
-                            pass
-                    if aborted:
-                        # Wait up to 2.0s for clean worker exit before forceful stop.
-                        if worker_process is not None and worker_process.is_alive():
-                            worker_process.join(2.0)
-                        stopped = stop_owned_worker()
-                        if stopped:
-                            worker_failure_code = "WORKER_REQUEST_CANCELED"
-                            if not send({"kind": "error", "code": "WORKER_REQUEST_CANCELED"}, seq=cmd_seq):
-                                return
-                        else:
-                            worker_failure_code = "WORKER_REAP_UNCONFIRMED"
-                            if not send({"kind": "error", "code": "WORKER_REAP_UNCONFIRMED"}, seq=cmd_seq):
-                                return
-                            retain_owner_until_worker_exit()
-                            return
-                        break
-                    resource_error = resource_failure()
-                    if resource_error:
-                        stopped = stop_owned_worker()
-                        worker_failure_code = resource_error if stopped else "WORKER_REAP_UNCONFIRMED"
-                        if not send({"kind": "error", "code": worker_failure_code}, seq=cmd_seq):
-                            return
-                        if not stopped:
-                            retain_owner_until_worker_exit()
-                            return
-                        break
-                    remaining = max(0.0, deadline - time.monotonic())
-                    if worker_connection.poll(min(0.05, remaining)):
-                        response = worker_connection.recv()
-                        if not send(response if type(response) is dict else {
-                            "kind": "error", "code": "WORKER_PROTOCOL_INVALID",
-                        }, seq=cmd_seq):
-                            return
-                        break
-                else:
-                    stopped = stop_owned_worker()
-                    worker_failure_code = "WORKER_REQUEST_TIMEOUT" if stopped else "WORKER_REAP_UNCONFIRMED"
-                    if not send({"kind": "error", "code": worker_failure_code}, seq=cmd_seq):
-                        return
-                    if not stopped:
-                        retain_owner_until_worker_exit()
-                        return
-            except (BrokenPipeError, EOFError, OSError):
-                stopped = stop_owned_worker()
-                worker_failure_code = "WORKER_UNAVAILABLE" if stopped else "WORKER_REAP_UNCONFIRMED"
-                send({"kind": "error", "code": worker_failure_code}, seq=cmd_seq)
-                if not stopped:
-                    retain_owner_until_worker_exit()
-                    return
-                # Explicit restart remains available after confirmed teardown;
-                # the failed request is terminal and is never replayed.
-                continue
     finally:
-        if worker_process is not None and worker_connection is not None:
-            if not stop_owned_worker():
-                retain_owner_until_worker_exit()
-        if abort_recv is not None:
-            try:
-                abort_recv.close()
-            except OSError:
-                pass
-        try:
-            controller_connection.close()
-        except OSError:
-            pass
+        runtime.stop_or_retain_worker()
+        runtime.close_channels()
+
+
+@dataclass(frozen=True)
+class _GuardianInitArgs:
+    lock_path: str | Path
+    worker_args: tuple[Any, ...]
+    startup_timeout: float
+    termination_grace: float
+    emergency_stop_token: EmergencyStopToken | None
+    max_rss_bytes: int | None
+    rss_sample_interval: float
+
+
+def _validate_guardian_init_args(args: _GuardianInitArgs) -> Path:
+    path = Path(args.lock_path)
+    if not path.is_absolute() or type(args.worker_args) is not tuple:
+        raise ValueError("GUARDIAN_STARTUP_ARGUMENTS_INVALID")
+    for name, value in (
+        ("startup_timeout", args.startup_timeout),
+        ("termination_grace", args.termination_grace),
+    ):
+        if not _is_positive_finite(value):
+            raise ValueError(f"{name} must be positive")
+    if args.max_rss_bytes is not None:
+        if type(args.max_rss_bytes) is not int or args.max_rss_bytes <= 0:
+            raise ValueError("max_rss_bytes must be a positive integer")
+    if not _is_positive_finite(args.rss_sample_interval):
+        raise ValueError("rss_sample_interval must be positive")
+    token = args.emergency_stop_token
+    if token is not None and not isinstance(token, EmergencyStopToken):
+        raise ValueError("emergency_stop_token must be an EmergencyStopToken")
+    return path
 
 
 class WorkerGuardian:
@@ -521,20 +670,17 @@ class WorkerGuardian:
         max_rss_bytes: int | None = None,
         rss_sample_interval: float = 0.1,
     ) -> None:
-        path = Path(lock_path)
-        if not path.is_absolute() or type(worker_args) is not tuple:
-            raise ValueError("GUARDIAN_STARTUP_ARGUMENTS_INVALID")
-        for name, value in (("startup_timeout", startup_timeout),
-                            ("termination_grace", termination_grace)):
-            if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
-                raise ValueError(f"{name} must be positive")
-        if max_rss_bytes is not None and (type(max_rss_bytes) is not int or max_rss_bytes <= 0):
-            raise ValueError("max_rss_bytes must be a positive integer")
-        if (type(rss_sample_interval) not in (int, float) or
-                not math.isfinite(rss_sample_interval) or rss_sample_interval <= 0):
-            raise ValueError("rss_sample_interval must be positive")
-        if emergency_stop_token is not None and not isinstance(emergency_stop_token, EmergencyStopToken):
-            raise ValueError("emergency_stop_token must be an EmergencyStopToken")
+        path = _validate_guardian_init_args(
+            _GuardianInitArgs(
+                lock_path=lock_path,
+                worker_args=worker_args,
+                startup_timeout=startup_timeout,
+                termination_grace=termination_grace,
+                emergency_stop_token=emergency_stop_token,
+                max_rss_bytes=max_rss_bytes,
+                rss_sample_interval=rss_sample_interval,
+            ),
+        )
         self._closed = False
         self._failed = False
         self._state = "STARTING"
@@ -571,41 +717,46 @@ class WorkerGuardian:
             raise
         child.close()
         abort_recv.close()
-        deadline = time.monotonic() + float(startup_timeout)
+        self._await_guardian_ready(float(startup_timeout), float(termination_grace))
+
+    def _fail_startup(
+        self, code: str, reap_timeout: float, *, cause: BaseException | None = None,
+    ) -> NoReturn:
+        self._failed = True
+        self._state = "FAILED_OWNER_UNAVAILABLE"
+        cleanup = self._reap_startup_failure(reap_timeout)
+        if cause is not None:
+            raise GuardianError(code, cleanup=cleanup) from cause
+        raise GuardianError(code, cleanup=cleanup)
+
+    def _recv_startup_status(self, fail_grace: float) -> dict[str, Any]:
+        try:
+            status = self._connection.recv()
+        except (EOFError, OSError) as exc:
+            self._fail_startup("GUARDIAN_START_FAILED", fail_grace, cause=exc)
+        if type(status) is not dict:
+            self._fail_startup("GUARDIAN_PROTOCOL_INVALID", fail_grace)
+        return status
+
+    def _await_guardian_ready(
+        self, startup_timeout: float, termination_grace: float,
+    ) -> None:
+        deadline = time.monotonic() + startup_timeout
+        fail_grace = termination_grace + 0.5
         while time.monotonic() < deadline:
             remaining = max(0.0, deadline - time.monotonic())
-            if not parent.poll(remaining):
+            if not self._connection.poll(remaining):
                 break
-            try:
-                status = parent.recv()
-            except (EOFError, OSError) as exc:
-                self._failed = True
-                self._state = "FAILED_OWNER_UNAVAILABLE"
-                cleanup = self._reap_startup_failure(float(termination_grace) + 0.5)
-                raise GuardianError("GUARDIAN_START_FAILED", cleanup=cleanup) from exc
-            if type(status) is not dict:
-                self._failed = True
-                self._state = "FAILED_OWNER_UNAVAILABLE"
-                cleanup = self._reap_startup_failure(float(termination_grace) + 0.5)
-                raise GuardianError("GUARDIAN_PROTOCOL_INVALID", cleanup=cleanup)
+            status = self._recv_startup_status(fail_grace)
             kind = status.get("kind")
-            if kind == "starting" or kind == "lock_acquired" or kind == "constructing":
+            if kind in _STARTUP_PROGRESS_KINDS:
                 continue
             if kind == "ready":
                 self._state = "READY"
                 return
             if kind == "error":
-                self._failed = True
-                self._state = "FAILED_OWNER_UNAVAILABLE"
-                cleanup = self._reap_startup_failure(float(termination_grace) + 0.5)
-                raise GuardianError(str(status.get("code", "GUARDIAN_START_FAILED")),
-                                    cleanup=cleanup)
-        self._failed = True
-        self._state = "FAILED_OWNER_UNAVAILABLE"
-        cleanup = self._reap_startup_failure(
-            float(startup_timeout) + float(termination_grace) + 0.5,
-        )
-        raise GuardianError("GUARDIAN_START_TIMEOUT", cleanup=cleanup)
+                self._fail_startup(str(status.get("code", "GUARDIAN_START_FAILED")), fail_grace)
+        self._fail_startup("GUARDIAN_START_TIMEOUT", startup_timeout + fail_grace)
 
     @property
     def lifecycle(self) -> str:
