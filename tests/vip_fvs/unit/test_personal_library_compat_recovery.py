@@ -31,6 +31,41 @@ def _clear_pub_cache() -> None:
         pub._GENERATION_CACHE.clear()
 
 
+def _remove_history_index(lib_dir: Path) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
+
+
+def _assert_reopen_rejects_raw(index: Path, lib_id: str, raw: bytes, match: str) -> None:
+    tok = hashlib.sha256(raw).hexdigest()
+    (index / lib_id / tok).write_bytes(raw)
+    with pytest.raises(ValueError, match=match):
+        pub.reopen(index, lib_id, tok)
+
+
+def _assert_legacy_sibling_rejections(index: Path, lib_id: str, manifest_sha: str, tok1: str) -> None:
+    lib_dir = index / lib_id
+    rec1 = json.loads((lib_dir / tok1).read_bytes())
+    rec_dup_raw = canonical_bytes(dict(rec1, job_id="job_other"))
+    rec_dup_path = lib_dir / hashlib.sha256(rec_dup_raw).hexdigest()
+    rec_dup_path.write_bytes(rec_dup_raw)
+    with pytest.raises(ValueError, match="GENERATION_AMBIGUOUS"):
+        pub.reopen_by_manifest(index, lib_id, manifest_sha)
+    rec_dup_path.unlink()
+
+    corrupt_sibling = lib_dir / ("c" * 64)
+    corrupt_sibling.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
+        pub.reopen_by_manifest(index, lib_id, manifest_sha)
+    corrupt_sibling.unlink()
+
+    sym_sibling = lib_dir / ("d" * 64)
+    sym_sibling.symlink_to(lib_dir / tok1)
+    with pytest.raises(ValueError, match="PUBLICATION_LINK"):
+        pub.reopen_by_manifest(index, lib_id, manifest_sha)
+    sym_sibling.unlink()
+
+
 def _make_generation_fixture(
     tmp_path: Path,
     *,
@@ -272,8 +307,7 @@ def test_legacy_v1_record_refused_and_bytes_preserved(tmp_path, monkeypatch):
         )
         v1_token = hashlib.sha256(v1_raw).hexdigest()
         lib_dir = index / lib_id
-        for suffix in ("", "-wal", "-shm"):
-            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
+        _remove_history_index(lib_dir)
         v1_path = lib_dir / v1_token
         v1_path.write_bytes(v1_raw)
         (lib_dir / "current").write_bytes(v1_token.encode("ascii"))
@@ -332,34 +366,21 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
         assert (str(index.resolve()), lib_id, token) not in pub._GENERATION_CACHE
 
         # 2. Non-canonical JSON with matching hash
-        non_canon = b"{\n  \"schema_id\": \"vip.personal-local.library-publication-record.v2\"}"
-        non_canon_tok = hashlib.sha256(non_canon).hexdigest()
-        (lib_dir / non_canon_tok).write_bytes(non_canon)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, non_canon_tok)
+        non_canon = b'{\n  "schema_id": "vip.personal-local.library-publication-record.v2"}'
+        _assert_reopen_rejects_raw(index, lib_id, non_canon, "GENERATION_RECORD_INVALID")
 
         # 3. Duplicate key JSON with matching hash
-        dup_raw = b'{"schema_id":"a","schema_id":"b"}'
-        dup_tok = hashlib.sha256(dup_raw).hexdigest()
-        (lib_dir / dup_tok).write_bytes(dup_raw)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, dup_tok)
+        _assert_reopen_rejects_raw(index, lib_id, b'{"schema_id":"a","schema_id":"b"}', "GENERATION_RECORD_INVALID")
 
         # 4. Unsupported schema_id
         bad_schema = dict(orig_record, schema_id="vip.personal-local.library-publication-record.v99")
-        bad_schema_raw = canonical_bytes(bad_schema)
-        bad_schema_tok = hashlib.sha256(bad_schema_raw).hexdigest()
-        (lib_dir / bad_schema_tok).write_bytes(bad_schema_raw)
-        with pytest.raises(ValueError, match="GENERATION_SCHEMA_UNSUPPORTED"):
-            pub.reopen(index, lib_id, bad_schema_tok)
+        _assert_reopen_rejects_raw(index, lib_id, canonical_bytes(bad_schema), "GENERATION_SCHEMA_UNSUPPORTED")
 
         # 5. Unsupported source_revision_derivation_id
         bad_deriv = dict(orig_record, source_revision_derivation_id="vip.legacy.digest-only.v0")
-        bad_deriv_raw = canonical_bytes(bad_deriv)
-        bad_deriv_tok = hashlib.sha256(bad_deriv_raw).hexdigest()
-        (lib_dir / bad_deriv_tok).write_bytes(bad_deriv_raw)
-        with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_UNSUPPORTED"):
-            pub.reopen(index, lib_id, bad_deriv_tok)
+        _assert_reopen_rejects_raw(
+            index, lib_id, canonical_bytes(bad_deriv), "SOURCE_REVISION_DERIVATION_UNSUPPORTED"
+        )
 
         # 6. Legacy digest-only source_revision_id inside v2 envelope
         v2_orig_raw, _ = pub_records.serialize_v2_record(
@@ -370,22 +391,16 @@ def test_reopen_pre_parse_digest_check_and_schema_compat_failures(tmp_path, monk
         ns = uuid.uuid5(uuid.NAMESPACE_URL, lib_id)
         e0 = bad_inv["entries"][0]
         e0["source_revision_id"] = "rev_" + uuid.uuid5(ns, f"{e0['sha256']}:{e0['size_bytes']}:{e0['modified_ns']}").hex
-        bad_rev_rec = dict(v2_orig, inventory=bad_inv)
-        bad_rev_raw = canonical_bytes(bad_rev_rec)
-        bad_rev_tok = hashlib.sha256(bad_rev_raw).hexdigest()
-        (lib_dir / bad_rev_tok).write_bytes(bad_rev_raw)
-        with pytest.raises(ValueError, match="SOURCE_REVISION_DERIVATION_MISMATCH"):
-            pub.reopen(index, lib_id, bad_rev_tok)
+        _assert_reopen_rejects_raw(
+            index, lib_id, canonical_bytes(dict(v2_orig, inventory=bad_inv)), "SOURCE_REVISION_DERIVATION_MISMATCH"
+        )
 
         # 7. Malformed entry (bool size_bytes)
         bad_entry_inv = json.loads(json.dumps(v2_orig["inventory"]))
         bad_entry_inv["entries"][0]["size_bytes"] = True
-        bad_entry_rec = dict(v2_orig, inventory=bad_entry_inv)
-        bad_entry_raw = canonical_bytes(bad_entry_rec)
-        bad_entry_tok = hashlib.sha256(bad_entry_raw).hexdigest()
-        (lib_dir / bad_entry_tok).write_bytes(bad_entry_raw)
-        with pytest.raises(ValueError, match="GENERATION_RECORD_INVALID"):
-            pub.reopen(index, lib_id, bad_entry_tok)
+        _assert_reopen_rejects_raw(
+            index, lib_id, canonical_bytes(dict(v2_orig, inventory=bad_entry_inv)), "GENERATION_RECORD_INVALID"
+        )
     finally:
         fx["jobs"].close()
         _clear_pub_cache()
@@ -427,8 +442,7 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
             pub.reopen_by_manifest(index, lib_id, "f" * 64)
 
         lib_dir = index / lib_id
-        for suffix in ("", "-wal", "-shm"):
-            (lib_dir / f"history.sqlite3{suffix}").unlink(missing_ok=True)
+        _remove_history_index(lib_dir)
         with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
             pub.reopen_by_manifest(index, lib_id, m1.sha256, max_records=1)
         # Valid non-matching v1 sibling does NOT block valid v2 lookup for m2
@@ -446,29 +460,7 @@ def test_reopen_by_manifest_bounds_siblings_and_ambiguity(tmp_path, monkeypatch)
         assert pub.reopen_by_manifest(index, lib_id, m2.sha256) == m2
         v1_other_path.unlink()
 
-        # Ambiguous v2 envelopes sharing manifest_sha256
-        rec1 = json.loads((lib_dir / tok1).read_bytes())
-        rec_dup = dict(rec1, job_id="job_other")
-        rec_dup_raw = canonical_bytes(rec_dup)
-        rec_dup_path = lib_dir / hashlib.sha256(rec_dup_raw).hexdigest()
-        rec_dup_path.write_bytes(rec_dup_raw)
-        with pytest.raises(ValueError, match="GENERATION_AMBIGUOUS"):
-            pub.reopen_by_manifest(index, lib_id, m1.sha256)
-        rec_dup_path.unlink()
-
-        # Corrupt sibling 64-hex entry fails closed (never silently skipped)
-        corrupt_sibling = lib_dir / ("c" * 64)
-        corrupt_sibling.write_bytes(b"corrupt")
-        with pytest.raises(ValueError, match="GENERATION_DIGEST_MISMATCH"):
-            pub.reopen_by_manifest(index, lib_id, m1.sha256)
-        corrupt_sibling.unlink()
-
-        # Symlink sibling 64-hex entry fails closed
-        sym_sibling = lib_dir / ("d" * 64)
-        sym_sibling.symlink_to(lib_dir / tok1)
-        with pytest.raises(ValueError, match="PUBLICATION_LINK"):
-            pub.reopen_by_manifest(index, lib_id, m1.sha256)
-        sym_sibling.unlink()
+        _assert_legacy_sibling_rejections(index, lib_id, m1.sha256, tok1)
     finally:
         fx1["jobs"].close()
         fx2["jobs"].close()
