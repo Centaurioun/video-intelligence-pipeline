@@ -178,3 +178,131 @@ def test_synthetic_vertical_slice_forwards_local_semantic_runtime_provenance(
     assert observed["kwargs"]["text_embedder"] is runtime.text_embedder
     assert observed["kwargs"]["semantic_space"] == runtime.semantic_space
     assert result["retrieval"]["fake_embedder_used"] is runtime_fake
+
+
+def _run_synthetic_slice_for_timeout_test(tmp_path: Path, monkeypatch):
+    from tests.vip_fvs.fixtures.materialize import materialize_fixture
+    from vip_fvs import retrieval_adapter as adapter
+    from vip_fvs.coordinator import SyntheticVerticalSliceServices
+
+    input_dir = tmp_path / "input"
+    input_dir.mkdir(parents=True, exist_ok=True)
+    source = materialize_fixture("cfr_4s_shape", input_dir)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(
+        adapter.PersistentLocalSemanticIndexEngine,
+        "query",
+        lambda _self, _root, _spec, texts, _text_embedder, *, top_k: {texts[0]: ()},
+    )
+    return SyntheticVerticalSliceServices().run(
+        source,
+        "target phrase",
+        tmp_path / "index",
+        fake_embedder=True,
+        scenario="cfr_4s_shape",
+        run_dir=tmp_path / "run",
+    )
+
+
+def test_synthetic_slice_bounds_gate3_module_subprocess_and_allows_slow_valid_work(
+    tmp_path: Path, monkeypatch
+):
+    import subprocess
+    import sys
+    from vip_fvs import coordinator
+
+    seen_timeouts: list[object] = []
+    real_run = subprocess.run
+
+    def spy_run(cmd, *args, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        if len(seen_timeouts) == 1:
+            return real_run(
+                [sys.executable, "-c", "import time; time.sleep(0.03); print('ok')"],
+                cwd=kwargs.get("cwd"),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=kwargs.get("timeout"),
+            )
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(coordinator, "_GATE3_MODULE_TIMEOUT_SECONDS", 0.5)
+    monkeypatch.setattr(coordinator.subprocess, "run", spy_run)
+    result = _run_synthetic_slice_for_timeout_test(tmp_path, monkeypatch)
+    assert result["all_checks_passed"] is True
+    assert seen_timeouts and all(t == 0.5 for t in seen_timeouts)
+
+
+def test_synthetic_slice_records_bounded_timeout_failure_for_hung_gate3_module(
+    tmp_path: Path, monkeypatch
+):
+    import subprocess
+    import sys
+    import time
+    from vip_fvs import coordinator
+
+    seen_timeouts: list[object] = []
+    real_run = subprocess.run
+
+    def hung_first_module(cmd, *args, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        if len(seen_timeouts) == 1:
+            return real_run(
+                [sys.executable, "-c", "import time; print('partial', flush=True); time.sleep(2)"],
+                cwd=kwargs.get("cwd"),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=kwargs.get("timeout"),
+            )
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(coordinator, "_GATE3_MODULE_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(coordinator.subprocess, "run", hung_first_module)
+    started = time.monotonic()
+    result = _run_synthetic_slice_for_timeout_test(tmp_path, monkeypatch)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.5
+    assert seen_timeouts and all(t == 0.05 for t in seen_timeouts)
+    assert result["all_checks_passed"] is False
+    assert result["receipt"]["receipt_status"] == "FAIL"
+    assert result["receipt"]["gate3_claimability_status"] == "NOT_CLAIMABLE"
+    records_doc = json.loads(
+        (tmp_path / "run" / "receipt-evidence" / "module-execution-records.json").read_text(encoding="utf-8")
+    )
+    first_record = records_doc["records"][0]
+    assert first_record["executed"] is True
+    assert first_record["outcome"] == "TIMEOUT"
+    assert isinstance(first_record["returncode"], int) and first_record["returncode"] != 0
+
+
+def test_synthetic_slice_handles_bytes_partial_output_on_timeout_expired(
+    tmp_path: Path, monkeypatch
+):
+    import hashlib
+    import subprocess
+    from vip_fvs import coordinator
+
+    real_run = subprocess.run
+    seen_timeouts: list[object] = []
+
+    def timeout_with_bytes(cmd, *args, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        if len(seen_timeouts) == 1:
+            raise subprocess.TimeoutExpired(
+                cmd, kwargs.get("timeout", 120.0), output=b"partial-out\n", stderr=b"partial-err\n",
+            )
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(coordinator.subprocess, "run", timeout_with_bytes)
+    result = _run_synthetic_slice_for_timeout_test(tmp_path, monkeypatch)
+    assert result["all_checks_passed"] is False
+    assert seen_timeouts and all(t == 120.0 for t in seen_timeouts)
+    records_doc = json.loads(
+        (tmp_path / "run" / "receipt-evidence" / "module-execution-records.json").read_text(encoding="utf-8")
+    )
+    assert records_doc["records"][0]["outcome"] == "TIMEOUT"
+    assert records_doc["records"][0]["stdout_sha256"] == hashlib.sha256(b"partial-out\n").hexdigest()
+    assert records_doc["records"][0]["stderr_sha256"] == hashlib.sha256(b"partial-err\n").hexdigest()

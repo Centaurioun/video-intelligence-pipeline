@@ -54,9 +54,16 @@ _LIBRARY_IDS_SCHEMA = {
     "maxItems": 8,
     "uniqueItems": True,
 }
+_REVIEW_REF_PATTERN = "^[0-9a-f]{32}$"
+_REVIEW_REF_SCHEMA = {
+    "type": "string",
+    "minLength": 32,
+    "maxLength": 32,
+    "pattern": _REVIEW_REF_PATTERN,
+}
 _REVIEWED_REFS_SCHEMA = {
     "type": "array",
-    "items": {"type": "string", "minLength": 32, "maxLength": 32},
+    "items": _REVIEW_REF_SCHEMA,
     "minItems": 1,
     "maxItems": 100,
     "uniqueItems": True,
@@ -203,7 +210,11 @@ _TOOLS: tuple[types.Tool, ...] = (
     ),
     types.Tool(
         name="library_status",
-        description="Check job progress and verified coverage.",
+        description=(
+            "Check job progress and verified coverage. INVALID means the index cannot be trusted. "
+            "For a completed job with LIBRARY_INDEX_VERIFICATION_FAILED, check folder access "
+            "and suggest Rebuild index in Index & System. Never retry indexing automatically."
+        ),
         inputSchema={
             "type": "object",
             "properties": {"library_id": {"type": "string"}},
@@ -218,7 +229,9 @@ _TOOLS: tuple[types.Tool, ...] = (
             "Translate the visual intent from any language into concise English before searching. "
             "Preserve names and visual constraints. Reply in the user language. "
             "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
-            "for ranked time windows. Matches are candidates, not verified frames."
+            "for ranked time windows. Matches are candidates, not verified frames. "
+            "On LIBRARY_INDEX_VERIFICATION_FAILED, check library_status and report unavailable "
+            "coverage instead of returning no matches."
         ),
         inputSchema={
             "type": "object",
@@ -326,7 +339,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "library_ids": _LIBRARY_IDS_SCHEMA,
                 "english_query": {"type": "string"},
                 "diverse": {"type": "boolean", "default": False},
-                "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
+                "similar_to": _REVIEW_REF_SCHEMA,
                 "reviewed_refs": _REVIEWED_REFS_SCHEMA,
                 "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
                 "seconds": {"type": "integer", "enum": [30, 45], "default": 30},
