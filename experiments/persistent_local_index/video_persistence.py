@@ -664,18 +664,22 @@ def _validate_window_coordinates(window: Mapping[str, object]) -> None:
             raise ValueError(f"EXPECTED_{key.upper()}_INVALID")
 
 
-def _validate_spec_header(spec: VideoBuildSpec) -> int:
-    if type(spec.qualification_mode) is not str or spec.qualification_mode not in _VALID_QUALIFICATION_MODES:
-        raise ValueError("QUALIFICATION_MODE_INVALID")
-    requested_version = _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1)
-    if requested_version not in (1, 2):
-        raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
+def _validate_receipt_schemas(spec: VideoBuildSpec) -> None:
     supported_receipts = (
         spec.processor_receipt_schema_id == "vip07.video-processor-receipt.v1"
         and spec.seal_receipt_schema_id == "vip07.video-seal-receipt.v1"
     )
     if not supported_receipts or spec.admission_receipt_schema_id not in _VALID_ADMISSION_SCHEMA_IDS:
         raise ValueError("VIDEO_RECEIPT_SCHEMA_UNSUPPORTED")
+
+
+def _validate_spec_header(spec: VideoBuildSpec) -> int:
+    if type(spec.qualification_mode) is not str or spec.qualification_mode not in _VALID_QUALIFICATION_MODES:
+        raise ValueError("QUALIFICATION_MODE_INVALID")
+    requested_version = _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1)
+    if requested_version not in (1, 2):
+        raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
+    _validate_receipt_schemas(spec)
     if not _is_nonempty_str(spec.runtime_identity):
         raise ValueError("RUNTIME_IDENTITY_REQUIRED")
     return requested_version
@@ -2206,11 +2210,16 @@ def _verify_seal_manifest_intent_and_receipt(ctx: _SealValidationContext) -> Non
     if not paths.finalization_intent.is_file() or parse_canonical_json(paths.finalization_intent.read_bytes()) != intent:
         raise ValueError("VIDEO_FINALIZATION_INTENT_INVALID")
     if ctx.require_receipt_file:
-        if not paths.seal_receipt.is_file():
-            raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
-        persisted_seal = paths.seal_receipt.read_bytes() if ctx.seal_payload is None else ctx.seal_payload
-        if persisted_seal != canonical_json_bytes(dict(ctx.seal)):
-            raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
+        _verify_persisted_seal_receipt(ctx)
+
+
+def _verify_persisted_seal_receipt(ctx: _SealValidationContext) -> None:
+    target = ctx.paths.seal_receipt
+    if not target.is_file():
+        raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
+    persisted = target.read_bytes() if ctx.seal_payload is None else ctx.seal_payload
+    if persisted != canonical_json_bytes(dict(ctx.seal)):
+        raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
 
 
 def _require_no_sqlite_sidecars(database_path: Path, error_code: str) -> None:
@@ -4039,6 +4048,34 @@ def _validate_admitted_sealed_database(
         db.close()
 
 
+def _verify_captured_payload_digests(loaded: _LoadedAdmittedPayloads) -> None:
+    # The bytes captured at admission must still match the seal even when
+    # the independent validation above reads the live filesystem.
+    db_ok = hashlib.sha256(loaded.database_bytes).hexdigest() == loaded.seal.get("sqlite_file_sha256")
+    vec_ok = hashlib.sha256(loaded.vector_bytes).hexdigest() == loaded.seal.get("vector_file_sha256")
+    if not db_ok or not vec_ok:
+        raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
+
+
+def _validate_admitted_seal(
+    paths: VideoRevisionPaths,
+    identity: VideoIdentity,
+    loaded: _LoadedAdmittedPayloads,
+    database_fd: int | None,
+) -> None:
+    snapshot = loaded if loaded.from_memory else None
+    _validate_seal_payload(
+        paths,
+        identity,
+        loaded.seal,
+        manifest_payload=snapshot.manifest_bytes if snapshot is not None else None,
+        seal_payload=snapshot.seal_bytes if snapshot is not None else None,
+        database_payload=snapshot.database_bytes if snapshot is not None else None,
+        vector_payload=snapshot.vector_bytes if snapshot is not None else None,
+        database_fd=database_fd,
+    )
+
+
 def _verify_admitted_identity_and_seal_chain(
     paths: VideoRevisionPaths,
     expected_trust: Any,
@@ -4065,22 +4102,10 @@ def _verify_admitted_identity_and_seal_chain(
         _check_runtime_profile(loaded.admission, identity, paths, flags.allow_ordinary_v2)
     if _domain_sha(_VIDEO_MANIFEST_DOMAIN, canonical_json_bytes(loaded.manifest)) != loaded.seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
-    _validate_seal_payload(
-        paths,
-        identity,
-        loaded.seal,
-        manifest_payload=loaded.manifest_bytes if loaded.from_memory else None,
-        seal_payload=loaded.seal_bytes if loaded.from_memory else None,
-        database_payload=loaded.database_bytes if loaded.from_memory else None,
-        vector_payload=loaded.vector_bytes if loaded.from_memory else None,
-        database_fd=database_fd,
-    )
+    _validate_admitted_seal(paths, identity, loaded, database_fd)
     _check_seal_fields(loaded.seal, identity, expected_trust)
     _check_admission_identity(loaded.admission, identity, loaded.seal)
-    db_ok = hashlib.sha256(loaded.database_bytes).hexdigest() == loaded.seal.get("sqlite_file_sha256")
-    vec_ok = hashlib.sha256(loaded.vector_bytes).hexdigest() == loaded.seal.get("vector_file_sha256")
-    if not db_ok or not vec_ok:
-        raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
+    _verify_captured_payload_digests(loaded)
     return identity
 
 

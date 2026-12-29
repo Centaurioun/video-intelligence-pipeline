@@ -692,13 +692,17 @@ class PersonalLocalCompletionReceipt(_PinnedRecord):
     )
 
     @classmethod
-    def _validate(cls, d: dict[str, Any]) -> None:
+    def _validate_identifiers(cls, d: dict[str, Any]) -> None:
         for key in cls._STR_KEYS:
             if not _is_nonempty_str(d[key]):
                 raise PersonalLocalContractError(f"PERSONAL_LOCAL_COMPLETION_{key.upper()}_INVALID")
         for key in cls._HASH_KEYS:
             if not _is_sha256_str(d[key]):
                 raise PersonalLocalContractError(f"PERSONAL_LOCAL_COMPLETION_{key.upper()}_INVALID")
+
+    @classmethod
+    def _validate(cls, d: dict[str, Any]) -> None:
+        cls._validate_identifiers(d)
         if d["terminal_disposition"] != "SUCCEEDED":
             raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_NOT_SUCCESSFUL")
         if not _is_nonnegative_strict_int(d["encoded_input_count"]):
@@ -2560,14 +2564,18 @@ def _emit_workflow_event(
     })
 
 
-def _validate_workflow_preconditions(req: _WorkflowRunRequest) -> None:
-    ctx = req.consent_ctx
+def _validate_workflow_record_types(ctx: _PinnedConsentContext) -> None:
     if type(ctx.startup) is not PersonalLocalStartupConfig:
         raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_INPUT_TYPE_INVALID")
     if type(ctx.preview) is not PersonalLocalWorkloadPreview:
         raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_INPUT_TYPE_INVALID")
     if type(ctx.consent) is not PersonalLocalConsentRecord:
         raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_INPUT_TYPE_INVALID")
+
+
+def _validate_workflow_preconditions(req: _WorkflowRunRequest) -> None:
+    ctx = req.consent_ctx
+    _validate_workflow_record_types(ctx)
     if req.on_event is not None and not callable(req.on_event):
         raise PersonalLocalContractError("PERSONAL_LOCAL_EVENT_OBSERVER_INVALID")
     _validate_pinned_consent_context(ctx)
