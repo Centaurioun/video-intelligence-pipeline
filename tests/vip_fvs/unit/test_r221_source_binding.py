@@ -436,3 +436,105 @@ def test_op06_requires_exact_resource_grant_and_authority(tmp_path):
     with pytest.raises(ValueError, match="FIELD_MISMATCH"):
         _verify_b12_authority_binding_file(binding=replace(current, authority_binding_sha256=digest),
             authority_binding_path=authority, expected_trusted_binding_sha256=digest)
+
+
+def test_watchdog_allows_slow_valid_child_and_rejects_invalid_timeouts(tmp_path: Path):
+    import sys
+    from vip_fvs.eg2_qualification import run_with_process_watchdog
+
+    completed = run_with_process_watchdog(
+        [sys.executable, "-c", "import time; time.sleep(0.03); print('ok')"],
+        timeout_seconds=0.5,
+        work_root=tmp_path / "slow-valid",
+        campaign_id="vip-op06-b12",
+    )
+    assert completed.returncode == 0
+    assert completed.stdout.strip() == "ok"
+
+    for bad_timeout in (0, -1.0, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="EG2_WATCHDOG_TIMEOUT_INVALID"):
+            run_with_process_watchdog(
+                [sys.executable, "-c", "print('never')"],
+                timeout_seconds=bad_timeout,  # type: ignore[arg-type]
+                work_root=tmp_path / f"bad-{bad_timeout}",
+                campaign_id="vip-op06-b12",
+            )
+
+
+def test_candidate_git_identity_bounds_subprocesses_and_fails_on_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import subprocess
+    import sys
+    from vip_fvs import eg2_qualification as eq
+
+    commit = "a" * 40
+    tree = "b" * 40
+    release = {"candidate_commit": commit, "candidate_tree": tree}
+    record = {"source_commit": commit, "source_tree": tree}
+    real_check_output = subprocess.check_output
+    real_check_call = subprocess.check_call
+    seen_timeouts: list[tuple[str, object]] = []
+
+    def fake_check_output(cmd, *args, **kwargs):
+        seen_timeouts.append(("check_output", kwargs.get("timeout")))
+        return f"{tree}\n" if "HEAD^{tree}" in cmd else f"{commit}\n"
+
+    def fake_check_call(cmd, *args, **kwargs):
+        seen_timeouts.append(("check_call", kwargs.get("timeout")))
+        return 0
+
+    monkeypatch.setattr(eq.subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(eq.subprocess, "check_call", fake_check_call)
+    assert eq._verify_candidate_git_identity(tmp_path, release, record) == commit
+    assert seen_timeouts == [
+        ("check_output", 15.0),
+        ("check_output", 15.0),
+        ("check_call", 15.0),
+    ]
+
+    # Slow valid work within small test budget succeeds
+    monkeypatch.setattr(
+        eq.subprocess,
+        "check_output",
+        lambda cmd, *a, **k: real_check_output(
+            [sys.executable, "-c", f"import time; time.sleep(0.03); print({(tree if 'HEAD^{tree}' in cmd else commit)!r})"],
+            text=True,
+            timeout=k.get("timeout"),
+        ),
+    )
+    monkeypatch.setattr(
+        eq.subprocess,
+        "check_call",
+        lambda cmd, *a, **k: real_check_call(
+            [sys.executable, "-c", "import time; time.sleep(0.03)"],
+            timeout=k.get("timeout"),
+        ),
+    )
+    assert eq._verify_candidate_git_identity(tmp_path, release, record, timeout=0.5) == commit
+
+    # Hung check_output fails closed with EG2_CANDIDATE_GIT_TIMEOUT
+    monkeypatch.setattr(
+        eq.subprocess,
+        "check_output",
+        lambda cmd, *a, **k: real_check_output(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            text=True,
+            timeout=k.get("timeout"),
+        ),
+    )
+    with pytest.raises(ValueError, match="EG2_CANDIDATE_GIT_TIMEOUT"):
+        eq._verify_candidate_git_identity(tmp_path, release, record, timeout=0.05)
+
+    # Hung check_call fails closed with EG2_CANDIDATE_GIT_TIMEOUT
+    monkeypatch.setattr(eq.subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(
+        eq.subprocess,
+        "check_call",
+        lambda cmd, *a, **k: real_check_call(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            timeout=k.get("timeout"),
+        ),
+    )
+    with pytest.raises(ValueError, match="EG2_CANDIDATE_GIT_TIMEOUT"):
+        eq._verify_candidate_git_identity(tmp_path, release, record, timeout=0.05)
