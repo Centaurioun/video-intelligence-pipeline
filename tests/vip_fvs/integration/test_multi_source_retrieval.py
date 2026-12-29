@@ -454,3 +454,38 @@ def test_retrieve_multi_source_accepts_valid_thumbnail_states_both_paths(
     assert len(result.candidates) == 1
     assert result.candidates[0].thumbnail_status == status
     assert result.candidates[0].thumbnail_path == thumb_path
+
+
+def test_retrieve_multi_source_accepts_options_object_and_rejects_invalid_kwargs() -> None:
+    from vip_fvs.multi_source_retrieval import MultiSourceRetrievalOptions, retrieve_multi_source
+
+    path = Path("/fixture/a.mp4")
+    engine = QueryEngine((_hit(path),))
+    runtime, _ = _runtime()
+    manifest = _manifest(_entry(path))
+    opts = MultiSourceRetrievalOptions(top_k=3)
+    res = retrieve_multi_source(
+        Path("synthetic-index"), manifest, "harbor",
+        runtime=runtime, semantic_space=runtime.semantic_space, engine=engine, options=opts,
+    )
+    assert len(res.candidates) == 1
+    with pytest.raises(TypeError, match="unexpected keyword argument"):
+        retrieve_multi_source(
+            Path("synthetic-index"), manifest, "harbor",
+            runtime=runtime, semantic_space=runtime.semantic_space, engine=engine, bogus=1,
+        )
+    with pytest.raises(TypeError, match="missing required keyword-only argument"):
+        retrieve_multi_source(Path("synthetic-index"), manifest, "harbor", runtime=runtime)
+    with pytest.raises(TypeError, match="Cannot pass both"):
+        retrieve_multi_source(
+            Path("synthetic-index"), manifest, "harbor",
+            runtime=runtime, semantic_space=runtime.semantic_space, engine=engine,
+            options=opts, top_k=2,
+        )
+    with pytest.raises(TypeError, match="MultiSourceRetrievalOptions"):
+        retrieve_multi_source(
+            Path("synthetic-index"), manifest, "harbor",
+            runtime=runtime, semantic_space=runtime.semantic_space, engine=engine,
+            options={"top_k": 2},  # type: ignore[arg-type]
+        )
+

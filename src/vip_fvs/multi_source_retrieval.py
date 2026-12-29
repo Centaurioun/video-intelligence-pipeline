@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence as AbcSequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from fractions import Fraction
 import math
 from pathlib import Path
@@ -109,16 +109,22 @@ class NativeTemporalEvidence:
     provenance: Literal["RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"]
 
 
+@dataclass(frozen=True)
+class _IntervalContext:
+    """Binding context required to qualify source-native interval evidence."""
+
+    generation_id: str
+    space_id: str
+    occurrence_id: str | None
+    occurrence_state: str
+    stream_index: int | None
+    stream_state: str
+
+
 def _qualified_interval(
     hit: object,
     entry: SourceManifestEntry,
-    *,
-    generation_id: str,
-    space_id: str,
-    occurrence_id: str | None,
-    occurrence_state: str,
-    stream_index: int | None,
-    stream_state: str,
+    context: _IntervalContext,
 ) -> NativeTemporalEvidence | None:
     evidence = getattr(hit, "temporal_interval_evidence", None)
     if type(evidence) is not NativeTemporalEvidence:
@@ -150,13 +156,13 @@ def _qualified_interval(
         or evidence.timebase_den <= 0
         or evidence.source_revision_id != entry.revision_id
         or evidence.source_sha256 != entry.source_sha256
-        or evidence.occurrence_id != occurrence_id
-        or occurrence_state != "VERIFIED"
-        or not occurrence_id
-        or evidence.stream_index != stream_index
-        or stream_state != "VERIFIED"
-        or evidence.generation_id != generation_id
-        or evidence.space_id != space_id
+        or evidence.occurrence_id != context.occurrence_id
+        or context.occurrence_state != "VERIFIED"
+        or not context.occurrence_id
+        or evidence.stream_index != context.stream_index
+        or context.stream_state != "VERIFIED"
+        or evidence.generation_id != context.generation_id
+        or evidence.space_id != context.space_id
         or evidence.provenance not in {"RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY"}
     ):
         return None
@@ -257,29 +263,75 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     )
 
 
+@dataclass(frozen=True)
+class MultiSourceRetrievalOptions:
+    """Optional retrieval execution, attribution, filter, and authorization parameters."""
+
+    top_k: int = 5
+    allow_verified_multi_occurrence_attribution: bool = False
+    inventory_payloads: Sequence[InventoryPayload] = ()
+    source_manifest_paths: Sequence[str | Path] = ()
+    allowed_inventory_root: str | Path | None = None
+    expected_attestation_sha256: str | None = None
+    retrieval_authorization: object = None
+    metadata_filter: object | None = None
+    generation_spec: object | None = None
+
+
+_REQUIRED_RETRIEVAL_KWARGS = ("runtime", "semantic_space", "engine")
+_OPTION_FIELD_NAMES = frozenset(field.name for field in fields(MultiSourceRetrievalOptions))
+_ALLOWED_RETRIEVAL_KWARGS = frozenset(_REQUIRED_RETRIEVAL_KWARGS) | _OPTION_FIELD_NAMES
+
+
+def _resolve_retrieval_options(
+    options: MultiSourceRetrievalOptions | None,
+    option_kwargs: Mapping[str, Any],
+) -> MultiSourceRetrievalOptions:
+    if options is None:
+        return MultiSourceRetrievalOptions(**option_kwargs)
+    if not isinstance(options, MultiSourceRetrievalOptions):
+        raise TypeError("options must be MultiSourceRetrievalOptions")
+    if option_kwargs:
+        raise TypeError("Cannot pass both 'options' and individual retrieval option kwargs")
+    return options
+
+
+def _resolve_retrieval_call(
+    options: MultiSourceRetrievalOptions | None,
+    kwargs: Mapping[str, Any],
+) -> tuple[Any, Any, Any, MultiSourceRetrievalOptions]:
+    unknown = set(kwargs) - _ALLOWED_RETRIEVAL_KWARGS
+    if unknown:
+        raise TypeError(
+            f"retrieve_multi_source() got an unexpected keyword argument {sorted(unknown)[0]!r}"
+        )
+    missing = set(_REQUIRED_RETRIEVAL_KWARGS) - set(kwargs)
+    if missing:
+        raise TypeError(
+            f"retrieve_multi_source() missing required keyword-only argument: {sorted(missing)[0]!r}"
+        )
+    option_kwargs = {k: kwargs[k] for k in _OPTION_FIELD_NAMES & set(kwargs)}
+    resolved = _resolve_retrieval_options(options, option_kwargs)
+    return kwargs["runtime"], kwargs["semantic_space"], kwargs["engine"], resolved
+
+
 def retrieve_multi_source(
     index_root: str | Path,
     manifest: MultiSourceManifest | IndexedMultiSourceManifest,
     query: str | Sequence[str],
     *,
-    runtime: local_semantic.CheckedLocalSemanticRuntime,
-    semantic_space: SemanticSpace,
-    engine: SemanticIndexEngine,
-    top_k: int = 5,
-    allow_verified_multi_occurrence_attribution: bool = False,
-    inventory_payloads: Sequence[InventoryPayload] = (),
-    source_manifest_paths: Sequence[str | Path] = (),
-    allowed_inventory_root: str | Path | None = None,
-    expected_attestation_sha256: str | None = None,
-    retrieval_authorization: object = None,
-    metadata_filter: object | None = None,
-    generation_spec: object | None = None,
+    options: MultiSourceRetrievalOptions | None = None,
+    **kwargs: Any,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
     Accepts either a plain ``MultiSourceManifest`` or an immutable
     ``IndexedMultiSourceManifest`` whose ``manifest_digest`` is verified against
     the underlying manifest before use.
+
+    Required keyword-only arguments: ``runtime``, ``semantic_space``, ``engine``.
+    Optional execution/attribution/authorization settings may be passed via
+    ``options=MultiSourceRetrievalOptions(...)`` or as individual keyword arguments.
 
     When ``allow_verified_multi_occurrence_attribution`` is False (default),
     calls ``engine.query`` directly, preserving legacy single-location
@@ -293,9 +345,10 @@ def retrieve_multi_source(
     ``verify_generation_attestation`` before encoding or scoring; an arbitrary
     injected engine that accepts the keyword or ``**kwargs`` may ignore it.
     """
+    runtime, semantic_space, engine, opts = _resolve_retrieval_call(options, kwargs)
     lookup = resolve_manifest_lookup(manifest)
     resolved_manifest = lookup.manifest
-    if not isinstance(allow_verified_multi_occurrence_attribution, bool):
+    if not isinstance(opts.allow_verified_multi_occurrence_attribution, bool):
         raise TypeError("allow_verified_multi_occurrence_attribution must be bool")
     if not isinstance(runtime, local_semantic.CheckedLocalSemanticRuntime):
         raise ValueError("CHECKED_RUNTIME_REQUIRED")
@@ -303,9 +356,9 @@ def retrieve_multi_source(
         raise ValueError("SEMANTIC_SPACE_REQUIRED")
     if semantic_space != runtime.semantic_space:
         raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+    if isinstance(opts.top_k, bool) or not isinstance(opts.top_k, int) or opts.top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    validate_expected_attestation_sha256(expected_attestation_sha256)
+    validate_expected_attestation_sha256(opts.expected_attestation_sha256)
     texts = [query] if isinstance(query, str) else list(query)
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
@@ -318,7 +371,7 @@ def retrieve_multi_source(
     root_path = Path(index_root)
     check_index_root_directory(root_path)
 
-    spec = generation_spec or engine.build_generation_spec(semantic_space)
+    spec = opts.generation_spec or engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
         raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
     generation_id = getattr(spec, "generation_id", None)
@@ -329,13 +382,13 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     enforce_runtime_retrieval_authorization(
         runtime,
-        retrieval_authorization,
+        opts.retrieval_authorization,
         build_multi_source_scope(root_path, spec, resolved_manifest, texts),
     )
     schema_version = getattr(spec, "schema_version", 1)
     if schema_version not in (1, 2):
         raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
-    if schema_version == 2 and expected_attestation_sha256 is None:
+    if schema_version == 2 and opts.expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     _check_manifest_binding(root_path, resolved_manifest, generation_id, space_id)
     query_request = EngineQueryRequest(
@@ -343,8 +396,8 @@ def retrieve_multi_source(
         spec=spec,
         texts=texts,
         text_embedder=runtime.text_embedder,
-        top_k=top_k,
-        expected_attestation_sha256=expected_attestation_sha256,
+        top_k=opts.top_k,
+        expected_attestation_sha256=opts.expected_attestation_sha256,
     )
 
     filter_coverage: list[Any] = []
@@ -354,14 +407,14 @@ def retrieve_multi_source(
         if not callable(query_multi):
             raise ValueError("FILTERED_QUERY_PATH_REQUIRED")
         query_options: dict[str, Any] = {
-            "top_k": top_k,
-            "metadata_filter": metadata_filter,
+            "top_k": opts.top_k,
+            "metadata_filter": opts.metadata_filter,
             "coverage_out": filter_coverage,
         }
-        if expected_attestation_sha256 is not None:
+        if opts.expected_attestation_sha256 is not None:
             if not supports_expected_attestation_kwarg(query_multi):
                 raise ValueError("ENGINE_ATTESTATION_UNSUPPORTED")
-            query_options["expected_attestation_sha256"] = expected_attestation_sha256
+            query_options["expected_attestation_sha256"] = opts.expected_attestation_sha256
         return query_multi(
             root_path,
             spec,
@@ -370,8 +423,8 @@ def retrieve_multi_source(
             **query_options,
         )
 
-    if not allow_verified_multi_occurrence_attribution:
-        if metadata_filter is not None:
+    if not opts.allow_verified_multi_occurrence_attribution:
+        if opts.metadata_filter is not None:
             by_query = _invoke_filtered_query_multi()
         else:
             query_fn = getattr(engine, "query", None)
@@ -419,12 +472,14 @@ def retrieve_multi_source(
                 interval = _qualified_interval(
                     hit,
                     entry,
-                    generation_id=generation_id,
-                    space_id=space_id,
-                    occurrence_id=entry.occurrence_id,
-                    occurrence_state=occ_state,
-                    stream_index=sel_stream,
-                    stream_state=stream_state,
+                    _IntervalContext(
+                        generation_id=generation_id,
+                        space_id=space_id,
+                        occurrence_id=entry.occurrence_id,
+                        occurrence_state=occ_state,
+                        stream_index=sel_stream,
+                        stream_state=stream_state,
+                    ),
                 )
                 thumbnail_path, thumbnail_status = _validate_hit_thumbnail(hit)
                 candidates.append(MultiSourceRetrievalCandidate(
@@ -467,7 +522,7 @@ def retrieve_multi_source(
         )
 
     # Opt-in 6-way provenance-verified attribution
-    if metadata_filter is not None:
+    if opts.metadata_filter is not None:
         by_query = _invoke_filtered_query_multi()
     else:
         if not callable(getattr(engine, "query_multi_locations", None)) and not callable(
@@ -476,9 +531,9 @@ def retrieve_multi_source(
             raise ValueError("ENGINE_QUERY_REQUIRED")
         by_query = invoke_multi_location_query(engine, query_request)
     occurrence_cache = CallScopedOccurrenceCache(
-        inventory_payloads=inventory_payloads,
-        source_manifest_paths=source_manifest_paths,
-        allowed_inventory_root=allowed_inventory_root,
+        inventory_payloads=opts.inventory_payloads,
+        source_manifest_paths=opts.source_manifest_paths,
+        allowed_inventory_root=opts.allowed_inventory_root,
     )
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
@@ -536,12 +591,14 @@ def retrieve_multi_source(
                 interval = _qualified_interval(
                     hit,
                     entry,
-                    generation_id=generation_id,
-                    space_id=space_id,
-                    occurrence_id=occ_id,
-                    occurrence_state=occ_state,
-                    stream_index=sel_stream,
-                    stream_state=stream_state,
+                    _IntervalContext(
+                        generation_id=generation_id,
+                        space_id=space_id,
+                        occurrence_id=occ_id,
+                        occurrence_state=occ_state,
+                        stream_index=sel_stream,
+                        stream_state=stream_state,
+                    ),
                 )
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
@@ -592,6 +649,7 @@ def retrieve_multi_source(
 
 __all__ = [
     "MultiSourceRetrievalCandidate",
+    "MultiSourceRetrievalOptions",
     "MultiSourceRetrievalResult",
     "NativeTemporalEvidence",
     "retrieve_multi_source",
