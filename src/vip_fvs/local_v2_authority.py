@@ -348,7 +348,7 @@ def load_local_v2_trust_snapshot(
         raise LocalV2AuthorityDenied("trust config is not currently valid")
     owner_local_profile = None
     if config["classification"] == "OWNER_CONTROLLED_LOCAL":
-        owner_local_profile = _load_owner_local_deployment_profile()
+        owner_local_profile = _load_owner_local_deployment_profile(now_utc=now)
         approved = owner_local_profile.parsed
         if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
             raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
@@ -380,7 +380,7 @@ def load_local_v2_trust_snapshot(
     )
 
 
-def _load_owner_local_deployment_profile():
+def _load_owner_local_deployment_profile(*, now_utc: datetime):
     """Load the independently root-pinned full deployment identity for production trust."""
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, _VERIFIED_CONFIG_SEAL, load_pinned_operational_trust_config,
@@ -388,7 +388,7 @@ def _load_owner_local_deployment_profile():
     from vip_fvs.pilot_authority import PilotAuthorityUnavailable
 
     try:
-        profile = load_pinned_operational_trust_config()
+        profile = load_pinned_operational_trust_config(now_utc=now_utc)
     except PilotAuthorityUnavailable as exc:
         raise LocalV2AuthorityDenied("owner-controlled local trust requires the pinned v3 deployment profile") from exc
     if (type(profile) is not VerifiedOperationalTrustConfig or profile._seal is not _VERIFIED_CONFIG_SEAL

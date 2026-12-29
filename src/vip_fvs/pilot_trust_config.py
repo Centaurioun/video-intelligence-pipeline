@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -196,8 +196,61 @@ def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str)
             and role in OPERATIONAL_ROLES and role in config.permitted_roles)
 
 
-def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
+_TIMESTAMP_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+
+def _parse_utc_timestamp(value: str) -> datetime:
+    """Parse a canonical UTC ISO-8601 second timestamp into an aware UTC datetime."""
+    if type(value) is not str or _TIMESTAMP_RE.fullmatch(value) is None:
+        raise ValueError("timestamp must be canonical UTC seconds")
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _normalize_verification_time(now_utc: str | datetime) -> datetime:
+    """Convert an aware datetime or canonical UTC string into an aware UTC datetime."""
+    if isinstance(now_utc, datetime):
+        if now_utc.tzinfo is None or now_utc.utcoffset() is None:
+            raise PilotAuthorityUnavailable("operational trust verification time must be timezone-aware")
+        return now_utc.astimezone(timezone.utc)
+    if type(now_utc) is str:
+        try:
+            return _parse_utc_timestamp(now_utc)
+        except ValueError as exc:
+            raise PilotAuthorityUnavailable("operational trust verification time is invalid") from exc
+    raise PilotAuthorityUnavailable("operational trust verification time is invalid")
+
+
+def _resolve_loader_verification_time(
+    now_utc: str | datetime | None,
+    allow_inactive_for_audit: bool,
+) -> datetime | None:
+    """Validate loader time arguments and fail closed unless audit bypass is explicit."""
+    if type(allow_inactive_for_audit) is not bool:
+        raise PilotAuthorityUnavailable("allow_inactive_for_audit must be a boolean")
+    if allow_inactive_for_audit:
+        if now_utc is not None:
+            raise PilotAuthorityUnavailable("cannot combine now_utc with allow_inactive_for_audit=True")
+        return None
+    if now_utc is None:
+        raise PilotAuthorityUnavailable("now_utc is required to load pinned operational trust config")
+    return _normalize_verification_time(now_utc)
+
+
+def _require_active_trust_window(parsed: ParsedOperationalTrustConfig, now_utc: datetime) -> None:
+    """Fail closed when the pinned trust config is outside [effective_at, expires_at)."""
+    effective_at = _parse_utc_timestamp(parsed.effective_at)
+    expires_at = _parse_utc_timestamp(parsed.expires_at)
+    if not (effective_at <= now_utc < expires_at):
+        raise PilotAuthorityUnavailable("operational trust configuration is outside its validity window")
+
+
+def load_pinned_operational_trust_config(
+    *,
+    now_utc: str | datetime | None = None,
+    allow_inactive_for_audit: bool = False,
+) -> VerifiedOperationalTrustConfig:
     """Load the config only against its separately root-owned approved digest."""
+    effective_now = _resolve_loader_verification_time(now_utc, allow_inactive_for_audit)
     for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
         if not root_protected_deployment_path(path):
             raise PilotAuthorityUnavailable("operational trust deployment root or helper is unavailable")
@@ -213,6 +266,8 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
             raise ValueError("operational deployment requires the full v3 helper identity profile")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
+    if effective_now is not None:
+        _require_active_trust_window(parsed, effective_now)
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
         parsed.issuer_ref, parsed.fingerprint_sha256, parsed.public_key,
     )}, MacOSSignatureVerifier(HelperRuntime(HELPER_PATH, parsed.helper_identity)))
