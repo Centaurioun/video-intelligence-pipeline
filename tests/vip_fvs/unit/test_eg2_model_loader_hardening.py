@@ -166,69 +166,103 @@ def _replace_with_dir(target: Path) -> None:
     target.mkdir()
 
 
+def _symlink_parent_model(parent: Path, tmp_path: Path) -> Path:
+    link_parent = tmp_path / "parent_link"
+    link_parent.symlink_to(parent)
+    return link_parent / "model"
+
+
+def _symlink_model_root(fixture: _SyntheticModelFixture, tmp_path: Path) -> Path:
+    link_root = tmp_path / "model_link"
+    link_root.symlink_to(fixture.model_root)
+    return link_root
+
+
+def _symlink_artifact(fixture: _SyntheticModelFixture, rel_path: str, outside_path: Path) -> Path:
+    _replace_with_symlink(fixture.model_root / rel_path, outside_path)
+    return fixture.model_root
+
+
+def _symlink_tokenizer_subdir(fixture: _SyntheticModelFixture, tmp_path: Path) -> Path:
+    outside_dir = tmp_path / "outside_sub"
+    outside_dir.mkdir()
+    (fixture.model_root / "extra_sub").symlink_to(outside_dir)
+    return fixture.model_root
+
+
+def _fifo_artifact(fixture: _SyntheticModelFixture, rel_path: str) -> Path:
+    _replace_with_fifo(fixture.model_root / rel_path)
+    return fixture.model_root
+
+
+def _dir_artifact(fixture: _SyntheticModelFixture, rel_path: str) -> Path:
+    _replace_with_dir(fixture.model_root / rel_path)
+    return fixture.model_root
+
+
 def _tamper_p13_model_root(tamper_kind: str, parent: Path, fixture: _SyntheticModelFixture, tmp_path: Path) -> Path:
-    def _symlink_ancestor() -> Path:
-        link_parent = tmp_path / "parent_link"
-        link_parent.symlink_to(parent)
-        return link_parent / "model"
-
-    def _symlink_root() -> Path:
-        link_root = tmp_path / "model_link"
-        link_root.symlink_to(fixture.model_root)
-        return link_root
-
-    actions = {
-        "symlink_ancestor": _symlink_ancestor,
-        "symlink_root": _symlink_root,
-        "symlink_leaf": lambda: (
-            _replace_with_symlink(fixture.model_root / "config.json", tmp_path / "outside_config.json"),
-            fixture.model_root,
-        )[1],
-        "fifo_artifact": lambda: (_replace_with_fifo(fixture.model_root / "model.safetensors"), fixture.model_root)[1],
-        "dir_artifact": lambda: (_replace_with_dir(fixture.model_root / "processor_config.json"), fixture.model_root)[1],
+    if tamper_kind == "symlink_ancestor":
+        return _symlink_parent_model(parent, tmp_path)
+    if tamper_kind == "symlink_root":
+        return _symlink_model_root(fixture, tmp_path)
+    handlers = {
+        "symlink_leaf": (_symlink_artifact, (fixture, "config.json", tmp_path / "outside_config.json")),
+        "fifo_artifact": (_fifo_artifact, (fixture, "model.safetensors")),
+        "dir_artifact": (_dir_artifact, (fixture, "processor_config.json")),
     }
-    return actions[tamper_kind]()
+    func, args = handlers[tamper_kind]
+    return func(*args)
 
 
-def _tamper_direct_modality_root(
+def _tamper_direct_modality_symlink(
     tamper_kind: str,
     parent: Path,
     fixture: _SyntheticModelFixture,
     tmp_path: Path,
 ) -> Path:
-    def _symlink_ancestor() -> Path:
-        link_parent = tmp_path / "parent_link"
-        link_parent.symlink_to(parent)
-        return link_parent / "model"
-
-    def _symlink_tokenizer_subdir() -> Path:
-        outside_dir = tmp_path / "outside_sub"
-        outside_dir.mkdir()
-        (fixture.model_root / "extra_sub").symlink_to(outside_dir)
-        return fixture.model_root
-
-    actions = {
-        "symlink_ancestor": _symlink_ancestor,
-        "symlink_sentence_bert_config": lambda: (
-            _replace_with_symlink(fixture.model_root / "sentence_bert_config.json", tmp_path / "sb.json"),
-            fixture.model_root,
-        )[1],
-        "fifo_sentence_bert_config": lambda: (
-            _replace_with_fifo(fixture.model_root / "sentence_bert_config.json"),
-            fixture.model_root,
-        )[1],
-        "symlink_prompt_config": lambda: (
-            _replace_with_symlink(fixture.model_root / "config_sentence_transformers.json", tmp_path / "st.json"),
-            fixture.model_root,
-        )[1],
-        "symlink_tokenizer_file": lambda: (
-            _replace_with_symlink(fixture.model_root / "tokenizer.json", tmp_path / "tok.json"),
-            fixture.model_root,
-        )[1],
-        "symlink_tokenizer_subdir": _symlink_tokenizer_subdir,
-        "dir_tokenizer_file": lambda: (_replace_with_dir(fixture.model_root / "tokenizer.json"), fixture.model_root)[1],
+    if tamper_kind == "symlink_ancestor":
+        return _symlink_parent_model(parent, tmp_path)
+    if tamper_kind == "symlink_tokenizer_subdir":
+        return _symlink_tokenizer_subdir(fixture, tmp_path)
+    rel_map = {
+        "symlink_sentence_bert_config": ("sentence_bert_config.json", "sb.json"),
+        "symlink_prompt_config": ("config_sentence_transformers.json", "st.json"),
+        "symlink_tokenizer_file": ("tokenizer.json", "tok.json"),
     }
-    return actions[tamper_kind]()
+    rel_path, outside_name = rel_map[tamper_kind]
+    return _symlink_artifact(fixture, rel_path, tmp_path / outside_name)
+
+
+def _tamper_direct_modality_non_regular(tamper_kind: str, fixture: _SyntheticModelFixture) -> Path:
+    if tamper_kind == "fifo_sentence_bert_config":
+        return _fifo_artifact(fixture, "sentence_bert_config.json")
+    return _dir_artifact(fixture, "tokenizer.json")
+
+
+def _assert_direct_modality_load_rejected(
+    fixture: _SyntheticModelFixture,
+    target_root: Path,
+) -> None:
+    identity = _direct_modality_identity(fixture)
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    calls: list[str] = []
+    with pytest.raises(ValueError, match="symlink|SYMLINK|NOT_REGULAR_FILE"):
+        load_controlled_local_eg2_runtime(
+            model_root=target_root,
+            model_revision=identity.model_revision,
+            weights_sha256=identity.weights_sha256,
+            processor_digest=identity.processor_digest,
+            processor_observations_out=[],
+            artifact_inventory_sha256=identity.model_inventory_sha256,
+            representation_version="direct-modality-v2",
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            model_entry_observations_out=[],
+            _sentence_transformer_cls=_make_constructor_double(calls),
+            _torch_module=_StubTorch(),
+            _offline_override_for_test=True,
+        )
+    assert calls == []
 
 
 # ---------------------------------------------------------------------------
@@ -435,42 +469,34 @@ def test_loader_detects_mid_load_toctou_swap_during_constructor(
     [
         "symlink_ancestor",
         "symlink_sentence_bert_config",
-        "fifo_sentence_bert_config",
         "symlink_prompt_config",
         "symlink_tokenizer_file",
         "symlink_tokenizer_subdir",
-        "dir_tokenizer_file",
     ],
 )
-def test_direct_modality_disk_reads_reject_symlinks_and_non_regular_files(
+def test_direct_modality_disk_reads_reject_symlinks(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     tamper_kind: str,
 ) -> None:
     parent = tmp_path / "parent"
     fixture = _create_synthetic_eg2_model_dir(parent / "model", monkeypatch)
-    identity = _direct_modality_identity(fixture)
-    profiles = _build_direct_modality_eg2_profiles(identity)
-    target_root = _tamper_direct_modality_root(tamper_kind, parent, fixture, tmp_path)
+    target_root = _tamper_direct_modality_symlink(tamper_kind, parent, fixture, tmp_path)
+    _assert_direct_modality_load_rejected(fixture, target_root)
 
-    calls: list[str] = []
-    with pytest.raises(ValueError, match="symlink|SYMLINK|NOT_REGULAR_FILE"):
-        load_controlled_local_eg2_runtime(
-            model_root=target_root,
-            model_revision=identity.model_revision,
-            weights_sha256=identity.weights_sha256,
-            processor_digest=identity.processor_digest,
-            processor_observations_out=[],
-            artifact_inventory_sha256=identity.model_inventory_sha256,
-            representation_version="direct-modality-v2",
-            direct_modality_identity=identity,
-            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
-            model_entry_observations_out=[],
-            _sentence_transformer_cls=_make_constructor_double(calls),
-            _torch_module=_StubTorch(),
-            _offline_override_for_test=True,
-        )
-    assert calls == []
+
+@pytest.mark.parametrize(
+    "tamper_kind",
+    ["fifo_sentence_bert_config", "dir_tokenizer_file"],
+)
+def test_direct_modality_disk_reads_reject_non_regular_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    tamper_kind: str,
+) -> None:
+    fixture = _create_synthetic_eg2_model_dir(tmp_path / "model", monkeypatch)
+    target_root = _tamper_direct_modality_non_regular(tamper_kind, fixture)
+    _assert_direct_modality_load_rejected(fixture, target_root)
 
 
 def test_loader_preserves_public_signature_for_local_callers() -> None:

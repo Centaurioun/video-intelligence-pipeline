@@ -15,6 +15,10 @@ from pathlib import Path
 from ._preview_auth_io import reject_symlink_ancestors
 
 _READ_CHUNK_BYTES = 1024 * 1024
+_OPEN_ERRNO_CODES: dict[int, str] = {
+    errno.ELOOP: "EG2_ARTIFACT_SYMLINK",
+    errno.EISDIR: "EG2_ARTIFACT_NOT_REGULAR_FILE",
+}
 
 
 def _close_fd_safely(fd: int) -> None:
@@ -37,9 +41,12 @@ def _lstat_model_root(root: Path) -> os.stat_result:
         raise ValueError(f"EG2_MODEL_ROOT_UNREADABLE:{root}") from exc
 
 
-def _assert_real_directory(root: Path, st_mode: int) -> None:
+def _assert_not_symlink_root(root: Path, st_mode: int) -> None:
     if stat.S_ISLNK(st_mode):
         raise ValueError(f"EG2_MODEL_ROOT_SYMLINK:{root}")
+
+
+def _assert_is_directory_root(root: Path, st_mode: int) -> None:
     if not stat.S_ISDIR(st_mode):
         raise FileNotFoundError(f"EG2_MODEL_ROOT_NOT_FOUND:{root}")
 
@@ -49,16 +56,14 @@ def validate_eg2_model_root(model_root: str | Path) -> Path:
     root = Path(model_root)
     reject_symlink_ancestors(root, label="EG2 model root", allow_missing=True)
     info = _lstat_model_root(root)
-    _assert_real_directory(root, info.st_mode)
+    _assert_not_symlink_root(root, info.st_mode)
+    _assert_is_directory_root(root, info.st_mode)
     return root
 
 
 def _map_open_error(exc: OSError, *, rel_label: str) -> None:
-    if exc.errno == errno.ELOOP:
-        raise ValueError(f"EG2_ARTIFACT_SYMLINK:{rel_label}") from exc
-    if exc.errno == errno.EISDIR:
-        raise ValueError(f"EG2_ARTIFACT_NOT_REGULAR_FILE:{rel_label}") from exc
-    raise ValueError(f"EG2_ARTIFACT_OPEN_FAILED:{rel_label}") from exc
+    code = _OPEN_ERRNO_CODES.get(exc.errno, "EG2_ARTIFACT_OPEN_FAILED")
+    raise ValueError(f"{code}:{rel_label}") from exc
 
 
 def _open_raw_nofollow(target: Path, *, rel_label: str) -> int:
@@ -113,6 +118,17 @@ def read_eg2_regular_file_bytes(target: Path, *, rel_label: str) -> bytes:
         _close_fd_safely(fd)
 
 
+def _assert_not_symlink_subdir(subdir: Path, rel: str) -> None:
+    info = os.lstat(subdir)
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"EG2_DIRECT_MODALITY_TOKENIZER_SYMLINK:{rel}")
+
+
+def _assert_not_tokenizer_dirname(dirname: str, rel: str, tokenizer_names: frozenset[str]) -> None:
+    if dirname in tokenizer_names:
+        raise ValueError(f"EG2_ARTIFACT_NOT_REGULAR_FILE:{rel}")
+
+
 def _check_subdir_entry(
     root: Path,
     dirpath: Path,
@@ -121,11 +137,8 @@ def _check_subdir_entry(
 ) -> None:
     subdir = dirpath / dirname
     rel = subdir.relative_to(root).as_posix()
-    info = os.lstat(subdir)
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"EG2_DIRECT_MODALITY_TOKENIZER_SYMLINK:{rel}")
-    if dirname in tokenizer_names:
-        raise ValueError(f"EG2_ARTIFACT_NOT_REGULAR_FILE:{rel}")
+    _assert_not_symlink_subdir(subdir, rel)
+    _assert_not_tokenizer_dirname(dirname, rel, tokenizer_names)
 
 
 def _reject_symlink_subdirectories(

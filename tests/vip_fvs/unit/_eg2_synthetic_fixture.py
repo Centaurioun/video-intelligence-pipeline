@@ -30,11 +30,10 @@ def _write_missing_artifacts(model_root: Path, artifacts: dict[str, bytes]) -> N
 
 
 def _pinned_digest_for(rel_path: str, weights_sha: str, processor_sha: str) -> str | None:
-    if rel_path == "model.safetensors":
-        return weights_sha
-    if rel_path == "processor_config.json":
-        return processor_sha
-    return None
+    return {
+        "model.safetensors": weights_sha,
+        "processor_config.json": processor_sha,
+    }.get(rel_path)
 
 
 def populate_synthetic_eg2_artifacts(
