@@ -405,3 +405,188 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
     outcomes = [entry["payload"]["disposition"] for entry in session.read_ledger_for_test()
                 if entry["event"] == "OUTCOME"]
     assert outcomes == ["FAILED_BEFORE_CONSTRUCTOR", "COMPLETED"]
+
+
+def test_library_executor_five_members_preserves_window_ranking_ties_and_native_pts(
+    monkeypatch, tmp_path,
+):
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from test_personal_local_library_session import _authorization
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+    from vip_fvs.personal_local_library_snapshot import LibraryMemberRef, VideoWindowCompatibility
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    profile = profiles[1]
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(b"trusted local identity")
+    compatibility_values = {
+        "video_space_id": profile.profile_fingerprint,
+        "runtime_identity": profile.profile_fingerprint,
+        "profile_fingerprint": profile.profile_fingerprint,
+        "representation_kind": "VIDEO_WINDOW",
+        "model_identity": profile.model_identity,
+        "processor_identity": profile.processor_identity,
+        "encoder_contract": profile.encoder_contract_id,
+        "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+        "semantic_space_id": profile.profile_fingerprint,
+        "dimension": profile.dimension,
+        "dtype": profile.dtype,
+        "normalization_tolerance": profile.normalization_tolerance,
+        "window_construction": {"id": profile.window_construction_id},
+        "sampling_policy": {"id": profile.sampling_policy_id, "version": profile.sampling_policy_version},
+        "preprocessing": {"id": profile.preprocessing_id},
+        "stream_selection": {"id": profile.stream_selection_policy_id},
+        "source_time_policy": {"id": profile.source_time_policy_id},
+    }
+    compatibility = VideoWindowCompatibility.from_dict(compatibility_values)
+    value = _authorization(
+        _root=tmp_path, _direct_path=direct_path,
+        max_members=5, max_occurrences=5, query_budget=2, constructor_budget=2,
+    )
+    template = value["members"][0]
+    member_dicts = []
+    window_counts = (5, 1, 1, 1, 1)
+    for idx in range(5):
+        item = copy.deepcopy(template)
+        item["attempt_id"] = f"attempt-00{idx + 1}"
+        item["video_generation_id"] = hashlib.sha256(f"generation-{idx + 1}".encode()).hexdigest()
+        item["video_revision_id"] = f"a5c7e325-fdb5-48c2-b294-1d7a57138e4{idx}"
+        item["occurrence_id"] = f"occurrence-00{idx + 1}"
+        item["source_revision_id"] = f"source-revision-00{idx + 1}"
+        item["source_sha256"] = hashlib.sha256(f"source-{idx + 1}".encode()).hexdigest()
+        item["temporal_binding_sha256"] = hashlib.sha256(f"temporal-{idx + 1}".encode()).hexdigest()
+        item["persisted_window_count"] = window_counts[idx]
+        completion = item["completion_record"]
+        completion.update({
+            "attempt_id": item["attempt_id"],
+            "completion_id": f"completion-00{idx + 1}",
+            "source_identity": item["occurrence_id"],
+            "source_revision_id": item["source_revision_id"],
+            "source_sha256": item["source_sha256"],
+            "temporal_binding_sha256": item["temporal_binding_sha256"],
+        })
+        item["completion_sha256"] = hashlib.sha256(canonical_bytes(completion)).hexdigest()
+        res_sha = hashlib.sha256(f"reservation-{idx + 1}".encode()).hexdigest()
+        item["reservation_sha256"] = res_sha
+        terminal = {
+            "schema_id": "vip.personal-local.attempt-terminal.v1",
+            "attempt_id": item["attempt_id"],
+            "disposition": "SUCCEEDED",
+            "reservation_sha256": res_sha,
+            "finished_at": item["finished_at"],
+            "completion_sha256": item["completion_sha256"],
+        }
+        item["terminal_sha256"] = hashlib.sha256(canonical_bytes(terminal)).hexdigest()
+        member_dicts.append(item)
+
+    value.update({
+        "members": member_dicts,
+        "compatibility_sha256": compatibility.sha256,
+        "runtime_identity": identity.runtime_identity,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+    })
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+    )
+    members = tuple(LibraryMemberRef.from_dict(item) for item in value["members"])
+    fake_library = SimpleNamespace(members=members, compatibility=compatibility)
+
+    def _unit_vec(c0: float) -> bytes:
+        vec = np.zeros(768, dtype=np.float64)
+        vec[0] = c0
+        vec[1] = np.sqrt(max(0.0, 1.0 - c0 * c0))
+        return vec.astype("<f4").tobytes()
+
+    # Member 0 holds top-5 overlapping / VFR-jump / mixed-timebase windows;
+    # Members 1..4 follow, with an exact score tie between member 2 and member 3.
+    member0_specs = [
+        (0, 0, 90000, 1, 90000, 1.0),
+        (0, 45000, 135000, 1, 90000, 0.995),
+        (0, 90000, 180000, 1, 90000, 0.990),
+        (0, 900000, 990000, 1, 90000, 0.985),
+        (1, 50000, 80000, 1, 1000, 0.980),
+    ]
+    other_specs = [
+        (0, 0, 3003, 1001, 30000, 0.940),
+        (0, 120, 240, 1, 60, 0.930),
+        (1, 1000, 2000, 1, 1000, 0.930),
+        (0, 15, 45, 1, 30, 0.920),
+    ]
+    fake_members = []
+    for idx, member in enumerate(members):
+        specs = member0_specs if idx == 0 else [other_specs[idx - 1]]
+        records = tuple(
+            SimpleNamespace(
+                vector_row_id=row_idx, expected_ordinal=row_idx,
+                metadata={
+                    "window_fingerprint": f"{idx + 1}{row_idx:063x}",
+                    "source_sha256": member.source_sha256,
+                    "stream_index": s_idx, "start_pts": s_pts, "end_pts_exclusive": e_pts,
+                    "timebase_num": tb_n, "timebase_den": tb_d,
+                },
+                occurrence_bindings=(SimpleNamespace(
+                    occurrence_id=member.occurrence_id, source_revision_id=member.source_revision_id,
+                ),),
+                processor_receipt={"member": idx, "row": row_idx},
+            )
+            for row_idx, (s_idx, s_pts, e_pts, tb_n, tb_d, _c0) in enumerate(specs)
+        )
+        vecs = tuple(_unit_vec(c0) for *_, c0 in specs)
+        fake_members.append((SimpleNamespace(records=records, vectors=vecs, policy={"policy": "v1"}), SimpleNamespace()))
+
+    query_vec = np.zeros((1, 768), dtype=np.float32)
+    query_vec[0, 0] = 1.0
+
+    class Runtime:
+        profile = profiles[1]
+
+        def embed_texts(self, _queries):
+            return query_vec
+
+    def loader(**request):
+        request["personal_local_library_search_gate"].claim_constructor()
+        request["personal_local_library_search_gate"].record_constructor_completion()
+        return SimpleNamespace(), Runtime()
+
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=tmp_path, runtime_loader=loader,
+        loader_request={
+            "model_root": model_root, "model_revision": identity.model_revision,
+            "weights_sha256": identity.weights_sha256, "processor_digest": identity.processor_digest,
+            "direct_modality_identity": identity,
+            "expected_profile_fingerprints": tuple(item.profile_fingerprint for item in profiles),
+        },
+        resource_sampler=lambda _s, _r: SimpleNamespace(peak_rss_bytes=1, mps_driver_bytes=0, temp_bytes=0),
+        process_resource_sampler=lambda _s, _r: SimpleNamespace(peak_rss_bytes=1, temp_bytes=0),
+    )
+    monkeypatch.setattr(executor, "_read_all", lambda _lease: (fake_library, tuple(fake_members)))
+
+    # B22 PersonalLocalLibrarySearchExecutor has no VIDEO mode and ranks globally across windows.
+    top5 = session.execute_authorized_query("find moments", top_k=5, executor=executor)
+    assert [hit.source_sha256 for hit in top5.hits] == [members[0].source_sha256] * 5
+
+    all9 = session.execute_authorized_query("find moments", top_k=10, executor=executor)
+    assert len(all9.hits) == 9
+    assert [hit.occurrence_id for hit in all9.hits[5:]] == [
+        members[1].occurrence_id, members[2].occurrence_id,
+        members[3].occurrence_id, members[4].occurrence_id,
+    ]
+    assert [(hit.stream_index, hit.start_pts, hit.end_pts_exclusive, hit.timebase_num, hit.timebase_den)
+            for hit in all9.hits] == [
+        (s_idx, s_pts, e_pts, tb_n, tb_d)
+        for s_idx, s_pts, e_pts, tb_n, tb_d, _ in (member0_specs + other_specs)
+    ]
+    assert all(hit.evidence_class == "MATCHED" and not hit.binding_eligible for hit in all9.hits)
