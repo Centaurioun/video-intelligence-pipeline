@@ -59,6 +59,7 @@ def _visible(store, col, allowed):
             return None
         hits.append(dict(library_id=library, generation=key.generation_id,
                          occurrence_id=key.occurrence_id, window_fingerprint=key.window_fingerprint,
+                         stream_index=key.stream_index,
                          start_pts=key.start_pts, end_pts_exclusive=key.end_pts_exclusive,
                          timebase_num=key.timebase_num, timebase_den=key.timebase_den))
     return dict(collection_id=col.collection_id, title=col.title, hits=hits, count=len(hits))
@@ -132,6 +133,20 @@ def _collection_detail(store, collection_id, allowed):
     return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
 
 
+def _checked_detail(result, readers, root):
+    from . import portable_catalog as pc
+    snapshots = {}
+    for hit in result.get("hits", []):
+        alias = hit["library_id"]
+        if alias in readers:
+            if alias not in snapshots:
+                path = pc.open_reader(root.parent, alias, mcp=True)
+                snapshots[alias] = pc.inspect(path)[0].sha256
+            if snapshots[alias] != hit["generation"]:
+                return error("STALE_LIBRARY_GENERATION")
+    return result
+
+
 @dataclass(frozen=True)
 class Management:
     service: object
@@ -160,11 +175,25 @@ class Management:
         if not self.permitted("collection_read"):
             return error("COLLECTION_ACCESS_DENIED")
         with workspace(self.service, self.policy) as (ws, allowed):
+            from . import portable_catalog as pc
+            root = getattr(self.service, "state", None)
+            def permitted_readers():
+                if not isinstance(root, Path):
+                    return {}
+                return {k: v.active for k, v in pc.listing(root.parent).items()
+                        if v.search and self.policy.allows_library(k)}
+            readers = permitted_readers()
+            allowed = set(allowed).union(readers)
             if collection_id is None:
                 request = parse_page_request(limit, cursor)
                 context = _collection_context(self.service, self.policy, allowed)
-                return collection_page(ws.store, allowed, request, context)
-            return _collection_detail(ws.store, collection_id, allowed)
+                result = collection_page(ws.store, allowed, request, context)
+            else:
+                result = _collection_detail(ws.store, collection_id, allowed)
+                result = _checked_detail(result, readers, root)
+            if readers != permitted_readers() or not self.permitted("collection_read"):
+                return error("COLLECTION_ACCESS_DENIED")
+            return result
 
 _COLLECTION_SAVE_DOMAIN_ERRORS = frozenset({
     "LIBRARY_OFFLINE",

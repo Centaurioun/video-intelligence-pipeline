@@ -2216,4 +2216,361 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertFalse(collectionModel.collectionSeekStatus["s-1"]?.contains("completed") == true)
     }
 
+    private final class CandidateDetailBarrierChild: BridgeChildController, @unchecked Sendable {
+        private let lock = NSLock()
+        private var running = false
+        private var generation: UUID?
+        private var nextPayload: Data?
+        private var pendingRef: String?
+        private var blockedRefs = Set<String>()
+        private var enteredByRef: [String: DispatchSemaphore] = [:]
+        private var releaseByRef: [String: DispatchSemaphore] = [:]
+        private var failedRefs = Set<String>()
+        private(set) var requestedRefs: [String] = []
+
+        var isRunning: Bool {
+            lock.lock(); defer { lock.unlock() }
+            return running
+        }
+
+        func blockCandidateDetail(for ref: String) {
+            lock.lock()
+            blockedRefs.insert(ref)
+            enteredByRef[ref] = DispatchSemaphore(value: 0)
+            releaseByRef[ref] = DispatchSemaphore(value: 0)
+            lock.unlock()
+        }
+
+        func failCandidateDetail(for ref: String) {
+            lock.lock()
+            failedRefs.insert(ref)
+            lock.unlock()
+        }
+
+        func waitForCandidateDetailEntry(for ref: String, timeout: TimeInterval = 2) -> Bool {
+            lock.lock()
+            let semaphore = enteredByRef[ref]
+            lock.unlock()
+            return semaphore?.wait(timeout: .now() + timeout) == .success
+        }
+
+        func releaseCandidateDetail(for ref: String) {
+            lock.lock()
+            let semaphore = releaseByRef[ref]
+            lock.unlock()
+            semaphore?.signal()
+        }
+
+        func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
+            lock.lock(); defer { lock.unlock() }
+            running = true
+            self.generation = generation
+            return generation
+        }
+
+        func writeRequest(_ request: Data, generation: UUID) throws {
+            guard let object = try JSONSerialization.jsonObject(with: request) as? [String: Any],
+                  let requestID = object["request_id"] as? String,
+                  let operation = object["operation"] as? String,
+                  let arguments = object["arguments"] as? [String: Any] else {
+                throw BridgeError.invalidEnvelope
+            }
+            lock.lock()
+            defer { lock.unlock() }
+            guard running, self.generation == generation else { throw BridgeError.notRunning }
+            let ref = arguments["candidate_ref"] as? String
+            if operation == "candidate_detail", let ref {
+                requestedRefs.append(ref)
+                pendingRef = ref
+                if failedRefs.remove(ref) != nil {
+                    let envelope: [String: Any] = [
+                        "protocol_version": 1,
+                        "request_id": requestID,
+                        "status": "ERROR",
+                        "error_code": "CANDIDATE_DETAIL_FAILED_\(ref)",
+                    ]
+                    nextPayload = try JSONSerialization.data(withJSONObject: envelope) + Data([0x0a])
+                    return
+                }
+                let envelope: [String: Any] = [
+                    "protocol_version": 1,
+                    "request_id": requestID,
+                    "status": "OK",
+                    "result": [
+                        "status": "OK",
+                        "candidate": [
+                            "candidate_ref": ref,
+                            "rank": 1,
+                            "score": 0.9,
+                            "candidate_type": "POINT",
+                            "evidence_class": "MATCHED",
+                        ],
+                    ],
+                ]
+                nextPayload = try JSONSerialization.data(withJSONObject: envelope) + Data([0x0a])
+            } else {
+                pendingRef = nil
+                let envelope: [String: Any] = [
+                    "protocol_version": 1,
+                    "request_id": requestID,
+                    "status": "OK",
+                    "result": ["status": "OK", "candidates": []],
+                ]
+                nextPayload = try JSONSerialization.data(withJSONObject: envelope) + Data([0x0a])
+            }
+        }
+
+        func readChunk(generation: UUID) throws -> Data {
+            lock.lock()
+            guard running, self.generation == generation else {
+                lock.unlock()
+                throw BridgeError.notRunning
+            }
+            let payload = nextPayload ?? Data()
+            nextPayload = nil
+            let ref = pendingRef
+            pendingRef = nil
+            let shouldBlock = ref.map { blockedRefs.remove($0) != nil } ?? false
+            let entered = ref.flatMap { enteredByRef[$0] }
+            let release = ref.flatMap { releaseByRef[$0] }
+            lock.unlock()
+            if shouldBlock {
+                entered?.signal()
+                _ = release?.wait(timeout: .now() + 2)
+            }
+            return payload
+        }
+
+        func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool {
+            lock.lock()
+            guard generation == self.generation else { lock.unlock(); return false }
+            running = false
+            let releases = Array(releaseByRef.values)
+            lock.unlock()
+            releases.forEach { $0.signal() }
+            return true
+        }
+
+        @discardableResult
+        func cleanupAfterExit(generation: UUID?) -> Bool {
+            lock.lock()
+            guard generation == self.generation else { lock.unlock(); return false }
+            running = false
+            self.generation = nil
+            let releases = Array(releaseByRef.values)
+            lock.unlock()
+            releases.forEach { $0.signal() }
+            return true
+        }
+    }
+
+    private func makeSelectionCandidate(ref: String?, pointKey: String = "pk-1") throws -> BridgeCandidate {
+        let refFragment = ref.map { "\"candidate_ref\":\"\($0)\"," } ?? ""
+        let json = Data("""
+        {\(refFragment)"rank":1,"score":0.9,"point_key":"\(pointKey)","candidate_type":"POINT","evidence_class":"MATCHED"}
+        """.utf8)
+        return try JSONDecoder().decode(BridgeCandidate.self, from: json)
+    }
+
+    private func makeWorkspaceDiscoveryModel(child: CandidateDetailBarrierChild) -> DiscoveryModel {
+        let model = DiscoveryModel(
+            launcherArguments: [
+                "--manifest-path", "/synthetic/manifest.json",
+                "--index-root", "/synthetic/index",
+            ],
+            bridge: PythonBridge(
+                controller: child,
+                parentEnvironmentProvider: { ["VIP_WORKSPACE": "/isolated/workspace"] }
+            )
+        )
+        return model
+    }
+
+    func testDelayedSelectionADoesNotOverwriteNewerSelectionBOrUnlockIsWorking() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        let candB = try makeSelectionCandidate(ref: nil, pointKey: "pk-B")
+        model.candidates = [candA, candB]
+
+        child.blockCandidateDetail(for: "cand-A")
+        model.select(candA)
+        let entered = await Task.detached { child.waitForCandidateDetailEntry(for: "cand-A") }.value
+        XCTAssertTrue(entered)
+
+        model.isWorking = false
+        model.select(candB)
+        let newerPlayer = AVPlayer()
+        model.bindPlayerForTesting(newerPlayer, to: .candidate("pk-B"))
+        model.isWorking = true
+        let newerOperationID = UUID()
+        model.activeDiscoveryOperationID = newerOperationID
+        model.status = "Newer operation active"
+
+        child.releaseCandidateDetail(for: "cand-A")
+        try await Task.sleep(for: .milliseconds(50))
+
+        XCTAssertEqual(model.selectedCandidate?.point_key, "pk-B")
+        XCTAssertNotEqual(model.selectedCandidate?.candidate_ref, "cand-A")
+        XCTAssertTrue(model.player === newerPlayer)
+        XCTAssertEqual(model.previewStatus, "Unavailable without session candidate reference.")
+        XCTAssertEqual(model.status, "Newer operation active")
+        XCTAssertTrue(model.isWorking, "Delayed selection A must not unlock isWorking for active newer operation B")
+        XCTAssertEqual(model.activeDiscoveryOperationID, newerOperationID)
+    }
+
+    func testDelayedSelectionADoesNotOverwriteAfterStartupContextChange() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        model.candidates = [candA]
+
+        child.blockCandidateDetail(for: "cand-A")
+        model.select(candA)
+        let entered = await Task.detached { child.waitForCandidateDetailEntry(for: "cand-A") }.value
+        XCTAssertTrue(entered)
+
+        model.startupContextID = UUID()
+        model.status = "Context reset"
+        child.releaseCandidateDetail(for: "cand-A")
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.selectedCandidate)
+        XCTAssertEqual(model.status, "Context reset")
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testDelayedSelectionADoesNotOverwriteAfterStartupSettingsChange() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        model.candidates = [candA]
+
+        child.blockCandidateDetail(for: "cand-A")
+        model.select(candA)
+        let entered = await Task.detached { child.waitForCandidateDetailEntry(for: "cand-A") }.value
+        XCTAssertTrue(entered)
+
+        model.manifestPath = "/synthetic/updated-manifest.json"
+        let expectedStatus = model.status
+        child.releaseCandidateDetail(for: "cand-A")
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.selectedCandidate)
+        XCTAssertEqual(model.status, expectedStatus)
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testDelayedSelectionADoesNotOverwriteAfterLeavingOrClearingView() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        model.candidates = [candA]
+
+        child.blockCandidateDetail(for: "cand-A")
+        model.select(candA)
+        let entered = await Task.detached { child.waitForCandidateDetailEntry(for: "cand-A") }.value
+        XCTAssertTrue(entered)
+
+        model.section = .library
+        model.clearPresentationAndSelection()
+        model.status = "Left search view"
+        child.releaseCandidateDetail(for: "cand-A")
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.selectedCandidate)
+        XCTAssertEqual(model.status, "Left search view")
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testCancelledSelectionDoesNotMutateStateOrUnlockNewerOperation() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        let candExisting = try makeSelectionCandidate(ref: nil, pointKey: "pk-existing")
+        let existingPlayer = AVPlayer()
+        model.candidates = [candA, candExisting]
+        model.selectedCandidate = candExisting
+        model.bindPlayerForTesting(existingPlayer, to: .candidate("pk-existing"))
+        model.previewStatus = "Existing preview"
+        model.status = "Existing status"
+
+        child.blockCandidateDetail(for: "cand-A")
+        let task = try XCTUnwrap(model.select(candA))
+        let entered = await Task.detached { child.waitForCandidateDetailEntry(for: "cand-A") }.value
+        XCTAssertTrue(entered)
+
+        task.cancel()
+        let newerOperationID = UUID()
+        model.activeDiscoveryOperationID = newerOperationID
+        child.releaseCandidateDetail(for: "cand-A")
+        await task.value
+
+        XCTAssertEqual(model.selectedCandidate?.point_key, "pk-existing")
+        XCTAssertTrue(model.player === existingPlayer)
+        XCTAssertEqual(model.previewStatus, "Existing preview")
+        XCTAssertEqual(model.status, "Existing status")
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.activeDiscoveryOperationID, newerOperationID)
+    }
+
+    func testDelayedCandidateDetailAFinishingAfterCandidateDetailBPreservesB() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        let candB = try makeSelectionCandidate(ref: "cand-B", pointKey: "pk-B")
+        model.candidates = [candA, candB]
+
+        let enteredA = AsyncStream<Void>.makeStream()
+        let releaseA = AsyncStream<Void>.makeStream()
+        defer { DiscoveryModel.selectResponseBarrierForTesting = nil }
+        DiscoveryModel.selectResponseBarrierForTesting = { ref in
+            guard ref == "cand-A" else { return }
+            enteredA.continuation.yield(())
+            for await _ in releaseA.stream { break }
+        }
+
+        let taskA = try XCTUnwrap(model.select(candA))
+        for await _ in enteredA.stream { break }
+
+        model.isWorking = false
+        let taskB = try XCTUnwrap(model.select(candB))
+        await taskB.value
+        XCTAssertEqual(model.selectedCandidate?.candidate_ref, "cand-B")
+        XCTAssertFalse(model.isWorking)
+
+        let playerForB = AVPlayer()
+        model.bindPlayerForTesting(playerForB, to: .candidate("cand-B"))
+        model.previewStatus = "Preview for B"
+        model.status = "Selected B"
+
+        releaseA.continuation.yield(())
+        releaseA.continuation.finish()
+        await taskA.value
+
+        XCTAssertEqual(model.selectedCandidate?.candidate_ref, "cand-B")
+        XCTAssertTrue(model.player === playerForB)
+        XCTAssertEqual(model.previewStatus, "Preview for B")
+        XCTAssertEqual(model.status, "Selected B")
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testNormalSelectionWithCandidateRefCompletesAndClearsBusyState() async throws {
+        let child = CandidateDetailBarrierChild()
+        let model = makeWorkspaceDiscoveryModel(child: child)
+        let candA = try makeSelectionCandidate(ref: "cand-A", pointKey: "pk-A")
+        model.candidates = [candA]
+        model.bindPlayerForTesting(AVPlayer(), to: .candidate("stale"))
+
+        let task = try XCTUnwrap(model.select(candA))
+        await task.value
+
+        XCTAssertEqual(model.selectedCandidate?.candidate_ref, "cand-A")
+        XCTAssertEqual(model.selectedCandidate?.point_key, "pk-A")
+        XCTAssertNil(model.player)
+        XCTAssertEqual(model.previewStatus, "Preview not requested.")
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeDiscoveryOperationID)
+    }
+
 }
