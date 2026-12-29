@@ -1,0 +1,1 @@
+{"protocol_version":1,"request_id":"__VIP_REQUEST_ID__","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"rev-1","source_locator":"/fixture/source.mov","playback_identity_continuity":"NOT_ESTABLISHED"}}
