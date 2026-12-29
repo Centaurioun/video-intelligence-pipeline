@@ -1463,6 +1463,11 @@
       "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_eg2_model_bundle_capability.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py",
       "tier": "manual-qualification",
       "shard": null,
