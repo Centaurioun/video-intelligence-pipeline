@@ -605,3 +605,12 @@ def test_split_runtime_and_session_have_complete_identity_coverage():
         assert paths <= _REQUIRED_BUILD_IMPLEMENTATIONS
         assert paths.issubset(_PERSONAL_LOCAL_IMPLEMENTATION_PATHS)
         assert paths.issubset(READ_MODULES if group == "personal_local_video" else QUALIFICATION)
+
+
+def test_personal_search_identity_covers_authorization_and_gate():
+    from vip_fvs.personal_local_search import _QUERY_IMPLEMENTATION_MODULES
+
+    root = Path(__file__).resolve().parents[3]
+    helpers = {p.relative_to(root).as_posix() for p in root.glob("src/vip_fvs/_personal_local_search_*.py")}
+    assert helpers
+    assert helpers.issubset(_QUERY_IMPLEMENTATION_MODULES)

@@ -34,7 +34,7 @@ from .personal_local_library_snapshot import (
     PersonalLocalLibraryReadBounds,
 )
 from .personal_local_video import PersonalLocalStartupConfig, _attempt_directory
-from .video_retrieval import ProfileNeutralVideoSnapshot, score_video_window_vectors
+from .video_retrieval import score_video_window_vectors
 
 
 _DEFAULT_D01_FINGERPRINT = "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176"
@@ -43,6 +43,13 @@ _FORBIDDEN_CROSSOVER_KEYS = (
     "personal_local_search_gate",
     "personal_local_library_search_gate",
     "precall_binding",
+)
+_TEMPORAL_INT_FIELDS = (
+    "stream_index",
+    "start_pts",
+    "end_pts_exclusive",
+    "timebase_num",
+    "timebase_den",
 )
 
 
@@ -199,14 +206,14 @@ def _check_aggregate_member_bounds(
     total_artifacts = sum(sum(member["artifact_sizes"].values()) for member in members)
     total_rows = sum(member["persisted_window_count"] for member in members)
     total_vectors = sum(member["artifact_sizes"]["vectors.f32"] for member in members)
-    exceeded = (
-        len(members) > bounds.max_members
-        or total_artifacts > bounds.max_total_artifact_bytes
-        or total_rows > bounds.max_window_rows
-        or total_rows > bounds.max_result_candidates
-        or total_vectors > bounds.max_vector_bytes
+    checks = (
+        len(members) > bounds.max_members,
+        total_artifacts > bounds.max_total_artifact_bytes,
+        total_rows > bounds.max_window_rows,
+        total_rows > bounds.max_result_candidates,
+        total_vectors > bounds.max_vector_bytes,
     )
-    if exceeded:
+    if any(checks):
         raise PersonalLocalLibrarySearchDenied("LIBRARY_AGGREGATE_READ_BOUND_EXCEEDED")
 
 
@@ -280,18 +287,37 @@ def _validate_library_lease_and_gate(
     return gate, resource_limits
 
 
+def _is_valid_temporal_bounds(window: Mapping[str, object]) -> bool:
+    num, den = window["timebase_num"], window["timebase_den"]
+    checks = (
+        window["stream_index"] >= 0,
+        window["start_pts"] >= 0,
+        window["end_pts_exclusive"] > window["start_pts"],
+        num > 0,
+        den > 0,
+        math.gcd(num, den) == 1,
+    )
+    return all(checks)
+
+
 def _is_valid_window_temporal_provenance(window: Mapping[str, object], source_sha256: str) -> bool:
     if window.get("source_sha256") != source_sha256:
         return False
-    int_fields = ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
-    if any(type(window.get(name)) is not int for name in int_fields):
+    if any(type(window.get(name)) is not int for name in _TEMPORAL_INT_FIELDS):
         return False
-    if window["stream_index"] < 0 or window["start_pts"] < 0:
-        return False
-    if window["end_pts_exclusive"] <= window["start_pts"]:
-        return False
-    num, den = window["timebase_num"], window["timebase_den"]
-    return num > 0 and den > 0 and math.gcd(num, den) == 1
+    return _is_valid_temporal_bounds(window)
+
+
+def _validate_member_window_provenance(member: object, record: object) -> Mapping[str, object]:
+    if len(record.occurrence_bindings) != 1:
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_OCCURRENCE_CARDINALITY_INVALID")
+    binding = record.occurrence_bindings[0]
+    if binding.occurrence_id != member.occurrence_id or binding.source_revision_id != member.source_revision_id:
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_WINDOW_PROVENANCE_INVALID")
+    window = record.metadata
+    if not _is_valid_window_temporal_provenance(window, member.source_sha256):
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_WINDOW_TEMPORAL_PROVENANCE_INVALID")
+    return window
 
 
 def _validate_and_project_member_window(
@@ -307,14 +333,7 @@ def _validate_and_project_member_window(
     vector_values = np.frombuffer(vector, dtype="<f4")
     if vector_values.shape != (dim,) or not np.isfinite(vector_values).all():
         raise PersonalLocalLibrarySearchDenied("LIBRARY_PERSISTED_VECTOR_INVALID")
-    if len(record.occurrence_bindings) != 1:
-        raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_OCCURRENCE_CARDINALITY_INVALID")
-    binding = record.occurrence_bindings[0]
-    if binding.occurrence_id != member.occurrence_id or binding.source_revision_id != member.source_revision_id:
-        raise PersonalLocalLibrarySearchDenied("LIBRARY_WINDOW_PROVENANCE_INVALID")
-    window = record.metadata
-    if not _is_valid_window_temporal_provenance(window, member.source_sha256):
-        raise PersonalLocalLibrarySearchDenied("LIBRARY_WINDOW_TEMPORAL_PROVENANCE_INVALID")
+    window = _validate_member_window_provenance(member, record)
     hit = PersonalLocalLibrarySearchHit(
         rank=0,
         score=0.0,
@@ -403,6 +422,14 @@ def _project_ranked_hits(
     )
 
 
+def _constructor_was_claimed(gate: PersonalLocalLibrarySearchConstructionGate) -> bool:
+    ledger = gate._session._read_ledger()
+    return any(
+        entry["event"] == "CONSTRUCTOR_CLAIMED" and entry["payload"].get("debit_id") == gate.debit_id
+        for entry in ledger
+    )
+
+
 def _record_failed_library_outcome(
     lease: AuthorizedLibraryQuery,
     gate: PersonalLocalLibrarySearchConstructionGate,
@@ -410,12 +437,7 @@ def _record_failed_library_outcome(
     query_successes: int | None,
 ) -> None:
     try:
-        ledger = gate._session._read_ledger()
-        claimed = any(
-            entry["event"] == "CONSTRUCTOR_CLAIMED"
-            and entry["payload"].get("debit_id") == gate.debit_id
-            for entry in ledger
-        )
+        claimed = _constructor_was_claimed(gate)
         lease.record_outcome(
             "FAILED_AFTER_CONSTRUCTOR" if claimed else "FAILED_BEFORE_CONSTRUCTOR",
             constructor_entries=1 if claimed else 0,
@@ -424,6 +446,42 @@ def _record_failed_library_outcome(
         )
     except Exception:
         pass
+
+
+def _validate_supplied_loader_commitments(
+    request: Mapping[str, object],
+    identity: object,
+    expected_profiles: tuple[str, ...],
+) -> None:
+    supplied_profiles = request.get("expected_profile_fingerprints")
+    if supplied_profiles is not None and tuple(supplied_profiles) != expected_profiles:
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_PROFILE_COMMITMENT_MISMATCH")
+    supplied_inventory = request.get("artifact_inventory_sha256")
+    if supplied_inventory is not None and supplied_inventory != identity.model_inventory_sha256:
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_MODEL_INVENTORY_COMMITMENT_MISMATCH")
+    supplied_representation = request.get("representation_version")
+    if supplied_representation is not None and supplied_representation != "direct-modality-v2":
+        raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_REPRESENTATION_MISMATCH")
+
+
+def _is_within_resource_limit(observed: object, limit: int) -> bool:
+    if observed is None:
+        return True
+    return type(observed) is int and 0 <= observed <= limit
+
+
+def _build_library_search_result(
+    lease: AuthorizedLibraryQuery,
+    verified_snapshot: object,
+    ranked: list[tuple[float, PersonalLocalLibrarySearchHit]],
+) -> PersonalLocalLibrarySearchResult:
+    return PersonalLocalLibrarySearchResult(
+        query_id=lease.query_id,
+        snapshot_sha256=lease.snapshot_sha256,
+        query_sha256=hashlib.sha256(lease.query.encode("utf-8")).hexdigest(),
+        compatibility_sha256=verified_snapshot.compatibility.sha256,
+        hits=_project_ranked_hits(ranked, lease.top_k),
+    )
 
 
 class PersonalLocalLibrarySearchExecutor:
@@ -457,16 +515,7 @@ class PersonalLocalLibrarySearchExecutor:
             raise PersonalLocalLibrarySearchDenied("LIBRARY_DIRECT_MODALITY_IDENTITY_REQUIRED")
         profiles = _build_direct_modality_eg2_profiles(identity)
         expected_profiles = tuple(profile.profile_fingerprint for profile in profiles)
-        supplied_profiles = request.get("expected_profile_fingerprints")
-        if supplied_profiles is not None and tuple(supplied_profiles) != expected_profiles:
-            raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_PROFILE_COMMITMENT_MISMATCH")
-        supplied_inventory = request.get("artifact_inventory_sha256")
-        if supplied_inventory is not None and supplied_inventory != identity.model_inventory_sha256:
-            raise PersonalLocalLibrarySearchDenied("LIBRARY_MODEL_INVENTORY_COMMITMENT_MISMATCH")
-        supplied_representation = request.get("representation_version")
-        if supplied_representation is not None and supplied_representation != "direct-modality-v2":
-            raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_REPRESENTATION_MISMATCH")
-
+        _validate_supplied_loader_commitments(request, identity, expected_profiles)
         request.update({
             "artifact_inventory_sha256": identity.model_inventory_sha256,
             "expected_profile_fingerprints": expected_profiles,
@@ -518,9 +567,7 @@ class PersonalLocalLibrarySearchExecutor:
         if boundary != "before_constructor":
             values["mps_driver_bytes"] = getattr(sample, "mps_driver_bytes", None)
         for name, observed in values.items():
-            if observed is not None and (
-                type(observed) is not int or observed < 0 or observed > resource_limits[name]
-            ):
+            if not _is_within_resource_limit(observed, resource_limits[name]):
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_RESOURCE_LIMIT_EXCEEDED")
 
     def _prepare_loader_before_constructor(
@@ -551,8 +598,7 @@ class PersonalLocalLibrarySearchExecutor:
             verified_snapshot, member_data = self._read_all(lease)
             self._prepare_loader_before_constructor(verified_snapshot, gate)
             self._check_resource_boundary("before_constructor", lease, temp_root, resource_limits)
-            request = self._controlled_library_loader_request(gate)
-            _point_runtime, video_runtime = self._runtime_loader(**request)
+            _point_runtime, video_runtime = self._runtime_loader(**self._controlled_library_loader_request(gate))
             constructor_entries = 1
             self._check_resource_boundary("after_constructor", lease, temp_root, resource_limits)
             _validate_runtime_compatibility(verified_snapshot, video_runtime.profile)
@@ -575,14 +621,7 @@ class PersonalLocalLibrarySearchExecutor:
             self._read_all(lease)  # whole membership and artifacts revalidated before result publication
             self._check_resource_boundary("before_result_publication", lease, temp_root, resource_limits)
             _require_within_library_deadline(lease)
-            hits = _project_ranked_hits(ranked, lease.top_k)
-            result = PersonalLocalLibrarySearchResult(
-                query_id=lease.query_id,
-                snapshot_sha256=lease.snapshot_sha256,
-                query_sha256=hashlib.sha256(lease.query.encode("utf-8")).hexdigest(),
-                compatibility_sha256=verified_snapshot.compatibility.sha256,
-                hits=hits,
-            )
+            result = _build_library_search_result(lease, verified_snapshot, ranked)
             lease.record_outcome(
                 "COMPLETED",
                 constructor_entries=constructor_entries,

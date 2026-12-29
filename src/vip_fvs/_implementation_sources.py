@@ -11,6 +11,7 @@ PILOT_RUNTIME = (
     "src/vip_fvs/pilot_runtime.py",
     "src/vip_fvs/_pilot_runtime_evidence.py",
     "src/vip_fvs/_pilot_runtime_fake.py",
+    "src/vip_fvs/_pilot_runtime_actual.py",
     "src/vip_fvs/_pilot_runtime_loader.py",
     "src/vip_fvs/_pilot_runtime_types.py",
     "src/vip_fvs/_pilot_runtime_validation.py",

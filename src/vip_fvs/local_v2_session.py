@@ -73,29 +73,28 @@ def _open_production_context(
     )
 
 
-def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
-    """Match current repository commit/tree and the four closed implementation digests."""
-    root = Path(__file__).resolve().parents[2]
-    expected = binding_record.get("application_implementation_digests")
+def _read_qualification_digest(root: Path) -> str:
+    try:
+        return qualification_digest(root)
+    except OSError as exc:
+        raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_UNAVAILABLE") from exc
+
+
+def _read_application_implementation_digests(root: Path) -> dict[str, str]:
     paths = {
         "local_semantic": root / "src/vip_fvs/local_semantic.py",
         "model_loader": root / "src/vip_fvs/eg2_model_loader.py",
-        "qualification": root / "src/vip_fvs/eg2_qualification.py",
         "observer": root / "scripts/vip-eg2-direct-modality-qualification.py",
     }
-    observed: dict[str, str] = {}
+    observed: dict[str, str] = {"qualification": _read_qualification_digest(root)}
     for name, path in paths.items():
-        if name == "qualification":
-            try:
-                observed[name] = qualification_digest(root)
-            except OSError as exc:
-                raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_UNAVAILABLE") from exc
-            continue
         if path.is_symlink() or not path.is_file():
             raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_UNAVAILABLE")
         observed[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    if expected != observed:
-        raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_MISMATCH")
+    return observed
+
+
+def _read_git_head_identity(root: Path) -> tuple[str, str]:
     try:
         commit = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
@@ -113,6 +112,16 @@ def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         raise LocalV2SessionError("LOCAL_V2_APPLICATION_GIT_IDENTITY_UNAVAILABLE") from exc
+    return commit, tree
+
+
+def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
+    """Match current repository commit/tree and the four closed implementation digests."""
+    root = Path(__file__).resolve().parents[2]
+    expected = binding_record.get("application_implementation_digests")
+    if expected != _read_application_implementation_digests(root):
+        raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_MISMATCH")
+    commit, tree = _read_git_head_identity(root)
     if binding_record.get("application_commit") != commit or binding_record.get("application_tree") != tree:
         raise LocalV2SessionError("LOCAL_V2_APPLICATION_GIT_IDENTITY_MISMATCH")
 
@@ -156,14 +165,9 @@ def _poll_child_message(connection: Connection, started: float, max_wall_clock: 
 def _extract_child_query(message: Mapping[str, object]) -> tuple[str, int]:
     query = message.get("query")
     top_k = message.get("top_k")
-    valid = (
-        type(query) is str
-        and bool(query.strip())
-        and len(query) <= _MAX_QUERY_CHARS
-        and type(top_k) is int
-        and 1 <= top_k <= _MAX_TOP_K
-    )
-    if not valid:
+    if type(query) is not str or not query.strip() or len(query) > _MAX_QUERY_CHARS:
+        raise LocalV2SessionError("LOCAL_V2_QUERY_INVALID")
+    if type(top_k) is not int or not 1 <= top_k <= _MAX_TOP_K:
         raise LocalV2SessionError("LOCAL_V2_QUERY_INVALID")
     return query, top_k
 
@@ -199,28 +203,37 @@ def _execute_child_search_step(
     return dict(result)
 
 
+def _send_child_error_best_effort(connection: Connection, exc: BaseException) -> None:
+    try:
+        connection.send({"kind": "error", "code": _sanitize_child_error_code(exc)})
+    except (BrokenPipeError, OSError):
+        pass
+
+
+def _serve_child_loop(connection: Connection, context: object, started: float) -> None:
+    limits = context.limits
+    connection.send({"kind": "ready", "max_wall_clock_seconds": limits["max_wall_clock_seconds"]})
+    counts = [0, 0]
+    while True:
+        message = _poll_child_message(connection, started, limits["max_wall_clock_seconds"])
+        if message["kind"] == "close":
+            connection.send({"kind": "closed"})
+            return
+        result = _execute_child_search_step(context, message, started, limits, counts)
+        connection.send({"kind": "result", "result": result})
+
+
 def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
     """Child entry point. It receives canonical paths and pins, never proof objects."""
     started = time.monotonic()
+    context = None
     try:
         context = _open_child_context(connection, startup, started)
-        limits = context.limits
-        connection.send({"kind": "ready", "max_wall_clock_seconds": limits["max_wall_clock_seconds"]})
-        counts = [0, 0]
-        while True:
-            message = _poll_child_message(connection, started, limits["max_wall_clock_seconds"])
-            if message["kind"] == "close":
-                connection.send({"kind": "closed"})
-                return
-            result = _execute_child_search_step(context, message, started, limits, counts)
-            connection.send({"kind": "result", "result": result})
+        _serve_child_loop(connection, context, started)
     except EOFError:
         return
     except BaseException as exc:
-        try:
-            connection.send({"kind": "error", "code": _sanitize_child_error_code(exc)})
-        except (BrokenPipeError, OSError):
-            pass
+        _send_child_error_best_effort(connection, exc)
     finally:
         try:
             connection.close()
@@ -228,21 +241,39 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             context = None
 
 
+def _is_finite_number(value: object) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
 def _is_valid_constructing_update(
     max_seconds: object,
     elapsed: object,
     authority_remaining: object,
 ) -> bool:
-    return (
-        type(max_seconds) is int
-        and 1 <= max_seconds <= _MAX_SESSION_SECONDS
-        and type(elapsed) in (int, float)
-        and math.isfinite(elapsed)
-        and 0 <= elapsed < max_seconds
-        and type(authority_remaining) in (int, float)
-        and math.isfinite(authority_remaining)
-        and authority_remaining > 0
-    )
+    if type(max_seconds) is not int or not 1 <= max_seconds <= _MAX_SESSION_SECONDS:
+        return False
+    if not _is_finite_number(elapsed) or not 0 <= elapsed < max_seconds:
+        return False
+    return _is_finite_number(authority_remaining) and authority_remaining > 0
+
+
+def _close_endpoints_best_effort(*endpoints: Connection) -> None:
+    for endpoint in endpoints:
+        try:
+            endpoint.close()
+        except OSError:
+            pass
+
+
+def _send_close_gracefully(process: object, connection: Connection) -> None:
+    if not process.is_alive() or not connection.writable:
+        return
+    try:
+        connection.send({"kind": "close"})
+        if connection.poll(_TERMINATION_GRACE_SECONDS):
+            connection.recv()
+    except (BrokenPipeError, EOFError, OSError):
+        pass
 
 
 class LocalV2ServingSupervisor:
@@ -267,29 +298,28 @@ class LocalV2ServingSupervisor:
             self._process.start()
         except BaseException:
             self._closed = True
-            for endpoint in (child, self._connection):
-                try:
-                    endpoint.close()
-                except OSError:
-                    pass
+            _close_endpoints_best_effort(child, self._connection)
             raise
         child.close()
+
+    def _apply_constructing_update(self, response: Mapping[str, object]) -> None:
+        max_seconds = response.get("max_wall_clock_seconds")
+        elapsed = response.get("elapsed_seconds")
+        authority_remaining = response.get("authority_remaining_seconds")
+        if not _is_valid_constructing_update(max_seconds, elapsed, authority_remaining):
+            self._close_locked()
+            raise LocalV2SessionError("LOCAL_V2_CONSTRUCTION_DEADLINE_INVALID")
+        self._signed_session_seconds = min(self._signed_session_seconds, max_seconds)
+        self._deadline_monotonic = min(
+            self._deadline_monotonic,
+            self._started + max_seconds - elapsed,
+            time.monotonic() + authority_remaining,
+        )
 
     def _await_child_ready(self) -> None:
         response = self._receive()
         while response.get("kind") == "constructing":
-            max_seconds = response.get("max_wall_clock_seconds")
-            elapsed = response.get("elapsed_seconds")
-            authority_remaining = response.get("authority_remaining_seconds")
-            if not _is_valid_constructing_update(max_seconds, elapsed, authority_remaining):
-                self._close_locked()
-                raise LocalV2SessionError("LOCAL_V2_CONSTRUCTION_DEADLINE_INVALID")
-            self._signed_session_seconds = min(self._signed_session_seconds, max_seconds)
-            self._deadline_monotonic = min(
-                self._deadline_monotonic,
-                self._started + max_seconds - elapsed,
-                time.monotonic() + authority_remaining,
-            )
+            self._apply_constructing_update(response)
             response = self._receive()
         if response.get("kind") != "ready":
             self.close()
@@ -302,7 +332,7 @@ class LocalV2ServingSupervisor:
         self._deadline_monotonic = min(self._deadline_monotonic, self._started + signed_seconds)
 
     @classmethod
-    def _for_model_free_fixture_test(cls) -> "LocalV2ServingSupervisor":
+    def _for_model_free_fixture_test(cls) -> LocalV2ServingSupervisor:
         """Private test-only route; never reachable from transport arguments or public opener."""
         return cls(_ChildStartup(b"", "0" * 64, True, test_fixture=True))
 
@@ -389,10 +419,7 @@ class LocalV2ServingSupervisor:
             if process.is_alive():
                 raise LocalV2SessionError("LOCAL_V2_CHILD_REAP_FAILED")
         finally:
-            try:
-                self._connection.close()
-            except OSError:
-                pass
+            _close_endpoints_best_effort(self._connection)
 
     def close(self) -> None:
         self._shutdown_requested.set()
@@ -411,13 +438,7 @@ class LocalV2ServingSupervisor:
             return
         self._closed = True
         self._shutdown_requested.set()
-        try:
-            if self._process.is_alive() and self._connection.writable:
-                self._connection.send({"kind": "close"})
-                if self._connection.poll(_TERMINATION_GRACE_SECONDS):
-                    self._connection.recv()
-        except (BrokenPipeError, EOFError, OSError):
-            pass
+        _send_close_gracefully(self._process, self._connection)
         self._terminate()
 
 
@@ -455,18 +476,24 @@ def add_local_v2_startup_arguments(parser: object) -> None:
     parser.add_argument("--expected-local-v2-config-sha256", default=None)
 
 
+def _validate_absolute_config_path(config_path: str) -> Path:
+    path = Path(config_path)
+    if not path.is_absolute() or str(path) != str(path.resolve(strict=False)):
+        raise LocalV2SessionError("LOCAL_V2_CONFIG_PATH_MUST_BE_ABSOLUTE")
+    return path
+
+
 def _parse_local_v2_transport_flags(args: object) -> tuple[Path, str] | None:
     selected = getattr(args, "local_v2_selected", False)
     config_path = getattr(args, "local_v2_config", None)
     digest = getattr(args, "expected_local_v2_config_sha256", None)
-    if not selected and config_path is None and digest is None:
+    if not any((selected, config_path is not None, digest is not None)):
         return None
-    if selected is not True or type(config_path) is not str or not config_path or type(digest) is not str:
+    if selected is not True or type(digest) is not str:
         raise LocalV2SessionError("LOCAL_V2_STARTUP_FLAGS_INCOMPLETE")
-    path = Path(config_path)
-    if not path.is_absolute() or str(path) != str(path.resolve(strict=False)):
-        raise LocalV2SessionError("LOCAL_V2_CONFIG_PATH_MUST_BE_ABSOLUTE")
-    return path, digest
+    if type(config_path) is not str or not config_path:
+        raise LocalV2SessionError("LOCAL_V2_STARTUP_FLAGS_INCOMPLETE")
+    return _validate_absolute_config_path(config_path), digest
 
 
 def open_local_v2_from_transport_args(args: object) -> LocalV2ServingSession | None:
