@@ -346,13 +346,9 @@ def load_local_v2_trust_snapshot(
     config_end = _parse_time(config["expires_at"], "trust expires_at")
     if not config_start <= now < config_end:
         raise LocalV2AuthorityDenied("trust config is not currently valid")
-    owner_local_profile = None
-    if config["classification"] == "OWNER_CONTROLLED_LOCAL":
-        owner_local_profile = _load_owner_local_deployment_profile()
-        _verify_owner_local_deployment_purpose(owner_local_profile, expected_purpose, now_utc=now)
-        approved = owner_local_profile.parsed
-        if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
-            raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
+    owner_local_profile = _verify_owner_local_deployment(
+        config, expected_purpose, (config_start, config_end), now
+    )
     if status["issuer_ref"] != expected_issuer_ref or status["fingerprint_sha256"] != fingerprint or status["status"] != "ACTIVE":
         raise LocalV2AuthorityDenied("trust status issuer, fingerprint, or status is invalid")
     checked = _parse_time(status["checked_at"], "trust status checked_at")
@@ -363,15 +359,7 @@ def load_local_v2_trust_snapshot(
         raise LocalV2AuthorityDenied("trust status is stale or invalid")
     if type(revoked) is not list or any(type(item) is not str or not item for item in revoked) or revoked != sorted(set(revoked)):
         raise LocalV2AuthorityDenied("revoked grant list is not canonical")
-    if owner_local_profile is not None:
-        identity = owner_local_profile.parsed.helper_identity
-        helper_path = Path(identity.path)
-    else:
-        try:
-            identity = HelperIdentity(config["helper_bundle_identifier"], config["helper_team_identifier"])
-        except (ValueError, TypeError) as exc:
-            raise LocalV2AuthorityDenied("trusted helper identity is invalid") from exc
-        helper_path = Path(config["helper_path"])
+    helper_path, identity = _resolve_local_v2_helper(config, owner_local_profile)
     runtime = HelperRuntime(helper_path, identity, runner=_run_build_budgeted_helper)
     verifier = _build_signature_verifier(runtime)
     store = TrustStore({expected_issuer_ref: TrustAnchor(expected_issuer_ref, fingerprint, key)}, verifier)
@@ -379,6 +367,43 @@ def load_local_v2_trust_snapshot(
         expected_issuer_ref, fingerprint, config_digest, status_digest, expected_purpose, config["classification"],
         valid_until, tuple(revoked), store, _TRUST_SEAL,
     )
+
+
+def _verify_owner_local_deployment(
+    config: Mapping[str, object],
+    expected_purpose: str,
+    validity_window: tuple[datetime, datetime],
+    now_utc: datetime,
+):
+    """Load and verify the root-pinned owner deployment profile for OWNER_CONTROLLED_LOCAL."""
+    if config["classification"] != "OWNER_CONTROLLED_LOCAL":
+        return None
+    profile = _load_owner_local_deployment_profile()
+    _verify_owner_local_deployment_purpose(profile, expected_purpose, now_utc=now_utc)
+    config_start, config_end = validity_window
+    if not _owner_local_profile_matches(
+        config, profile.parsed, config_start=config_start, config_end=config_end
+    ):
+        raise LocalV2AuthorityDenied(
+            "ordinary trust config does not match the independently pinned owner deployment"
+        )
+    return profile
+
+
+def _resolve_local_v2_helper(
+    config: Mapping[str, object], owner_local_profile: object
+) -> tuple[Path, HelperIdentity]:
+    """Resolve the verified helper path and identity for a local V2 trust snapshot."""
+    if owner_local_profile is not None:
+        identity = owner_local_profile.parsed.helper_identity
+        return Path(identity.path), identity
+    try:
+        identity = HelperIdentity(
+            config["helper_bundle_identifier"], config["helper_team_identifier"]
+        )
+    except (ValueError, TypeError) as exc:
+        raise LocalV2AuthorityDenied("trusted helper identity is invalid") from exc
+    return Path(config["helper_path"]), identity
 
 
 def _load_owner_local_deployment_profile():

@@ -45,6 +45,7 @@ PURPOSE_TO_OPERATIONAL_ROLE: Mapping[str, str] = MappingProxyType({
     "LOCAL_V2_SERVING": "RETRIEVAL",
 })
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_UTC_TIMESTAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 _CONFIG_FIELDS = frozenset({
     "schema_id", "config_id", "issuer_ref", "algorithm", "public_key_x963",
     "fingerprint_sha256", "provenance_ref", "effective_at", "expires_at",
@@ -90,98 +91,139 @@ class VerifiedOperationalTrustConfig:
             raise TypeError("verified operational trust config is deployment-loader issued")
 
 
-def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> ParsedOperationalTrustConfig:
-    """Parse closed canonical bytes against a digest; output is always test-only."""
-    if type(raw) is not bytes:
-        raise ValueError("operational trust config must be bytes")
-    if type(approved_sha256) is not str or not _DIGEST.fullmatch(approved_sha256):
-        raise ValueError("approved config digest is invalid")
+def _require_value(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _require_authority(condition: bool, message: str) -> None:
+    if not condition:
+        raise PilotAuthorityUnavailable(message)
+
+
+def _parse_utc_timestamp(value: object, label: str) -> datetime:
+    _require_value(type(value) is str and bool(_UTC_TIMESTAMP.fullmatch(value)), f"{label} is invalid")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValueError(f"{label} is invalid") from exc
+
+
+def _decode_trust_config_document(raw: bytes, approved_sha256: str) -> tuple[dict[str, object], str]:
+    _require_value(type(raw) is bytes, "operational trust config must be bytes")
+    _require_value(
+        type(approved_sha256) is str and bool(_DIGEST.fullmatch(approved_sha256)),
+        "approved config digest is invalid",
+    )
     observed = hashlib.sha256(raw).hexdigest()
-    if observed != approved_sha256:
-        raise ValueError("operational trust config digest does not match approved digest")
+    _require_value(observed == approved_sha256, "operational trust config digest does not match approved digest")
     try:
         document = json.loads(raw.decode("utf-8", "strict"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("operational trust config is not valid UTF-8 JSON") from exc
-    if type(document) is not dict or set(document) not in (_CONFIG_FIELDS, _ROLE_CONFIG_FIELDS):
-        raise ValueError("operational trust config fields are not closed")
-    if canonical_bytes(document) != raw:
-        raise ValueError("operational trust config must use canonical JSON")
-    for key in ("config_id", "issuer_ref", "provenance_ref"):
-        value = document[key]
-        if type(value) is not str or not value or "\x00" in value:
-            raise ValueError(f"operational trust config {key} is invalid")
+    _require_value(
+        type(document) is dict and set(document) in (_CONFIG_FIELDS, _ROLE_CONFIG_FIELDS),
+        "operational trust config fields are not closed",
+    )
+    _require_value(canonical_bytes(document) == raw, "operational trust config must use canonical JSON")
+    return document, observed
+
+
+def _validate_nonempty_str(value: object, message: str) -> str:
+    _require_value(type(value) is str and bool(value), message)
+    _require_value("\x00" not in value, message)
+    return value
+
+
+def _validate_schema_fields(document: dict[str, object]) -> str:
     schema_id = document["schema_id"]
-    if schema_id not in {CONFIG_SCHEMA, ROLE_CONFIG_SCHEMA, OWNER_LOCAL_CONFIG_SCHEMA}:
-        raise ValueError("unsupported operational trust config schema")
-    if schema_id == CONFIG_SCHEMA and set(document) != _CONFIG_FIELDS:
-        raise ValueError("v1 operational trust config must retain its frozen BUILD-only fields")
-    if schema_id == ROLE_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
-        raise ValueError("v2 operational trust config requires an explicit closed role policy")
-    if schema_id == OWNER_LOCAL_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
-        raise ValueError("v3 owner-local operational trust config requires an explicit closed role policy")
-    if document["algorithm"] != "ECDSA_P256_SHA256":
-        raise ValueError("unsupported operational trust signature algorithm")
-    roles = ("BUILD",)
+    schema_rules = {
+        CONFIG_SCHEMA: (_CONFIG_FIELDS, "v1 operational trust config must retain its frozen BUILD-only fields"),
+        ROLE_CONFIG_SCHEMA: (_ROLE_CONFIG_FIELDS, "v2 operational trust config requires an explicit closed role policy"),
+        OWNER_LOCAL_CONFIG_SCHEMA: (_ROLE_CONFIG_FIELDS, "v3 owner-local operational trust config requires an explicit closed role policy"),
+    }
+    rule = schema_rules.get(schema_id)
+    _require_value(rule is not None, "unsupported operational trust config schema")
+    expected_fields, message = rule
+    _require_value(set(document) == expected_fields, message)
+    return schema_id
+
+
+def _parse_permitted_roles(document: dict[str, object], schema_id: str) -> tuple[str, ...]:
     if schema_id == CONFIG_SCHEMA:
-        if document["scope_id"] != CONFIG_SCOPE:
-            raise ValueError("operational trust config scope is invalid")
-    else:
-        if document["scope_id"] != ROLE_CONFIG_SCOPE:
-            raise ValueError("role-enabled operational trust config scope is invalid")
-        declared_roles = document["permitted_roles"]
-        if (type(declared_roles) is not list or not declared_roles
-                or any(type(role) is not str or role not in OPERATIONAL_ROLES for role in declared_roles)
-                or len(declared_roles) != len(set(declared_roles))):
-            raise ValueError("operational trust permitted_roles must be a unique closed role list")
-        roles = tuple(declared_roles)
-    for field_name in ("effective_at", "expires_at"):
-        value = document[field_name]
-        if type(value) is not str or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
-            raise ValueError(f"operational trust config {field_name} is invalid")
-        try:
-            datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
-        except ValueError as exc:
-            raise ValueError(f"operational trust config {field_name} is invalid") from exc
-    if document["effective_at"] >= document["expires_at"]:
-        raise ValueError("operational trust config validity interval is invalid")
-    helper = document["helper"]
+        _require_value(document["scope_id"] == CONFIG_SCOPE, "operational trust config scope is invalid")
+        return ("BUILD",)
+    _require_value(document["scope_id"] == ROLE_CONFIG_SCOPE, "role-enabled operational trust config scope is invalid")
+    declared_roles = document["permitted_roles"]
+    _require_value(
+        type(declared_roles) is list and bool(declared_roles),
+        "operational trust permitted_roles must be a unique closed role list",
+    )
+    valid_roles = all(type(role) is str and role in OPERATIONAL_ROLES for role in declared_roles)
+    _require_value(
+        valid_roles and len(declared_roles) == len(set(declared_roles)),
+        "operational trust permitted_roles must be a unique closed role list",
+    )
+    return tuple(declared_roles)
+
+
+def _validate_owner_local_helper(helper: dict[str, object]) -> HelperIdentity:
+    _require_value(helper["signer_profile"] == "APPLE_DEVELOPMENT_LOCAL_V1", "owner-local helper profile is invalid")
+    _require_value(type(helper["entitlements"]) is dict and helper["entitlements"] == {}, "owner-local helper profile is invalid")
+    _require_value(type(helper["code_signing_options"]) is list, "owner-local helper profile is invalid")
+    _require_value(helper["code_signing_options"] == ["CS_REQUIRE_LV", "CS_RUNTIME"], "owner-local helper profile is invalid")
+    return HelperIdentity(
+        helper["bundle_identifier"], helper["team_identifier"], helper["signer_profile"],
+        helper["leaf_certificate_sha256"], helper["executable_sha256"], MappingProxyType({}),
+        tuple(helper["code_signing_options"]), helper["path"],
+    )
+
+
+def _parse_helper_identity(helper: object, schema_id: str) -> HelperIdentity:
     helper_fields = _OWNER_LOCAL_HELPER_FIELDS if schema_id == OWNER_LOCAL_CONFIG_SCHEMA else _HELPER_FIELDS
-    if type(helper) is not dict or set(helper) != helper_fields:
-        raise ValueError("operational trust helper identity fields are not closed")
-    if helper["path"] != str(HELPER_PATH):
-        raise ValueError("operational trust helper path is not the fixed deployment path")
-    if type(helper["bundle_identifier"]) is not str or type(helper["team_identifier"]) is not str:
-        raise ValueError("operational trust helper identity is invalid")
+    _require_value(type(helper) is dict and set(helper) == helper_fields, "operational trust helper identity fields are not closed")
+    _require_value(helper["path"] == str(HELPER_PATH), "operational trust helper path is not the fixed deployment path")
+    _require_value(
+        type(helper["bundle_identifier"]) is str and type(helper["team_identifier"]) is str,
+        "operational trust helper identity is invalid",
+    )
     try:
         if schema_id == OWNER_LOCAL_CONFIG_SCHEMA:
-            if (helper["signer_profile"] != "APPLE_DEVELOPMENT_LOCAL_V1"
-                    or type(helper["entitlements"]) is not dict or helper["entitlements"] != {}
-                    or type(helper["code_signing_options"]) is not list
-                    or helper["code_signing_options"] != ["CS_REQUIRE_LV", "CS_RUNTIME"]):
-                raise ValueError("owner-local helper profile is invalid")
-            helper_identity = HelperIdentity(
-                helper["bundle_identifier"], helper["team_identifier"], helper["signer_profile"],
-                helper["leaf_certificate_sha256"], helper["executable_sha256"], MappingProxyType({}),
-                tuple(helper["code_signing_options"]), helper["path"],
-            )
-        else:
-            helper_identity = HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
+            return _validate_owner_local_helper(helper)
+        return HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
     except ValueError as exc:
         raise ValueError("operational trust helper identity is invalid") from exc
-    encoded_key = document["public_key_x963"]
-    if type(encoded_key) is not str:
-        raise ValueError("operational trust public key is invalid")
+
+
+def _parse_public_key(encoded_key: object, expected_fingerprint: object) -> tuple[bytes, str]:
+    _require_value(type(encoded_key) is str, "operational trust public key is invalid")
     try:
         public_key = base64.b64decode(encoded_key, validate=True)
     except (ValueError, base64.binascii.Error) as exc:
         raise ValueError("operational trust public key is invalid") from exc
-    if (len(public_key) != 65 or public_key[0] != 0x04
-            or base64.b64encode(public_key).decode("ascii") != encoded_key):
-        raise ValueError("operational trust public key is not canonical P-256 X9.63")
+    _require_value(len(public_key) == 65 and public_key[0] == 0x04, "operational trust public key is not canonical P-256 X9.63")
+    _require_value(
+        base64.b64encode(public_key).decode("ascii") == encoded_key,
+        "operational trust public key is not canonical P-256 X9.63",
+    )
     fingerprint = fingerprint_public_key(public_key)
-    if document["fingerprint_sha256"] != fingerprint:
-        raise ValueError("operational trust public-key fingerprint mismatch")
+    _require_value(expected_fingerprint == fingerprint, "operational trust public-key fingerprint mismatch")
+    return public_key, fingerprint
+
+
+def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> ParsedOperationalTrustConfig:
+    """Parse closed canonical bytes against a digest; output is always test-only."""
+    document, observed = _decode_trust_config_document(raw, approved_sha256)
+    for key in ("config_id", "issuer_ref", "provenance_ref"):
+        _validate_nonempty_str(document[key], f"operational trust config {key} is invalid")
+    schema_id = _validate_schema_fields(document)
+    _require_value(document["algorithm"] == "ECDSA_P256_SHA256", "unsupported operational trust signature algorithm")
+    roles = _parse_permitted_roles(document, schema_id)
+    effective_at = _parse_utc_timestamp(document["effective_at"], "operational trust config effective_at")
+    expires_at = _parse_utc_timestamp(document["expires_at"], "operational trust config expires_at")
+    _require_value(effective_at < expires_at, "operational trust config validity interval is invalid")
+    helper_identity = _parse_helper_identity(document["helper"], schema_id)
+    public_key, fingerprint = _parse_public_key(document["public_key_x963"], document["fingerprint_sha256"])
     return ParsedOperationalTrustConfig(
         document["config_id"], document["issuer_ref"], document["algorithm"], public_key,
         fingerprint, document["provenance_ref"], document["effective_at"], document["expires_at"],
@@ -206,49 +248,39 @@ def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str)
 
 
 def _require_sealed_trust_config(config: object) -> VerifiedOperationalTrustConfig:
-    if type(config) is not VerifiedOperationalTrustConfig:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
-    if config._seal is not _VERIFIED_CONFIG_SEAL:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
+    _require_authority(
+        type(config) is VerifiedOperationalTrustConfig and config._seal is _VERIFIED_CONFIG_SEAL,
+        "pinned operational trust configuration is unavailable",
+    )
     return config
 
 
 def _normalize_utc_now(now_utc: object) -> datetime:
-    if type(now_utc) is not datetime:
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
-    if now_utc.tzinfo is None or now_utc.utcoffset() is None:
-        raise PilotAuthorityUnavailable("pinned operational trust verification time must be timezone-aware")
+    _require_authority(
+        type(now_utc) is datetime and now_utc.utcoffset() is not None,
+        "pinned operational trust verification time must be timezone-aware",
+    )
     return now_utc.astimezone(timezone.utc)
 
 
 def _resolve_operational_role(purpose_or_role: object) -> str:
-    if type(purpose_or_role) is not str:
-        raise PilotAuthorityUnavailable("pinned operational trust purpose or role is unsupported")
-    role = PURPOSE_TO_OPERATIONAL_ROLE.get(purpose_or_role)
-    if role is None:
-        raise PilotAuthorityUnavailable(f"unsupported operational trust purpose or role: {purpose_or_role}")
-    return role
-
-
-def _parse_pinned_utc_timestamp(value: object) -> datetime:
-    if type(value) is not str:
-        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is invalid")
-    try:
-        parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except ValueError as exc:
-        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is invalid") from exc
-    if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
-        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is not canonical UTC")
-    return parsed
+    _require_authority(
+        type(purpose_or_role) is str and purpose_or_role in PURPOSE_TO_OPERATIONAL_ROLE,
+        f"unsupported operational trust purpose or role: {purpose_or_role}",
+    )
+    return PURPOSE_TO_OPERATIONAL_ROLE[purpose_or_role]
 
 
 def _require_active_validity_window(parsed: object, current_utc: datetime) -> None:
-    if type(parsed) is not ParsedOperationalTrustConfig:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is unavailable")
-    effective_at = _parse_pinned_utc_timestamp(parsed.effective_at)
-    expires_at = _parse_pinned_utc_timestamp(parsed.expires_at)
-    if not effective_at <= current_utc < expires_at:
-        raise PilotAuthorityUnavailable("pinned operational trust configuration is outside its validity window")
+    try:
+        effective_at = _parse_utc_timestamp(parsed.effective_at, "pinned operational trust validity timestamp")
+        expires_at = _parse_utc_timestamp(parsed.expires_at, "pinned operational trust validity timestamp")
+    except (AttributeError, ValueError) as exc:
+        raise PilotAuthorityUnavailable("pinned operational trust validity timestamp is invalid") from exc
+    _require_authority(
+        effective_at <= current_utc < expires_at,
+        "pinned operational trust configuration is outside its validity window",
+    )
 
 
 def verify_pinned_operational_purpose(
