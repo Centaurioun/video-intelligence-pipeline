@@ -72,6 +72,7 @@ _RESERVATION_ROOT_DOMAIN = b"VIP07:LOCAL-V2-RESERVATION-ROOT:v1\x00"
 _ORDINARY_V2_BUILD_HELPER_DEADLINE: ContextVar[float | None] = ContextVar(
     "ordinary_v2_build_helper_deadline", default=None,
 )
+_DEFAULT_HELPER_TIMEOUT_SECONDS = 10.0
 # Closed mapping from local V2 expected_purpose to operational_trust_config.v3
 # OPERATIONAL_ROLES. Note: OWNER_CONTROLLED_LOCAL serving in local_v2_session.py
 # verifies LOCAL_V2_SERVING, ORDINARY_V2_SOURCE_RIGHTS, and
@@ -102,8 +103,20 @@ def _ordinary_v2_build_helper_budget(deadline_monotonic: float):
         _ORDINARY_V2_BUILD_HELPER_DEADLINE.reset(token)
 
 
+def _validated_helper_timeout(configured_timeout: object) -> float:
+    if configured_timeout is None:
+        return float(_DEFAULT_HELPER_TIMEOUT_SECONDS)
+    if type(configured_timeout) not in (float, int):
+        raise LocalV2AuthorityDenied("native helper timeout is invalid")
+    value = float(configured_timeout)
+    if not math.isfinite(value) or value <= 0:
+        raise LocalV2AuthorityDenied("native helper timeout is invalid")
+    return value
+
+
 def _run_build_budgeted_helper(args, **kwargs):
     """Use the existing helper process boundary with BUILD-only remaining-time clipping."""
+    bounded_timeout = _validated_helper_timeout(kwargs.get("timeout"))
     deadline = _ORDINARY_V2_BUILD_HELPER_DEADLINE.get()
     if deadline is not None:
         remaining = deadline - time.monotonic()
@@ -111,10 +124,8 @@ def _run_build_budgeted_helper(args, **kwargs):
             raise NativeAuthorityError(
                 NativeErrorCode.NATIVE_FAILURE, "ordinary V2 BUILD helper budget exhausted",
             )
-        configured_timeout = kwargs.get("timeout")
-        if type(configured_timeout) not in (float, int) or configured_timeout <= 0:
-            raise LocalV2AuthorityDenied("native helper timeout is invalid")
-        kwargs["timeout"] = min(float(configured_timeout), remaining)
+        bounded_timeout = min(bounded_timeout, remaining)
+    kwargs["timeout"] = bounded_timeout
     return subprocess.run(args, **kwargs)
 
 

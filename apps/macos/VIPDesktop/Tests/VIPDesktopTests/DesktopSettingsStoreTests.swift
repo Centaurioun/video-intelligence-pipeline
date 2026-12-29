@@ -237,4 +237,126 @@ extension DesktopSettingsStoreTests {
         let reopened = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
         XCTAssertEqual(reopened.workspacePresentation.appearance, .system)
     }
+
+    func testLoadAndSaveRejectSymlinksWithoutMutatingTarget() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VIPDesktopSettingsSymlinkTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+
+        let sentinelURL = directory.appendingPathComponent("sentinel.json")
+        let sentinelStore = DesktopSettingsStore(fileURL: sentinelURL)
+        let originalDoc = DesktopSettingsDocument(manifestPath: "/sentinel/manifest.json")
+        try sentinelStore.save(originalDoc)
+        let sentinelBytesBefore = try Data(contentsOf: sentinelURL)
+
+        let linkURL = directory.appendingPathComponent("settings.json")
+        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: sentinelURL)
+        let linkStore = DesktopSettingsStore(fileURL: linkURL)
+
+        XCTAssertThrowsError(try linkStore.load()) { error in
+            XCTAssertEqual(error as? SettingsStoreError, .invalidFileType)
+        }
+        XCTAssertThrowsError(try linkStore.save(DesktopSettingsDocument(manifestPath: "/evil/manifest.json"))) { error in
+            XCTAssertEqual(error as? SettingsStoreError, .invalidFileType)
+        }
+        XCTAssertEqual(try Data(contentsOf: sentinelURL), sentinelBytesBefore)
+        let contents = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(Set(contents), ["sentinel.json", "settings.json"])
+
+        let symlinkDir = directory.appendingPathComponent("linked-dir")
+        let realDir = directory.appendingPathComponent("real-dir", isDirectory: true)
+        try FileManager.default.createDirectory(at: realDir, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createSymbolicLink(at: symlinkDir, withDestinationURL: realDir)
+        let dirLinkStore = DesktopSettingsStore(fileURL: symlinkDir.appendingPathComponent("settings.json"))
+        XCTAssertThrowsError(try dirLinkStore.save(DesktopSettingsDocument(manifestPath: "/evil"))) { error in
+            XCTAssertEqual(error as? SettingsStoreError, .invalidFileType)
+        }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: realDir.path).isEmpty)
+    }
+
+    func testLoadRejectsOversizedAndHardlinkedFiles() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VIPDesktopSettingsSizeTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+
+        let oversizedURL = directory.appendingPathComponent("oversized.json")
+        let oversizedPayload = Data("{\"schemaVersion\":1,\"manifestPath\":\"".utf8)
+            + Data(repeating: UInt8(ascii: "a"), count: 1_048_577)
+            + Data("\"}".utf8)
+        try oversizedPayload.write(to: oversizedURL)
+        XCTAssertThrowsError(try DesktopSettingsStore(fileURL: oversizedURL).load())
+
+        let hardlinkSource = directory.appendingPathComponent("source.json")
+        try DesktopSettingsStore(fileURL: hardlinkSource).save(DesktopSettingsDocument(manifestPath: "/ok"))
+        let hardlinkCopy = directory.appendingPathComponent("hardlink.json")
+        try FileManager.default.linkItem(at: hardlinkSource, to: hardlinkCopy)
+        XCTAssertThrowsError(try DesktopSettingsStore(fileURL: hardlinkCopy).load()) { error in
+            XCTAssertEqual(error as? SettingsStoreError, .invalidFileType)
+        }
+    }
+
+    func testEmptyFileThrowsDecodingErrorAndFailedSaveLeavesNoTempFiles() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VIPDesktopSettingsCleanupTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+
+        let emptyURL = directory.appendingPathComponent("empty.json")
+        try Data().write(to: emptyURL)
+        XCTAssertThrowsError(try DesktopSettingsStore(fileURL: emptyURL).load())
+
+        let targetDir = directory.appendingPathComponent("existing-dir", isDirectory: true)
+        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        XCTAssertThrowsError(try DesktopSettingsStore(fileURL: targetDir).save(DesktopSettingsDocument(manifestPath: "/x")))
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(Set(remaining), ["empty.json", "existing-dir"])
+    }
+
+    func testSaveCreatesTempFileWith0600ModeAndCleansUpOnFailure() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VIPDesktopSettingsTempModeTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+
+        var observedTempPermissions: NSNumber?
+        try store.save(DesktopSettingsDocument(manifestPath: "/first")) { tempURL in
+            observedTempPermissions = try FileManager.default.attributesOfItem(atPath: tempURL.path)[.posixPermissions] as? NSNumber
+        }
+        XCTAssertEqual(observedTempPermissions, 0o600)
+        XCTAssertEqual(try store.load()?.manifestPath, "/first")
+
+        struct SimulatedFailure: Error {}
+        XCTAssertThrowsError(
+            try store.save(DesktopSettingsDocument(manifestPath: "/second")) { tempURL in
+                let tempPerms = try FileManager.default.attributesOfItem(atPath: tempURL.path)[.posixPermissions] as? NSNumber
+                XCTAssertEqual(tempPerms, 0o600)
+                throw SimulatedFailure()
+            }
+        )
+        XCTAssertEqual(try store.load()?.manifestPath, "/first")
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(remaining, ["settings.json"])
+    }
+
+    func testSaveRejectsUnsupportedSchemaVersionWithoutCreatingTempFiles() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VIPDesktopSettingsVersionTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+        var invalidDoc = DesktopSettingsDocument(manifestPath: "/bad")
+        invalidDoc.schemaVersion = 99
+        XCTAssertThrowsError(try store.save(invalidDoc)) { error in
+            XCTAssertEqual(error as? SettingsStoreError, .unsupportedVersion)
+        }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
 }

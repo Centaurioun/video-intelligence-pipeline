@@ -441,3 +441,123 @@ def test_default_synthetic_reader_refuses_persisted_real_eg2_and_ordinary_admiss
             paths,
             AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, prov_digest),
         )
+
+
+def _multi_source_snapshot(profile):
+    """Build a 5-source snapshot where src_a dominates top-5 and src_b..src_e follow."""
+    src_a = "1" * 64
+    src_b = "2" * 64
+    src_c = "3" * 64
+    src_d = "4" * 64
+    src_e = "5" * 64
+    # Angles in radians relative to query [1.0, 0.0]: cos(theta) strictly ordered
+    # except an exact score tie between row 6 (src_c) and row 7 (src_d).
+    rows = [
+        # (row_id, expected_ordinal, source_sha256, occ, stream_idx, start_pts, end_pts, tb_num, tb_den, vec)
+        # src_a contributes top 5 overlapping + VFR jump windows
+        (0, 0, src_a, "occ-a", 0, 0, 90000, 1, 90000, [1.0, 0.0]),
+        (1, 1, src_a, "occ-a", 0, 45000, 135000, 1, 90000, [0.998, float(np.sqrt(1.0 - 0.998**2))]),
+        (2, 2, src_a, "occ-a", 0, 90000, 180000, 1, 90000, [0.995, float(np.sqrt(1.0 - 0.995**2))]),
+        (3, 3, src_a, "occ-a", 0, 900000, 990000, 1, 90000, [0.990, float(np.sqrt(1.0 - 0.990**2))]),
+        (4, 4, src_a, "occ-a", 1, 50000, 80000, 1, 1000, [0.985, float(np.sqrt(1.0 - 0.985**2))]),
+        # src_b..src_e follow with distinct timebases and an exact tie on src_c vs src_d
+        (5, 5, src_b, "occ-b", 0, 0, 3003, 1001, 30000, [0.940, float(np.sqrt(1.0 - 0.940**2))]),
+        (6, 7, src_c, "occ-c", 0, 120, 240, 1, 60, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+        (7, 6, src_d, "occ-d", 1, 1000, 2000, 1, 1000, [0.930, float(np.sqrt(1.0 - 0.930**2))]),
+        (8, 8, src_e, "occ-e", 0, 15, 45, 1, 30, [0.920, float(np.sqrt(1.0 - 0.920**2))]),
+    ]
+    records = []
+    vectors = []
+    for row_id, ordinal, src, occ, stream_idx, s_pts, e_pts, tb_n, tb_d, vec in rows:
+        records.append(AdmittedVideoWindowRecord(
+            vector_row_id=row_id,
+            expected_ordinal=ordinal,
+            metadata={
+                "window_fingerprint": f"{row_id + 10:064x}",
+                "source_sha256": src,
+                "stream_index": stream_idx,
+                "start_pts": s_pts,
+                "end_pts_exclusive": e_pts,
+                "timebase_num": tb_n,
+                "timebase_den": tb_d,
+                "construction_id": profile.window_construction_id,
+                "sampling_policy_id": profile.sampling_policy_id,
+                "sampling_policy_version": profile.sampling_policy_version,
+                "frames": (),
+            },
+            occurrence_bindings=(VideoWindowOccurrence(occ, f"rev-{occ}", "synthetic-auth", "f" * 64),),
+            processor_receipt={"evidence_scope": "preflight"},
+        ))
+        unit = np.asarray(vec, dtype=np.float64)
+        unit = (unit / np.linalg.norm(unit)).astype("<f4")
+        vectors.append(unit.tobytes())
+
+    policy = {
+        "window_construction_id": profile.window_construction_id,
+        "sampling_policy_id": profile.sampling_policy_id,
+        "sampling_policy_version": profile.sampling_policy_version,
+        "preprocessing_id": profile.preprocessing_id,
+        "stream_selection_policy_id": profile.stream_selection_policy_id,
+        "source_time_policy_id": profile.source_time_policy_id,
+    }
+    space = {
+        "representation_kind": "VIDEO_WINDOW",
+        "model_identity": profile.model_identity,
+        "processor_identity": profile.processor_identity,
+        "encoder_contract_id": profile.encoder_contract_id,
+        "d01_fingerprint": profile.d01_fingerprint,
+        "dimension": profile.dimension,
+        "dtype": "<f4",
+        "normalization_tolerance": profile.normalization_tolerance,
+    }
+    return AdmittedVideoRevisionSnapshot(
+        generation_id="c" * 64,
+        revision_id="123e4567-e89b-42d3-a456-426614174000",
+        video_space_id="d" * 64,
+        runtime_identity=profile.profile_fingerprint,
+        space=space,
+        policy=policy,
+        records=tuple(records),
+        vectors=tuple(vectors),
+    )
+
+
+def test_multi_source_window_scorer_preserves_window_ranking_ties_and_native_pts(monkeypatch):
+    from vip_fvs import video_retrieval
+
+    profile = _profile()
+    snapshot = _multi_source_snapshot(profile)
+    monkeypatch.setattr(video_retrieval, "read_admitted_video_revision", lambda *_: snapshot)
+    runtime = _runtime(profile)
+
+    # Low-level window retrieval is exhaustive moment/window ranking (no hidden grouping).
+    top5 = video_retrieval.rank_admitted_video_windows(
+        Path("/synthetic/index"), snapshot.generation_id, snapshot.revision_id,
+        object(), runtime, "find windows", top_k=5,
+    )
+    assert [hit.source_sha256 for hit in top5.hits] == ["1" * 64] * 5
+    assert [(hit.stream_index, hit.start_pts, hit.end_pts_exclusive, hit.timebase_num, hit.timebase_den)
+            for hit in top5.hits] == [
+        (0, 0, 90000, 1, 90000),
+        (0, 45000, 135000, 1, 90000),
+        (0, 90000, 180000, 1, 90000),
+        (0, 900000, 990000, 1, 90000),
+        (1, 50000, 80000, 1, 1000),
+    ]
+
+    # Larger top_k surfaces all 5 distinct sources, breaks score tie by expected_ordinal (6 < 7),
+    # and preserves mixed timebases / VFR jumps verbatim without coalescing.
+    all_hits = video_retrieval.rank_admitted_video_windows(
+        Path("/synthetic/index"), snapshot.generation_id, snapshot.revision_id,
+        object(), runtime, "find windows", top_k=20,
+    )
+    assert len(all_hits.hits) == 9
+    assert [hit.vector_row_id for hit in all_hits.hits[5:]] == [5, 7, 6, 8]
+    assert [hit.source_sha256 for hit in all_hits.hits[5:]] == ["2" * 64, "4" * 64, "3" * 64, "5" * 64]
+    assert [(hit.stream_index, hit.start_pts, hit.end_pts_exclusive, hit.timebase_num, hit.timebase_den)
+            for hit in all_hits.hits[5:]] == [
+        (0, 0, 3003, 1001, 30000),
+        (1, 1000, 2000, 1, 1000),
+        (0, 120, 240, 1, 60),
+        (0, 15, 45, 1, 30),
+    ]

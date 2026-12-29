@@ -1,6 +1,8 @@
 """Ordinary V2 BUILD composition boundary."""
 from __future__ import annotations
 
+from ._implementation_sources import BUILD_MODULES, PERSISTENCE
+
 import base64
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -50,6 +52,7 @@ _EVIDENCE_RESOURCE_CEILINGS = frozenset({
 })
 _STARTUP_SCHEMA = "vip07.ordinary-v2-build-startup.v1"
 _REQUIRED_BUILD_IMPLEMENTATIONS = frozenset({
+    *BUILD_MODULES,
     "src/vip_fvs/ordinary_v2_build.py",
     "src/vip_fvs/eg2_model_loader.py",
     "src/vip_fvs/eg2_candidate_identity.py",
@@ -208,6 +211,7 @@ _DOT_PARTS = frozenset({".", ".."})
 _EMPTY_OR_DOT_PARTS = frozenset({"", ".", ".."})
 _DIR_FSYNC_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 _EXTRA_IMPLEMENTATION_LOCATORS = frozenset({
+    *PERSISTENCE,
     "src/gate0/canonical_json.py",
     "experiments/persistent_local_index/storage.py",
     "experiments/persistent_local_index/video_persistence.py",
