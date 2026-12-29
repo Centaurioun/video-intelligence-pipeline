@@ -50,6 +50,7 @@ from ._personal_delivery_jobs import (
     prepare_private_state_dir,
     probe_video_stream,
     read_job_error_file,
+    read_private_config_text,
     record_process_failure,
     resolve_relative_media_path,
     stage_playback_target,
@@ -890,15 +891,17 @@ def _run_personal_mcp_surface(
 
 def _release_moment_opener(workspace, release):
     helper = release / "application" / "bin" / "VIPMomentPlayer"
-    settings = workspace / "config" / "playback.json"
+    config_dir = workspace / "config"
     if not helper.is_file() or helper.resolve() != helper:
         return None
     if not os.access(helper, os.X_OK):
         return None
-    if not settings.is_file() or settings.is_symlink():
+    try:
+        read_private_config_text(config_dir, "playback.json")
+    except ValueError:
         return None
     from .personal_moment import MomentOpener
-    opener = MomentOpener(settings, helper)
+    opener = MomentOpener(config_dir / "playback.json", helper)
     return opener if opener.permitted() else None
 
 

@@ -148,7 +148,10 @@ def test_frame_tool_requires_both_disclosure_grants(monkeypatch):
 def test_explicit_open_requires_bound_hit_and_rechecks_permission(tmp_path):
     from vip_fvs.personal_moment import MomentOpener
     from types import SimpleNamespace
-    settings = tmp_path / "settings.json"
+    config = tmp_path / "config"
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
+    settings = config / "playback.json"
     key = LibraryId.new().value
     args = dict(library_id=key, generation="a"*64, occurrence_id="occ-1", window_fingerprint="b"*64)
     calls = []
@@ -170,9 +173,11 @@ def test_explicit_open_requires_bound_hit_and_rechecks_permission(tmp_path):
 
     assert code(**args) == "PLAYBACK_DENIED"
     settings.write_text(json.dumps({"playback_library_ids": [key]}))
+    settings.chmod(0o600)
     assert code(**args, path="/tmp/other") == "MCP_ARGUMENTS_INVALID"
     assert code(**args) == "STALE_PLAYBACK_GENERATION"
     settings.write_text("{}")
+    settings.chmod(0o600)
     assert code(**args) == "PLAYBACK_DENIED"
     assert calls == ["library_playback"]
 
@@ -181,8 +186,12 @@ def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
     import fcntl
     from types import SimpleNamespace
     from vip_fvs.personal_moment import MomentOpener
-    settings = tmp_path / "settings.json"
+    config = tmp_path / "config"
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
+    settings = config / "playback.json"
     settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    settings.chmod(0o600)
     helper = tmp_path / "helper"
     opener = MomentOpener(settings, helper, hidden=True, timeout=.2)
     view = SimpleNamespace(resolve_moment=lambda _: {})
@@ -201,18 +210,21 @@ def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
 def test_release_playback_requires_packaged_helper_and_permission(tmp_path):
     from vip_fvs.personal_delivery import _release_moment_opener
     config = tmp_path / "config"
-    config.mkdir()
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
     settings = config / "playback.json"
     helper = tmp_path / "application" / "bin" / "VIPMomentPlayer"
     helper.parent.mkdir(parents=True)
     assert _release_moment_opener(tmp_path, tmp_path) is None
     settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    settings.chmod(0o600)
     assert _release_moment_opener(tmp_path, tmp_path) is None
     helper.write_text("fixture")
     helper.chmod(0o700)
     opener = _release_moment_opener(tmp_path, tmp_path)
     assert opener.helper == helper and opener.permitted() == {"lib"}
     settings.write_text("{}")
+    settings.chmod(0o600)
     assert not opener.permitted()
     assert _release_moment_opener(tmp_path, tmp_path) is None
 
