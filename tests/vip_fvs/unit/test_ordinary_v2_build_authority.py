@@ -386,3 +386,65 @@ def test_precall_binding_refuses_reservation_record_mutation_and_digest_substitu
             binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
             release=release, reservation=other, now_utc=NOW,
         )
+
+
+def test_build_budgeted_helper_bounds_default_timeout_and_preserves_deadline_clipping(monkeypatch):
+    import subprocess
+    import sys
+    import time
+    import vip_fvs.local_v2_authority as authority
+    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
+
+    seen_timeouts: list[object] = []
+    real_run = subprocess.run
+
+    def spy_run(args, **kwargs):
+        seen_timeouts.append(kwargs.get("timeout"))
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(authority.subprocess, "run", spy_run)
+    completed = authority._run_build_budgeted_helper(
+        [sys.executable, "-c", "print('quick')"],
+        capture_output=True, text=True, check=True,
+    )
+    assert completed.stdout.strip() == "quick"
+    assert seen_timeouts[-1] == authority._DEFAULT_HELPER_TIMEOUT_SECONDS
+    assert isinstance(seen_timeouts[-1], float) and seen_timeouts[-1] > 0
+
+    slow_completed = authority._run_build_budgeted_helper(
+        [sys.executable, "-c", "import time; time.sleep(0.03); print('slow-ok')"],
+        capture_output=True, text=True, check=True, timeout=0.5,
+    )
+    assert slow_completed.stdout.strip() == "slow-ok"
+    assert seen_timeouts[-1] == 0.5
+
+    # Hung synthetic child with deadline=None and omitted timeout times out quickly
+    monkeypatch.setattr(authority, "_DEFAULT_HELPER_TIMEOUT_SECONDS", 0.05)
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        authority._run_build_budgeted_helper(
+            [sys.executable, "-c", "import time; time.sleep(2)"],
+            capture_output=True, text=True, check=False,
+        )
+    assert time.monotonic() - started < 1.5
+
+    # Deadline clipping still applies inside _ordinary_v2_build_helper_budget
+    with authority._ordinary_v2_build_helper_budget(time.monotonic() + 0.25):
+        authority._run_build_budgeted_helper(
+            [sys.executable, "-c", "print('clipped')"],
+            capture_output=True, text=True, check=True, timeout=10.0,
+        )
+    assert 0 < seen_timeouts[-1] <= 0.25
+
+    with authority._ordinary_v2_build_helper_budget(time.monotonic() - 0.1):
+        with pytest.raises(NativeAuthorityError, match="budget exhausted"):
+            authority._run_build_budgeted_helper(
+                [sys.executable, "-c", "print('never')"], timeout=1.0,
+            )
+
+    for bad_timeout in (0, -1, True, float("nan"), float("inf"), "5"):
+        with pytest.raises(authority.LocalV2AuthorityDenied, match="timeout is invalid"):
+            authority._run_build_budgeted_helper(
+                [sys.executable, "-c", "print('never')"],
+                timeout=bad_timeout,  # type: ignore[arg-type]
+            )
