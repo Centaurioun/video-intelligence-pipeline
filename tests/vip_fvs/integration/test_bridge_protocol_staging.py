@@ -156,7 +156,7 @@ def test_search_by_video_commit_and_discard_on_encode_overflow_characterization(
 
 def test_bridge_startup_validation_characterization(tmp_path):
     import argparse
-    from test_desktop_shared_retrieval import _build_desktop_fixtures
+    from tests.vip_fvs.integration.test_desktop_shared_retrieval import _build_desktop_fixtures
     from vip_fvs.bridge import _build_server, main
 
     fx = _build_desktop_fixtures(tmp_path / "workspace")
