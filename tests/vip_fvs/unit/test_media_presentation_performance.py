@@ -52,14 +52,10 @@ def _sample_png_bytes() -> bytes:
     return stream.getvalue()
 
 
-def _multi_frame_fixture(tmp_path: Path, frame_count: int):
-    payload = _sample_png_bytes()
-    payload_sha = hashlib.sha256(payload).hexdigest()
-    spec = VideoBuildSpec.synthetic_fixture(window_start_pts=0)
+def _build_window_and_binding(spec: VideoBuildSpec, frame_count: int, payload_sha: str):
     coverage = dict(spec.expected_coverage[0])
     coverage["end_pts_exclusive"] = max(coverage["end_pts_exclusive"], frame_count + 1)
     source_sha256 = coverage["source_sha256"]
-
     ordered_frames = tuple(
         OrderedVideoFrame(f"frame-{idx}", coverage["start_pts"] + idx, payload_sha, None)
         for idx in range(frame_count)
@@ -92,8 +88,26 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
         timebase_den=window.timebase_den,
     )
     expected["occurrence_bindings"] = [binding]
-    inventory = dict(spec.declared_inventory[0])
+    return window, expected, binding, fingerprint
 
+
+_WINDOW_MANIFEST_KEYS = (
+    "source_sha256",
+    "stream_index",
+    "start_pts",
+    "end_pts_exclusive",
+    "timebase_num",
+    "timebase_den",
+    "construction_id",
+    "sampling_policy_id",
+    "sampling_policy_version",
+)
+
+
+def _build_prepared_workload(spec: VideoBuildSpec, frame_count: int, payload: bytes):
+    payload_sha = hashlib.sha256(payload).hexdigest()
+    window, expected, binding, fingerprint = _build_window_and_binding(spec, frame_count, payload_sha)
+    inventory = dict(spec.declared_inventory[0])
     artifact = {
         "artifact_sha256": payload_sha,
         "media_type": "image/png",
@@ -104,7 +118,7 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
     frames_manifest = [
         {
             "frame_id": f"frame-{idx}",
-            "pts": coverage["start_pts"] + idx,
+            "pts": expected["start_pts"] + idx,
             "decoded_input_sha256": payload_sha,
             "artifact_locator": f"frames/frame-{idx}.png",
             **artifact,
@@ -116,7 +130,7 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
         "source_identity": {
             "source_id": "source-1",
             "source_revision_id": inventory["source_revision_id"],
-            "source_sha256": source_sha256,
+            "source_sha256": expected["source_sha256"],
         },
         "declared_inventory": [inventory],
         "video_build_spec": {
@@ -135,26 +149,12 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
         "occurrence_bindings": [binding],
         "windows": [
             {
-                "window": {
-                    key: expected[key]
-                    for key in (
-                        "source_sha256",
-                        "stream_index",
-                        "start_pts",
-                        "end_pts_exclusive",
-                        "timebase_num",
-                        "timebase_den",
-                        "construction_id",
-                        "sampling_policy_id",
-                        "sampling_policy_version",
-                    )
-                },
+                "window": {key: expected[key] for key in _WINDOW_MANIFEST_KEYS},
                 "window_fingerprint": fingerprint,
                 "frames": frames_manifest,
             }
         ],
     }
-
     raw = canonical_bytes(mapping)
     pts_digest = ordinary_v2_pts_timebase_sha256(mapping)
     workload = load_ordinary_v2_prepared_workload(
@@ -162,12 +162,17 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
         expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
         expected_pts_timebase_evidence_sha256=pts_digest,
     )
+    return workload, raw, pts_digest, (inventory, expected["source_sha256"], window.stream_index)
+
+
+def _build_catalog_manifest(tmp_path: Path, source_meta: tuple[dict, str, int]) -> MultiSourceManifest:
+    inventory, source_sha256, stream_index = source_meta
     source_entry = SourceManifestEntry(
         revision_id=inventory["source_revision_id"],
         content_id="synthetic-content",
         source_path=tmp_path / "synthetic-source.mp4",
         source_sha256=source_sha256,
-        selected_stream_index=window.stream_index,
+        selected_stream_index=stream_index,
         selection_source="SYNTHETIC_FIXTURE",
         inventory_digest="a" * 64,
         policy_decision_ref="synthetic-policy",
@@ -176,11 +181,18 @@ def _multi_frame_fixture(tmp_path: Path, frame_count: int):
         occurrence_identity_state="VERIFIED",
     )
     manifest_body = _manifest_body((source_entry,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
-    catalog_manifest = MultiSourceManifest(
+    return MultiSourceManifest(
         (source_entry,),
         hashlib.sha256(_canonical_manifest_bytes(manifest_body)).hexdigest(),
         schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
     )
+
+
+def _multi_frame_fixture(tmp_path: Path, frame_count: int):
+    payload = _sample_png_bytes()
+    spec = VideoBuildSpec.synthetic_fixture(window_start_pts=0)
+    workload, raw, pts_digest, source_meta = _build_prepared_workload(spec, frame_count, payload)
+    catalog_manifest = _build_catalog_manifest(tmp_path, source_meta)
     prepared_root = tmp_path / "prepared"
     (prepared_root / "frames").mkdir(parents=True)
     cache_root = tmp_path / "derivatives"
@@ -430,7 +442,8 @@ def test_concurrent_media_image_reads_do_not_hit_decode_concurrency_limit(tmp_pa
     assert all(raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9") for raw in results)
 
 
-def _rewrite_committed_entry(cache_root: Path, old_id: str, raw: bytes, *, width: int, height: int) -> str:
+def _rewrite_committed_entry(cache_root: Path, old_id: str, raw: bytes, size: tuple[int, int]) -> str:
+    width, height = size
     catalog_path = cache_root / "catalog.json"
     catalog = json.loads(catalog_path.read_bytes())
     entry = dict(catalog["entries"].pop(old_id))
@@ -483,12 +496,12 @@ def test_read_rejects_tampered_bytes_bad_framing_mismatched_headers_and_ambiguou
     jpeg_path.write_bytes(valid_jpeg)
 
     # 2. Missing EOI marker fails framing check even with recomputed catalog commitments.
-    bad_eoi_id = _rewrite_committed_entry(cache_root, derivative_id, valid_jpeg[:-2] + b"\x00\x00", width=8, height=6)
+    bad_eoi_id = _rewrite_committed_entry(cache_root, derivative_id, valid_jpeg[:-2] + b"\x00\x00", (8, 6))
     with pytest.raises(DerivativeDenied, match="MEDIA_DERIVATIVE_METADATA_MISMATCH"):
         service.image_by_derivative_id(service.default_scope, bad_eoi_id)
 
     # 3. Mismatched JPEG dimensions in catalog vs actual header fail inspection.
-    bad_dims_id = _rewrite_committed_entry(cache_root, bad_eoi_id, valid_jpeg, width=16, height=12)
+    bad_dims_id = _rewrite_committed_entry(cache_root, bad_eoi_id, valid_jpeg, (16, 12))
     with pytest.raises(DerivativeDenied, match="MEDIA_DERIVATIVE_METADATA_MISMATCH"):
         service.image_by_derivative_id(service.default_scope, bad_dims_id)
 
