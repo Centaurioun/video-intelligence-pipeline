@@ -54,9 +54,16 @@ _LIBRARY_IDS_SCHEMA = {
     "maxItems": 8,
     "uniqueItems": True,
 }
+_REVIEW_REF_PATTERN = "^[0-9a-f]{32}$"
+_REVIEW_REF_SCHEMA = {
+    "type": "string",
+    "minLength": 32,
+    "maxLength": 32,
+    "pattern": _REVIEW_REF_PATTERN,
+}
 _REVIEWED_REFS_SCHEMA = {
     "type": "array",
-    "items": {"type": "string", "minLength": 32, "maxLength": 32},
+    "items": _REVIEW_REF_SCHEMA,
     "minItems": 1,
     "maxItems": 100,
     "uniqueItems": True,
@@ -77,6 +84,8 @@ _PERSONAL_LIBRARY_TOOLS = frozenset({
     "library_status",
     "library_search",
     "library_inspect_frame",
+    "library_filmstrip",
+    "library_contact_sheet",
     "library_open_moment",
     "library_shortlist",
     "library_folders",
@@ -203,7 +212,11 @@ _TOOLS: tuple[types.Tool, ...] = (
     ),
     types.Tool(
         name="library_status",
-        description="Check job progress and verified coverage.",
+        description=(
+            "Check job progress and verified coverage. INVALID means the index cannot be trusted. "
+            "For a completed job with LIBRARY_INDEX_VERIFICATION_FAILED, check folder access "
+            "and suggest Rebuild index in Index & System. Never retry indexing automatically."
+        ),
         inputSchema={
             "type": "object",
             "properties": {"library_id": {"type": "string"}},
@@ -217,8 +230,10 @@ _TOOLS: tuple[types.Tool, ...] = (
         description=(
             "Translate the visual intent from any language into concise English before searching. "
             "Preserve names and visual constraints. Reply in the user language. "
-            "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
-            "for ranked time windows. Matches are candidates, not verified frames."
+            "Use occurrence_id as source_ref for inspection. Omit library_id to search all authorized folders. Pass library_id from library_list to restrict to one folder. Use the returned library_id and generation for follow-up. Use VIDEO for distinct source occurrences or MOMENT "
+            "for ranked time windows. Matches are candidates, not verified frames. "
+            "On LIBRARY_INDEX_VERIFICATION_FAILED, check library_status and report unavailable "
+            "coverage instead of returning no matches."
         ),
         inputSchema={
             "type": "object",
@@ -237,7 +252,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 },
                 "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"},
             },
-            "required": ["library_id", "query"],
+            "required": ["query"],
             "additionalProperties": False,
         },
         annotations=_READ_ONLY,
@@ -326,7 +341,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "library_ids": _LIBRARY_IDS_SCHEMA,
                 "english_query": {"type": "string"},
                 "diverse": {"type": "boolean", "default": False},
-                "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
+                "similar_to": _REVIEW_REF_SCHEMA,
                 "reviewed_refs": _REVIEWED_REFS_SCHEMA,
                 "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
                 "seconds": {"type": "integer", "enum": [30, 45], "default": 30},
@@ -354,6 +369,26 @@ _TOOLS: tuple[types.Tool, ...] = (
         },
         annotations=_MUTATING_NON_DESTRUCTIVE,
     ),
+    *(types.Tool(
+        name=name,
+        description=(
+            "Review cached CARD samples for one source in chronological native PTS order. "
+            "Pass library_id and generation from search, occurrence_id as source_ref, and stream_index. "
+            "Contact sheet without frame_offset returns one grid. Otherwise up to four images per page. Pass next_offset as frame_offset until null."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                **{key: {"type": "string", "minLength": 1}
+                   for key in ("library_id", "generation", "source_ref")},
+                "stream_index": {"type": "integer", "minimum": 0},
+                "frame_offset": {"type": "integer", "minimum": 0, "maximum": 11, "default": 0},
+            },
+            "required": ["library_id", "generation", "source_ref", "stream_index"],
+            "additionalProperties": False,
+        },
+        annotations=_READ_ONLY,
+    ) for name in ("library_filmstrip", "library_contact_sheet")),
     types.Tool(
         name="library_inspect_frame",
         description=(
