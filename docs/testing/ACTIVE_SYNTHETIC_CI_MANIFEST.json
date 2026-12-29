@@ -185,6 +185,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_streaming_pipeline.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_supersession_and_chunked_metadata.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
