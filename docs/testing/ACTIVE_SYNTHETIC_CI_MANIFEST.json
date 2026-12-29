@@ -185,6 +185,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_storage_writer_lock.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_supersession_and_chunked_metadata.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
@@ -1154,6 +1159,11 @@
       "shard": "vip-fvs-integration-fast"
     },
     {
+      "test_path": "tests/vip_fvs/integration/test_mcp_multiquery_and_library_parity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
       "test_path": "tests/vip_fvs/integration/test_mcp_server.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1630,6 +1640,18 @@
       "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_fd_safety.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_read_stability.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python stdlib regression tests for _read_stable, _read_stable_bounded, and _open_regular_nofollow stability checks."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_catalog_surface.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1708,6 +1730,12 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_search.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_local_library_search_executor.py",
       "tier": "manual-qualification",
       "shard": null,
       "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
@@ -1890,6 +1918,12 @@
       "rationale": "Synthetic candidate-binding and model-entry refusal tests use temporary files and constructor doubles; no model or MPS execution."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_r221_watchdog_and_split_identities.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Synthetic candidate-binding and model-entry refusal tests use temporary files and constructor doubles; no model or MPS execution."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_rc02_stage_a_challenger.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1991,6 +2025,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_source_adapter.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_adapter_manifest.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
