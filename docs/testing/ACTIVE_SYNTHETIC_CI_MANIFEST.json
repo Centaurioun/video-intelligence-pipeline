@@ -1660,6 +1660,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_jobs_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_management.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1850,6 +1855,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_preview_cache.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_private_sqlite_store.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
