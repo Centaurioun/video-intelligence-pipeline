@@ -49,37 +49,37 @@ final class PersonalReaderGuardsAndHandoffTests: XCTestCase {
 
     func testShowingAllIsTrueForPortableReaderAndAllVideosInDiscoverOnly() {
         XCTAssertTrue(PersonalDiscoverGuardPolicy.showingAll(
-            isDiscover: true, allVideos: true, readerSelection: ""
+            for: PersonalDiscoverGuardContext(surface: .discover, allVideos: true, readerSelection: "")
         ))
         XCTAssertTrue(PersonalDiscoverGuardPolicy.showingAll(
-            isDiscover: true, allVideos: false, readerSelection: "reader-1"
+            for: PersonalDiscoverGuardContext(surface: .discover, allVideos: false, readerSelection: "reader-1")
         ))
         XCTAssertFalse(PersonalDiscoverGuardPolicy.showingAll(
-            isDiscover: true, allVideos: false, readerSelection: ""
+            for: PersonalDiscoverGuardContext(surface: .discover, allVideos: false, readerSelection: "")
         ))
         XCTAssertFalse(PersonalDiscoverGuardPolicy.showingAll(
-            isDiscover: false, allVideos: true, readerSelection: "reader-1"
+            for: PersonalDiscoverGuardContext(surface: .other, allVideos: true, readerSelection: "reader-1")
         ))
     }
 
     func testBrowseControlsRenderInDiscoverOnReaderOnlyMac() {
         XCTAssertTrue(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: true, isLibrary: false, hasLibraries: false, hasReaders: true
+            for: PersonalDiscoverGuardContext(surface: .discover, hasLibraries: false, hasReaders: true)
         ))
         XCTAssertTrue(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: true, isLibrary: false, hasLibraries: true, hasReaders: false
+            for: PersonalDiscoverGuardContext(surface: .discover, hasLibraries: true, hasReaders: false)
         ))
         XCTAssertFalse(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: true, isLibrary: false, hasLibraries: false, hasReaders: false
+            for: PersonalDiscoverGuardContext(surface: .discover, hasLibraries: false, hasReaders: false)
         ))
         XCTAssertFalse(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: false, isLibrary: true, hasLibraries: false, hasReaders: true
+            for: PersonalDiscoverGuardContext(surface: .library, hasLibraries: false, hasReaders: true)
         ))
         XCTAssertTrue(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: false, isLibrary: true, hasLibraries: true, hasReaders: false
+            for: PersonalDiscoverGuardContext(surface: .library, hasLibraries: true, hasReaders: false)
         ))
         XCTAssertFalse(PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
-            isDiscover: false, isLibrary: false, hasLibraries: true, hasReaders: true
+            for: PersonalDiscoverGuardContext(surface: .other, hasLibraries: true, hasReaders: true)
         ))
     }
 
@@ -88,46 +88,56 @@ final class PersonalReaderGuardsAndHandoffTests: XCTestCase {
 
         XCTAssertEqual(
             PersonalDiscoverGuardPolicy.localMatchHandoffAction(
-                selectedLibrary: "lib-other",
-                detailGeneration: "gen-2",
-                match: match,
-                allowStatusRefresh: true
+                for: LocalMatchHandoffContext(
+                    selectedLibrary: "lib-other",
+                    detailGeneration: "gen-2",
+                    match: match,
+                    attempt: .initial
+                )
             ),
             .switchLibrary
         )
         XCTAssertEqual(
             PersonalDiscoverGuardPolicy.localMatchHandoffAction(
-                selectedLibrary: "lib-1",
-                detailGeneration: nil,
-                match: match,
-                allowStatusRefresh: true
+                for: LocalMatchHandoffContext(
+                    selectedLibrary: "lib-1",
+                    detailGeneration: nil,
+                    match: match,
+                    attempt: .initial
+                )
             ),
             .refreshStatus
         )
         XCTAssertEqual(
             PersonalDiscoverGuardPolicy.localMatchHandoffAction(
-                selectedLibrary: "lib-1",
-                detailGeneration: "gen-1",
-                match: match,
-                allowStatusRefresh: true
+                for: LocalMatchHandoffContext(
+                    selectedLibrary: "lib-1",
+                    detailGeneration: "gen-1",
+                    match: match,
+                    attempt: .initial
+                )
             ),
             .refreshStatus
         )
         XCTAssertEqual(
             PersonalDiscoverGuardPolicy.localMatchHandoffAction(
-                selectedLibrary: "lib-1",
-                detailGeneration: "gen-1",
-                match: match,
-                allowStatusRefresh: false
+                for: LocalMatchHandoffContext(
+                    selectedLibrary: "lib-1",
+                    detailGeneration: "gen-1",
+                    match: match,
+                    attempt: .afterStatusRefresh
+                )
             ),
             .reportIndexChanged
         )
         XCTAssertEqual(
             PersonalDiscoverGuardPolicy.localMatchHandoffAction(
-                selectedLibrary: "lib-1",
-                detailGeneration: "gen-2",
-                match: match,
-                allowStatusRefresh: false
+                for: LocalMatchHandoffContext(
+                    selectedLibrary: "lib-1",
+                    detailGeneration: "gen-2",
+                    match: match,
+                    attempt: .afterStatusRefresh
+                )
             ),
             .acceptHit
         )
