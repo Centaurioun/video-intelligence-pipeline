@@ -163,7 +163,8 @@ struct AllVideosView: View {
                 }
                 if reply.coverage == "PARTIAL" { missing += 1 }
                 found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
-            } catch { missing += 1 }
+            } catch is CancellationError { return }
+            catch { missing += 1 }
         }
         guard !Task.isCancelled, token == request, text == query else { return }
         results = AllVideosMatch.ranked(found)
@@ -264,7 +265,74 @@ private struct AllVideosOverview: View {
                 if item.stream_index == match.hit.stream_index { found.append(match.sample(item)) }
             }
             if !Task.isCancelled { samples = found }
-        } catch { samples = [] }
+        } catch is CancellationError { return }
+        catch { samples = [] }
+    }
+}
+
+actor PortablePreviewLimiter {
+    static let maximumConcurrentRequests = PersonalPreviewCache.maximumConcurrentRequests
+    static let shared = PortablePreviewLimiter(limit: maximumConcurrentRequests)
+
+    let limit: Int
+    private var active = 0
+    private var waiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
+
+    init(limit: Int = maximumConcurrentRequests) {
+        self.limit = max(1, limit)
+    }
+
+    func withPermit<Value: Sendable>(
+        _ operation: @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await acquire()
+        defer { release() }
+        try Task.checkCancellation()
+        return try await operation()
+    }
+
+    private func acquire() async throws {
+        try Task.checkCancellation()
+        if active < limit {
+            active += 1
+            return
+        }
+        let waiterID = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                enqueueWaiter(id: waiterID, continuation: continuation)
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(id: waiterID) }
+        }
+    }
+
+    private func enqueueWaiter(id: UUID, continuation: CheckedContinuation<Void, Error>) {
+        if Task.isCancelled {
+            continuation.resume(throwing: CancellationError())
+            return
+        }
+        if active < limit {
+            active += 1
+            continuation.resume()
+            return
+        }
+        waiters.append((id: id, continuation: continuation))
+    }
+
+    private func cancelWaiter(id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = waiters.remove(at: index)
+        waiter.continuation.resume(throwing: CancellationError())
+    }
+
+    private func release() {
+        if !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            next.continuation.resume()
+            return
+        }
+        active = max(0, active - 1)
     }
 }
 
@@ -279,12 +347,15 @@ extension AllVideosMatch {
         guard !Task.isCancelled else { return nil }
         if let workspace {
             guard let revision = hit.source_revision_id else { return nil }
+            let requestArgs = [
+                "action": "preview", "library_id": library.id, "generation": generation,
+                "occurrence_id": hit.occurrence_id, "source_revision_id": revision,
+                "window_fingerprint": hit.window_fingerprint
+            ]
             do {
-                let data = try await VIPStorage.request(workspace, [
-                    "action": "preview", "library_id": library.id, "generation": generation,
-                    "occurrence_id": hit.occurrence_id, "source_revision_id": revision,
-                    "window_fingerprint": hit.window_fingerprint
-                ])
+                let data = try await PortablePreviewLimiter.shared.withPermit {
+                    try await VIPStorage.request(workspace, requestArgs)
+                }
                 struct Preview: Decodable { let image: String }
                 let reply = try JSONDecoder().decode(Preview.self, from: data)
                 guard !Task.isCancelled, let bytes = Data(base64Encoded: reply.image),
