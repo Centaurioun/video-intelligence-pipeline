@@ -514,6 +514,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @StateObject private var libraryModel = PersonalLibraryManagementModel()
+    @StateObject private var storageBackupModel = StorageBackupModel()
     @State private var presentationState = PersonalDiscoveryState()
     @State private var player: AVPlayer?
     @State private var playbackAccessLease: SecurityScopedAccessLease?
@@ -656,7 +657,11 @@ struct PersonalLibraryManagementView: View {
                             totalWindows: libraryModel.detail?.total)
                         if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
                         if let url = storageURL {
-                            StorageBackupView(workspace: url, libraries: libraryModel.libraries) { storageRevision += 1 }
+                            StorageBackupView(
+                                workspace: url,
+                                libraries: libraryModel.libraries,
+                                backupModel: storageBackupModel
+                            ) { storageRevision += 1 }
                         }
                         DisclosureGroup("Advanced settings file") {
                             DesktopSettingsFileControls(model: model)

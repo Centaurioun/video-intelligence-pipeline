@@ -34,4 +34,405 @@ extension StorageBackupViewTests {
         XCTAssertNil(activity.message)
         XCTAssertFalse(activity.busy)
     }
+
+    @MainActor
+    func testTabSwitchPreservesInFlightBusyStateAndCompletionFeedback() async {
+        let workspace = URL(fileURLWithPath: "/tmp/vip-backup-tab-switch")
+        let gate = AsyncRequestGate()
+        let recorder = RequestRecorder()
+        let model = StorageBackupModel(
+            requestHandler: { ws, args in
+                await recorder.record(workspace: ws, args: args)
+                if args["action"] == "save" {
+                    await gate.wait()
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 4096)
+            }
+        )
+
+        await model.syncWorkspace(workspace)
+        XCTAssertEqual(model.status?.free_bytes, 4096)
+
+        let task = model.startMutation(
+            StorageBackupMutation(args: ["action": "save", "library_id": "lib-1"], libraryName: "Family"),
+            workspace: workspace
+        )
+        await gate.waitUntilEntered()
+        XCTAssertTrue(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Updating storage…")
+
+        // Simulate Settings tab teardown and remount while mutation is still in flight.
+        await model.syncWorkspace(workspace)
+        XCTAssertTrue(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Updating storage…")
+        let callsDuringBusy = await recorder.count
+        XCTAssertEqual(callsDuringBusy, 2)
+
+        await gate.release()
+        await task.value
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Storage updated.")
+
+        // Simulate Settings tab teardown and remount after completion.
+        await model.syncWorkspace(workspace)
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Storage updated.")
+        XCTAssertEqual(model.status?.free_bytes, 4096)
+    }
+
+    @MainActor
+    func testWorkspaceChangeClearsStaleStateAndReloadsNewWorkspace() async {
+        let workspaceA = URL(fileURLWithPath: "/tmp/vip-backup-ws-a")
+        let workspaceB = URL(fileURLWithPath: "/tmp/vip-backup-ws-b")
+        let model = StorageBackupModel(
+            requestHandler: { ws, args in
+                if args["action"] == "save" {
+                    return Data("{}".utf8)
+                }
+                let freeBytes = ws.standardizedFileURL == workspaceA.standardizedFileURL ? 1024 : 8192
+                return Self.statusPayload(freeBytes: freeBytes)
+            }
+        )
+
+        await model.syncWorkspace(workspaceA)
+        XCTAssertEqual(model.status?.free_bytes, 1024)
+        let saved = await model.performMutation(
+            StorageBackupMutation(args: ["action": "save", "library_id": "lib-1"]),
+            workspace: workspaceA
+        )
+        XCTAssertTrue(saved)
+        XCTAssertEqual(model.activity.message, "Storage updated.")
+
+        await model.syncWorkspace(workspaceB)
+        XCTAssertEqual(model.activeWorkspace, workspaceB.standardizedFileURL)
+        XCTAssertEqual(model.status?.free_bytes, 8192)
+        XCTAssertNil(model.activity.message)
+        XCTAssertFalse(model.activity.busy)
+    }
+
+    @MainActor
+    func testWorkspaceChangeDuringInFlightMutationDiscardsStaleStatusAndClearsBusy() async {
+        let workspaceA = URL(fileURLWithPath: "/tmp/vip-backup-stale-a")
+        let workspaceB = URL(fileURLWithPath: "/tmp/vip-backup-stale-b")
+        let gate = AsyncRequestGate()
+        var changeCount = 0
+        let model = StorageBackupModel(
+            requestHandler: { _, args in
+                if args["action"] == "restore" {
+                    await gate.wait()
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 2048)
+            }
+        )
+
+        await model.syncWorkspace(workspaceA)
+        XCTAssertEqual(model.status?.free_bytes, 2048)
+
+        let task = model.startMutation(
+            StorageBackupMutation(args: ["action": "restore", "library_id": "lib-1", "sequence": "1"]),
+            workspace: workspaceA,
+            onChange: { changeCount += 1 }
+        )
+        await gate.waitUntilEntered()
+        XCTAssertTrue(model.activity.busy)
+
+        await model.syncWorkspace(workspaceB)
+        XCTAssertEqual(model.activeWorkspace, workspaceB.standardizedFileURL)
+        XCTAssertNil(model.status)
+
+        await gate.release()
+        await task.value
+        XCTAssertNil(model.status)
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertNil(model.activity.message)
+        XCTAssertEqual(changeCount, 0)
+    }
+
+    @MainActor
+    func testSingleFlightRejectsOverlappingRefreshAndMutation() async {
+        let workspace = URL(fileURLWithPath: "/tmp/vip-backup-single-flight")
+        let gate = AsyncRequestGate()
+        let recorder = RequestRecorder()
+        let model = StorageBackupModel(
+            requestHandler: { ws, args in
+                await recorder.record(workspace: ws, args: args)
+                if args["action"] == "verify" {
+                    await gate.wait()
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 4096)
+            }
+        )
+
+        let task = model.startMutation(
+            StorageBackupMutation(args: ["action": "verify", "library_id": "lib-1"], libraryName: "Trips"),
+            workspace: workspace
+        )
+        await gate.waitUntilEntered()
+
+        let overlappingRefresh = await model.refresh(for: workspace)
+        let overlappingMutation = await model.performMutation(
+            StorageBackupMutation(args: ["action": "save", "library_id": "lib-1"]),
+            workspace: workspace
+        )
+        XCTAssertFalse(overlappingRefresh)
+        XCTAssertFalse(overlappingMutation)
+        XCTAssertTrue(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Verifying latest backup for Trips…")
+        let recordedCount = await recorder.count
+        XCTAssertEqual(recordedCount, 1)
+
+        await gate.release()
+        await task.value
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(model.activity.message, "Trips · Latest backup restored and verified in temporary storage.")
+    }
+
+    @MainActor
+    func testImportAcquiresAndReleasesSecurityScopedLeaseOnSuccessAndError() async {
+        let workspace = URL(fileURLWithPath: "/tmp/vip-backup-import-ws")
+        let sourceURL = URL(fileURLWithPath: "/tmp/vip-backup-import-source")
+        let accessor = RecordingStorageAccessor()
+        let accessManager = SecurityScopedAccessManager(accessor: accessor)
+        let state = RequestBehaviorState()
+        var changeCount = 0
+
+        let model = StorageBackupModel(
+            requestHandler: { _, args in
+                if args["action"] == "import" {
+                    let activeDuringRequest = accessManager.activeCount(for: sourceURL)
+                    await state.recordActiveCount(activeDuringRequest)
+                    if await state.shouldFail {
+                        throw VIPStorage.Failure.unavailable
+                    }
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 4096)
+            },
+            acquireSecurityScope: { url, requireAccess in
+                accessManager.acquire(url: url, requireAccess: requireAccess)
+            },
+            isSandboxed: { true }
+        )
+
+        let request = StorageBackupImportRequest(
+            source: sourceURL,
+            publicKey: "  abcdef  ",
+            name: "Imported",
+            search: true,
+            visual: false
+        )
+        let ok = await model.importLibrary(request, workspace: workspace) { changeCount += 1 }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(changeCount, 1)
+        let activeDuringSuccess = await state.activeCounts
+        XCTAssertEqual(activeDuringSuccess, [1])
+        XCTAssertEqual(accessManager.activeCount(for: sourceURL), 0)
+        XCTAssertEqual(accessor.startCalls, [sourceURL.standardizedFileURL.path])
+        XCTAssertEqual(accessor.stopCalls, [sourceURL.standardizedFileURL.path])
+
+        await state.setShouldFail(true)
+        let failed = await model.importLibrary(request, workspace: workspace) { changeCount += 1 }
+        XCTAssertFalse(failed)
+        XCTAssertEqual(changeCount, 1)
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(model.activity.message, VIPStorage.Failure.unavailable.errorDescription)
+        XCTAssertEqual(accessManager.activeCount(for: sourceURL), 0)
+        XCTAssertEqual(accessor.startCalls.count, 2)
+        XCTAssertEqual(accessor.stopCalls.count, 2)
+    }
+
+    @MainActor
+    func testExportAcquiresAndReleasesSecurityScopedLeaseOnSuccessAndError() async {
+        let workspace = URL(fileURLWithPath: "/tmp/vip-backup-export-ws")
+        let destinationURL = URL(fileURLWithPath: "/tmp/vip-backup-export-dest")
+        let accessor = RecordingStorageAccessor()
+        let accessManager = SecurityScopedAccessManager(accessor: accessor)
+        let state = RequestBehaviorState()
+
+        let model = StorageBackupModel(
+            requestHandler: { _, args in
+                if args["action"] == "export" {
+                    await state.recordActiveCount(accessManager.activeCount(for: destinationURL))
+                    if await state.shouldFail {
+                        throw VIPStorage.Failure.unavailable
+                    }
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 4096)
+            },
+            acquireSecurityScope: { url, requireAccess in
+                accessManager.acquire(url: url, requireAccess: requireAccess)
+            },
+            isSandboxed: { true }
+        )
+
+        let ok = await model.exportBackup(
+            libraryID: "lib-1",
+            version: 2,
+            destination: destinationURL,
+            workspace: workspace
+        )
+        XCTAssertTrue(ok)
+        let activeCounts = await state.activeCounts
+        XCTAssertEqual(activeCounts, [1])
+        XCTAssertEqual(accessManager.activeCount(for: destinationURL), 0)
+        XCTAssertEqual(accessor.stopCalls, [destinationURL.standardizedFileURL.path])
+
+        await state.setShouldFail(true)
+        let failed = await model.exportBackup(
+            libraryID: "lib-1",
+            version: 2,
+            destination: destinationURL,
+            workspace: workspace
+        )
+        XCTAssertFalse(failed)
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(accessManager.activeCount(for: destinationURL), 0)
+        XCTAssertEqual(accessor.startCalls.count, 2)
+        XCTAssertEqual(accessor.stopCalls.count, 2)
+    }
+
+    @MainActor
+    func testSecurityScopeDenialFailsWhenSandboxedAndFallsBackWhenUnsandboxed() async {
+        let workspace = URL(fileURLWithPath: "/tmp/vip-backup-sandbox-ws")
+        let sourceURL = URL(fileURLWithPath: "/tmp/vip-backup-sandbox-source")
+        let accessor = RecordingStorageAccessor()
+        accessor.deniedPaths = [sourceURL.standardizedFileURL.path]
+        let accessManager = SecurityScopedAccessManager(accessor: accessor)
+        let recorder = RequestRecorder()
+
+        let sandboxedModel = StorageBackupModel(
+            requestHandler: { ws, args in
+                await recorder.record(workspace: ws, args: args)
+                return Self.statusPayload(freeBytes: 4096)
+            },
+            acquireSecurityScope: { url, requireAccess in
+                accessManager.acquire(url: url, requireAccess: requireAccess)
+            },
+            isSandboxed: { true }
+        )
+        let request = StorageBackupImportRequest(
+            source: sourceURL,
+            publicKey: "deadbeef",
+            name: "Shared",
+            search: true,
+            visual: false
+        )
+        let denied = await sandboxedModel.importLibrary(request, workspace: workspace)
+        XCTAssertFalse(denied)
+        XCTAssertFalse(sandboxedModel.activity.busy)
+        XCTAssertEqual(
+            sandboxedModel.activity.message,
+            StorageBackupError.accessDenied(sourceURL).errorDescription
+        )
+        let sandboxedCalls = await recorder.count
+        XCTAssertEqual(sandboxedCalls, 0)
+
+        let unsandboxedModel = StorageBackupModel(
+            requestHandler: { ws, args in
+                await recorder.record(workspace: ws, args: args)
+                if args["action"] == "import" {
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 4096)
+            },
+            acquireSecurityScope: { url, requireAccess in
+                accessManager.acquire(url: url, requireAccess: requireAccess)
+            },
+            isSandboxed: { false }
+        )
+        let allowed = await unsandboxedModel.importLibrary(request, workspace: workspace)
+        XCTAssertTrue(allowed)
+        XCTAssertEqual(accessManager.activeCount(for: sourceURL), 0)
+        let totalCalls = await recorder.count
+        XCTAssertEqual(totalCalls, 2)
+    }
+
+    private static func statusPayload(freeBytes: Int) -> Data {
+        let json = """
+        {"backups":[],"readers":[],"free_bytes":\(freeBytes)}
+        """
+        return Data(json.utf8)
+    }
+}
+
+private final class RecordingStorageAccessor: SecurityScopedResourceAccessor, @unchecked Sendable {
+    private let lock = NSLock()
+    var deniedPaths: Set<String> = []
+    private(set) var startCalls: [String] = []
+    private(set) var stopCalls: [String] = []
+
+    func startAccessing(_ url: URL) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let path = url.standardizedFileURL.path
+        startCalls.append(path)
+        return !deniedPaths.contains(path)
+    }
+
+    func stopAccessing(_ url: URL) {
+        lock.lock()
+        defer { lock.unlock() }
+        stopCalls.append(url.standardizedFileURL.path)
+    }
+}
+
+private actor AsyncRequestGate {
+    private var entered = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var released = false
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        entered = true
+        for waiter in enteredWaiters {
+            waiter.resume()
+        }
+        enteredWaiters.removeAll()
+        if released { return }
+        await withCheckedContinuation { continuation in
+            releaseWaiters.append(continuation)
+        }
+    }
+
+    func waitUntilEntered() async {
+        if entered { return }
+        await withCheckedContinuation { continuation in
+            enteredWaiters.append(continuation)
+        }
+    }
+
+    func release() {
+        released = true
+        for waiter in releaseWaiters {
+            waiter.resume()
+        }
+        releaseWaiters.removeAll()
+    }
+}
+
+private actor RequestRecorder {
+    private(set) var calls: [(workspace: URL, args: [String: String])] = []
+
+    var count: Int { calls.count }
+
+    func record(workspace: URL, args: [String: String]) {
+        calls.append((workspace, args))
+    }
+}
+
+private actor RequestBehaviorState {
+    private(set) var shouldFail = false
+    private(set) var activeCounts: [Int] = []
+
+    func setShouldFail(_ value: Bool) {
+        shouldFail = value
+    }
+
+    func recordActiveCount(_ count: Int) {
+        activeCounts.append(count)
+    }
 }
