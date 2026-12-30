@@ -648,30 +648,7 @@ struct PersonalLibraryManagementView: View {
                         .frame(maxWidth: .infinity)
                 }
                 if destination == .settings {
-                    VStack(alignment: .leading, spacing: 4) {
-                        PersonalSettingsContent(presentation: $model.workspacePresentation,
-                            runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
-                            registeredLibraryCount: libraryModel.libraries.count,
-                            selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
-                            coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
-                            totalWindows: libraryModel.detail?.total)
-                        if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
-                        if let url = storageURL {
-                            StorageBackupView(
-                                workspace: url,
-                                libraries: libraryModel.libraries,
-                                backupModel: storageBackupModel
-                            ) { storageRevision += 1 }
-                        }
-                        DisclosureGroup("Advanced settings file") {
-                            DesktopSettingsFileControls(model: model)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .disabled(libraryModel.busy)
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                    .frame(maxWidth: 840)
-                    .frame(maxWidth: .infinity)
+                    settingsContent
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
@@ -1040,6 +1017,37 @@ struct PersonalLibraryManagementView: View {
             stopPlayback()
             previewCache.clear(); previewStates = [:]
         }
+    }
+
+    @ViewBuilder
+    private var settingsContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PersonalSettingsContent(
+                presentation: $model.workspacePresentation,
+                runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                registeredLibraryCount: libraryModel.libraries.count,
+                selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
+                coverage: libraryModel.detail?.coverage,
+                completedWindows: libraryModel.detail?.completed,
+                totalWindows: libraryModel.detail?.total
+            )
+            if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
+            if let url = storageURL {
+                StorageBackupView(
+                    workspace: url,
+                    libraries: libraryModel.libraries,
+                    backupModel: storageBackupModel
+                ) { storageRevision += 1 }
+            }
+            DisclosureGroup("Advanced settings file") {
+                DesktopSettingsFileControls(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .disabled(libraryModel.busy)
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
     }
 
     private var activeReauthorizationPrompt: Binding<ReauthorizationPrompt?> {
