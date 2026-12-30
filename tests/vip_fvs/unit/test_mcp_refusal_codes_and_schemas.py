@@ -95,6 +95,23 @@ def test_personal_library_value_refusals_use_governed_codes(code: str) -> None:
     _assert_refusal_result(content, is_error, code)
 
 
+def test_personal_library_error_allowlist_parity_and_private_exclusions() -> None:
+    expected_pr751 = {
+        "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "STALE_GENERATION",
+        "STALE_LIBRARY_GENERATION",
+        "SOURCE_NOT_FOUND",
+        "AMBIGUOUS_SOURCE",
+        "NO_CACHED_PREVIEWS",
+        "BRIDGE_ARGUMENTS_INVALID",
+        "RESPONSE_BUDGET_EXCEEDED",
+    }
+    assert personal_delivery._PERSONAL_MCP_ERROR_CODES == mcp_server._PERSONAL_MCP_ERROR_CODES_FALLBACK
+    assert expected_pr751 <= personal_delivery._PERSONAL_MCP_ERROR_CODES
+    private_codes = {"UNSAFE_STORE", "WRONG_LIBRARY", "LIBRARY_GENERATION_INVALID"}
+    assert private_codes.isdisjoint(personal_delivery._PERSONAL_MCP_ERROR_CODES)
+
+
 def test_personal_library_key_error_not_found_is_preserved() -> None:
     content, is_error = _invoke_raising(KeyError("LIBRARY_NOT_FOUND"), tool_name="library_status")
     _assert_refusal_result(content, is_error, "LIBRARY_NOT_FOUND")
@@ -128,6 +145,8 @@ def test_search_by_image_public_refusals_use_governed_codes(
         ("search_by_video", ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")),
         ("library_status", ValueError("PUBLICATION_METADATA")),
         ("library_status", ValueError("LIBRARY_GENERATION_INVALID")),
+        ("library_status", ValueError("UNSAFE_STORE")),
+        ("library_status", ValueError("WRONG_LIBRARY")),
         # Exact string alone does not prove domain provenance: wrong tool or omitted tool_name.
         (None, ValueError("LIBRARY_SCOPE_DENIED")),
         (None, KeyError("LIBRARY_NOT_FOUND")),
@@ -880,3 +899,68 @@ def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
     finally:
         registry.close()
         jobs.close()
+
+
+def test_multi_library_search_compatibility_mismatch_preserves_verification_error(
+    tmp_path, monkeypatch,
+) -> None:
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    folders = [tmp_path / "lib_a", tmp_path / "lib_b"]
+    for folder in folders:
+        folder.mkdir()
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        desktop = personal_delivery.DeliveryService(
+            state, registry, jobs, client=None, allowed=None, desktop=True,
+        )
+        lib_a = desktop.desktop("library_create", {"path": str(folders[0])})["library_id"]
+        lib_b = desktop.desktop("library_create", {"path": str(folders[1])})["library_id"]
+    finally:
+        registry.close()
+        jobs.close()
+
+    compat = {lib_a: "a" * 64, lib_b: "b" * 64}
+
+    def fake_search(*pos, **_kw):
+        key = pos[1]
+        return {
+            "library_id": key,
+            "generation": "g" * 64,
+            "compatibility_sha256": compat[key],
+            "coverage": "COMPLETE",
+            "total": 0,
+            "hits": [],
+        }
+
+    monkeypatch.setattr(management_module, "search", fake_search)
+    policy = PersonalMcpSessionPolicy(
+        session_id="mcp-compat-mismatch",
+        allowed_library_ids=frozenset({lib_a, lib_b}),
+    )
+    client = SimpleNamespace(client_id="mcp-compat")
+    direct = personal_delivery._invoke_personal_mcp_operation(
+        state, client, None, "library_search", {"query": "sunset"},
+        session_policy=policy,
+    )
+    expected = {
+        "status": "ERROR",
+        "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "hits": [],
+    }
+    assert direct == expected
+
+    content, is_error = mcp_server._invoke_handler(
+        lambda **kw: personal_delivery._invoke_personal_mcp_operation(
+            state, client, None, "library_search", kw, session_policy=policy,
+        ),
+        {"query": "sunset"},
+        tool_name="library_search",
+    )
+    assert is_error is True
+    assert json.loads(content[0].text) == expected
+

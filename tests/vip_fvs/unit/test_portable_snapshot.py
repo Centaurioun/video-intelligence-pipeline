@@ -464,3 +464,154 @@ def test_reader_filmstrip_pages_and_sheet_preserve_native_instants(monkeypatch, 
             (i * 1001, 1, 30000) for i in range(6)]
     with pytest.raises(ValueError, match="STALE_GENERATION"):
         render("library_filmstrip", generation="expired", frame_offset=4)
+
+
+def _setup_overview_live_library(tmp_path):
+    from vip_fvs import personal_delivery
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    folder = tmp_path / "media"
+    folder.mkdir()
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        desktop = personal_delivery.DeliveryService(
+            state, registry, jobs, client=None, allowed=folder, desktop=True,
+        )
+        lib_id = desktop.desktop("library_create", {"path": str(folder)})["library_id"]
+    finally:
+        registry.close()
+        jobs.close()
+    return state, folder, lib_id
+
+
+def _overview_cards_and_bindings(case):
+    bindings = [dict(occurrence_id="occ-1", source_revision_id="rev-1")]
+    _, card_a, data_a = _cached_card(1)
+    card_a["source_revision_id"] = "rev-1"
+    cards = [(1, card_a, data_a)]
+    if case == "ambiguous_source":
+        bindings.append(dict(occurrence_id="occ-1", source_revision_id="rev-2"))
+        _, card_b, data_b = _cached_card(2)
+        card_b["source_revision_id"] = "rev-2"
+        cards.append((2, card_b, data_b))
+    if case == "no_cached_previews":
+        return bindings, []
+    return bindings, cards
+
+
+def _invoke_visual_over_mcp(state, folder, lib_id, args):
+    from vip_fvs import mcp_server, personal_delivery
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+    from vip_fvs.personal_frame_evidence import FrameDisclosurePolicy
+
+    policy = PersonalMcpSessionPolicy(
+        session_id="mcp-overview-errors",
+        allowed_library_ids=frozenset({lib_id}),
+        allow_frame_bytes=True,
+    )
+    frame_policy = FrameDisclosurePolicy(allow_frame_disclosure=True)
+    direct = personal_delivery._invoke_personal_mcp_operation(
+        state, None, folder, "library_filmstrip", args,
+        session_policy=policy, frame_policy=frame_policy,
+    )
+    content, is_error = mcp_server._invoke_handler(
+        lambda **kw: personal_delivery._invoke_personal_mcp_operation(
+            state, None, folder, "library_filmstrip", kw,
+            session_policy=policy, frame_policy=frame_policy,
+        ),
+        args,
+        tool_name="library_filmstrip",
+    )
+    return direct, json.loads(content[0].text), is_error
+
+
+@pytest.mark.parametrize(
+    "case,expected_code",
+    [
+        ("stale_generation", "STALE_GENERATION"),
+        ("source_not_found", "SOURCE_NOT_FOUND"),
+        ("ambiguous_source", "AMBIGUOUS_SOURCE"),
+        ("no_cached_previews", "NO_CACHED_PREVIEWS"),
+        ("invalid_frame_offset", "BRIDGE_ARGUMENTS_INVALID"),
+        ("budget_exceeded", "RESPONSE_BUDGET_EXCEEDED"),
+        ("live_visual_drift", "STALE_GENERATION"),
+    ],
+)
+def test_overview_and_live_visual_errors_preserved_through_mcp(
+    monkeypatch, tmp_path, case, expected_code,
+):
+    from types import SimpleNamespace
+    from vip_fvs import personal_overview as ov, portable_mcp
+
+    state, folder, lib_id = _setup_overview_live_library(tmp_path)
+    bindings, cards = _overview_cards_and_bindings(case)
+    window = dict(stream_index=0, window_fingerprint="window", occurrence_bindings=bindings)
+    identity = SimpleNamespace(expected_coverage=[window])
+    manifest = SimpleNamespace(sha256="gen-current")
+
+    monkeypatch.setattr(ov.pub, "completed_generation", lambda *_: (manifest, identity))
+    monkeypatch.setattr(ov.ps, "preview_entries", lambda *a, **kw: iter(cards))
+    drift_gen = {"live_visual_drift": "gen-drifted"}.get(case, "gen-current")
+    monkeypatch.setattr(
+        portable_mcp, "completed_generation",
+        lambda *_: (SimpleNamespace(sha256=drift_gen), identity),
+    )
+    budget = {"budget_exceeded": 10}.get(case, ov.DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES)
+    monkeypatch.setattr(ov, "DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES", budget)
+
+    args = dict(library_id=lib_id, generation="gen-current", source_ref="occ-1", stream_index=0)
+    overrides = {
+        "stale_generation": {"generation": "gen-expired"},
+        "source_not_found": {"source_ref": "occ-missing"},
+        "invalid_frame_offset": {"frame_offset": 99},
+    }
+    args.update(overrides.get(case, {}))
+    direct, via_handler, is_error = _invoke_visual_over_mcp(state, folder, lib_id, args)
+    expected = {"status": "ERROR", "error_code": expected_code}
+    assert direct == expected
+    assert is_error is True
+    assert via_handler == expected
+
+
+def test_overview_invalid_operation_raises_bridge_arguments_invalid():
+    from vip_fvs.personal_overview import overview
+
+    with pytest.raises(ValueError, match="BRIDGE_ARGUMENTS_INVALID"):
+        overview(None, {"reader"}, "library_unknown", {"library_id": "reader"})
+
+
+def test_portable_reader_stale_library_generation_preserved_through_mcp(monkeypatch, tmp_path):
+    from vip_fvs import mcp_server, personal_delivery, portable_catalog as catalog
+    from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    reader_id = "lib_" + "c" * 32
+    reader = catalog.Reader(reader_id, "Portable", True, True, "gen-expected")
+    monkeypatch.setattr(catalog, "listing", lambda _ws: {reader_id: reader})
+    monkeypatch.setattr(catalog.store, "current", lambda _base: (tmp_path / "gen-drifted", None))
+
+    policy = PersonalMcpSessionPolicy(
+        session_id="mcp-reader-drift",
+        allowed_library_ids=frozenset({reader_id}),
+    )
+    args = {"library_id": reader_id}
+    direct = personal_delivery._invoke_personal_mcp_operation(
+        state, None, (), "library_status", args, session_policy=policy,
+    )
+    content, is_error = mcp_server._invoke_handler(
+        lambda **kw: personal_delivery._invoke_personal_mcp_operation(
+            state, None, (), "library_status", kw, session_policy=policy,
+        ),
+        args,
+        tool_name="library_status",
+    )
+    expected = {"status": "ERROR", "error_code": "STALE_LIBRARY_GENERATION"}
+    assert direct == expected
+    assert is_error is True
+    assert json.loads(content[0].text) == expected
+

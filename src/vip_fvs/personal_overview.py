@@ -34,7 +34,7 @@ def overview(view, ids, operation, args, *, snapshot=None):
     """Return a page of cached images. Snapshot must already be verified by the caller."""
     layouts = {"library_filmstrip": "FILMSTRIP", "library_contact_sheet": "CONTACT_SHEET"}
     if operation not in layouts:
-        raise ValueError("INVALID_ARGUMENTS")
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     alias = args["library_id"]
     if alias not in ids:
         raise ValueError("LIBRARY_SCOPE_DENIED")
@@ -64,7 +64,7 @@ def overview(view, ids, operation, args, *, snapshot=None):
     selected = portable_previews.choose([entry for entry, _ in entries.values()], 12)
     offset = args.get("frame_offset", 0)
     if type(offset) is not int or not 0 <= offset < len(selected):
-        raise ValueError("INVALID_ARGUMENTS")
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     grid = operation == "library_contact_sheet" and "frame_offset" not in args
     frames, images, columns = _render_frames(entries, selected, offset, grid)
     end = offset + len(frames)
@@ -74,7 +74,7 @@ def overview(view, ids, operation, args, *, snapshot=None):
                   frames=frames, total=len(selected), next_offset=end if end < len(selected) else None)
     result = dict(status="OK", bundle=bundle, images=images)
     if len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode()) > DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES:
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+        raise ValueError("RESPONSE_BUDGET_EXCEEDED")
     return result
 
 
