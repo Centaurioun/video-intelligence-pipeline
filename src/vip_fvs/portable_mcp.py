@@ -20,9 +20,11 @@ class _ReadRegistry:
         return self.readers.get(key) or self.live.get(key)
 
 
-def _live_visual(view, ids, op, args):
+def _live_visual(view, ids, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
-    result = overview(view, ids, op, args)
+    policy = getattr(ctx, "effective_policy", None)
+    result = overview(view, ids, op, args, policy=policy)
     if not view.is_authorized(view.registry.get(key)):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
@@ -30,11 +32,13 @@ def _live_visual(view, ids, op, args):
     return result
 
 
-def _reader_detail(view, readers, op, args):
+def _reader_detail(view, readers, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
     root = catalog.open_reader(view.state.parent, key, mcp=True, visual=op in _VISUAL)
     if op in _VISUAL:
-        result = overview(view, readers, op, args, snapshot=root)
+        policy = getattr(ctx, "effective_policy", None)
+        result = overview(view, readers, op, args, snapshot=root, policy=policy)
     else:
         manifest, identity, _ = catalog.inspect(root)
         result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
@@ -64,7 +68,7 @@ def dispatch(view, ids, ctx):
                if v.search and policy.allows_library(k)}
     key = args.get("library_id")
     if key in ids and op in _VISUAL:
-        return _live_visual(view, ids, op, args)
+        return _live_visual(view, ids, ctx)
     if not readers or (key is not None and key not in readers):
         if op in _VISUAL:
             raise ValueError("LIBRARY_SCOPE_DENIED")
@@ -84,7 +88,7 @@ def dispatch(view, ids, ctx):
     elif op == "library_search":
         result = mcp_search(service, scope, _combined_search(workspace, readers, policy), args)
     else:
-        result = _reader_detail(view, readers, op, args)
+        result = _reader_detail(view, readers, ctx)
     if not all(authorized(item) for item in readers.values()):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     return result
