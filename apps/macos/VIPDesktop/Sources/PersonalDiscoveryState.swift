@@ -43,6 +43,10 @@ struct PersonalDiscoveryState {
         playbackContext = UUID()
     }
 
+    mutating func clearResultsPreservingQuery() {
+        invalidate()
+    }
+
     private mutating func invalidate() {
         invalidatePlayback()
         revision += 1
