@@ -27,6 +27,11 @@ enum PersonalDiscoverGuardPolicy {
         case afterStatusRefresh
     }
 
+    enum StatusRefreshOutcome: Equatable {
+        case succeeded
+        case failed
+    }
+
     enum LocalMatchHandoffAction: Equatable {
         case switchLibrary
         case refreshStatus

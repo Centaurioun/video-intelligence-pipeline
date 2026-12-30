@@ -600,33 +600,28 @@ struct PersonalLibraryManagementView: View {
     }
 
     private var folderSelection: Binding<String> {
-        Binding(
-            get: { showingAll ? readerSelection : libraryModel.selection },
-            set: { applyFolderSelection($0) }
-        )
-    }
-
-    private func applyFolderSelection(_ key: String) {
-        pendingInspection = nil
-        savedDiscovery = nil
-        guard destination == .discover else {
-            if !key.isEmpty { libraryModel.selection = key }
+        Binding(get: { showingAll ? readerSelection : libraryModel.selection }, set: { key in
+            pendingInspection = nil
+            savedDiscovery = nil
+            guard destination == .discover else {
+                if !key.isEmpty { libraryModel.selection = key }
+                stopPlayback()
+                return
+            }
+            readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
+            allVideos = key.isEmpty
+            if !readerSelection.isEmpty {
+                clearPortableReaderOverlap()
+                return
+            }
+            if allVideos {
+                showCollectionActions = false
+                presentationState.invalidatePlayback()
+            } else {
+                libraryModel.selection = key
+            }
             stopPlayback()
-            return
-        }
-        readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
-        allVideos = key.isEmpty
-        if !readerSelection.isEmpty {
-            clearPortableReaderOverlap()
-            return
-        }
-        if allVideos {
-            showCollectionActions = false
-            presentationState.invalidatePlayback()
-        } else {
-            libraryModel.selection = key
-        }
-        stopPlayback()
+        })
     }
 
     private func clearPortableReaderOverlap() {
@@ -1439,10 +1434,10 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
-    private func finishInspection(_ succeeded: Bool) {
+    private func finishInspection(_ outcome: PersonalDiscoverGuardPolicy.StatusRefreshOutcome) {
         guard let pending = pendingInspection else { return }
         pendingInspection = nil
-        guard succeeded, destination == .discover, !showingAll,
+        guard outcome == .succeeded, destination == .discover, !showingAll,
               libraryModel.selection == pending.library.id else { return }
         performInspection(pending, attempt: .afterStatusRefresh)
     }
@@ -1477,7 +1472,9 @@ struct PersonalLibraryManagementView: View {
             if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
                 model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
             }
-            if operation == .library_status { finishInspection(succeeded) }
+            if operation == .library_status {
+                finishInspection(succeeded ? .succeeded : .failed)
+            }
             if succeeded, operation == .library_relink {
                 playbackPermissionDenied = false
             }
