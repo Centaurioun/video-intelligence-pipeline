@@ -48,6 +48,10 @@ from ._mcp_tool_schemas import (
     _VISUAL_EVIDENCE_CANDIDATE_REQUIRED,
     _VISUAL_EVIDENCE_CANDIDATE_SCHEMA,
 )
+from ._personal_mcp_errors import (
+    PERSONAL_MCP_ERROR_CODES,
+    PersonalMcpDomainError,
+)
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     policy_error_payload,
@@ -268,43 +272,19 @@ def _unexpected_error_result(
     return _json_result(_unexpected_error_payload(tool_name)), True
 
 
-_PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_UNAUTHORIZED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "LIBRARY_CURSOR_INVALID",
-    "LIBRARY_CURSOR_MISMATCH",
-    "LIBRARY_CURSOR_STALE",
-    "BRIDGE_ARGUMENTS_INVALID",
-    "VISUAL_DISCLOSURE_UNAUTHORIZED",
-    "RESPONSE_BUDGET_EXCEEDED",
-    "FRAME_EVIDENCE_NOT_FOUND",
-    "FRAME_EVIDENCE_UNAVAILABLE",
-    "COLLECTION_ACCESS_DENIED",
-    "COLLECTION_NOT_FOUND",
-    "COLLECTION_NAME_IN_USE",
-    "LIBRARY_BUSY",
-    "LIBRARY_OFFLINE",
-})
+_PERSONAL_LIBRARY_NOT_FOUND_TYPES = (PersonalMcpDomainError, KeyError)
+_PERSONAL_LIBRARY_DOMAIN_TYPES = (PersonalMcpDomainError, ValueError)
 
 
 def _personal_library_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
-    try:
-        from .personal_delivery import _PERSONAL_MCP_ERROR_CODES as personal_codes
-    except ModuleNotFoundError as exc:
-        if exc.name not in {"vip_fvs.personal_delivery", "personal_delivery"}:
-            raise
-        personal_codes = _PERSONAL_MCP_ERROR_CODES_FALLBACK
-
-    if exc_type is KeyError:
-        return code if code == "LIBRARY_NOT_FOUND" else None
-    if exc_type is ValueError and code != "LIBRARY_NOT_FOUND":
-        return code if code in personal_codes else None
-    return None
+    if code not in PERSONAL_MCP_ERROR_CODES:
+        return None
+    allowed_types = (
+        _PERSONAL_LIBRARY_NOT_FOUND_TYPES
+        if code == "LIBRARY_NOT_FOUND"
+        else _PERSONAL_LIBRARY_DOMAIN_TYPES
+    )
+    return code if exc_type in allowed_types else None
 
 
 def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> str | None:

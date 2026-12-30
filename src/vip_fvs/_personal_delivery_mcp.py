@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._personal_mcp_errors import PERSONAL_MCP_ERROR_CODES, PersonalMcpDomainError
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
@@ -24,30 +25,6 @@ from .personal_mcp_cursor import (
     parse_page_request,
     resolve_client_id,
 )
-
-PERSONAL_MCP_ERROR_CODES = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_UNAUTHORIZED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "LIBRARY_CURSOR_INVALID",
-    "LIBRARY_CURSOR_MISMATCH",
-    "LIBRARY_CURSOR_STALE",
-    "BRIDGE_ARGUMENTS_INVALID",
-    "VISUAL_DISCLOSURE_UNAUTHORIZED",
-    "RESPONSE_BUDGET_EXCEEDED",
-    "FRAME_EVIDENCE_NOT_FOUND",
-    "FRAME_EVIDENCE_UNAVAILABLE",
-    "COLLECTION_ACCESS_DENIED",
-    "COLLECTION_NOT_FOUND",
-    "COLLECTION_NAME_IN_USE",
-    "LIBRARY_BUSY",
-    "LIBRARY_OFFLINE",
-})
-
 
 @dataclass(frozen=True)
 class McpDispatchContext:
@@ -213,6 +190,8 @@ def _error_payload_for_operation(operation: str, code: str) -> dict[str, object]
 
 
 def personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
+    if type(exc) is PersonalMcpDomainError:
+        return _error_payload_for_operation(operation, exc.code)
     code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
     if code not in PERSONAL_MCP_ERROR_CODES:
         code = "DISCOVERY_FAILED"

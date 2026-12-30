@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import portable_snapshot as ps
 from . import portable_store as store
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_registry import LibraryId
 
 
@@ -92,7 +93,7 @@ def open_reader(workspace, alias, *, mcp=False, visual=False):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     root, _ = store.current(_base(workspace, alias))
     if root.name != entry.active:
-        raise ValueError("STALE_LIBRARY_GENERATION")
+        raise PersonalMcpDomainError("STALE_LIBRARY_GENERATION")
     return root
 
 

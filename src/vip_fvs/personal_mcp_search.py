@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_publication import (
     PublicationDigestMismatch,
     MissingSearchPublication,
@@ -263,7 +264,7 @@ def _all_videos(service, scope, search, arguments):
         return dict(status="ERROR", hits=[], error_code=next(iter(unavailable.values())),
                     unavailable=unavailable)
     if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
-        raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED")
+        raise PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")
     generations = {k: g["generation"] for k, g in groups.items()}
     generation = hashlib.sha256(json.dumps([generations, unavailable], sort_keys=True).encode()).hexdigest()
     total = sum(g["total"] for g in groups.values())

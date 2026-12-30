@@ -7,6 +7,7 @@ import io
 from . import personal_library_publication as pub
 from . import portable_previews, portable_snapshot as ps
 from ._mcp_tool_schemas import DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES
+from ._personal_mcp_errors import PersonalMcpDomainError
 
 
 def _render_frames(entries, selected, offset, grid):
@@ -34,10 +35,10 @@ def overview(view, ids, operation, args, *, snapshot=None):
     """Return a page of cached images. Snapshot must already be verified by the caller."""
     layouts = {"library_filmstrip": "FILMSTRIP", "library_contact_sheet": "CONTACT_SHEET"}
     if operation not in layouts:
-        raise ValueError("INVALID_ARGUMENTS")
+        raise PersonalMcpDomainError("BRIDGE_ARGUMENTS_INVALID")
     alias = args["library_id"]
     if alias not in ids:
-        raise ValueError("LIBRARY_SCOPE_DENIED")
+        raise PersonalMcpDomainError("LIBRARY_SCOPE_DENIED")
     if snapshot is None:
         library = alias
         root = view.state
@@ -47,24 +48,24 @@ def overview(view, ids, operation, args, *, snapshot=None):
         library = json.loads(ps.read(root, "snapshot.json"))["library"]
         manifest, identity, _ = ps.inspect(root, library)
     if args["generation"] != manifest.sha256:
-        raise ValueError("STALE_GENERATION")
+        raise PersonalMcpDomainError("STALE_GENERATION")
     occurrence, stream = args["source_ref"], args["stream_index"]
     allowed = {(w["window_fingerprint"], b["source_revision_id"])
                for w in identity.expected_coverage if w["stream_index"] == stream
                for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence}
     if not allowed:
-        raise ValueError("SOURCE_NOT_FOUND")
+        raise PersonalMcpDomainError("SOURCE_NOT_FOUND")
     entries = {}
     for _, entry, data in ps.preview_entries(root, library, manifest, identity, exporting=snapshot is None):
         if (entry["profile"] == "CARD" and entry["stream_index"] == stream
                 and (entry["window_fingerprint"], entry["source_revision_id"]) in allowed):
             entries[entry["derivative_id"]] = (entry, data)
     if len({entry["source_revision_id"] for entry, _ in entries.values()}) > 1:
-        raise ValueError("AMBIGUOUS_SOURCE")
+        raise PersonalMcpDomainError("AMBIGUOUS_SOURCE")
     selected = portable_previews.choose([entry for entry, _ in entries.values()], 12)
     offset = args.get("frame_offset", 0)
     if type(offset) is not int or not 0 <= offset < len(selected):
-        raise ValueError("INVALID_ARGUMENTS")
+        raise PersonalMcpDomainError("BRIDGE_ARGUMENTS_INVALID")
     grid = operation == "library_contact_sheet" and "frame_offset" not in args
     frames, images, columns = _render_frames(entries, selected, offset, grid)
     end = offset + len(frames)
@@ -74,7 +75,7 @@ def overview(view, ids, operation, args, *, snapshot=None):
                   frames=frames, total=len(selected), next_offset=end if end < len(selected) else None)
     result = dict(status="OK", bundle=bundle, images=images)
     if len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode()) > DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES:
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+        raise PersonalMcpDomainError("RESPONSE_BUDGET_EXCEEDED")
     return result
 
 

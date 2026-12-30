@@ -10,9 +10,11 @@ from mcp.client.session import ClientSession
 from mcp.shared.message import SessionMessage
 import pytest
 
+from vip_fvs import _personal_delivery_mcp
 from vip_fvs import mcp_server
 from vip_fvs import personal_delivery
 from vip_fvs import personal_library_management as management_module
+from vip_fvs._personal_mcp_errors import PERSONAL_MCP_ERROR_CODES, PersonalMcpDomainError
 from vip_fvs.mcp_tools import build_search_by_image_tool
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_management import LibraryManagement
@@ -29,6 +31,10 @@ _UNEXPECTED_ENVELOPE = {
 
 class _ValueErrorSubclass(ValueError):
     """Non-exact ValueError subclass used to prove exact-type matching."""
+
+
+class _DomainErrorSubclass(PersonalMcpDomainError):
+    """Non-exact PersonalMcpDomainError subclass used to prove exact-type matching."""
 
 
 def _call_server_tool(server, name: str, arguments: dict[str, object] | None = None):
@@ -61,6 +67,7 @@ _PERSONAL_UNEXPECTED_ENVELOPES: dict[str, dict[str, object]] = {
     "library_search": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []},
     "library_list": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": []},
     "library_status": {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
+    "library_filmstrip": {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
 }
 
 
@@ -880,3 +887,72 @@ def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
     finally:
         registry.close()
         jobs.close()
+
+
+def test_personal_mcp_error_registry_is_single_source_without_fallback() -> None:
+    expected_pr751 = {
+        "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "STALE_GENERATION",
+        "STALE_LIBRARY_GENERATION",
+        "SOURCE_NOT_FOUND",
+        "AMBIGUOUS_SOURCE",
+        "NO_CACHED_PREVIEWS",
+        "BRIDGE_ARGUMENTS_INVALID",
+        "RESPONSE_BUDGET_EXCEEDED",
+    }
+    assert _personal_delivery_mcp.PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert personal_delivery._PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert mcp_server.PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert not hasattr(mcp_server, "_PERSONAL_MCP_ERROR_CODES_FALLBACK")
+    assert expected_pr751 <= PERSONAL_MCP_ERROR_CODES
+    assert len(PERSONAL_MCP_ERROR_CODES) == 26
+
+
+@pytest.mark.parametrize("code", sorted(PERSONAL_MCP_ERROR_CODES))
+def test_personal_mcp_domain_error_propagates_registered_codes(code: str) -> None:
+    exc = PersonalMcpDomainError(code)
+    assert isinstance(exc, ValueError)
+    assert exc.code == code
+    assert str(exc) == code
+    assert exc.args == (code,)
+    content, is_error = _invoke_raising(exc, tool_name="library_status")
+    _assert_refusal_result(content, is_error, code)
+    assert personal_delivery.personal_mcp_error_response("library_status", exc) == {
+        "status": "ERROR",
+        "error_code": code,
+    }
+
+
+@pytest.mark.parametrize(
+    "bad_code",
+    [
+        "UNREGISTERED_CODE",
+        "INVALID_ARGUMENTS",
+        "VISUAL_RAG_BUDGET_EXCEEDED",
+        "",
+        "LIBRARY_SCOPE_DENIED: detail",
+        123,
+        None,
+    ],
+)
+def test_personal_mcp_domain_error_rejects_unregistered_codes(bad_code: object) -> None:
+    with pytest.raises(ValueError, match="Unregistered personal MCP error code"):
+        PersonalMcpDomainError(bad_code)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "tool_name,exc",
+    [
+        ("library_status", _DomainErrorSubclass("STALE_GENERATION")),
+        ("library_filmstrip", _ValueErrorSubclass("STALE_GENERATION")),
+        ("library_filmstrip", json.JSONDecodeError("STALE_GENERATION", "", 0)),
+        ("search", PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")),
+        (None, PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")),
+    ],
+)
+def test_personal_mcp_domain_error_exact_type_and_tool_scope_guards(
+    tool_name: str | None, exc: Exception,
+) -> None:
+    content, is_error = _invoke_raising(exc, tool_name=tool_name)
+    _assert_unexpected_error(content, is_error, tool_name=tool_name)
+
