@@ -10,6 +10,7 @@ from ._mcp_tool_schemas import (
     _MAX_CURSOR_BYTES,
     _MAX_ID_BYTES,
     _MAX_QUERY_BYTES,
+    _REVIEW_REF_PATTERN,
     _TOOL_SCHEMAS,
     _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES,
     _VISUAL_EVIDENCE_CANDIDATE_REQUIRED,
@@ -115,15 +116,6 @@ def _valid_enum(expected: type, allowed: frozenset[Any]):
     return lambda value: type(value) is expected and value in allowed
 
 
-def _valid_str_len(length: int, *, alnum: bool = False):
-    def _check(value: object) -> bool:
-        if type(value) is not str or len(value) != length:
-            return False
-        return not alnum or value.isalnum()
-
-    return _check
-
-
 def _valid_unique_list(min_len: int, max_len: int, item_validator: Any):
     def _check(value: object) -> bool:
         if type(value) is not list or not min_len <= len(value) <= max_len:
@@ -149,6 +141,7 @@ def _valid_printable_title(max_len: int):
 
 def _build_argument_validators() -> dict[str, Any]:
     bool_validator = _valid_type(bool)
+    review_ref_validator = _valid_regex(_REVIEW_REF_PATTERN)
     return {
         "metadata_filter": _valid_metadata_filter,
         "top_k": _valid_int_range(1, 100),
@@ -159,6 +152,8 @@ def _build_argument_validators() -> dict[str, Any]:
         "compact": bool_validator,
         "request_source_context_preview": _valid_type(str),
         "timestamp_ms": _valid_int_range(0, None),
+        "stream_index": _valid_int_range(0),
+        "frame_offset": _valid_int_range(0, 11),
         "motion_peak": bool_validator,
         "motion_offset_ms": _valid_int_range(0, 86400000),
         "max_frames": _valid_int_range(1, 4),
@@ -171,8 +166,8 @@ def _build_argument_validators() -> dict[str, Any]:
         "english_query": _valid_utf8_str(_MAX_QUERY_BYTES, require_non_blank=True),
         "alternatives": _valid_int_range(1, 15),
         "diverse": bool_validator,
-        "similar_to": _valid_str_len(32, alnum=True),
-        "reviewed_refs": _valid_unique_list(1, 100, _valid_str_len(32)),
+        "similar_to": review_ref_validator,
+        "reviewed_refs": _valid_unique_list(1, 100, review_ref_validator),
         "seconds": _valid_enum(int, frozenset({30, 45})),
         "library_ids": _valid_unique_list(1, 8, _valid_id_argument),
         "limit": _valid_int_range(1, 100),
