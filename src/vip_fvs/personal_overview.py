@@ -7,6 +7,67 @@ import io
 from . import personal_library_publication as pub
 from . import portable_previews, portable_snapshot as ps
 from ._mcp_tool_schemas import DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES
+from .personal_frame_evidence import _serialized_frame_envelope_bytes
+
+_OVERVIEW_LAYOUTS = {
+    "library_filmstrip": "FILMSTRIP",
+    "library_contact_sheet": "CONTACT_SHEET",
+}
+
+
+def _resolve_response_budget(max_serialized_response_bytes: int | None) -> int:
+    if max_serialized_response_bytes is None:
+        return DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES
+    if type(max_serialized_response_bytes) is not int or max_serialized_response_bytes <= 0:
+        raise ValueError("RESPONSE_BUDGET_EXCEEDED")
+    return max_serialized_response_bytes
+
+
+def _load_generation(view, alias, snapshot):
+    if snapshot is None:
+        manifest, identity = pub.completed_generation(view.index, alias, view.jobs)
+        return view.state, alias, manifest, identity
+    library = json.loads(ps.read(snapshot, "snapshot.json"))["library"]
+    manifest, identity, _ = ps.inspect(snapshot, library)
+    return snapshot, library, manifest, identity
+
+
+def _allowed_source_windows(identity, stream, occurrence):
+    allowed = {
+        (w["window_fingerprint"], b["source_revision_id"])
+        for w in identity.expected_coverage if w["stream_index"] == stream
+        for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence
+    }
+    if not allowed:
+        raise ValueError("SOURCE_NOT_FOUND")
+    return allowed
+
+
+def _collect_card_entries(source_info, args, *, exporting):
+    root, library, manifest, identity = source_info
+    stream = args["stream_index"]
+    allowed = _allowed_source_windows(identity, stream, args["source_ref"])
+    entries = {
+        entry["derivative_id"]: (entry, data)
+        for _, entry, data in ps.preview_entries(root, library, manifest, identity, exporting=exporting)
+        if (entry["profile"], entry["stream_index"]) == ("CARD", stream)
+        and (entry["window_fingerprint"], entry["source_revision_id"]) in allowed
+    }
+    if len({entry["source_revision_id"] for entry, _ in entries.values()}) > 1:
+        raise ValueError("AMBIGUOUS_SOURCE")
+    return entries
+
+
+def _overview_columns(operation: str, grid: bool, rendered_columns: int) -> int:
+    if grid:
+        return rendered_columns
+    return 4 if operation == "library_contact_sheet" else 1
+
+
+def _finalize_overview_response(bundle, images, budget: int):
+    if _serialized_frame_envelope_bytes(bundle, images) > budget:
+        raise ValueError("RESPONSE_BUDGET_EXCEEDED")
+    return dict(status="OK", bundle=bundle, images=images)
 
 
 def _render_frames(entries, selected, offset, grid):
@@ -30,37 +91,27 @@ def _render_frames(entries, selected, offset, grid):
     return frames, images, columns
 
 
-def overview(view, ids, operation, args, *, snapshot=None):
+def overview(
+    view,
+    ids,
+    operation,
+    args,
+    *,
+    snapshot=None,
+    max_serialized_response_bytes: int | None = None,
+):
     """Return a page of cached images. Snapshot must already be verified by the caller."""
-    layouts = {"library_filmstrip": "FILMSTRIP", "library_contact_sheet": "CONTACT_SHEET"}
-    if operation not in layouts:
+    if operation not in _OVERVIEW_LAYOUTS:
         raise ValueError("INVALID_ARGUMENTS")
     alias = args["library_id"]
     if alias not in ids:
         raise ValueError("LIBRARY_SCOPE_DENIED")
-    if snapshot is None:
-        library = alias
-        root = view.state
-        manifest, identity = pub.completed_generation(view.index, library, view.jobs)
-    else:
-        root = snapshot
-        library = json.loads(ps.read(root, "snapshot.json"))["library"]
-        manifest, identity, _ = ps.inspect(root, library)
+    budget = _resolve_response_budget(max_serialized_response_bytes)
+    source_info = _load_generation(view, alias, snapshot)
+    manifest = source_info[2]
     if args["generation"] != manifest.sha256:
         raise ValueError("STALE_GENERATION")
-    occurrence, stream = args["source_ref"], args["stream_index"]
-    allowed = {(w["window_fingerprint"], b["source_revision_id"])
-               for w in identity.expected_coverage if w["stream_index"] == stream
-               for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence}
-    if not allowed:
-        raise ValueError("SOURCE_NOT_FOUND")
-    entries = {}
-    for _, entry, data in ps.preview_entries(root, library, manifest, identity, exporting=snapshot is None):
-        if (entry["profile"] == "CARD" and entry["stream_index"] == stream
-                and (entry["window_fingerprint"], entry["source_revision_id"]) in allowed):
-            entries[entry["derivative_id"]] = (entry, data)
-    if len({entry["source_revision_id"] for entry, _ in entries.values()}) > 1:
-        raise ValueError("AMBIGUOUS_SOURCE")
+    entries = _collect_card_entries(source_info, args, exporting=snapshot is None)
     selected = portable_previews.choose([entry for entry, _ in entries.values()], 12)
     offset = args.get("frame_offset", 0)
     if type(offset) is not int or not 0 <= offset < len(selected):
@@ -68,14 +119,20 @@ def overview(view, ids, operation, args, *, snapshot=None):
     grid = operation == "library_contact_sheet" and "frame_offset" not in args
     frames, images, columns = _render_frames(entries, selected, offset, grid)
     end = offset + len(frames)
-    bundle = dict(status="OK", budget=dict(max_serialized_response_bytes=DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES),
-                  library_id=alias, generation=manifest.sha256, source_ref=occurrence,
-                  stream_index=stream, layout=layouts[operation], columns=columns if grid else 4 if operation == "library_contact_sheet" else 1,
-                  frames=frames, total=len(selected), next_offset=end if end < len(selected) else None)
-    result = dict(status="OK", bundle=bundle, images=images)
-    if len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode()) > DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES:
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
-    return result
+    bundle = dict(
+        status="OK",
+        budget=dict(max_serialized_response_bytes=budget),
+        library_id=alias,
+        generation=manifest.sha256,
+        source_ref=args["source_ref"],
+        stream_index=args["stream_index"],
+        layout=_OVERVIEW_LAYOUTS[operation],
+        columns=_overview_columns(operation, grid, columns),
+        frames=frames,
+        total=len(selected),
+        next_offset=end if end < len(selected) else None,
+    )
+    return _finalize_overview_response(bundle, images, budget)
 
 
 def _compose(samples, columns):
