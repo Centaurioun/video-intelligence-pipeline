@@ -1457,6 +1457,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_corpus_separation_refusal_order.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_discovery_service.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
