@@ -378,6 +378,47 @@ enum PersonalLibraryRelinkPolicy {
     }
 }
 
+enum PersonalDiscoverGuardPolicy {
+    enum LocalMatchHandoffAction: Equatable {
+        case switchLibrary
+        case refreshStatus
+        case acceptHit
+        case reportIndexChanged
+    }
+
+    static func showingAll(isDiscover: Bool, allVideos: Bool, readerSelection: String) -> Bool {
+        guard isDiscover else { return false }
+        return allVideos || !readerSelection.isEmpty
+    }
+
+    static func shouldShowBrowseControls(
+        isDiscover: Bool,
+        isLibrary: Bool,
+        hasLibraries: Bool,
+        hasReaders: Bool
+    ) -> Bool {
+        if isDiscover {
+            return hasLibraries || hasReaders
+        }
+        return isLibrary && hasLibraries
+    }
+
+    static func localMatchHandoffAction(
+        selectedLibrary: String,
+        detailGeneration: String?,
+        match: AllVideosMatch,
+        allowStatusRefresh: Bool
+    ) -> LocalMatchHandoffAction {
+        if selectedLibrary != match.library.id {
+            return .switchLibrary
+        }
+        if detailGeneration == match.generation {
+            return .acceptHit
+        }
+        return allowStatusRefresh ? .refreshStatus : .reportIndexChanged
+    }
+}
+
 @MainActor
 final class PersonalLibraryManagementModel: ObservableObject {
     typealias ManageHandler = @MainActor (BridgeOperation, [String: Any]) async throws -> ManagedLibraryReply
@@ -568,7 +609,13 @@ struct PersonalLibraryManagementView: View {
     @State private var readerSelection = ""
     @State private var storageRevision = 0
     private var storageURL: URL? { discoveryWorkspace.map { URL(fileURLWithPath: $0) } }
-    private var showingAll: Bool { destination == .discover && (allVideos || !readerSelection.isEmpty) }
+    private var showingAll: Bool {
+        PersonalDiscoverGuardPolicy.showingAll(
+            isDiscover: destination == .discover,
+            allVideos: allVideos,
+            readerSelection: readerSelection
+        )
+    }
 
     private func refreshReaders() async {
         guard let url = storageURL, let data = try? await VIPStorage.request(url, ["action":"status"]),
@@ -582,35 +629,72 @@ struct PersonalLibraryManagementView: View {
     }
 
     private var folderSelection: Binding<String> {
-        Binding(get: { showingAll ? readerSelection : libraryModel.selection }, set: { key in
-            pendingInspection = nil
-            savedDiscovery = nil
-            if destination == .discover {
-                readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
-                allVideos = key.isEmpty
-                if !readerSelection.isEmpty { stopPlayback(); return }
-            }
+        Binding(
+            get: { showingAll ? readerSelection : libraryModel.selection },
+            set: { applyFolderSelection($0) }
+        )
+    }
+
+    private func applyFolderSelection(_ key: String) {
+        pendingInspection = nil
+        savedDiscovery = nil
+        guard destination == .discover else {
             if !key.isEmpty { libraryModel.selection = key }
             stopPlayback()
-        })
+            return
+        }
+        readerSelection = readers.contains(where: { $0.id == key }) ? key : ""
+        allVideos = key.isEmpty
+        if !readerSelection.isEmpty {
+            clearPortableReaderOverlap()
+            return
+        }
+        if allVideos {
+            showCollectionActions = false
+            presentationState.invalidatePlayback()
+        } else {
+            libraryModel.selection = key
+        }
+        stopPlayback()
+    }
+
+    private func clearPortableReaderOverlap() {
+        showCollectionActions = false
+        presentationState.clearResults()
+        cancelPreviewWork()
+        previewStates = [:]
+        stopPlayback()
     }
 
     private func inspectMatch(_ match: AllVideosMatch) {
+        performInspection(match, allowStatusRefresh: true)
+    }
+
+    private func performInspection(_ match: AllVideosMatch, allowStatusRefresh: Bool) {
         stopPlayback()
         readerSelection = ""
         allVideos = false
-        if libraryModel.selection != match.library.id {
+        switch PersonalDiscoverGuardPolicy.localMatchHandoffAction(
+            selectedLibrary: libraryModel.selection,
+            detailGeneration: libraryModel.detail?.generation,
+            match: match,
+            allowStatusRefresh: allowStatusRefresh
+        ) {
+        case .switchLibrary:
             pendingInspection = match
             libraryModel.selection = match.library.id
-            return
-        }
-        guard libraryModel.detail?.generation == match.generation else {
+        case .refreshStatus:
+            pendingInspection = match
+            request(.library_status)
+        case .reportIndexChanged:
             libraryModel.message = "The index changed. Search again to see current results."
-            return
+        case .acceptHit:
+            presentationState.selectLibrary(match.library.id)
+            let token = presentationState.beginSearch()
+            if presentationState.accept(token, generation: match.generation, hits: [match.hit]) {
+                refreshVisiblePreviews([match.hit], generationID: match.generation)
+            }
         }
-        presentationState.selectLibrary(match.library.id)
-        let token = presentationState.beginSearch()
-        _ = presentationState.accept(token, generation: match.generation, hits: [match.hit])
     }
 
     @State private var destination: Destination = .discover
@@ -637,7 +721,12 @@ struct PersonalLibraryManagementView: View {
             VStack(spacing: 0) {
             ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if !libraryModel.libraries.isEmpty, destination == .discover || destination == .library {
+                if PersonalDiscoverGuardPolicy.shouldShowBrowseControls(
+                    isDiscover: destination == .discover,
+                    isLibrary: destination == .library,
+                    hasLibraries: !libraryModel.libraries.isEmpty,
+                    hasReaders: !readers.isEmpty
+                ) {
                     WorkspaceBrowseControls(presentation: $model.workspacePresentation)
                 }
                 if destination == .connections {
@@ -881,7 +970,7 @@ struct PersonalLibraryManagementView: View {
                 if destination == .collections {
                     CollectionsWorkspaceView(model: model).frame(minHeight: 420)
                 }
-                if destination == .discover, !allVideos, !presentationState.hits.isEmpty {
+                if destination == .discover, !showingAll, !presentationState.hits.isEmpty {
                     DisclosureGroup("Save to collection", isExpanded: $showCollectionActions) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
@@ -1205,6 +1294,7 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
+        guard !showingAll else { return }
         showCollectionActions = true
         guard let generation = presentationState.generation else { return }
         let validatedQuery: String
@@ -1382,9 +1472,9 @@ struct PersonalLibraryManagementView: View {
     private func finishInspection(_ succeeded: Bool) {
         guard let pending = pendingInspection else { return }
         pendingInspection = nil
-        guard succeeded, destination == .discover, !allVideos,
+        guard succeeded, destination == .discover, !showingAll,
               libraryModel.selection == pending.library.id else { return }
-        inspectMatch(pending)
+        performInspection(pending, allowStatusRefresh: false)
     }
 
     private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
