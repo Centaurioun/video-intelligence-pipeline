@@ -34,4 +34,17 @@ extension StorageBackupViewTests {
         XCTAssertNil(activity.message)
         XCTAssertFalse(activity.busy)
     }
+
+    func testBackupActivityIgnoresCancellationErrorAndShowsCuratedFailure() {
+        var activity = BackupActivity()
+        XCTAssertTrue(activity.begin("Refreshing storage…"))
+        activity.finish(error: CancellationError())
+        XCTAssertNil(activity.message)
+        XCTAssertFalse(activity.busy)
+
+        XCTAssertTrue(activity.begin("Updating storage…"))
+        activity.finish(error: VIPStorage.Failure.wrongPublisher)
+        XCTAssertEqual(activity.message, VIPStorage.Failure.wrongPublisher.errorDescription)
+        XCTAssertFalse(activity.busy)
+    }
 }

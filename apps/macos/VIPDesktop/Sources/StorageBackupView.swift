@@ -37,6 +37,10 @@ struct BackupActivity {
         message = result
         busy = false
     }
+
+    mutating func finish(error: Error) {
+        finish(error is CancellationError ? nil : error.localizedDescription)
+    }
 }
 
 struct StorageBackupView: View {
@@ -236,7 +240,7 @@ struct StorageBackupView: View {
             try await loadStatus()
             activity.finish(nil)
         } catch {
-            activity.finish(error.localizedDescription)
+            activity.finish(error: error)
         }
     }
 
@@ -259,7 +263,7 @@ struct StorageBackupView: View {
                     ? "\(name) · Latest backup restored and verified in temporary storage."
                     : "Storage updated.")
             } catch {
-                activity.finish(error.localizedDescription)
+                activity.finish(error: error)
             }
         }
     }
