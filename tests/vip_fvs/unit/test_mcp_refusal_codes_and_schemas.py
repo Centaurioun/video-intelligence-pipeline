@@ -880,3 +880,88 @@ def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
     finally:
         registry.close()
         jobs.close()
+
+
+def test_contact_sheet_schema_omits_frame_offset_default() -> None:
+    tools = {tool.name: tool for tool in mcp_server._TOOLS}
+    filmstrip = tools["library_filmstrip"]
+    contact_sheet = tools["library_contact_sheet"]
+
+    film_props = filmstrip.inputSchema["properties"]
+    sheet_props = contact_sheet.inputSchema["properties"]
+    assert film_props["frame_offset"] == {"type": "integer", "minimum": 0, "maximum": 11, "default": 0}
+    assert sheet_props["frame_offset"] == {"type": "integer", "minimum": 0, "maximum": 11}
+    assert "default" not in sheet_props["frame_offset"]
+
+    assert contact_sheet.inputSchema["required"] == filmstrip.inputSchema["required"]
+    assert contact_sheet.inputSchema["additionalProperties"] is False
+    assert contact_sheet.annotations == filmstrip.annotations
+    assert sheet_props["stream_index"] == film_props["stream_index"]
+
+    base = {"library_id": "lib", "generation": "gen", "source_ref": "occ", "stream_index": 0}
+    for valid in (base, {**base, "frame_offset": 0}, {**base, "frame_offset": 11}):
+        jsonschema.validate(instance=valid, schema=contact_sheet.inputSchema)
+        assert mcp_server._valid_arguments("library_contact_sheet", valid) is True
+
+
+@pytest.mark.parametrize("bad_offset", [-1, 12, True, False, None])
+def test_contact_sheet_rejects_invalid_frame_offset(bad_offset: object) -> None:
+    schema = mcp_server._TOOL_SCHEMAS["library_contact_sheet"]
+    args = {
+        "library_id": "lib",
+        "generation": "gen",
+        "source_ref": "occ",
+        "stream_index": 0,
+        "frame_offset": bad_offset,
+    }
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(instance=args, schema=schema)
+    assert mcp_server._valid_arguments("library_contact_sheet", args) is False
+
+
+def test_contact_sheet_defaulting_client_uses_grid_mode_and_explicit_offset_pages(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    import io
+    from PIL import Image
+    from vip_fvs import personal_overview
+
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), "#224466").save(buf, "JPEG")
+    jpeg = buf.getvalue()
+    identity = SimpleNamespace(expected_coverage=[dict(
+        stream_index=0, window_fingerprint="win-0",
+        occurrence_bindings=[dict(occurrence_id="occ-1", source_revision_id="rev-1")],
+    )])
+    manifest = SimpleNamespace(sha256="gen-1")
+    entries = [dict(
+        derivative_id=f"d-{i}", profile="CARD", stream_index=0, window_fingerprint="win-0",
+        source_revision_id="rev-1", pts=i * 1000, timebase_num=1, timebase_den=90000,
+        sample_id=f"s-{i}", render_sha256=f"{i:064x}",
+    ) for i in range(6)]
+    monkeypatch.setattr(personal_overview.pub, "completed_generation", lambda *_a: (manifest, identity))
+    monkeypatch.setattr(
+        personal_overview.ps, "preview_entries",
+        lambda *_a, **_kw: ((e["derivative_id"], e, jpeg) for e in entries),
+    )
+
+    view = SimpleNamespace(state=tmp_path, index=tmp_path, jobs=None)
+    base = {"library_id": "lib", "generation": "gen-1", "source_ref": "occ-1", "stream_index": 0}
+    sheet_props = mcp_server._TOOL_SCHEMAS["library_contact_sheet"]["properties"]
+    film_props = mcp_server._TOOL_SCHEMAS["library_filmstrip"]["properties"]
+    sheet_defaults = {k: p["default"] for k, p in sheet_props.items() if "default" in p}
+    film_defaults = {k: p["default"] for k, p in film_props.items() if "default" in p}
+    assert "frame_offset" not in sheet_defaults and film_defaults["frame_offset"] == 0
+
+    grid = personal_overview.overview(view, ["lib"], "library_contact_sheet", {**sheet_defaults, **base})
+    assert len(grid["images"]) == 1 and grid["bundle"]["layout"] == "CONTACT_SHEET"
+    assert grid["bundle"]["next_offset"] is None
+    assert [(f["row"], f["column"]) for f in grid["bundle"]["frames"]] == [
+        (0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1),
+    ]
+    assert all(f["image_ref"] == "image_content[0]" for f in grid["bundle"]["frames"])
+
+    paged = personal_overview.overview(view, ["lib"], "library_contact_sheet", {**base, "frame_offset": 0})
+    assert len(paged["images"]) == 4 and paged["bundle"]["next_offset"] == 4
+    assert all("row" not in f and "column" not in f for f in paged["bundle"]["frames"])
