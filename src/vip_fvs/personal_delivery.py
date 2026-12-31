@@ -323,19 +323,27 @@ class DeliveryService(LibraryManagement):
             error_code=self._owner_readiness.error_code or "OWNER_START_FAILED",
         )
 
+    def _desktop_search_online(self, arguments: dict) -> dict:
+        self.validate_arguments("library_search", arguments, values=True)
+        unavailable = self._check_owner_ready_for_search()
+        if unavailable is not None:
+            return unavailable
+        return super().desktop("library_search", arguments)
+
+    def _desktop_retry_online(self, item, arguments: dict) -> dict:
+        retried = self._desktop_retry_failed_complete(item, arguments)
+        if retried is not None:
+            return retried
+        return super().desktop("library_retry", arguments)
+
     def _desktop_dispatch_online(self, operation: str, arguments: dict) -> dict:
         item = self._ensure_library_online(operation, arguments)
         if operation == "library_playback":
             return self.resolve_moment(arguments, explicit=False)
         if operation == "library_search":
-            self.validate_arguments(operation, arguments, values=True)
-            unavailable = self._check_owner_ready_for_search()
-            if unavailable is not None:
-                return unavailable
+            return self._desktop_search_online(arguments)
         if operation == "library_retry":
-            retried = self._desktop_retry_failed_complete(item, arguments)
-            if retried is not None:
-                return retried
+            return self._desktop_retry_online(item, arguments)
         result = super().desktop(operation, arguments)
         if operation == "library_cancel":
             self._cancel_active_live_request(arguments)
@@ -820,10 +828,45 @@ def _run_personal_desktop_surface(state, service) -> None:
         close_personal_desktop_resources(server, collection_store, service)
 
 
+def _sleep_owner_startup_poll(stop_event: threading.Event | None) -> None:
+    import time
+
+    if stop_event is None:
+        time.sleep(0.05)
+        return
+    if stop_event.wait(0.05):
+        raise RuntimeError("OWNER_START_CANCELLED")
+
+
+def _check_owner_startup_abort(
+    process,
+    until: float,
+    stop_event: threading.Event | None,
+) -> None:
+    import time
+
+    if stop_event is not None and stop_event.is_set():
+        raise RuntimeError("OWNER_START_CANCELLED")
+    if process.poll() is not None or time.monotonic() >= until:
+        raise RuntimeError("OWNER_START_FAILED")
+
+
+def _wait_for_personal_owner_socket(
+    sock_path: Path,
+    process,
+    stop_event: threading.Event | None,
+) -> None:
+    import time
+
+    until = time.monotonic() + 130
+    while not _probe_unix_socket(sock_path, timeout=1.0):
+        _check_owner_startup_abort(process, until, stop_event)
+        _sleep_owner_startup_poll(stop_event)
+
+
 def _launch_personal_owner(state, *, stop_event: threading.Event | None = None) -> None:
     import subprocess
     import sys
-    import time
 
     with open_owner_log(state / "owner.log") as log:
         process = subprocess.Popen(
@@ -834,19 +877,7 @@ def _launch_personal_owner(state, *, stop_event: threading.Event | None = None) 
             stderr=log,
             start_new_session=True,
         )
-    until = time.monotonic() + 130
-    while True:
-        if _probe_unix_socket(state / "owner.sock", timeout=1.0):
-            return
-        if stop_event is not None and stop_event.is_set():
-            raise RuntimeError("OWNER_START_CANCELLED")
-        if process.poll() is not None or time.monotonic() >= until:
-            raise RuntimeError("OWNER_START_FAILED")
-        if stop_event is not None:
-            if stop_event.wait(0.05):
-                raise RuntimeError("OWNER_START_CANCELLED")
-        else:
-            time.sleep(.05)
+    _wait_for_personal_owner_socket(state / "owner.sock", process, stop_event)
 
 
 def _start_desktop_owner_thread(
