@@ -46,6 +46,12 @@ def _filtered_folder_rules(
     }
 
 
+def _allow_all_unscoped(service: object, policy: object) -> bool:
+    if getattr(service, "allowed", None) is not None:
+        return False
+    return getattr(policy, "allow_all_registered", False) is True
+
+
 def visible_folder_rules(
     service: object,
     policy: object,
@@ -54,7 +60,7 @@ def visible_folder_rules(
 ) -> dict[str, dict[str, Any]] | None:
     if policy is None:
         return None
-    if getattr(policy, "allow_all_registered", False) is True:
+    if _allow_all_unscoped(service, policy):
         return folders
     allowed_roots = _authorized_roots(service, policy, db)
     return _filtered_folder_rules(folders, allowed_roots)

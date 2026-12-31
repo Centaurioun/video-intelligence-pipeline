@@ -1,10 +1,13 @@
 """Private MCP surface policy, dispatch, and error helpers for personal_delivery."""
 from __future__ import annotations
 
+import json
+import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._personal_delivery_jobs import is_valid_binding_record
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
@@ -130,6 +133,66 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
         allow_relative_path=ctx.session_policy.allow_relative_path,
     )[ctx.operation](**ctx.args)
     return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+
+
+def _is_live_path_in_scope(state: Path, allowed: Path | None, path: Path) -> bool:
+    if not path.is_absolute():
+        return False
+    if allowed is not None and path != allowed:
+        return False
+    return not (path.is_relative_to(state) or state.is_relative_to(path))
+
+
+def _has_valid_live_binding(state: Path, allowed: Path | None, item: object) -> bool:
+    path = Path(item.root_path)
+    if not _is_live_path_in_scope(state, allowed, path):
+        return False
+    try:
+        from .source_adapter import _read_regular_file_bytes
+        raw = _read_regular_file_bytes(
+            state / item.library_id,
+            allowed_root=state,
+            max_bytes=4096,
+            code_prefix="LIBRARY_BINDING",
+        )
+        expected = json.loads(raw)
+    except (OSError, ValueError):
+        return False
+    return is_valid_binding_record(expected, str(path))
+
+
+def resolve_authorized_live_library_ids(state: Path, allowed: Path | None) -> frozenset[str]:
+    """Return persisted, in-scope live library IDs authorized for this state and root."""
+    registry_path = state / "registry"
+    if not os.path.lexists(registry_path):
+        return frozenset()
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    db = PersonalLibraryRegistry(registry_path)
+    try:
+        return frozenset(
+            item.library_id
+            for item in db.libraries()
+            if _has_valid_live_binding(state, allowed, item)
+        )
+    finally:
+        db.close()
+
+
+def resolve_production_mcp_grants(
+    workspace: Path,
+    state: Path,
+    allowed: Path | None,
+) -> tuple[bool, frozenset[str]]:
+    """Return (allow_all_registered, allowed_library_ids) for production MCP startup."""
+    if allowed is not None:
+        return False, resolve_authorized_live_library_ids(state, allowed)
+    from .portable_catalog import grants
+
+    reader_ids = grants(workspace)
+    if not reader_ids:
+        return True, frozenset()
+    return False, resolve_authorized_live_library_ids(state, None) | reader_ids
 
 
 def effective_personal_mcp_policy(service, session_policy):
