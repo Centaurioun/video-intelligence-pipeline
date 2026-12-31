@@ -83,4 +83,9 @@ def check_folder_request(
     folders = folder_rules(manager.path)
     if operation == "library_folders":
         return visible_folders_page(manager, db, folders, args), folders
-    return None, folders
+    if manager.policy is None:
+        return None, folders
+    visible = visible_folder_rules(manager.service, manager.policy, db, folders)
+    if visible is None:
+        return error("LIBRARY_SCOPE_DENIED"), {}
+    return None, visible
