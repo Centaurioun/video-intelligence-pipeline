@@ -36,19 +36,46 @@ def _alias(public, library, recovery=""):
     return "lib_" + hashlib.sha256(public.public_bytes_raw() + library.encode() + recovery.encode()).hexdigest()[:32]
 
 
+def _reader_from_state(alias, state, public):
+    if not isinstance(state, dict) or not state.get("registered"):
+        return None
+    recovery = state.get("recovery", "")
+    name, active = state["name"], state["active"]
+    if not all(isinstance(value, str) for value in (recovery, name, active)):
+        return None
+    if alias != _alias(public, state["library"], recovery):
+        return None
+    return Reader(alias, name, state["search"] is True, state["visual"] is True, active)
+
+
+def _load_reader(base):
+    if base.is_symlink() or not base.is_dir():
+        return None
+    try:
+        state, public = store._load(base)
+        return _reader_from_state(base.name, state, public)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def get_reader(workspace, alias):
+    _directory(workspace)
+    try:
+        base = _base(workspace, alias)
+    except ValueError:
+        return None
+    return _load_reader(base)
+
+
 def listing(workspace):
     directory = _directory(workspace)
     if not directory.exists():
         return {}
     result = {}
     for base in directory.glob("lib_*"):
-        state, public = store._load(base)
-        if not state.get("registered"):
-            continue
-        if base.name != _alias(public, state["library"], state.get("recovery", "")):
-            raise ValueError("WRONG_LIBRARY")
-        result[base.name] = Reader(base.name, state["name"], state["search"] is True,
-                                   state["visual"] is True, state["active"])
+        entry = _load_reader(base)
+        if entry is not None:
+            result[entry.library_id] = entry
     return result
 
 
@@ -87,7 +114,7 @@ def set_permissions(workspace, alias, search, visual, *, remove=False):
 
 
 def open_reader(workspace, alias, *, mcp=False, visual=False):
-    entry = listing(workspace).get(alias)
+    entry = get_reader(workspace, alias)
     if not entry or (mcp and (not entry.search or (visual and not entry.visual))):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     root, _ = store.current(_base(workspace, alias))

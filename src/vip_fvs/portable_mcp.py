@@ -55,24 +55,39 @@ def _combined_search(workspace, readers, policy):
     return combined
 
 
+def _single_reader(workspace, key, policy):
+    if not isinstance(key, str) or not policy.allows_library(key):
+        return {}
+    item = catalog.get_reader(workspace, key)
+    if item is not None and item.search:
+        return {key: item}
+    return {}
+
+
+def _authorized_readers(workspace, key, policy):
+    if key is not None:
+        return _single_reader(workspace, key, policy)
+    return {k: v for k, v in catalog.listing(workspace).items()
+            if v.search and policy.allows_library(k)}
+
+
 def dispatch(view, ids, ctx):
     op, args, policy = ctx.operation, ctx.args, ctx.session_policy
     if op not in (*_VISUAL, "library_list", "library_status", "library_search"):
         return None
-    workspace = view.state.parent
-    readers = {k: v for k, v in catalog.listing(workspace).items()
-               if v.search and policy.allows_library(k)}
     key = args.get("library_id")
-    if key in ids and op in _VISUAL:
-        return _live_visual(view, ids, op, args)
-    if not readers or (key is not None and key not in readers):
+    if isinstance(key, str) and key in ids:
+        return _live_visual(view, ids, op, args) if op in _VISUAL else None
+    workspace = view.state.parent
+    readers = _authorized_readers(workspace, key, policy)
+    if not readers:
         if op in _VISUAL:
             raise ValueError("LIBRARY_SCOPE_DENIED")
         return None
 
     def authorized(item):
         if isinstance(item, catalog.Reader):
-            return catalog.listing(workspace).get(item.library_id) == item
+            return catalog.get_reader(workspace, item.library_id) == item
         return view.is_authorized(item)
 
     service = copy(view)
