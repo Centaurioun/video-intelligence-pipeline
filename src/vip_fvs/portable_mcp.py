@@ -61,7 +61,7 @@ def dispatch(view, ids, ctx):
         return None
     workspace = view.state.parent
     readers = {k: v for k, v in catalog.listing(workspace).items()
-               if v.search and policy.allows_library(k)}
+               if v.search and policy.allows_portable_library(k)}
     key = args.get("library_id")
     if key in ids and op in _VISUAL:
         return _live_visual(view, ids, op, args)

@@ -181,7 +181,7 @@ class Management:
                 if not isinstance(root, Path):
                     return {}
                 return {k: v.active for k, v in pc.listing(root.parent).items()
-                        if v.search and self.policy.allows_library(k)}
+                        if v.search and self.policy.allows_portable_library(k)}
             readers = permitted_readers()
             allowed = set(allowed).union(readers)
             if collection_id is None:

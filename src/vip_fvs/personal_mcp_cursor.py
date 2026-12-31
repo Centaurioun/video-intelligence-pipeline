@@ -112,9 +112,30 @@ def _all_registered_scope(db: object) -> tuple[str, ...]:
     return ("*", *sorted(item.library_id for item in db.libraries()))
 
 
-def _folder_scope(policy: object, db: object) -> tuple[str, ...]:
+def _is_single_root_item(policy: object, service: object, item: object) -> bool:
+    if not policy.allows_library(item.library_id):
+        return False
+    if str(item.root_path) != str(getattr(service, "allowed", "")):
+        return False
+    is_authorized = getattr(service, "is_authorized", None)
+    return not callable(is_authorized) or bool(is_authorized(item))
+
+
+def _single_root_scope(policy: object, db: object, service: object) -> tuple[str, ...]:
+    if not hasattr(db, "libraries"):
+        return ()
+    return tuple(sorted(
+        item.library_id
+        for item in db.libraries()
+        if _is_single_root_item(policy, service, item)
+    ))
+
+
+def _folder_scope(policy: object, db: object, service: object = None) -> tuple[str, ...]:
     if policy is None:
         return ()
+    if getattr(service, "allowed", None) is not None:
+        return _single_root_scope(policy, db, service)
     if getattr(policy, "allow_all_registered", False):
         return _all_registered_scope(db)
     return tuple(sorted(getattr(policy, "allowed_library_ids", ())))
@@ -137,7 +158,7 @@ def folder_list_page(
             getattr(manager.service, "client", None),
             getattr(manager.policy, "session_id", None),
         ),
-        scope=_folder_scope(manager.policy, db),
+        scope=_folder_scope(manager.policy, db, manager.service),
     )
     page = paginate_items(names, context, folder_list_generation(names), request)
     return {

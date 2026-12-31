@@ -1,10 +1,13 @@
 """Private MCP surface policy, dispatch, and error helpers for personal_delivery."""
 from __future__ import annotations
 
+import contextlib
+import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._personal_delivery_jobs import is_valid_binding_record
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
@@ -130,6 +133,71 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
         allow_relative_path=ctx.session_policy.allow_relative_path,
     )[ctx.operation](**ctx.args)
     return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+
+
+def _is_root_in_scope(state: Path, path: Path, allowed: Path) -> bool:
+    if not path.is_absolute() or path != allowed:
+        return False
+    return not (path.is_relative_to(state) or state.is_relative_to(path))
+
+
+def _has_valid_root_binding(state: Path, item: object, allowed: Path) -> bool:
+    path = Path(item.root_path)
+    if not _is_root_in_scope(state, path, allowed):
+        return False
+    try:
+        from .source_adapter import _read_regular_file_bytes
+        expected = json.loads(_read_regular_file_bytes(
+            state / item.library_id,
+            allowed_root=state,
+            max_bytes=4096,
+            code_prefix="LIBRARY_BINDING",
+        ))
+    except (OSError, ValueError):
+        return False
+    return is_valid_binding_record(expected, str(path))
+
+
+def resolve_allowed_root_library_ids(state: Path, allowed: Path) -> frozenset[str]:
+    """Resolve authorized live library IDs bound to a single allowed root."""
+    registry_path = state / "registry"
+    if not registry_path.is_file():
+        return frozenset()
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    with contextlib.closing(PersonalLibraryRegistry(registry_path)) as db:
+        return frozenset(
+            item.library_id
+            for item in db.libraries()
+            if _has_valid_root_binding(state, item, allowed)
+        )
+
+
+def build_main_session_policy(
+    workspace: Path,
+    state: Path,
+    allowed: Path | None,
+    allow_frames: bool,
+) -> PersonalMcpSessionPolicy:
+    """Build production PersonalMcpSessionPolicy for single-folder or unrestricted MCP."""
+    session_id = f"mcp-{uuid.uuid4().hex}"
+    if allowed is not None:
+        return PersonalMcpSessionPolicy(
+            session_id=session_id,
+            allowed_library_ids=resolve_allowed_root_library_ids(state, allowed),
+            allowed_portable_library_ids=frozenset(),
+            allow_all_registered=False,
+            allow_frame_bytes=allow_frames,
+        )
+    from .portable_catalog import grants
+
+    return PersonalMcpSessionPolicy(
+        session_id=session_id,
+        allowed_library_ids=frozenset(),
+        allowed_portable_library_ids=grants(workspace),
+        allow_all_registered=True,
+        allow_frame_bytes=allow_frames,
+    )
 
 
 def effective_personal_mcp_policy(service, session_policy):

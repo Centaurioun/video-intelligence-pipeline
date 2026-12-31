@@ -13,8 +13,13 @@ def management_allowed(policy: object) -> bool:
     return getattr(policy, "allow_library_management", False) is True
 
 
+def _matches_service_allowed(service: object, item: object) -> bool:
+    allowed = getattr(service, "allowed", None)
+    return allowed is None or str(item.root_path) == str(allowed)
+
+
 def _is_authorized_item(service: object, policy: object, item: object) -> bool:
-    if not policy.allows_library(item.library_id):
+    if not policy.allows_library(item.library_id) or not _matches_service_allowed(service, item):
         return False
     is_authorized = getattr(service, "is_authorized", None)
     return not callable(is_authorized) or bool(is_authorized(item))
@@ -54,7 +59,10 @@ def visible_folder_rules(
 ) -> dict[str, dict[str, Any]] | None:
     if policy is None:
         return None
-    if getattr(policy, "allow_all_registered", False) is True:
+    if (
+        getattr(policy, "allow_all_registered", False) is True
+        and getattr(service, "allowed", None) is None
+    ):
         return folders
     allowed_roots = _authorized_roots(service, policy, db)
     return _filtered_folder_rules(folders, allowed_roots)
