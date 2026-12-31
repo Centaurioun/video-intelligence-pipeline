@@ -164,6 +164,45 @@ def _select_query_match(
     return "MATCHED", scoped[0]
 
 
+def _row_has_occurrence(row: Mapping[str, object]) -> bool:
+    if isinstance(row.get("source_revision_id"), str) and isinstance(row.get("occurrence_id"), str):
+        return True
+    bindings = row.get("occurrence_bindings")
+    return any(
+        isinstance(binding, Mapping)
+        and isinstance(binding.get("source_revision_id"), str)
+        and isinstance(binding.get("occurrence_id"), str)
+        for binding in (bindings if isinstance(bindings, list) else ())
+    )
+
+
+def _build_projected_row(row: Mapping[str, object]) -> dict[str, object]:
+    raw_bindings = row.get("occurrence_bindings")
+    occ_bindings = () if raw_bindings is None else copy.deepcopy(raw_bindings)
+    projected: dict[str, object] = {
+        **{k: row[k] for k in _IDENTITY_FIELDS if k in row},
+        "source_revision_id": row.get("source_revision_id"),
+        "occurrence_id": row.get("occurrence_id"),
+        "occurrence_bindings": occ_bindings,
+        "original_query": row.get("original_query"),
+        "rank": row.get("rank"),
+        "score": row.get("score"),
+        "dense_score": row.get("dense_score"),
+        "rrf_score": row.get("rrf_score"),
+        "query_modality": row.get("query_modality"),
+        "query_id": row.get("query_id"),
+        "retrieval_history_status": "MATCHED",
+    }
+    if row.get("source_sha256") is not None:
+        projected["source_sha256"] = row["source_sha256"]
+    for key in ("query_media_sha256", "processor_receipt_sha256", "artifact_sha256"):
+        if key in row:
+            projected[key] = row[key]
+    if "processor_receipt" in row:
+        projected["processor_receipt"] = copy.deepcopy(row["processor_receipt"])
+    return projected
+
+
 class VideoReferenceSessionHistory:
     """One isolated server-instance history. Overflow/loss poisons matches until expiry."""
 
@@ -281,36 +320,9 @@ class VideoReferenceSessionHistory:
                 projection[fp] = {"retrieval_history_status": "AMBIGUOUS"}
                 continue
             row = rows[-1]
-            bindings = row.get("occurrence_bindings")
-            has_occurrence = (
-                isinstance(row.get("source_revision_id"), str)
-                and isinstance(row.get("occurrence_id"), str)
-            ) or any(
-                isinstance(binding, Mapping)
-                and isinstance(binding.get("source_revision_id"), str)
-                and isinstance(binding.get("occurrence_id"), str)
-                for binding in (bindings if isinstance(bindings, list) else ())
-            )
-            if not all(isinstance(row.get(field), str) and row.get(field) for field in _IDENTITY_FIELDS) or not has_occurrence:
+            if not all(isinstance(row.get(field), str) and row.get(field) for field in _IDENTITY_FIELDS) or not _row_has_occurrence(row):
                 continue
-            projection[fp] = {
-                **{k: row[k] for k in _IDENTITY_FIELDS if k in row},
-                "revision_id": row.get("index_revision_id"),
-                "source_revision_id": row.get("source_revision_id"),
-                "occurrence_id": row.get("occurrence_id"),
-                "occurrence_bindings": row.get("occurrence_bindings"),
-                "original_query": row.get("original_query"), "rank": row.get("rank"),
-                "score": row.get("score"), "dense_score": row.get("dense_score"),
-                "rrf_score": row.get("rrf_score"), "query_modality": row.get("query_modality"),
-                "query_id": row.get("query_id"),
-                "retrieval_history_status": "MATCHED",
-            }
-            projection[fp] = copy.deepcopy(projection[fp])
-            for key in ("query_media_sha256", "processor_receipt_sha256", "artifact_sha256"):
-                if key in row:
-                    projection[fp][key] = row[key]
-            if "processor_receipt" in row:
-                projection[fp]["processor_receipt"] = copy.deepcopy(row["processor_receipt"])
+            projection[fp] = _build_projected_row(row)
         return projection
 
 

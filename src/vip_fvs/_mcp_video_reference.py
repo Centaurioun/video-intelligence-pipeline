@@ -1,11 +1,113 @@
 """Video reference admission, serialized session history and visual inspection."""
 from __future__ import annotations
 
+import copy
 import re
 from typing import Callable, Mapping
 
 from ._mcp_errors import _error_response
 from ._mcp_retrieval_records import _video_reference_projection
+from ._retrieval_history import (
+    _PER_QUERY_METADATA_FIELDS,
+    canonical_identity_matches,
+    extract_query_entry,
+    merge_session_history_record,
+)
+
+
+def _is_video_reference_entry(entry: object) -> bool:
+    return isinstance(entry, Mapping) and entry.get("query_modality") == "VIDEO_REFERENCE"
+
+
+def _has_video_reference_provenance(record: Mapping[str, object]) -> bool:
+    history = record.get("query_history")
+    if isinstance(history, (list, tuple)):
+        return any(_is_video_reference_entry(entry) for entry in history)
+    return record.get("query_modality") == "VIDEO_REFERENCE"
+
+
+def _remaining_non_video_history(record: Mapping[str, object]) -> tuple[dict[str, object], ...]:
+    history = record.get("query_history")
+    if isinstance(history, (list, tuple)):
+        return tuple(entry for entry in history if not _is_video_reference_entry(entry))
+    if record.get("query_modality") == "VIDEO_REFERENCE":
+        return ()
+    return (extract_query_entry(record),)
+
+
+def _prune_expired_video_reference_entry(
+    resolver_history: dict[str, dict[str, object]],
+    key: str,
+) -> None:
+    current = resolver_history.get(key)
+    if not isinstance(current, Mapping) or current.get("retrieval_history_status") == "AMBIGUOUS":
+        return
+    if not _has_video_reference_provenance(current):
+        return
+    remaining = _remaining_non_video_history(current)
+    if not remaining:
+        resolver_history.pop(key, None)
+        return
+    canonical = {
+        field: value
+        for field, value in current.items()
+        if field not in _PER_QUERY_METADATA_FIELDS
+    }
+    resolver_history[key] = {
+        **canonical,
+        **copy.deepcopy(remaining[-1]),
+        "query_history": remaining,
+        "retrieval_history_status": "MATCHED",
+    }
+
+
+def _has_projected_query(
+    current: Mapping[str, object],
+    projected: Mapping[str, object],
+) -> bool:
+    query_id = projected.get("query_id")
+    if not isinstance(query_id, str) or not query_id:
+        return False
+    modality = projected.get("query_modality")
+    history = current.get("query_history")
+    if not isinstance(history, (list, tuple)):
+        return current.get("query_id") == query_id and current.get("query_modality") == modality
+    return any(
+        isinstance(entry, Mapping)
+        and entry.get("query_id") == query_id
+        and entry.get("query_modality") == modality
+        for entry in history
+    )
+
+
+def _merge_projected_entry(
+    resolver_history: dict[str, dict[str, object]],
+    key: str,
+    projected: Mapping[str, object],
+) -> None:
+    current = resolver_history.get(key)
+    if (
+        isinstance(current, Mapping)
+        and current.get("retrieval_history_status") != "AMBIGUOUS"
+        and projected.get("retrieval_history_status") != "AMBIGUOUS"
+        and canonical_identity_matches(current, projected)
+        and _has_projected_query(current, projected)
+    ):
+        return
+    resolver_history[key] = merge_session_history_record(current, projected)
+
+
+def _sync_video_reference_projection(
+    resolver_history: dict[str, dict[str, object]],
+    projection: Mapping[str, Mapping[str, object]],
+    projected_keys: set[str],
+) -> None:
+    for key in (set(resolver_history) | projected_keys) - set(projection):
+        _prune_expired_video_reference_entry(resolver_history, key)
+    for key, projected in projection.items():
+        _merge_projected_entry(resolver_history, key, projected)
+    projected_keys.clear()
+    projected_keys.update(projection)
 
 
 def build_search_by_video_reference_tool(
@@ -28,15 +130,7 @@ def build_search_by_video_reference_tool(
 
     def refresh_projection() -> None:
         projection = _video_reference_projection(session_history, session_key)
-        current_video_keys = {
-            key for key, value in resolver_history.items()
-            if isinstance(value, Mapping) and value.get("query_modality") == "VIDEO_REFERENCE"
-        }
-        for key in current_video_keys | projected_keys:
-            resolver_history.pop(key, None)
-        resolver_history.update(projection)
-        projected_keys.clear()
-        projected_keys.update(projection)
+        _sync_video_reference_projection(resolver_history, projection, projected_keys)
 
     def search_by_video(reference_id: str, top_k: int = 10) -> dict[str, object]:
         nonlocal pending_result

@@ -64,16 +64,17 @@ def _build_video_hit_history_record(
     if not isinstance(key, str) or not key:
         return None
     query, query_id, idx = query_ctx
-    occ_bindings = hit.get("occurrence_bindings", ())
+    raw_bindings = hit.get("occurrence_bindings")
+    occ_bindings = () if raw_bindings is None else raw_bindings
     first_occ = _first_mapping(occ_bindings)
-    return key, {
+    record: dict[str, object] = {
         "query_id": query_id,
+        "query_modality": "TEXT_VIDEO",
         "generation_id": hit.get("generation_id"),
-        "index_revision_id": hit.get("revision_id"),
+        "index_revision_id": _first_non_none(hit, "revision_id", "index_revision_id"),
         "video_space_id": hit.get("video_space_id"),
         "profile_fingerprint": hit.get("profile_fingerprint"),
         "window_fingerprint": key,
-        "source_sha256": hit.get("source_sha256"),
         "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
         "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
         "occurrence_bindings": occ_bindings,
@@ -85,6 +86,9 @@ def _build_video_hit_history_record(
         "exact_term_matches": (),
         "exact_term_provenance": (),
     }
+    if hit.get("source_sha256") is not None:
+        record["source_sha256"] = hit["source_sha256"]
+    return key, record
 
 
 def _store_if_present(
