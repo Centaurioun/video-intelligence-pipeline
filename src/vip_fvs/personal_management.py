@@ -147,6 +147,19 @@ def _checked_detail(result, readers, root):
     return result
 
 
+def _permitted_readers(service, policy):
+    root = getattr(service, "state", None)
+    if not isinstance(root, Path):
+        return {}
+    if getattr(service, "allowed", None) is not None:
+        return {}
+    from . import portable_catalog as pc
+    return {
+        k: v.active for k, v in pc.listing(root.parent).items()
+        if v.search and policy.allows_library(k)
+    }
+
+
 @dataclass(frozen=True)
 class Management:
     service: object
@@ -175,14 +188,8 @@ class Management:
         if not self.permitted("collection_read"):
             return error("COLLECTION_ACCESS_DENIED")
         with workspace(self.service, self.policy) as (ws, allowed):
-            from . import portable_catalog as pc
             root = getattr(self.service, "state", None)
-            def permitted_readers():
-                if not isinstance(root, Path):
-                    return {}
-                return {k: v.active for k, v in pc.listing(root.parent).items()
-                        if v.search and self.policy.allows_library(k)}
-            readers = permitted_readers()
+            readers = _permitted_readers(self.service, self.policy)
             allowed = set(allowed).union(readers)
             if collection_id is None:
                 request = parse_page_request(limit, cursor)
@@ -191,7 +198,7 @@ class Management:
             else:
                 result = _collection_detail(ws.store, collection_id, allowed)
                 result = _checked_detail(result, readers, root)
-            if readers != permitted_readers() or not self.permitted("collection_read"):
+            if readers != _permitted_readers(self.service, self.policy) or not self.permitted("collection_read"):
                 return error("COLLECTION_ACCESS_DENIED")
             return result
 

@@ -328,6 +328,7 @@ def test_portable_dispatch_enforces_session_and_reader_during_visual_call(tmp_pa
     item = pc.Reader(key, "Remote", True, True, "digest")
     grants = {key: item}
     monkeypatch.setattr(pc, "listing", lambda workspace: grants)
+    monkeypatch.setattr(pc, "get_reader", lambda workspace, alias: grants.get(alias))
     monkeypatch.setattr(pc, "open_reader", lambda *args, **kw: tmp_path)
     view = SimpleNamespace(state=tmp_path / "personal", registry=None)
     ctx = SimpleNamespace(operation="library_filmstrip", args={"library_id": key},

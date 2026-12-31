@@ -1525,6 +1525,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_library_register_folder_visibility.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_local_preview.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1807,6 +1812,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_mcp_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_root_scope_guards.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

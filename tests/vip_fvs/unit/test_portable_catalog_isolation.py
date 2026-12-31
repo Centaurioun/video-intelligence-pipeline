@@ -202,20 +202,20 @@ def test_healthy_portable_reader_isolated_from_damaged_siblings(tmp_path, monkey
     )
     client = SimpleNamespace(client_id="synthetic-client")
 
-    listed = _invoke_personal_mcp_operation(state, client, media, "library_list", {}, session_policy=policy)
+    listed = _invoke_personal_mcp_operation(state, client, None, "library_list", {}, session_policy=policy)
     assert listed["status"] == "OK"
     assert {item["library_id"] for item in listed["libraries"]} == {live_id, healthy_id}
 
     monkeypatch.setattr(pc, "listing", lambda *a, **kw: pytest.fail("single-library portable call must not scan listing"))
     status = _invoke_personal_mcp_operation(
-        state, client, media, "library_status", {"library_id": healthy_id}, session_policy=policy,
+        state, client, None, "library_status", {"library_id": healthy_id}, session_policy=policy,
     )
     assert status["status"] == "OK"
     assert status["library_id"] == healthy_id
     assert status["portable"] is True
 
     searched = _invoke_personal_mcp_operation(
-        state, client, media, "library_search",
+        state, client, None, "library_search",
         {"library_id": healthy_id, "query": "ocean", "top_k": 5},
         session_policy=policy,
     )
@@ -337,6 +337,10 @@ def test_startup_grants_and_management_read_exclude_damaged_readers(tmp_path, mo
         allow_collection_read=True,
     )
     service = SimpleNamespace(state=state, client=None, allowed=media)
+    limited = Management(service, policy, config_path).read()
+    assert limited["status"] == "OK"
+    assert {item["title"] for item in limited["collections"]} == {"Live Picks"}
+    service.allowed = None
     result = Management(service, policy, config_path).read()
     assert result["status"] == "OK"
     assert {item["title"] for item in result["collections"]} == {"Live Picks", "Portable Picks"}

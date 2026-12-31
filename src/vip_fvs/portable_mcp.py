@@ -78,6 +78,11 @@ def dispatch(view, ids, ctx):
     key = args.get("library_id")
     if isinstance(key, str) and key in ids:
         return _live_visual(view, ids, op, args) if op in _VISUAL else None
+    # A root-scoped client must not enumerate or route through imported readers.
+    if getattr(view, "allowed", None) is not None:
+        if key is not None or op in _VISUAL:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        return None
     workspace = view.state.parent
     readers = _authorized_readers(workspace, key, policy)
     if not readers:
