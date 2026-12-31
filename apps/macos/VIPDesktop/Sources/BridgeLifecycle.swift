@@ -26,6 +26,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     private var activeConfiguration: BridgeLaunchConfiguration?
     private var shutdownState: BridgeShutdownDisposition = .stopped
     private var activeChildGeneration: UUID?
+    private var readyChildGeneration: UUID?
     private var pendingChildGeneration: UUID?
     private var pendingConfiguration: BridgeLaunchConfiguration?
     private var responseBufferGeneration: UUID?
@@ -40,6 +41,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         if responseBufferGeneration != generation { responseBuffer.removeAll(keepingCapacity: true) }
         responseBufferGeneration = generation
         activeChildGeneration = generation
+        readyChildGeneration = nil
         activeConfiguration = configuration
         pendingChildGeneration = nil
         pendingConfiguration = nil
@@ -71,6 +73,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         guard activeTransition == transition, activeChildGeneration == generation,
               pendingChildGeneration != nil else { return false }
         activeChildGeneration = nil
+        readyChildGeneration = nil
         activeConfiguration = nil
         childRunning = false
         responseBufferGeneration = nil
@@ -111,6 +114,17 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func currentChildGeneration() -> UUID? {
         condition.lock(); defer { condition.unlock() }
         return activeChildGeneration
+    }
+
+    func isChildGenerationReady(_ generation: UUID) -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        return activeChildGeneration == generation && readyChildGeneration == generation
+    }
+
+    func markChildGenerationReady(_ generation: UUID) {
+        condition.lock(); defer { condition.unlock() }
+        guard activeChildGeneration == generation else { return }
+        readyChildGeneration = generation
     }
 
     @discardableResult
@@ -158,6 +172,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         condition.lock(); defer { condition.unlock() }
         guard let generation, activeChildGeneration == generation else { return }
         activeChildGeneration = nil
+        readyChildGeneration = nil
         activeConfiguration = nil
         responseBufferGeneration = nil
         responseBuffer.removeAll(keepingCapacity: false)
@@ -448,6 +463,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         childRunning = false
         activeConfiguration = nil
         activeChildGeneration = nil
+        readyChildGeneration = nil
         responseBufferGeneration = nil
         responseBuffer.removeAll(keepingCapacity: false)
         let outstandingOperation = activeExchange != nil || activeTransition != nil

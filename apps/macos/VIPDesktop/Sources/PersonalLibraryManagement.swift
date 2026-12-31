@@ -478,12 +478,20 @@ final class PersonalLibraryManagementModel: ObservableObject {
             }
             return true
         } catch {
-            message = personalLibraryErrorMessage(error)
-            if operation == .library_list, case BridgeError.transportUncertain = error {
-                message += " If another VIP app or MCP client is using the model in a different workspace, close that client first."
-            }
+            message = failureMessage(for: error, operation: operation)
             return false
         }
+    }
+
+    private func failureMessage(for error: Error, operation: BridgeOperation) -> String {
+        if operation == .library_list, case BridgeError.transportUncertain(let detail) = error {
+            if detail == "pipe_read_timeout" {
+                return "The local model bridge took too long to start or respond. Refresh the library to retry."
+            }
+            return personalLibraryErrorMessage(error)
+                + " If another VIP app or MCP client is using the model in a different workspace, close that client first."
+        }
+        return personalLibraryErrorMessage(error)
     }
 
     func observeStatus(library: String, job: String?, token: UUID, using handler: ManageHandler? = nil) {

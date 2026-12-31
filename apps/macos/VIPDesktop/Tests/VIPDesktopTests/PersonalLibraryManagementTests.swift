@@ -801,4 +801,31 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(createdLibraryIDs, ["lib-created-99"])
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
     }
+
+    @MainActor
+    func testLibraryListPipeReadTimeoutShowsTimeoutGuidanceWithoutWorkspaceHint() async {
+        let libraryModel = PersonalLibraryManagementModel { operation, _ in
+            XCTAssertEqual(operation, .library_list)
+            throw BridgeError.transportUncertain("pipe_read_timeout")
+        }
+
+        let succeeded = await libraryModel.perform(.library_list)
+
+        XCTAssertFalse(succeeded)
+        XCTAssertTrue(libraryModel.message.contains("took too long to start or respond"))
+        XCTAssertFalse(libraryModel.message.contains("different workspace"))
+    }
+
+    @MainActor
+    func testLibraryListNonTimeoutTransportUncertainRetainsWorkspaceHint() async {
+        let libraryModel = PersonalLibraryManagementModel { operation, _ in
+            XCTAssertEqual(operation, .library_list)
+            throw BridgeError.transportUncertain("processExited")
+        }
+
+        let succeeded = await libraryModel.perform(.library_list)
+
+        XCTAssertFalse(succeeded)
+        XCTAssertTrue(libraryModel.message.contains("different workspace"))
+    }
 }

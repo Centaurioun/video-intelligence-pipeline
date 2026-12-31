@@ -19,21 +19,39 @@ struct BridgeCorrelatedExchange: Sendable {
 
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
+    static let defaultOperationTimeout: TimeInterval = 5
+    static let defaultStartupTimeout: TimeInterval = 140
+    static let defaultSlowOperationTimeout: TimeInterval = 60
+
+    private static let slowOperations: Set<String> = [
+        "library_search",
+        "library_playback",
+        "search_personal_local_library",
+        "source_identity_playback",
+    ]
+
     private let controller: BridgeChildController
     private let ioWorker = DispatchQueue(label: "vip.bridge.io.\(UUID().uuidString)", qos: .userInitiated)
     private let operationOwnership = BridgeOperationOwnership()
     private let operationTimeout: TimeInterval
+    private let startupTimeout: TimeInterval
+    private let slowOperationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
     private let parentEnvironmentProvider: @Sendable () -> [String: String]
 
     init(
         controller: BridgeChildController = ProcessBridgeChildController(),
-        operationTimeout: TimeInterval = 5,
+        operationTimeout: TimeInterval = PythonBridge.defaultOperationTimeout,
+        startupTimeout: TimeInterval? = nil,
+        slowOperationTimeout: TimeInterval? = nil,
         childExitTimeout: TimeInterval = 5,
         parentEnvironmentProvider: @escaping @Sendable () -> [String: String] = { ProcessInfo.processInfo.environment }
     ) {
         self.controller = controller
         self.operationTimeout = operationTimeout
+        let usesShortTestBudget = operationTimeout < Self.defaultOperationTimeout
+        self.startupTimeout = startupTimeout ?? (usesShortTestBudget ? operationTimeout : Self.defaultStartupTimeout)
+        self.slowOperationTimeout = slowOperationTimeout ?? (usesShortTestBudget ? operationTimeout : Self.defaultSlowOperationTimeout)
         self.childExitTimeout = childExitTimeout
         self.parentEnvironmentProvider = parentEnvironmentProvider
     }
@@ -430,14 +448,26 @@ final class PythonBridge: @unchecked Sendable {
         let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
         do { try controller.writeRequest(bytes, generation: generation) }
         catch { throw BridgeError.transportUncertain(String(describing: error)) }
-        let response = try readExchange(generation: generation)
+        let timeout = responseTimeout(for: operation, generation: generation)
+        let response = try readExchange(generation: generation, timeout: timeout)
         try validateEnvelope(response, operation: operation, requestID: requestID)
         try validatePayload(response, operation: operation, requestID: requestID, arguments: arguments)
+        operationOwnership.markChildGenerationReady(generation)
         return (requestID, response)
     }
 
-    private func readExchange(generation: UUID) throws -> Data {
-        do { return try readResponse(generation: generation) }
+    private func responseTimeout(for operation: String, generation: UUID) -> TimeInterval {
+        if !operationOwnership.isChildGenerationReady(generation) {
+            return max(operationTimeout, startupTimeout)
+        }
+        if Self.slowOperations.contains(operation) {
+            return max(operationTimeout, slowOperationTimeout)
+        }
+        return operationTimeout
+    }
+
+    private func readExchange(generation: UUID, timeout: TimeInterval) throws -> Data {
+        do { return try readResponse(generation: generation, timeout: timeout) }
         catch let error as BridgeError {
             switch error {
             case .notRunning, .processExited:
@@ -565,8 +595,8 @@ final class PythonBridge: @unchecked Sendable {
         operationOwnership.currentChildGeneration()
     }
 
-    private func readResponse(generation: UUID) throws -> Data {
-        let deadline = DispatchTime.now() + operationTimeout
+    private func readResponse(generation: UUID, timeout: TimeInterval) throws -> Data {
+        let deadline = DispatchTime.now() + timeout
         while true {
             if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
             let chunk = try controller.readChunk(generation: generation, deadline: deadline)
