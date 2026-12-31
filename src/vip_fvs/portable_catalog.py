@@ -1,13 +1,22 @@
 """Local, read-only library registrations. Grants never travel in an export."""
+import contextlib
+import errno
+import fcntl
 import hashlib
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import portable_snapshot as ps
 from . import portable_store as store
 from .personal_library_registry import LibraryId
+
+_CATALOG_FILE = "catalog.json"
+_CATALOG_VERSION = 1
+_CATALOG_LIMIT = 1 << 20
+_ISOLATED_ERRORS = (OSError, ValueError, KeyError, TypeError)
 
 
 @dataclass(frozen=True)
@@ -19,8 +28,27 @@ class Reader:
     active: str
 
 
+@dataclass(frozen=True)
+class QuarantinedReader:
+    library_id: str
+    error: str
+
+
+@dataclass(frozen=True)
+class CatalogReport:
+    readers: dict[str, Reader]
+    quarantined: tuple[QuarantinedReader, ...]
+
+
 def _directory(workspace):
     path = workspace / "readers"
+    if path.is_symlink():
+        raise ValueError("UNSAFE_STORE")
+    return path
+
+
+def _catalog_path(directory):
+    path = directory / _CATALOG_FILE
     if path.is_symlink():
         raise ValueError("UNSAFE_STORE")
     return path
@@ -36,20 +64,126 @@ def _alias(public, library, recovery=""):
     return "lib_" + hashlib.sha256(public.public_bytes_raw() + library.encode() + recovery.encode()).hexdigest()[:32]
 
 
+def _load_reader(base):
+    state, public = store._load(base)
+    if not state.get("registered"):
+        return None
+    if base.name != _alias(public, state["library"], state.get("recovery", "")):
+        raise ValueError("WRONG_LIBRARY")
+    name, active = state["name"], state["active"]
+    if not isinstance(name, str) or not isinstance(active, str):
+        raise TypeError("INVALID_READER_STATE")
+    return Reader(base.name, name, state["search"] is True,
+                  state["visual"] is True, active)
+
+
+def _error_summary(exc):
+    if isinstance(exc, ValueError) and exc.args and isinstance(exc.args[0], str):
+        code = exc.args[0].strip()
+        if code.replace("_", "").isupper():
+            return code
+    return type(exc).__name__
+
+
+def _collect_entries(directory, names):
+    readers = {}
+    quarantined = []
+    for alias in names:
+        try:
+            reader = _load_reader(directory / alias)
+        except _ISOLATED_ERRORS as exc:
+            quarantined.append(QuarantinedReader(alias, _error_summary(exc)))
+            continue
+        if reader is not None:
+            readers[alias] = reader
+    return readers, tuple(quarantined)
+
+
+def _disk_aliases(directory):
+    return tuple(sorted(p.name for p in directory.glob("lib_*")))
+
+
+def _valid_manifest_entry(alias, entry):
+    if not isinstance(alias, str) or not isinstance(entry, dict):
+        return False
+    LibraryId(alias)
+    return True
+
+
+def _parse_manifest_aliases(raw):
+    doc = json.loads(raw)
+    if not isinstance(doc, dict) or type(doc.get("version")) is not int:
+        return None
+    readers = doc.get("readers")
+    if doc["version"] != _CATALOG_VERSION or not isinstance(readers, dict):
+        return None
+    if not all(_valid_manifest_entry(k, v) for k, v in readers.items()):
+        return None
+    return tuple(sorted(readers))
+
+
+def _read_manifest_aliases(directory):
+    path = _catalog_path(directory)
+    if not os.path.lexists(path):
+        return None
+    try:
+        return _parse_manifest_aliases(ps.read(directory, _CATALOG_FILE, _CATALOG_LIMIT))
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError("UNSAFE_STORE") from exc
+        return None
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+@contextlib.contextmanager
+def _catalog_lock(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _write_catalog(workspace):
+    directory = _directory(workspace)
+    with _catalog_lock(directory):
+        target = _catalog_path(directory)
+        readers, _ = _collect_entries(directory, _disk_aliases(directory))
+        payload = {
+            "version": _CATALOG_VERSION,
+            "readers": {k: vars(v) for k, v in sorted(readers.items())},
+        }
+        with tempfile.TemporaryDirectory(dir=directory) as tmp:
+            staged = Path(tmp) / _CATALOG_FILE
+            with staged.open("x", encoding="utf-8") as stream:
+                json.dump(payload, stream, sort_keys=True)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if target.is_symlink():
+                raise ValueError("UNSAFE_STORE")
+            os.replace(staged, target)
+
+
 def listing(workspace):
     directory = _directory(workspace)
     if not directory.exists():
         return {}
-    result = {}
-    for base in directory.glob("lib_*"):
-        state, public = store._load(base)
-        if not state.get("registered"):
-            continue
-        if base.name != _alias(public, state["library"], state.get("recovery", "")):
-            raise ValueError("WRONG_LIBRARY")
-        result[base.name] = Reader(base.name, state["name"], state["search"] is True,
-                                   state["visual"] is True, state["active"])
-    return result
+    aliases = _read_manifest_aliases(directory)
+    names = _disk_aliases(directory) if aliases is None else aliases
+    readers, _ = _collect_entries(directory, names)
+    return readers
+
+
+def listing_report(workspace):
+    directory = _directory(workspace)
+    if not directory.exists():
+        return CatalogReport({}, ())
+    aliases = _read_manifest_aliases(directory)
+    names = sorted(set(_disk_aliases(directory)).union(aliases or ()))
+    readers, quarantined = _collect_entries(directory, names)
+    return CatalogReport(readers, quarantined)
 
 
 def grants(workspace):
@@ -73,6 +207,7 @@ def register(workspace, source, public, name, search=False, visual=False, *, res
                      visual=search is True and visual is True)
         store._activate(base, source, state, pinned)
         store._save(base, state)
+    _write_catalog(workspace)
     return alias
 
 
@@ -84,10 +219,20 @@ def set_permissions(workspace, alias, search, visual, *, remove=False):
         state.update(registered=not remove, search=not remove and search is True,
                      visual=not remove and search is True and visual is True)
         store._save(base, state)
+    _write_catalog(workspace)
+
+
+def _direct_entry(workspace, alias):
+    directory = _directory(workspace)
+    try:
+        LibraryId(alias)
+        return _load_reader(directory / alias)
+    except _ISOLATED_ERRORS:
+        return None
 
 
 def open_reader(workspace, alias, *, mcp=False, visual=False):
-    entry = listing(workspace).get(alias)
+    entry = _direct_entry(workspace, alias)
     if not entry or (mcp and (not entry.search or (visual and not entry.visual))):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     root, _ = store.current(_base(workspace, alias))

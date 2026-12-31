@@ -128,8 +128,10 @@ def request(workspace, args):
     key_path = backups / "publisher.key"
     private = ps.Ed25519PrivateKey.from_private_bytes(ps.read(backups, "publisher.key")) if key_path.exists() else None
     if action == "status":
+        report = catalog.listing_report(workspace)
         return dict(backups=[_status(backups / k, private.public_key() if private else None) for k in libraries],
-                    readers=[vars(item) for item in catalog.listing(workspace).values()],
+                    readers=[vars(item) for item in report.readers.values()],
+                    quarantined_readers=[vars(item) for item in report.quarantined],
                     publisher_public=private.public_key().public_bytes_raw().hex() if private else None,
                     free_bytes=shutil.disk_usage(workspace).free)
     if key not in libraries:

@@ -106,12 +106,22 @@ def check_personal_mcp_preconditions(ctx: McpDispatchContext) -> dict | None:
     return None
 
 
+_PORTABLE_LIVE_FALLBACK_OPS = frozenset({"library_list", "library_status", "library_search"})
+
+
 def _portable_result(view, ids, ctx):
-    if isinstance(getattr(view, "state", None), Path):
-        from .portable_mcp import dispatch
+    if not isinstance(getattr(view, "state", None), Path):
+        return None
+    from .portable_mcp import dispatch
+    try:
         result = dispatch(view, ids, ctx)
-        if result is not None:
-            return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    except OSError:
+        if ctx.operation in _PORTABLE_LIVE_FALLBACK_OPS:
+            return None
+        raise
+    if result is not None:
+        return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    return None
 
 
 def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
