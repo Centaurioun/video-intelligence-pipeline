@@ -29,6 +29,11 @@ _PUBLIC_HIT_FIELDS = _COMPACT_FIELDS + (
     "expected_ordinal", "vector_row_id", "source_sha256",
 )
 _LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
+_FATAL_SEARCH_ERRORS = frozenset({
+    "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_QUERY_INVALID",
+    "QUERY_VECTOR_INVALID",
+})
 
 
 @dataclass(frozen=True)
@@ -231,14 +236,47 @@ def mcp_search(service, scope, search, arguments):
     return _format_search_page(result, request, context, decoded)
 
 
-def _all_videos(service, scope, search, arguments):
-    import hashlib
-    import json
-    authorized, client_id = _unpack_session_scope(scope)
-    keys = sorted(item.library_id for item in service.registry.libraries()
-                  if authorized is not None and item.library_id in authorized)
+def _authorized_library_keys(service, authorized):
+    keys = sorted(
+        item.library_id for item in service.registry.libraries()
+        if authorized is not None and item.library_id in authorized
+    )
     if not keys:
         raise ValueError("LIBRARY_SCOPE_DENIED")
+    return keys
+
+
+def _verification_error_or_reraise(exc):
+    if (
+        isinstance(exc, ValueError)
+        and not isinstance(exc, PublicationDigestMismatch)
+        and str(exc) in _FATAL_SEARCH_ERRORS
+    ):
+        raise exc
+    return "LIBRARY_INDEX_VERIFICATION_FAILED"
+
+
+def _verify_all_authorized(service, keys):
+    authorized_now = getattr(service, "is_authorized", None)
+    if authorized_now and not all(authorized_now(service.registry.get(k)) for k in keys):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+
+
+def _all_videos_generation(groups, unavailable):
+    import hashlib
+    import json
+    if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
+        raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED")
+    generations = {k: g["generation"] for k, g in groups.items()}
+    digest = hashlib.sha256(
+        json.dumps([generations, unavailable], sort_keys=True).encode()
+    ).hexdigest()
+    return generations, digest
+
+
+def _all_videos(service, scope, search, arguments):
+    authorized, client_id = _unpack_session_scope(scope)
+    keys = _authorized_library_keys(service, authorized)
     req = _parse_search_request(service, scope, dict(arguments, library_id=keys[0]))
     ctx = CursorContext("library_search_all", resolve_client_id(service.client, client_id),
                         tuple(keys), query=req.query, mode=req.mode)
@@ -254,18 +292,13 @@ def _all_videos(service, scope, search, arguments):
                                  top_k=req.top_k, mode=req.mode, _prefix=offset)
         except MissingSearchPublication:
             unavailable[key] = _missing_publication(service.index / key / "current")["error_code"]
-        except PublicationDigestMismatch:
-            unavailable[key] = "LIBRARY_INDEX_VERIFICATION_FAILED"
-    authorized_now = getattr(service, "is_authorized", None)
-    if authorized_now and not all(authorized_now(service.registry.get(k)) for k in keys):
-        raise ValueError("LIBRARY_SCOPE_DENIED")
+        except (PublicationDigestMismatch, ValueError, OSError) as exc:
+            unavailable[key] = _verification_error_or_reraise(exc)
+    _verify_all_authorized(service, keys)
     if not groups:
         return dict(status="ERROR", hits=[], error_code=next(iter(unavailable.values())),
                     unavailable=unavailable)
-    if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
-        raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED")
-    generations = {k: g["generation"] for k, g in groups.items()}
-    generation = hashlib.sha256(json.dumps([generations, unavailable], sort_keys=True).encode()).hexdigest()
+    generations, generation = _all_videos_generation(groups, unavailable)
     total = sum(g["total"] for g in groups.values())
     if cursor:
         validate_cursor_generation(cursor, generation, total)
