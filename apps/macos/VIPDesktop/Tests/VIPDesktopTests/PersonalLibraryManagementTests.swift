@@ -508,6 +508,37 @@ extension PersonalLibraryManagementTests {
     }
 
     @MainActor
+    func testPersonalCollectionMutationsRejectBusyStateWithoutClearingActiveOperation() async throws {
+        let model = DiscoveryModel()
+        let activeOp = UUID()
+        model.activeCollectionOperationID = activeOp
+        model.isWorking = true
+
+        do {
+            _ = try await model.createPersonalCollection(title: "Draft")
+            XCTFail("Expected staleOperation while another collection operation is active")
+        } catch BridgeError.staleOperation {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.staleOperation))
+        }
+
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        do {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-1", libraryID: "lib-1", generationID: "g1",
+                hit: hit, query: "jump", rank: 1, evidenceClass: "MATCHED"
+            )
+            XCTFail("Expected staleOperation while another collection operation is active")
+        } catch BridgeError.staleOperation {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.staleOperation))
+        }
+
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.activeCollectionOperationID, activeOp)
+    }
+
+    @MainActor
     func testPersonalLibraryManagementModelReconcilesInterruptedJobAndRefreshesStatus() async throws {
         let interruptedJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"INTERRUPTED_UNCERTAIN","job_id":"job-1","execution_id":"exec-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true}"#.utf8)
         let failedAfterReconcileJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED","job_id":"job-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true,"error_code":"RECONCILED_AFTER_INTERRUPTION"}"#.utf8)
