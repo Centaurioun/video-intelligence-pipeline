@@ -82,6 +82,29 @@ private final class StubBridgeChild: BridgeChildController, @unchecked Sendable 
     }
 }
 
+private actor PersonalCollectionTestGate {
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+    private var arrivalContinuation: CheckedContinuation<Void, Never>?
+
+    func block() async {
+        await withCheckedContinuation { continuation in
+            releaseContinuation = continuation
+            arrivalContinuation?.resume()
+            arrivalContinuation = nil
+        }
+    }
+
+    func waitUntilBlocked() async {
+        if releaseContinuation != nil { return }
+        await withCheckedContinuation { arrivalContinuation = $0 }
+    }
+
+    func release() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+}
+
 final class W06IsolationAndWorkspaceTests: XCTestCase {
     @MainActor
     private func waitUntilIdle(_ model: DiscoveryModel, timeout: TimeInterval = 3) async {
@@ -771,5 +794,179 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
             ),
             .valid(query: "arabesque", rank: 1, evidenceClass: "VISUALLY_OBSERVED")
         )
+    }
+
+    private func sampleSavedSelection(collectionID: String) -> BridgeSavedSelection {
+        BridgeSavedSelection(
+            selection_id: "pt-1", collection_id: collectionID, occurrence_id: "occ-1",
+            revision_id: "rev-1", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 10, timebase_num: 1, timebase_den: 30,
+            generation_id: nil, semantic_space_id: nil, source_availability: nil,
+            current_identity_state: nil, index_evidence_state: nil
+        )
+    }
+
+    private func sampleLibraryHit() throws -> ManagedLibraryReply.Hit {
+        try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"\(String(repeating: "a", count: 64))","score":0.92,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+    }
+
+    private func decodeSavedWindowReference(selectionID: String, collectionID: String) throws -> BridgeSavedWindowReference {
+        var dict = savedReference(queryText: "grand jete")
+        dict["selection_id"] = selectionID
+        dict["collection_id"] = collectionID
+        let data = try JSONSerialization.data(withJSONObject: dict)
+        return try JSONDecoder().decode(BridgeSavedWindowReference.self, from: data)
+    }
+
+    @MainActor
+    func testCreatePersonalCollectionResetsPriorEvidenceAndUpdatesRenameTitle() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let prior = BridgeCollection(collection_id: "col-old", title: "Old", created_at: "t0", updated_at: "t0")
+        model.collections = [prior]
+        model.selectedCollection = prior
+        model.renameCollectionTitle = "Old"
+        model.savedSelections = [sampleSavedSelection(collectionID: "col-old")]
+        model.savedWindowReferences = [try decodeSavedWindowReference(selectionID: "sel-old", collectionID: "col-old")]
+        model.collectionSeekStatus = ["sel-old": "Playback authorized"]
+
+        child.enqueueResponse([
+            "status": "OK",
+            "collection": [
+                "collection_id": "col-new", "title": "Fresh",
+                "created_at": "2026-12-30T00:00:00Z", "updated_at": "2026-12-30T00:00:00Z",
+            ],
+        ])
+
+        let created = try await model.createPersonalCollection(title: "Fresh")
+        XCTAssertEqual(created.collection_id, "col-new")
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-new")
+        XCTAssertEqual(model.renameCollectionTitle, "Fresh")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertTrue(model.collectionSeekStatus.isEmpty)
+        XCTAssertEqual(model.collections.map(\.collection_id), ["col-old", "col-new"])
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
+    func testSavePersonalHitWithNilSelectionAndFailedRefreshSetsCollectionWithoutStaleLeak() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let target = BridgeCollection(collection_id: "col-1", title: "My Collection", created_at: "t0", updated_at: "t0")
+        model.collections = [target]
+        model.selectedCollection = nil
+        model.savedSelections = [sampleSavedSelection(collectionID: "col-stale")]
+        model.savedWindowReferences = [try decodeSavedWindowReference(selectionID: "sel-stale", collectionID: "col-stale")]
+        model.collectionSeekStatus = ["sel-stale": "stale status"]
+
+        let refDict = savedReference(queryText: "grand jete")
+        child.enqueueResponse(["status": "OK", "reference": refDict])
+        child.enqueueResponse(["status": "ERROR", "error_code": "LIST_FAILED"], envelopeStatus: "ERROR")
+
+        let saved = try await model.savePersonalHitToCollection(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1",
+            hit: try sampleLibraryHit(), query: "grand jete", rank: 2, evidenceClass: "MATCHED"
+        )
+        XCTAssertEqual(saved.collection_id, "col-1")
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-1")
+        XCTAssertEqual(model.selectedCollection?.title, "My Collection")
+        XCTAssertEqual(model.renameCollectionTitle, "My Collection")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.collectionSeekStatus.isEmpty)
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["sel-1"])
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
+    func testCreatePersonalCollectionSerializesAgainstLoadAndOpenCollection() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let existing = BridgeCollection(collection_id: "col-existing", title: "Existing", created_at: "t0", updated_at: "t0")
+        model.collections = [existing]
+        child.enqueueResponse([
+            "status": "OK",
+            "collection": [
+                "collection_id": "col-serial", "title": "Serialized",
+                "created_at": "2026-12-30T00:00:00Z", "updated_at": "2026-12-30T00:00:00Z",
+            ],
+        ])
+
+        let gate = PersonalCollectionTestGate()
+        model.collectionResponseBarrierForTesting = { await gate.block() }
+        let createTask = Task { @MainActor in
+            try await model.createPersonalCollection(title: "Serialized")
+        }
+        await gate.waitUntilBlocked()
+
+        XCTAssertTrue(model.isWorking)
+        XCTAssertNotNil(model.activeCollectionOperationID)
+        model.loadCollections()
+        model.openCollection(existing)
+        XCTAssertEqual(child.recordedRequests.count, 1)
+
+        do {
+            _ = try await model.createPersonalCollection(title: "Concurrent")
+            XCTFail("Concurrent createPersonalCollection must throw staleOperation")
+        } catch BridgeError.staleOperation {}
+
+        model.collectionResponseBarrierForTesting = nil
+        await gate.release()
+        let created = try await createTask.value
+        XCTAssertEqual(created.collection_id, "col-serial")
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
+    func testSavePersonalHitSerializesAgainstLoadAndOpenCollection() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let existing = BridgeCollection(collection_id: "col-1", title: "Saved", created_at: "t0", updated_at: "t0")
+        model.collections = [existing]
+        let refDict = savedReference(queryText: "grand jete")
+        child.enqueueResponse(["status": "OK", "reference": refDict])
+        child.enqueueResponse(["status": "OK", "references": [refDict]])
+
+        let gate = PersonalCollectionTestGate()
+        model.collectionResponseBarrierForTesting = { await gate.block() }
+        let hit = try sampleLibraryHit()
+        let saveTask = Task { @MainActor in
+            try await model.savePersonalHitToCollection(
+                collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1",
+                hit: hit, query: "grand jete", rank: 2, evidenceClass: "MATCHED"
+            )
+        }
+        await gate.waitUntilBlocked()
+
+        XCTAssertTrue(model.isWorking)
+        XCTAssertNotNil(model.activeCollectionOperationID)
+        model.loadCollections()
+        model.openCollection(existing)
+        XCTAssertEqual(child.recordedRequests.count, 1)
+
+        model.collectionResponseBarrierForTesting = nil
+        await gate.release()
+        let saved = try await saveTask.value
+        XCTAssertEqual(saved.collection_id, "col-1")
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["sel-1"])
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
     }
 }

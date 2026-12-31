@@ -62,6 +62,28 @@ extension DiscoveryModel {
         isWorking = false
     }
 
+    func clearCollectionEvidence() {
+        savedSelections = []
+        savedWindowReferences = []
+        collectionSeekStatus = [:]
+    }
+
+    func applyCreatedCollection(_ item: BridgeCollection) {
+        if !collections.contains(where: { $0.collection_id == item.collection_id }) {
+            collections.append(item)
+        }
+        selectedCollection = item
+        renameCollectionTitle = item.title
+        clearCollectionEvidence()
+    }
+
+    func clearSelectedCollection() {
+        guard !isWorking else { return }
+        selectedCollection = nil
+        renameCollectionTitle = ""
+        clearCollectionEvidence()
+    }
+
     func pauseCollectionResponseForTesting() async {
 #if DEBUG
         await collectionResponseBarrierForTesting?()
@@ -185,12 +207,12 @@ extension DiscoveryModel {
                     throw BridgeError.invalidPayload
                 }
                 mutationAccepted = true
-                selectedCollection = item
-                renameCollectionTitle = item.title
                 if collectionID == nil {
+                    applyCreatedCollection(item)
                     newCollectionTitle = ""
-                    savedSelections = []
-                    savedWindowReferences = []
+                } else {
+                    selectedCollection = item
+                    renameCollectionTitle = item.title
                 }
                 guard try await refreshCollections(operationID: operationID, contextID: contextID,
                                                    settings: settings, requiring: item) else { return }

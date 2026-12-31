@@ -801,4 +801,61 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(createdLibraryIDs, ["lib-created-99"])
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
     }
+
+    @MainActor
+    func testClearSelectedCollectionResetsEvidenceAndRespectsActiveOperation() {
+        let model = DiscoveryModel()
+        let existing = BridgeCollection(collection_id: "col-1", title: "Saved", created_at: "t0", updated_at: "t0")
+        model.selectedCollection = existing
+        model.renameCollectionTitle = "Saved"
+        model.savedSelections = [
+            BridgeSavedSelection(
+                selection_id: "pt-1", collection_id: "col-1", occurrence_id: "occ-1",
+                revision_id: "rev-1", source_sha256: String(repeating: "a", count: 64),
+                stream_index: 0, pts: 10, timebase_num: 1, timebase_den: 30,
+                generation_id: nil, semantic_space_id: nil, source_availability: nil,
+                current_identity_state: nil, index_evidence_state: nil
+            ),
+        ]
+        model.collectionSeekStatus = ["pt-1": "Playback authorized"]
+
+        let op = model.beginCollectionOperation()
+        XCTAssertNotNil(op)
+        model.clearSelectedCollection()
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-1")
+        if let op { model.finishCollectionOperation(op.operationID) }
+
+        model.clearSelectedCollection()
+        XCTAssertNil(model.selectedCollection)
+        XCTAssertEqual(model.renameCollectionTitle, "")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertTrue(model.collectionSeekStatus.isEmpty)
+    }
+
+    @MainActor
+    func testPersonalCollectionMutationsThrowStaleOperationWhenAnotherOperationIsActive() async throws {
+        let model = DiscoveryModel()
+        let active = try XCTUnwrap(model.beginCollectionOperation())
+        defer { model.finishCollectionOperation(active.operationID) }
+
+        do {
+            _ = try await model.createPersonalCollection(title: "Blocked")
+            XCTFail("Expected BridgeError.staleOperation")
+        } catch BridgeError.staleOperation {}
+
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        do {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-1", libraryID: "lib-1", generationID: "g1",
+                hit: hit, query: "arabesque", rank: 1, evidenceClass: "MATCHED"
+            )
+            XCTFail("Expected BridgeError.staleOperation")
+        } catch BridgeError.staleOperation {}
+
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.activeCollectionOperationID, active.operationID)
+    }
 }

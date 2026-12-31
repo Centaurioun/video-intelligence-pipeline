@@ -522,7 +522,6 @@ struct PersonalLibraryManagementView: View {
     @State private var collectionMessage = ""
     @State private var showCollectionActions = false
     @State private var newCollectionTitle = ""
-    @State private var selectedCollectionID = ""
     @State private var visiblePreviewIDs: Set<String> = []
     @State private var pendingPreviewIDs: [String] = []
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
@@ -579,6 +578,26 @@ struct PersonalLibraryManagementView: View {
             readerSelection = ""
             allVideos = true
         }
+    }
+
+    private var activeCollectionID: String {
+        model.selectedCollection?.collection_id ?? ""
+    }
+
+    private var collectionSelection: Binding<String> {
+        Binding(
+            get: { activeCollectionID },
+            set: { newValue in
+                guard newValue != activeCollectionID else { return }
+                if newValue.isEmpty {
+                    model.clearSelectedCollection()
+                    return
+                }
+                if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
+                    model.openCollection(collection)
+                }
+            }
+        )
     }
 
     private var folderSelection: Binding<String> {
@@ -901,21 +920,17 @@ struct PersonalLibraryManagementView: View {
                                     Button("Save Selected Hit") {
                                         saveToCollection(selectedHit)
                                     }
-                                    .disabled(selectedCollectionID.isEmpty)
+                                    .disabled(activeCollectionID.isEmpty)
                                 }
                             }.disabled(libraryModel.busy || model.isWorking)
                             if !model.collections.isEmpty {
-                                Picker("Collection", selection: $selectedCollectionID) {
+                                Picker("Collection", selection: collectionSelection) {
                                     Text("Select a collection").tag("")
                                     ForEach(model.collections, id: \.collection_id) { collection in
                                         Text(collection.title).tag(collection.collection_id)
                                     }
                                 }
-                                .onChange(of: selectedCollectionID) { _, newValue in
-                                    if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
-                                        model.openCollection(collection)
-                                    }
-                                }
+                                .disabled(libraryModel.busy || model.isWorking)
                             }
                             if let error = model.personalCollectionError, !error.isEmpty {
                                 Text(error).font(.caption).foregroundStyle(.red)
@@ -1174,7 +1189,6 @@ struct PersonalLibraryManagementView: View {
             defer { libraryModel.busy = false }
             do {
                 let created = try await model.createPersonalCollection(title: title)
-                selectedCollectionID = created.collection_id
                 newCollectionTitle = ""
                 collectionMessage = "Created collection \"\(created.title)\"."
             } catch {
@@ -1223,11 +1237,10 @@ struct PersonalLibraryManagementView: View {
             collectionMessage = message
             return
         }
-        guard !selectedCollectionID.isEmpty else {
+        guard let targetCollectionID = model.selectedCollection?.collection_id, !targetCollectionID.isEmpty else {
             collectionMessage = "Choose a collection or create one, then click Save Selected Hit."
             return
         }
-        let targetCollectionID = selectedCollectionID
         let library = libraryModel.selection
         collectionMessage = ""
         libraryModel.busy = true
