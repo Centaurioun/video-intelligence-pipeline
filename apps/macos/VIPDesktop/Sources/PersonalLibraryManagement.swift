@@ -331,44 +331,6 @@ struct PersonalPreviewCache {
     }
 }
 
-struct PersonalPreviewVisibilityCounts: Equatable, Sendable {
-    private(set) var counts: [String: Int] = [:]
-
-    var activeIDs: Set<String> {
-        Set(counts.keys)
-    }
-
-    func count(for id: String) -> Int {
-        counts[id, default: 0]
-    }
-
-    func isVisible(_ id: String) -> Bool {
-        counts[id, default: 0] > 0
-    }
-
-    @discardableResult
-    mutating func increment(_ id: String) -> Int {
-        let next = counts[id, default: 0] + 1
-        counts[id] = next
-        return next
-    }
-
-    @discardableResult
-    mutating func decrement(_ id: String) -> Bool {
-        let current = counts[id, default: 0]
-        if current <= 1 {
-            counts.removeValue(forKey: id)
-            return true
-        }
-        counts[id] = current - 1
-        return false
-    }
-
-    mutating func reset() {
-        counts.removeAll()
-    }
-}
-
 func formatSavedCollectionReference(library: String, generation: String?, hit: ManagedLibraryReply.Hit) -> String {
     let gen = generation ?? "unknown"
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
@@ -1416,13 +1378,12 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
-        let previouslyVisible = visiblePreviewCounts.counts
+        let previouslyVisible = visiblePreviewCounts
         cancelPreviewWork()
         previewStates = [:]
         _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
-        for hit in found {
-            guard let count = previouslyVisible[hit.id], count > 0 else { continue }
-            for _ in 0..<count {
+        for hit in found where previouslyVisible.isVisible(hit.id) {
+            for _ in 0..<previouslyVisible.count(for: hit.id) {
                 enqueuePreviewIfNeeded(hit)
             }
         }
