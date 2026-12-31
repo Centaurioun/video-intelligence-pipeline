@@ -168,7 +168,7 @@ def test_live_first_fast_path_skips_portable_catalog_for_single_library_live_cal
     visual_calls = []
     monkeypatch.setattr(
         bridge, "_live_visual",
-        lambda v, ids, op, args: visual_calls.append((op, args["library_id"])) or {"status": "OK", "op": op},
+        lambda v, ids, ctx: visual_calls.append((ctx.operation, ctx.args["library_id"])) or {"status": "OK", "op": ctx.operation},
     )
     for op in ("library_filmstrip", "library_contact_sheet"):
         ctx = McpDispatchContext(op, {"library_id": live_id}, policy, FrameDisclosurePolicy(True), None)

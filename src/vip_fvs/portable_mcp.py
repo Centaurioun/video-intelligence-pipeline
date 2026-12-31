@@ -20,9 +20,10 @@ class _ReadRegistry:
         return self.readers.get(key) or self.live.get(key)
 
 
-def _live_visual(view, ids, op, args):
+def _live_visual(view, ids, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
-    result = overview(view, ids, op, args)
+    result = overview(view, ids, op, args, policy=getattr(ctx, "effective_policy", None))
     if not view.is_authorized(view.registry.get(key)):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
@@ -30,11 +31,12 @@ def _live_visual(view, ids, op, args):
     return result
 
 
-def _reader_detail(view, readers, op, args):
+def _reader_detail(view, readers, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
     root = catalog.open_reader(view.state.parent, key, mcp=True, visual=op in _VISUAL)
     if op in _VISUAL:
-        result = overview(view, readers, op, args, snapshot=root)
+        result = overview(view, readers, op, args, snapshot=root, policy=getattr(ctx, "effective_policy", None))
     else:
         manifest, identity, _ = catalog.inspect(root)
         result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
@@ -77,7 +79,7 @@ def dispatch(view, ids, ctx):
         return None
     key = args.get("library_id")
     if isinstance(key, str) and key in ids:
-        return _live_visual(view, ids, op, args) if op in _VISUAL else None
+        return _live_visual(view, ids, ctx) if op in _VISUAL else None
     # A root-scoped client must not enumerate or route through imported readers.
     if getattr(view, "allowed", None) is not None:
         if key is not None or op in _VISUAL:
@@ -104,7 +106,7 @@ def dispatch(view, ids, ctx):
     elif op == "library_search":
         result = mcp_search(service, scope, _combined_search(workspace, readers, policy), args)
     else:
-        result = _reader_detail(view, readers, op, args)
+        result = _reader_detail(view, readers, ctx)
     if not all(authorized(item) for item in readers.values()):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     return result
