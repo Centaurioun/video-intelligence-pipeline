@@ -49,6 +49,7 @@ struct PersonalDiscoverInspectorView: View {
                 Text(previewStates[hit.id]?.accessibilityDescription ?? "Waiting for preview")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear { onPreviewVisible(hit) }
+                    .id(hit.id)
             }
             Text(hit.relative_path ?? "Indexed moment").lineLimit(1).truncationMode(.middle)
             Text(verbatim: hit.windowTiming).font(.caption.monospaced()).textSelection(.enabled)
@@ -101,6 +102,7 @@ struct PersonalDiscoverInspectorView: View {
                 .onAppear {
                     if image == nil { onPreviewVisible(hit) }
                 }
+                .id(hit.id)
             HStack(spacing: 6) {
                 Button("Focus", action: onFocus)
                     .controlSize(.small)
@@ -148,6 +150,7 @@ struct PersonalDiscoverInspectorView: View {
                 .onAppear {
                     if image == nil { onPreviewVisible(hit) }
                 }
+                .id(hit.id)
             Text(sourceLabel)
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
@@ -330,6 +333,7 @@ struct PersonalFocusSheetView: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityLabel("\(sourceLabel): \(state.accessibilityDescription)")
                 .onAppear { onPreviewVisible(hit) }
+                .id(hit.id)
         }
         Text("\(sourceLabel) · \(scope == .sameOccurrence ? "candidate-local indexed samples" : "ranked search results")")
             .font(.subheadline.weight(.medium))

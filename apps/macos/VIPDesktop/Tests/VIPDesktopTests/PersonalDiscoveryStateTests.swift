@@ -245,6 +245,53 @@ extension PersonalDiscoveryStateTests {
         let cancelledResult = await cancelledTask.value
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
+
+    func testPreviewVisibilityCountsBlockPrematureCancellationAcrossConsumers() {
+        var visibility = PersonalPreviewVisibilityCounts()
+        XCTAssertFalse(visibility.isVisible("hit-1"))
+        XCTAssertEqual(visibility.count(for: "hit-1"), 0)
+        XCTAssertTrue(visibility.activeIDs.isEmpty)
+
+        // Two consumers (e.g., Research card + Inspector) share one hit ID.
+        XCTAssertEqual(visibility.increment("hit-1"), 1)
+        XCTAssertEqual(visibility.increment("hit-1"), 2)
+        XCTAssertTrue(visibility.isVisible("hit-1"))
+        XCTAssertEqual(visibility.activeIDs, Set(["hit-1"]))
+
+        // First consumer disappears: count drops to 1, must NOT trigger cancellation.
+        XCTAssertFalse(visibility.decrement("hit-1"))
+        XCTAssertTrue(visibility.isVisible("hit-1"))
+        XCTAssertEqual(visibility.count(for: "hit-1"), 1)
+
+        // Second consumer disappears: count reaches 0, cancellation is now permitted.
+        XCTAssertTrue(visibility.decrement("hit-1"))
+        XCTAssertFalse(visibility.isVisible("hit-1"))
+        XCTAssertEqual(visibility.count(for: "hit-1"), 0)
+        XCTAssertTrue(visibility.activeIDs.isEmpty)
+
+        // Extra disappear on an already-absent ID never underflows below zero.
+        XCTAssertTrue(visibility.decrement("hit-1"))
+        XCTAssertEqual(visibility.count(for: "hit-1"), 0)
+    }
+
+    func testPreviewVisibilityCountsTrackIndependentIDsAndResetCleanly() {
+        var visibility = PersonalPreviewVisibilityCounts()
+        visibility.increment("hit-a")
+        visibility.increment("hit-a")
+        visibility.increment("hit-b")
+        XCTAssertEqual(visibility.activeIDs, Set(["hit-a", "hit-b"]))
+
+        XCTAssertTrue(visibility.decrement("hit-b"))
+        XCTAssertFalse(visibility.isVisible("hit-b"))
+        XCTAssertTrue(visibility.isVisible("hit-a"))
+        XCTAssertEqual(visibility.count(for: "hit-a"), 2)
+
+        // Reset (modeling cancelPreviewWork) clears all active visibility counts.
+        visibility.reset()
+        XCTAssertTrue(visibility.activeIDs.isEmpty)
+        XCTAssertFalse(visibility.isVisible("hit-a"))
+        XCTAssertEqual(visibility.count(for: "hit-a"), 0)
+    }
 }
 
 extension PersonalDiscoveryStateTests {

@@ -419,6 +419,7 @@ struct PersonalResearchResults: View {
                             onPlay: { onPlay(selectedHit) },
                             onSaveToCollection: { onSave(selectedHit) }
                         )
+                        .id(selectedHit.id)
 
                         let local = ResearchResultProjection.candidateLocalHits(hits,
                             selectedOccurrenceID: selectedHit.occurrence_id,
@@ -517,6 +518,8 @@ struct PersonalResearchResults: View {
                             selectedFill: Color.accentColor.opacity(0.14)
                         )
                         .accessibilityLabel("Candidate-local match at \(timing)")
+                        .onAppear { onPreviewVisible(hit) }
+                        .onDisappear { onPreviewHidden(hit.id) }
                     }
                 }
                 .padding(.vertical, 2)
