@@ -101,6 +101,10 @@ func personalLibraryErrorMessage(_ error: Error) -> String {
         return "Library unavailable. Check folder access and refresh before trying again."
     }
     switch bridge {
+    case .operationFailure("MODEL_WARMING"):
+        return "The local search model is still warming up. Wait a moment and try again."
+    case .operationFailure("OWNER_START_FAILED"), .operationFailure("OWNER_UNAVAILABLE"):
+        return "The local model service failed to start. Check the model runtime or close any conflicting VIP client, then refresh and try again."
     case .operationFailure(let code):
         let safe = !code.isEmpty && code.count <= 64 &&
             code.unicodeScalars.allSatisfy { CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_").contains($0) }
@@ -109,6 +113,8 @@ func personalLibraryErrorMessage(_ error: Error) -> String {
         return "Local bridge stopped. Refresh the library to reconnect."
     case .invalidPayload, .invalidEnvelope, .responseMismatch:
         return "The local bridge returned an invalid response. Refresh the library before trying again."
+    case .transportUncertain(let detail) where detail == "pipe_read_timeout":
+        return "The local bridge timed out waiting for a response. If the model is still warming up or indexing, wait a moment and try again."
     case .transportUncertain, .lifecycleUnresolved, .drainTimedOut, .childExitTimedOut:
         return "The local bridge state is uncertain. Close and reopen the application before retrying."
     default:

@@ -71,10 +71,59 @@ from ._personal_delivery_mcp import (
 from ._personal_mcp_session import PersonalMcpSessionPolicy
 
 
+class _OwnerReadiness:
+    """Thread-safe model owner readiness state for decoupled desktop startup."""
+
+    def __init__(self, initial_state: str = "READY") -> None:
+        self._cond = threading.Condition()
+        self._state = initial_state
+        self._error_code: str | None = None
+
+    @property
+    def state(self) -> str:
+        with self._cond:
+            return self._state
+
+    @property
+    def error_code(self) -> str | None:
+        with self._cond:
+            return self._error_code
+
+    def mark_ready(self) -> None:
+        with self._cond:
+            self._state = "READY"
+            self._error_code = None
+            self._cond.notify_all()
+
+    def mark_failed(self, error_code: str) -> None:
+        with self._cond:
+            self._state = "FAILED"
+            self._error_code = error_code
+            self._cond.notify_all()
+
+    def wait_ready(self, timeout: float = 0.0) -> str:
+        with self._cond:
+            if self._state == "WARMING" and timeout > 0:
+                self._cond.wait_for(lambda: self._state != "WARMING", timeout=timeout)
+            return self._state
+
+
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None):
+    def __init__(
+        self,
+        state,
+        registry,
+        jobs,
+        client,
+        *,
+        allowed,
+        desktop=True,
+        session_policy=None,
+        owner_readiness: _OwnerReadiness | None = None,
+        search_warm_wait_seconds: float = 0.25,
+    ):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
@@ -82,6 +131,8 @@ class DeliveryService(LibraryManagement):
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
         self._job_errors: dict[str, str] = {}
+        self._owner_readiness = owner_readiness if owner_readiness is not None else _OwnerReadiness("READY")
+        self._search_warm_wait_seconds = max(0.0, float(search_warm_wait_seconds))
         self.preview_service = None
         super().__init__(
             registry, jobs, state / "index", (), client=client,
@@ -261,10 +312,26 @@ class DeliveryService(LibraryManagement):
             if exc.code != "CLIENT_CLOSED":
                 raise
 
+    def _check_owner_ready_for_search(self) -> dict | None:
+        state = self._owner_readiness.wait_ready(timeout=self._search_warm_wait_seconds)
+        if state == "READY":
+            return None
+        if state == "WARMING":
+            return dict(status="UNAVAILABLE", error_code="MODEL_WARMING")
+        return dict(
+            status="UNAVAILABLE",
+            error_code=self._owner_readiness.error_code or "OWNER_START_FAILED",
+        )
+
     def _desktop_dispatch_online(self, operation: str, arguments: dict) -> dict:
         item = self._ensure_library_online(operation, arguments)
         if operation == "library_playback":
             return self.resolve_moment(arguments, explicit=False)
+        if operation == "library_search":
+            self.validate_arguments(operation, arguments, values=True)
+            unavailable = self._check_owner_ready_for_search()
+            if unavailable is not None:
+                return unavailable
         if operation == "library_retry":
             retried = self._desktop_retry_failed_complete(item, arguments)
             if retried is not None:
@@ -325,7 +392,27 @@ class DeliveryService(LibraryManagement):
             )
         raise exc
 
+    def _fail_queued_job_on_owner_error(self, jobs, key: str, code: str) -> None:
+        current_job = jobs.get(key)
+        if current_job.state == "QUEUED":
+            jobs.transition(key, "RUNNING", execution_id=uuid.uuid4().hex)
+            jobs.transition(key, "FAILED", error_code=code)
+
+    def _wait_for_owner_for_index(self, jobs, key: str) -> bool:
+        while True:
+            state = self._owner_readiness.wait_ready(timeout=0.1)
+            if state == "READY":
+                return jobs.get(key).state == "QUEUED"
+            if jobs.get(key).state != "QUEUED":
+                return False
+            if state == "FAILED":
+                code = self._owner_readiness.error_code or "OWNER_START_FAILED"
+                self._fail_queued_job_on_owner_error(jobs, key, code)
+                return False
+
     def _run_live_index_execution(self, jobs, key: str, plan: tuple) -> bool:
+        if not self._wait_for_owner_for_index(jobs, key):
+            return False
         source, inventory, paths, identity, units, prior_generation = plan
         with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
             with self._active_lock:
@@ -733,7 +820,7 @@ def _run_personal_desktop_surface(state, service) -> None:
         close_personal_desktop_resources(server, collection_store, service)
 
 
-def _launch_personal_owner(state) -> None:
+def _launch_personal_owner(state, *, stop_event: threading.Event | None = None) -> None:
     import subprocess
     import sys
     import time
@@ -751,9 +838,40 @@ def _launch_personal_owner(state) -> None:
     while True:
         if _probe_unix_socket(state / "owner.sock", timeout=1.0):
             return
+        if stop_event is not None and stop_event.is_set():
+            raise RuntimeError("OWNER_START_CANCELLED")
         if process.poll() is not None or time.monotonic() >= until:
             raise RuntimeError("OWNER_START_FAILED")
-        time.sleep(.05)
+        if stop_event is not None:
+            if stop_event.wait(0.05):
+                raise RuntimeError("OWNER_START_CANCELLED")
+        else:
+            time.sleep(.05)
+
+
+def _start_desktop_owner_thread(
+    state,
+    client,
+    readiness: _OwnerReadiness,
+    stop_event: threading.Event,
+) -> threading.Thread:
+    from .personal_model_ipc import Operation
+
+    def _bootstrap() -> None:
+        try:
+            ensure_owner(
+                state,
+                lambda: _launch_personal_owner(state, stop_event=stop_event),
+                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+            )
+        except Exception as exc:
+            readiness.mark_failed(_bounded_job_error_code(exc, "OWNER_START_FAILED"))
+        else:
+            readiness.mark_ready()
+
+    thread = threading.Thread(target=_bootstrap, name="vip-desktop-owner-startup")
+    thread.start()
+    return thread
 
 
 def run_surface(
@@ -779,24 +897,37 @@ def run_surface(
             state / "owner.sock", production_release(),
             client_id=mode + "-" + uuid.uuid4().hex,
         )
+        startup_stop = threading.Event()
+        startup_thread: threading.Thread | None = None
         try:
-            ensure_owner(
-                state,
-                lambda: _launch_personal_owner(state),
-                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
-            )
-            service = DeliveryService(
-                state, registry, jobs, client, allowed=allowed, desktop=mode == "desktop",
-                session_policy=session_policy if mode == "mcp" else None,
-            )
             if mode == "desktop":
+                owner_readiness = _OwnerReadiness("WARMING")
+                startup_thread = _start_desktop_owner_thread(
+                    state, client, owner_readiness, startup_stop,
+                )
+                service = DeliveryService(
+                    state, registry, jobs, client, allowed=allowed, desktop=True,
+                    owner_readiness=owner_readiness,
+                )
                 _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
+                ensure_owner(
+                    state,
+                    lambda: _launch_personal_owner(state),
+                    lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+                )
+                service = DeliveryService(
+                    state, registry, jobs, client, allowed=allowed, desktop=False,
+                    session_policy=session_policy,
+                )
                 _run_personal_mcp_surface(
                     service, session_policy=session_policy, frame_policy=frame_policy,
                     moment_opener=moment_opener,
                 )
         finally:
+            startup_stop.set()
+            if startup_thread is not None:
+                startup_thread.join()
             client.close()
             jobs.close()
             registry.close()

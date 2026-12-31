@@ -19,21 +19,40 @@ struct BridgeCorrelatedExchange: Sendable {
 
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
+    static let defaultOperationTimeout: TimeInterval = 5
+    static let defaultStartupTimeout: TimeInterval = 15
+    static let defaultModelOperationTimeout: TimeInterval = 60
+    static let extendedTimeoutOperations: Set<String> = [
+        "library_search",
+        "library_playback",
+        "search_personal_local_library",
+        "source_identity_playback",
+    ]
+
     private let controller: BridgeChildController
     private let ioWorker = DispatchQueue(label: "vip.bridge.io.\(UUID().uuidString)", qos: .userInitiated)
     private let operationOwnership = BridgeOperationOwnership()
+    private let timeoutStateLock = NSLock()
+    private var completedStartupGeneration: UUID?
     private let operationTimeout: TimeInterval
+    private let startupTimeout: TimeInterval
+    private let modelOperationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
     private let parentEnvironmentProvider: @Sendable () -> [String: String]
 
     init(
         controller: BridgeChildController = ProcessBridgeChildController(),
-        operationTimeout: TimeInterval = 5,
+        operationTimeout: TimeInterval = PythonBridge.defaultOperationTimeout,
+        startupTimeout: TimeInterval? = nil,
+        modelOperationTimeout: TimeInterval? = nil,
         childExitTimeout: TimeInterval = 5,
         parentEnvironmentProvider: @escaping @Sendable () -> [String: String] = { ProcessInfo.processInfo.environment }
     ) {
         self.controller = controller
         self.operationTimeout = operationTimeout
+        let usesDefaultTimeout = operationTimeout == Self.defaultOperationTimeout
+        self.startupTimeout = startupTimeout ?? (usesDefaultTimeout ? Self.defaultStartupTimeout : operationTimeout)
+        self.modelOperationTimeout = modelOperationTimeout ?? (usesDefaultTimeout ? Self.defaultModelOperationTimeout : operationTimeout)
         self.childExitTimeout = childExitTimeout
         self.parentEnvironmentProvider = parentEnvironmentProvider
     }
@@ -428,16 +447,18 @@ final class PythonBridge: @unchecked Sendable {
         guard let generation else { throw BridgeError.notRunning }
         let requestID = operationOwnership.nextRequestID(generation: generation)
         let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
+        let readTimeout = timeoutBudget(for: operation, isFirstExchange: isFirstExchange(for: generation))
         do { try controller.writeRequest(bytes, generation: generation) }
         catch { throw BridgeError.transportUncertain(String(describing: error)) }
-        let response = try readExchange(generation: generation)
+        let response = try readExchange(generation: generation, timeout: readTimeout)
         try validateEnvelope(response, operation: operation, requestID: requestID)
         try validatePayload(response, operation: operation, requestID: requestID, arguments: arguments)
+        markStartupCompleted(for: generation)
         return (requestID, response)
     }
 
-    private func readExchange(generation: UUID) throws -> Data {
-        do { return try readResponse(generation: generation) }
+    private func readExchange(generation: UUID, timeout: TimeInterval) throws -> Data {
+        do { return try readResponse(generation: generation, timeout: timeout) }
         catch let error as BridgeError {
             switch error {
             case .notRunning, .processExited:
@@ -565,8 +586,27 @@ final class PythonBridge: @unchecked Sendable {
         operationOwnership.currentChildGeneration()
     }
 
-    private func readResponse(generation: UUID) throws -> Data {
-        let deadline = DispatchTime.now() + operationTimeout
+    func timeoutBudget(for operation: String, isFirstExchange: Bool) -> TimeInterval {
+        let base = Self.extendedTimeoutOperations.contains(operation)
+            ? modelOperationTimeout
+            : operationTimeout
+        return isFirstExchange ? max(base, startupTimeout) : base
+    }
+
+    private func isFirstExchange(for generation: UUID) -> Bool {
+        timeoutStateLock.lock()
+        defer { timeoutStateLock.unlock() }
+        return completedStartupGeneration != generation
+    }
+
+    private func markStartupCompleted(for generation: UUID) {
+        timeoutStateLock.lock()
+        defer { timeoutStateLock.unlock() }
+        completedStartupGeneration = generation
+    }
+
+    private func readResponse(generation: UUID, timeout: TimeInterval) throws -> Data {
+        let deadline = DispatchTime.now() + timeout
         while true {
             if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
             let chunk = try controller.readChunk(generation: generation, deadline: deadline)

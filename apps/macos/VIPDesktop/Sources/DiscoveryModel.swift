@@ -207,7 +207,12 @@ final class DiscoveryModel: ObservableObject {
     var activeDiscoveryOperationID: UUID?
 
     init(
-        launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
+        launcherArguments: [String] = [],
+        bridge: PythonBridge = PythonBridge(
+            operationTimeout: PythonBridge.defaultOperationTimeout,
+            startupTimeout: PythonBridge.defaultStartupTimeout,
+            modelOperationTimeout: PythonBridge.defaultModelOperationTimeout
+        ),
         makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) },
         seekPlaybackPlayer: @escaping @MainActor (AVPlayer, CMTime) async -> Bool = {
             player, target in

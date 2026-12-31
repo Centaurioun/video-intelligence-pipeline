@@ -479,7 +479,9 @@ final class PersonalLibraryManagementModel: ObservableObject {
             return true
         } catch {
             message = personalLibraryErrorMessage(error)
-            if operation == .library_list, case BridgeError.transportUncertain = error {
+            if operation == .library_list,
+               case BridgeError.transportUncertain(let detail) = error,
+               detail != "pipe_read_timeout" {
                 message += " If another VIP app or MCP client is using the model in a different workspace, close that client first."
             }
             return false
