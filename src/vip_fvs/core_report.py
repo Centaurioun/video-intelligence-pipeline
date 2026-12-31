@@ -5,8 +5,9 @@ import hashlib
 import json
 import math
 import os
-from fractions import Fraction
+import re
 import secrets
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -15,10 +16,40 @@ CORE_REPORT_SCHEMA_VERSION = 1
 CORE_REPORT_KIND = "vip_fvs.query_driven_semantic_report.v1"
 _EVIDENCE_CLASSES = {"MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"}
 _RESULTS = {"MATCHES_FOUND", "ZERO_MATCH", "REFUSED", "FAILED"}
+_REQUIRED_REPORT_FIELDS = frozenset({
+    "schema_version",
+    "report_kind",
+    "analysis_kind",
+    "attempt_id",
+    "stage_status",
+    "result_kind",
+    "runtime_mode",
+    "source",
+    "model",
+    "generation",
+    "query",
+    "matches",
+    "match_count",
+    "limitations",
+    "NOT_OBSERVED",
+})
+_SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
 
 
 def _positive_int(value: Any, code: str) -> int:
     if type(value) is not int or value <= 0:
+        raise ValueError(code)
+    return value
+
+
+def _non_negative_int(value: Any, code: str) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError(code)
+    return value
+
+
+def _non_empty_str(value: Any, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
         raise ValueError(code)
     return value
 
@@ -60,45 +91,58 @@ def compute_core_report_digest(report: Mapping[str, Any]) -> str:
     return hashlib.sha256(_canonical_bytes(report)).hexdigest()
 
 
-def validate_core_semantic_report(report: Mapping[str, Any]) -> None:
+def _validate_report_header(report: Mapping[str, Any]) -> None:
     if not isinstance(report, Mapping):
         raise ValueError("CORE_REPORT_INVALID")
-    required = {"schema_version", "report_kind", "analysis_kind", "attempt_id", "stage_status", "result_kind", "runtime_mode", "source", "model", "generation", "query", "matches", "match_count", "limitations", "NOT_OBSERVED"}
-    if not required.issubset(report):
+    if not _REQUIRED_REPORT_FIELDS.issubset(report):
         raise ValueError("CORE_REPORT_REQUIRED_FIELD_MISSING")
-    if report["schema_version"] != CORE_REPORT_SCHEMA_VERSION or report["report_kind"] != CORE_REPORT_KIND or report["analysis_kind"] != "semantic_retrieval":
+    if (
+        report["schema_version"] != CORE_REPORT_SCHEMA_VERSION
+        or report["report_kind"] != CORE_REPORT_KIND
+        or report["analysis_kind"] != "semantic_retrieval"
+    ):
         raise ValueError("CORE_REPORT_SCHEMA_UNSUPPORTED")
     if report["stage_status"] not in {"SUCCEEDED", "FAILED", "PARTIAL", "BLOCKED"} or report["result_kind"] not in _RESULTS:
         raise ValueError("CORE_REPORT_STATUS_INVALID")
     if report["runtime_mode"] not in {"SYNTHETIC", "REAL"}:
         raise ValueError("CORE_REPORT_RUNTIME_MODE_INVALID")
-    if not isinstance(report["attempt_id"], str) or not report["attempt_id"].strip():
-        raise ValueError("CORE_REPORT_ATTEMPT_ID_INVALID")
-    if not isinstance(report["source"], Mapping) or not isinstance(report["model"], Mapping) or not isinstance(report["generation"], Mapping):
-        raise ValueError("CORE_REPORT_IDENTITY_INVALID")
-    source = report["source"]
+    _non_empty_str(report["attempt_id"], "CORE_REPORT_ATTEMPT_ID_INVALID")
+
+
+def _validate_source_identity(source: Mapping[str, Any]) -> Mapping[str, Any]:
     for key in ("source_locator", "source_revision_id", "source_sha256"):
-        if not isinstance(source.get(key), str) or not source[key].strip():
-            raise ValueError("CORE_REPORT_SOURCE_IDENTITY_REQUIRED")
-    if len(source["source_sha256"]) != 64 or any(c not in "0123456789abcdef" for c in source["source_sha256"]):
+        _non_empty_str(source.get(key), "CORE_REPORT_SOURCE_IDENTITY_REQUIRED")
+    if _SHA256_HEX_RE.fullmatch(source["source_sha256"]) is None:
         raise ValueError("CORE_REPORT_SOURCE_DIGEST_INVALID")
-    if type(source.get("source_byte_count")) is not int or source["source_byte_count"] < 0:
-        raise ValueError("CORE_REPORT_SOURCE_SIZE_INVALID")
-    if type(source.get("stream_index")) is not int or source["stream_index"] < 0:
-        raise ValueError("CORE_REPORT_STREAM_INVALID")
+    _non_negative_int(source.get("source_byte_count"), "CORE_REPORT_SOURCE_SIZE_INVALID")
+    _non_negative_int(source.get("stream_index"), "CORE_REPORT_STREAM_INVALID")
     timebase = source.get("timebase")
     if not isinstance(timebase, Mapping):
         raise ValueError("CORE_REPORT_TIMEBASE_REQUIRED")
     _positive_int(timebase.get("num"), "CORE_REPORT_TIMEBASE_INVALID")
     _positive_int(timebase.get("den"), "CORE_REPORT_TIMEBASE_INVALID")
-    if not isinstance(report["model"].get("identity"), str) or not isinstance(report["model"].get("semantic_space_id"), str):
+    return timebase
+
+
+def _validate_source_and_identities(report: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    source, model, generation = report["source"], report["model"], report["generation"]
+    if not isinstance(source, Mapping) or not isinstance(model, Mapping) or not isinstance(generation, Mapping):
+        raise ValueError("CORE_REPORT_IDENTITY_INVALID")
+    timebase = _validate_source_identity(source)
+    if not isinstance(model.get("identity"), str) or not isinstance(model.get("semantic_space_id"), str):
         raise ValueError("CORE_REPORT_MODEL_IDENTITY_REQUIRED")
-    if report["model"].get("runtime_mode", report["runtime_mode"]) != report["runtime_mode"]:
+    if model.get("runtime_mode", report["runtime_mode"]) != report["runtime_mode"]:
         raise ValueError("CORE_REPORT_RUNTIME_MODE_MISMATCH")
-    if not isinstance(report["generation"].get("generation_id"), str) or not report["generation"]["generation_id"]:
+    if not isinstance(generation.get("generation_id"), str) or not generation["generation_id"]:
         raise ValueError("CORE_REPORT_GENERATION_ID_REQUIRED")
-    if not isinstance(report["query"], Mapping) or not isinstance(report["query"].get("text"), str) or not report["query"]["text"].strip():
+    query = report["query"]
+    if not isinstance(query, Mapping):
         raise ValueError("CORE_REPORT_QUERY_REQUIRED")
+    _non_empty_str(query.get("text"), "CORE_REPORT_QUERY_REQUIRED")
+    return source, timebase
+
+
+def _validate_match_counts(report: Mapping[str, Any]) -> list[Any]:
     matches = report["matches"]
     if not isinstance(matches, list):
         raise ValueError("CORE_REPORT_MATCHES_INVALID")
@@ -114,37 +158,52 @@ def validate_core_semantic_report(report: Mapping[str, Any]) -> None:
             raise ValueError("CORE_REPORT_MATCH_TOTAL_INVALID")
     elif type(total) is not int or total < len(matches):
         raise ValueError("CORE_REPORT_MATCH_TOTAL_INVALID")
-    if report["result_kind"] == "ZERO_MATCH":
-        if report["stage_status"] != "SUCCEEDED" or matches or total_state != "OBSERVED" or total != 0:
-            raise ValueError("CORE_REPORT_ZERO_MATCH_INVALID")
-    elif report["result_kind"] == "MATCHES_FOUND" and (not matches or report["stage_status"] != "SUCCEEDED"):
+    result_kind, stage_status = report["result_kind"], report["stage_status"]
+    if result_kind == "ZERO_MATCH" and (stage_status, bool(matches), total_state, total) != ("SUCCEEDED", False, "OBSERVED", 0):
+        raise ValueError("CORE_REPORT_ZERO_MATCH_INVALID")
+    if result_kind == "MATCHES_FOUND" and (stage_status, bool(matches)) != ("SUCCEEDED", True):
         raise ValueError("CORE_REPORT_MATCH_RESULT_INVALID")
+    return matches
+
+
+def _validate_hit_location_and_evidence(hit: Mapping[str, Any], hit_tb: Mapping[str, Any]) -> None:
+    point = hit.get("approx_semantic_location")
+    if not isinstance(point, Mapping) or (point.get("location_kind"), point.get("time_domain")) != ("POINT", "semantic_seconds"):
+        raise ValueError("CORE_REPORT_SEMANTIC_LOCATION_INVALID")
+    expected_pos = format_rational_seconds(hit["source_pts"], hit_tb["num"], hit_tb["den"])
+    if "start" in point or "end" in point or (point.get("window_width_seconds"), point.get("position_seconds")) != ("NOT_OBSERVED", expected_pos):
+        raise ValueError("CORE_REPORT_SEMANTIC_POINT_INVALID")
+    relevance = hit.get("relevance")
+    if not isinstance(relevance, Mapping) or relevance.get("evidence_class") != "MATCHED" or relevance.get("binding_eligible") is not False:
+        raise ValueError("CORE_REPORT_MATCH_EVIDENCE_INVALID")
+    timing = hit.get("timing")
+    if not isinstance(timing, Mapping) or (timing.get("evidence_class"), timing.get("availability")) != ("MEASURED", "OBSERVED"):
+        raise ValueError("CORE_REPORT_TIMING_EVIDENCE_INVALID")
+
+
+def _validate_match_hit(expected_rank: int, hit: Any, source: Mapping[str, Any], timebase: Mapping[str, Any]) -> None:
+    if not isinstance(hit, Mapping) or hit.get("rank") != expected_rank:
+        raise ValueError("CORE_REPORT_MATCH_RANK_INVALID")
+    _non_negative_int(hit.get("row_id"), "CORE_REPORT_SAMPLE_ROW_REQUIRED")
+    score = hit.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(float(score)):
+        raise ValueError("CORE_REPORT_SCORE_INVALID")
+    if (hit.get("source_sha256"), hit.get("source_revision_id"), hit.get("stream_index")) != (source["source_sha256"], source["source_revision_id"], source["stream_index"]):
+        raise ValueError("CORE_REPORT_MATCH_SOURCE_MISMATCH")
+    if type(hit.get("source_pts")) is not int:
+        raise ValueError("CORE_REPORT_SOURCE_PTS_INVALID")
+    hit_tb = hit.get("timebase")
+    if not isinstance(hit_tb, Mapping) or dict(hit_tb) != dict(timebase):
+        raise ValueError("CORE_REPORT_MATCH_TIMEBASE_MISMATCH")
+    _validate_hit_location_and_evidence(hit, hit_tb)
+
+
+def validate_core_semantic_report(report: Mapping[str, Any]) -> None:
+    _validate_report_header(report)
+    source, timebase = _validate_source_and_identities(report)
+    matches = _validate_match_counts(report)
     for expected_rank, hit in enumerate(matches, 1):
-        if not isinstance(hit, Mapping) or hit.get("rank") != expected_rank:
-            raise ValueError("CORE_REPORT_MATCH_RANK_INVALID")
-        if type(hit.get("row_id")) is not int or hit["row_id"] < 0:
-            raise ValueError("CORE_REPORT_SAMPLE_ROW_REQUIRED")
-        score = hit.get("score")
-        if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(float(score)):
-            raise ValueError("CORE_REPORT_SCORE_INVALID")
-        if hit.get("source_sha256") != source["source_sha256"] or hit.get("source_revision_id") != source["source_revision_id"] or hit.get("stream_index") != source["stream_index"]:
-            raise ValueError("CORE_REPORT_MATCH_SOURCE_MISMATCH")
-        if type(hit.get("source_pts")) is not int:
-            raise ValueError("CORE_REPORT_SOURCE_PTS_INVALID")
-        hit_tb = hit.get("timebase")
-        if not isinstance(hit_tb, Mapping) or dict(hit_tb) != dict(timebase):
-            raise ValueError("CORE_REPORT_MATCH_TIMEBASE_MISMATCH")
-        point = hit.get("approx_semantic_location")
-        if not isinstance(point, Mapping) or point.get("location_kind") != "POINT" or point.get("time_domain") != "semantic_seconds":
-            raise ValueError("CORE_REPORT_SEMANTIC_LOCATION_INVALID")
-        if "start" in point or "end" in point or point.get("window_width_seconds") != "NOT_OBSERVED" or point.get("position_seconds") != format_rational_seconds(hit["source_pts"], hit_tb["num"], hit_tb["den"]):
-            raise ValueError("CORE_REPORT_SEMANTIC_POINT_INVALID")
-        relevance = hit.get("relevance")
-        if not isinstance(relevance, Mapping) or relevance.get("evidence_class") != "MATCHED" or relevance.get("binding_eligible") is not False:
-            raise ValueError("CORE_REPORT_MATCH_EVIDENCE_INVALID")
-        timing = hit.get("timing")
-        if not isinstance(timing, Mapping) or timing.get("evidence_class") != "MEASURED" or timing.get("availability") != "OBSERVED":
-            raise ValueError("CORE_REPORT_TIMING_EVIDENCE_INVALID")
+        _validate_match_hit(expected_rank, hit, source, timebase)
     if not isinstance(report["limitations"], list) or not isinstance(report["NOT_OBSERVED"], list):
         raise ValueError("CORE_REPORT_AVAILABILITY_INVALID")
     digest = report.get("report_digest")

@@ -209,3 +209,63 @@ def test_parent_fsync_failure_may_leave_digest_verified_target(tmp_path, monkeyp
     persisted = json.loads(target.read_text(encoding="utf-8"))
     assert compute_core_report_digest(persisted) == persisted["report_digest"]
     assert not list(tmp_path.glob(".core-report-*.tmp"))
+
+
+@pytest.mark.parametrize(
+    ("mutator", "expected_code"),
+    [
+        (lambda r: r["source"].__setitem__("source_byte_count", True), "CORE_REPORT_SOURCE_SIZE_INVALID"),
+        (lambda r: r["source"].__setitem__("stream_index", False), "CORE_REPORT_STREAM_INVALID"),
+        (lambda r: r["match_count"].__setitem__("total_eligible", True), "CORE_REPORT_MATCH_TOTAL_INVALID"),
+        (lambda r: r["matches"][0].__setitem__("row_id", True), "CORE_REPORT_SAMPLE_ROW_REQUIRED"),
+        (lambda r: r["matches"][0].__setitem__("source_pts", True), "CORE_REPORT_SOURCE_PTS_INVALID"),
+        (lambda r: r["matches"][0].__setitem__("score", True), "CORE_REPORT_SCORE_INVALID"),
+        (lambda r: r["matches"][0].__setitem__("score", float("nan")), "CORE_REPORT_SCORE_INVALID"),
+        (lambda r: r["matches"][0].__setitem__("score", float("inf")), "CORE_REPORT_SCORE_INVALID"),
+        (lambda r: r["matches"][0].__setitem__("score", float("-inf")), "CORE_REPORT_SCORE_INVALID"),
+    ],
+)
+def test_validate_rejects_bool_ints_and_non_finite_scores(mutator, expected_code):
+    report = _report()
+    mutator(report)
+    with pytest.raises(ValueError, match=f"^{expected_code}$"):
+        validate_core_semantic_report(report)
+
+
+def test_validate_preserves_stage_error_precedence():
+    # Header error precedes source/identity, match-count, hit, availability, and digest errors.
+    report = _report()
+    report["report_digest"] = "0" * 64
+    report["limitations"] = "not-a-list"
+    report["matches"][0]["timing"]["availability"] = "NOT_OBSERVED"
+    report["match_count"]["returned"] = 99
+    report["source"]["source_sha256"] = "not-hex"
+    report["schema_version"] = 999
+    with pytest.raises(ValueError, match="^CORE_REPORT_SCHEMA_UNSUPPORTED$"):
+        validate_core_semantic_report(report)
+
+    # Source/identity error precedes match-count, hit, availability, and digest errors.
+    report["schema_version"] = 1
+    with pytest.raises(ValueError, match="^CORE_REPORT_SOURCE_DIGEST_INVALID$"):
+        validate_core_semantic_report(report)
+
+    # Match-count error precedes per-hit, availability, and digest errors.
+    report["source"]["source_sha256"] = "a" * 64
+    with pytest.raises(ValueError, match="^CORE_REPORT_MATCH_COUNT_INVALID$"):
+        validate_core_semantic_report(report)
+
+    # Per-hit error precedes availability and digest errors.
+    report["match_count"]["returned"] = 1
+    with pytest.raises(ValueError, match="^CORE_REPORT_TIMING_EVIDENCE_INVALID$"):
+        validate_core_semantic_report(report)
+
+    # Availability error precedes digest mismatch.
+    report["matches"][0]["timing"]["availability"] = "OBSERVED"
+    with pytest.raises(ValueError, match="^CORE_REPORT_AVAILABILITY_INVALID$"):
+        validate_core_semantic_report(report)
+
+    # Digest mismatch fires once all earlier stages pass.
+    report["limitations"] = ["synthetic fixture"]
+    with pytest.raises(ValueError, match="^CORE_REPORT_DIGEST_MISMATCH$"):
+        validate_core_semantic_report(report)
+
