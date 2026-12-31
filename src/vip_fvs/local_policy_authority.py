@@ -210,21 +210,27 @@ class VerifiedLocalPolicyAuthority:
             raise TypeError("VerifiedLocalPolicyAuthority is verifier-issued")
 
 
-def load_pinned_local_policy_authority(
-    policy_path: str | Path,
-    expected_sha256: str,
-    *,
-    now_utc: datetime | None = None,
-) -> VerifiedLocalPolicyAuthority:
-    """Load and verify a closed-schema, digest-pinned LOCAL_POLICY authority file."""
-    if type(expected_sha256) is not str or _HEX64.fullmatch(expected_sha256) is None:
-        raise ValueError("LOCAL_POLICY_SHA256_INVALID")
-    raw = _read_regular_file_nofollow(
-        os.fspath(policy_path), max_bytes=1_048_576, code="LOCAL_POLICY",
-    )
-    actual_sha256 = hashlib.sha256(raw).hexdigest()
-    if actual_sha256 != expected_sha256:
-        raise ValueError("LOCAL_POLICY_SHA256_MISMATCH")
+def _is_hex64(value: object) -> bool:
+    return type(value) is str and _HEX64.fullmatch(value) is not None
+
+
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value.strip())
+
+
+def _validate_policy_validity_window(doc: Mapping[str, Any], now_utc: datetime | None) -> None:
+    now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    valid_from = _parse_utc(doc["valid_from"], code="LOCAL_POLICY_TIME_INVALID")
+    expires_at = _parse_utc(doc["expires_at"], code="LOCAL_POLICY_TIME_INVALID")
+    if expires_at <= valid_from:
+        raise ValueError("LOCAL_POLICY_TIME_INVALID")
+    if now < valid_from:
+        raise ValueError("LOCAL_POLICY_NOT_YET_VALID")
+    if now >= expires_at:
+        raise ValueError("LOCAL_POLICY_EXPIRED")
+
+
+def _parse_and_validate_policy_header(raw: bytes, now_utc: datetime | None) -> dict[str, Any]:
     try:
         doc = json.loads(
             raw.decode("utf-8", "strict"),
@@ -244,39 +250,28 @@ def load_pinned_local_policy_authority(
     resolve_authority_mode(doc["authority_mode"], has_local_policy_inputs=True)
     if doc["authority_mode"] != "LOCAL_POLICY":
         raise ValueError("AUTHORITY_MODE_INVALID")
-    for text_field in ("policy_id", "owner_directive_ref", "principal_architect_ruling_ref"):
-        if type(doc[text_field]) is not str or not doc[text_field].strip():
-            raise ValueError("LOCAL_POLICY_FIELD_INVALID")
+    text_fields = ("policy_id", "owner_directive_ref", "principal_architect_ruling_ref")
+    if not all(_is_nonempty_str(doc[field_name]) for field_name in text_fields):
+        raise ValueError("LOCAL_POLICY_FIELD_INVALID")
+    _validate_policy_validity_window(doc, now_utc)
+    return doc
 
-    now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    valid_from = _parse_utc(doc["valid_from"], code="LOCAL_POLICY_TIME_INVALID")
-    expires_at = _parse_utc(doc["expires_at"], code="LOCAL_POLICY_TIME_INVALID")
-    if expires_at <= valid_from:
-        raise ValueError("LOCAL_POLICY_TIME_INVALID")
-    if now < valid_from:
-        raise ValueError("LOCAL_POLICY_NOT_YET_VALID")
-    if now >= expires_at:
-        raise ValueError("LOCAL_POLICY_EXPIRED")
 
-    # allowed_corpus
-    corpus = doc["allowed_corpus"]
+def _validate_allowed_corpus(corpus: object) -> frozenset[str]:
     if type(corpus) is not dict or set(corpus) != _CORPUS_FIELDS:
         raise ValueError("LOCAL_POLICY_CORPUS_INVALID")
-    if type(corpus["corpus_id"]) is not str or not corpus["corpus_id"].strip():
+    if not _is_nonempty_str(corpus["corpus_id"]):
         raise ValueError("LOCAL_POLICY_CORPUS_INVALID")
     _validate_canonical_abs_path(corpus["source_root"], code="LOCAL_POLICY_CORPUS_INVALID")
-    if type(corpus["declared_inventory_sha256"]) is not str or _HEX64.fullmatch(corpus["declared_inventory_sha256"]) is None:
+    if not _is_hex64(corpus["declared_inventory_sha256"]):
         raise ValueError("LOCAL_POLICY_CORPUS_INVALID")
     sources = corpus["allowed_source_sha256s"]
-    if (
-        type(sources) is not list
-        or not sources
-        or any(type(s) is not str or _HEX64.fullmatch(s) is None for s in sources)
-    ):
+    if type(sources) is not list or not sources or not all(_is_hex64(s) for s in sources):
         raise ValueError("LOCAL_POLICY_CORPUS_INVALID")
+    return frozenset(sources)
 
-    # allowed_operations
-    ops = doc["allowed_operations"]
+
+def _validate_allowed_operations(ops: object) -> frozenset[str]:
     if (
         type(ops) is not list
         or not ops
@@ -284,37 +279,38 @@ def load_pinned_local_policy_authority(
         or len(set(ops)) != len(ops)
     ):
         raise ValueError("LOCAL_POLICY_OPERATIONS_INVALID")
+    return frozenset(ops)
 
-    # allowed_workspaces
-    workspaces_raw = doc["allowed_workspaces"]
+
+def _validate_allowed_workspaces(workspaces_raw: object) -> tuple[Path, ...]:
     if type(workspaces_raw) is not list or not workspaces_raw:
         raise ValueError("LOCAL_POLICY_WORKSPACES_INVALID")
-    workspaces = tuple(
+    return tuple(
         _validate_canonical_abs_path(ws, code="LOCAL_POLICY_WORKSPACES_INVALID")
         for ws in workspaces_raw
     )
 
-    # pinned_identities
-    ident = doc["pinned_identities"]
+
+def _validate_pinned_identities(ident: object) -> None:
     if type(ident) is not dict or set(ident) != _PINNED_IDENTITY_FIELDS:
         raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
     if type(ident["model_revision"]) is not str or _HEX40.fullmatch(ident["model_revision"]) is None:
         raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
-    for digest_key in ("weights_sha256", "processor_digest", "model_inventory_sha256", "runtime_lock_sha256"):
-        if type(ident[digest_key]) is not str or _HEX64.fullmatch(ident[digest_key]) is None:
-            raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
-    if type(ident["representation_version"]) is not str or not ident["representation_version"].strip():
+    digest_keys = ("weights_sha256", "processor_digest", "model_inventory_sha256", "runtime_lock_sha256")
+    if not all(_is_hex64(ident[key]) for key in digest_keys):
+        raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
+    if not _is_nonempty_str(ident["representation_version"]):
         raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
     impl_digests = ident["source_implementation_digests"]
     if (
         type(impl_digests) is not dict
         or set(impl_digests) != _SOURCE_IMPL_FIELDS
-        or any(type(v) is not str or _HEX64.fullmatch(v) is None for v in impl_digests.values())
+        or not all(_is_hex64(v) for v in impl_digests.values())
     ):
         raise ValueError("LOCAL_POLICY_IDENTITIES_INVALID")
 
-    # resource_ceilings
-    ceilings = doc["resource_ceilings"]
+
+def _validate_resource_ceilings(ceilings: object) -> None:
     if (
         type(ceilings) is not dict
         or set(ceilings) != _RESOURCE_CEILING_FIELDS
@@ -323,8 +319,8 @@ def load_pinned_local_policy_authority(
     ):
         raise ValueError("LOCAL_POLICY_RESOURCE_CEILINGS_INVALID")
 
-    # attempt_budget
-    budget = doc["attempt_budget"]
+
+def _validate_attempt_budget(budget: object) -> None:
     if (
         type(budget) is not dict
         or set(budget) != _ATTEMPT_BUDGET_FIELDS
@@ -332,8 +328,8 @@ def load_pinned_local_policy_authority(
     ):
         raise ValueError("LOCAL_POLICY_ATTEMPT_BUDGET_INVALID")
 
-    # containment
-    containment = doc["containment"]
+
+def _validate_containment(containment: object) -> tuple[Path, ...]:
     if type(containment) is not dict or set(containment) != _CONTAINMENT_FIELDS:
         raise ValueError("LOCAL_POLICY_CONTAINMENT_INVALID")
     if containment["require_offline_env"] is not True or containment["require_source_immutability"] is not True:
@@ -341,11 +337,36 @@ def load_pinned_local_policy_authority(
     stop_paths_raw = containment["emergency_stop_paths"]
     if type(stop_paths_raw) is not list or not stop_paths_raw:
         raise ValueError("LOCAL_POLICY_CONTAINMENT_INVALID")
-    stop_paths = tuple(
+    return tuple(
         _validate_canonical_abs_path(p, code="LOCAL_POLICY_CONTAINMENT_INVALID")
         for p in stop_paths_raw
     )
 
+
+def load_pinned_local_policy_authority(
+    policy_path: str | Path,
+    expected_sha256: str,
+    *,
+    now_utc: datetime | None = None,
+) -> VerifiedLocalPolicyAuthority:
+    """Load and verify a closed-schema, digest-pinned LOCAL_POLICY authority file."""
+    if not _is_hex64(expected_sha256):
+        raise ValueError("LOCAL_POLICY_SHA256_INVALID")
+    raw = _read_regular_file_nofollow(
+        os.fspath(policy_path), max_bytes=1_048_576, code="LOCAL_POLICY",
+    )
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise ValueError("LOCAL_POLICY_SHA256_MISMATCH")
+
+    doc = _parse_and_validate_policy_header(raw, now_utc)
+    allowed_source_sha256s = _validate_allowed_corpus(doc["allowed_corpus"])
+    allowed_operations = _validate_allowed_operations(doc["allowed_operations"])
+    allowed_workspaces = _validate_allowed_workspaces(doc["allowed_workspaces"])
+    _validate_pinned_identities(doc["pinned_identities"])
+    _validate_resource_ceilings(doc["resource_ceilings"])
+    _validate_attempt_budget(doc["attempt_budget"])
+    emergency_stop_paths = _validate_containment(doc["containment"])
     audit_ledger_path = _validate_canonical_abs_path(
         doc["audit_ledger_path"], code="LOCAL_POLICY_AUDIT_LEDGER_PATH_INVALID",
     )
@@ -356,10 +377,10 @@ def load_pinned_local_policy_authority(
         authority_mode="LOCAL_POLICY",
         policy_path=Path(os.fspath(policy_path)),
         payload=_deep_freeze(doc),
-        allowed_operations=frozenset(ops),
-        allowed_workspaces=workspaces,
-        allowed_source_sha256s=frozenset(sources),
-        emergency_stop_paths=stop_paths,
+        allowed_operations=allowed_operations,
+        allowed_workspaces=allowed_workspaces,
+        allowed_source_sha256s=allowed_source_sha256s,
+        emergency_stop_paths=emergency_stop_paths,
         audit_ledger_path=audit_ledger_path,
         _seal=_LOCAL_POLICY_SEAL,
     )
@@ -476,6 +497,19 @@ def require_local_policy_offline_env(
         raise ValueError("LOCAL_POLICY_OFFLINE_ENV_REQUIRED")
 
 
+def _is_bounded_nonneg_int(value: object, limit: int) -> bool:
+    return type(value) is int and 0 <= value <= limit
+
+
+def _is_bounded_nonneg_float(value: object, limit: int | float) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+        and 0 <= value <= limit
+    )
+
+
 def require_local_policy_resource_and_budget(
     policy: VerifiedLocalPolicyAuthority,
     *,
@@ -493,39 +527,22 @@ def require_local_policy_resource_and_budget(
         raise ValueError("LOCAL_POLICY_VERIFIED_AUTHORITY_REQUIRED")
     ceilings = policy.payload["resource_ceilings"]
     budget = policy.payload["attempt_budget"]
+    int_ceilings = (
+        (model_loads, ceilings["max_model_loads"]),
+        (encoded_inputs, ceilings["max_encoded_inputs"]),
+        (peak_rss_bytes, ceilings["max_rss_bytes"]),
+        (mps_driver_bytes, ceilings["max_mps_driver_bytes"]),
+        (temp_bytes, ceilings["max_temp_bytes"]),
+        (cumulative_derived_bytes, ceilings["max_cumulative_derived_bytes"]),
+    )
     if (
-        type(model_loads) is not int
-        or model_loads < 0
-        or model_loads > ceilings["max_model_loads"]
-        or type(encoded_inputs) is not int
-        or encoded_inputs < 0
-        or encoded_inputs > ceilings["max_encoded_inputs"]
-        or not isinstance(elapsed_seconds, (int, float))
-        or isinstance(elapsed_seconds, bool)
-        or not math.isfinite(float(elapsed_seconds))
-        or elapsed_seconds < 0
-        or elapsed_seconds > ceilings["max_wall_clock_seconds"]
-        or type(peak_rss_bytes) is not int
-        or peak_rss_bytes < 0
-        or peak_rss_bytes > ceilings["max_rss_bytes"]
-        or type(mps_driver_bytes) is not int
-        or mps_driver_bytes < 0
-        or mps_driver_bytes > ceilings["max_mps_driver_bytes"]
-        or type(temp_bytes) is not int
-        or temp_bytes < 0
-        or temp_bytes > ceilings["max_temp_bytes"]
-        or type(cumulative_derived_bytes) is not int
-        or cumulative_derived_bytes < 0
-        or cumulative_derived_bytes > ceilings["max_cumulative_derived_bytes"]
+        not all(_is_bounded_nonneg_int(val, lim) for val, lim in int_ceilings)
+        or not _is_bounded_nonneg_float(elapsed_seconds, ceilings["max_wall_clock_seconds"])
     ):
         raise ValueError("LOCAL_POLICY_RESOURCE_CEILING_EXCEEDED")
     if (
-        type(attempts_used) is not int
-        or attempts_used < 0
-        or attempts_used > budget["max_attempts"]
-        or type(queries_used) is not int
-        or queries_used < 0
-        or queries_used > budget["max_queries"]
+        not _is_bounded_nonneg_int(attempts_used, budget["max_attempts"])
+        or not _is_bounded_nonneg_int(queries_used, budget["max_queries"])
     ):
         raise ValueError("LOCAL_POLICY_ATTEMPT_BUDGET_EXCEEDED")
 
