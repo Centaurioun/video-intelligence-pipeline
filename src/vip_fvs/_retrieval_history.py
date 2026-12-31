@@ -23,6 +23,7 @@ _PER_QUERY_METADATA_FIELDS = frozenset({
     "reference_provenance_ref",
     "processor_receipt",
     "processor_receipt_sha256",
+    "artifact_sha256",
     "query_history",
     "retrieval_history_status",
 })
@@ -98,3 +99,69 @@ def merge_session_history_record(
     merged = dict(incoming)
     merged["query_history"] = _append_bounded_query_history(current, incoming)
     return merged
+
+
+def _normalize_occurrence_binding(item: object) -> dict[str, str] | None:
+    if not isinstance(item, Mapping):
+        return None
+    entry: dict[str, str] = {}
+    for field in ("occurrence_id", "source_revision_id"):
+        value = item.get(field)
+        if isinstance(value, str) and value:
+            entry[field] = value
+    return entry or None
+
+
+def normalize_occurrence_bindings(bindings: object) -> tuple[dict[str, str], ...]:
+    """Normalize occurrence bindings to canonical occurrence_id/source_revision_id dicts."""
+    if not isinstance(bindings, (list, tuple)):
+        return ()
+    normalized = [_normalize_occurrence_binding(item) for item in bindings]
+    return tuple(entry for entry in normalized if entry is not None)
+
+
+def _is_ambiguous_record(record: Mapping[str, object] | None) -> bool:
+    return record is not None and record.get("retrieval_history_status") == "AMBIGUOUS"
+
+
+def _compose_single_record(record: Mapping[str, object]) -> dict[str, object]:
+    if _is_ambiguous_record(record):
+        return {"retrieval_history_status": "AMBIGUOUS"}
+    return dict(record)
+
+
+def _compose_key(
+    text_rec: Mapping[str, object] | None,
+    video_rec: Mapping[str, object] | None,
+) -> tuple[dict[str, object], bool]:
+    if text_rec is None and video_rec is not None:
+        return _compose_single_record(video_rec), False
+    if video_rec is None and text_rec is not None:
+        return _compose_single_record(text_rec), False
+    assert text_rec is not None and video_rec is not None
+    merged = merge_session_history_record(text_rec, video_rec)
+    is_conflict = _is_ambiguous_record(merged)
+    return ({"retrieval_history_status": "AMBIGUOUS"} if is_conflict else merged), is_conflict
+
+
+def compose_resolver_history(
+    text_history: Mapping[str, Mapping[str, object]] | None,
+    video_projection: Mapping[str, Mapping[str, object]] | None,
+    ambiguous_keys: set[str] | frozenset[str] | None = None,
+) -> dict[str, dict[str, object]]:
+    """Compose a read-only resolver view from text/point and video-reference partitions."""
+    text_map = text_history if text_history is not None else {}
+    video_map = video_projection if video_projection is not None else {}
+    sticky = ambiguous_keys if ambiguous_keys is not None else frozenset()
+    all_keys = set(text_map) | set(video_map) | set(sticky)
+    composed: dict[str, dict[str, object]] = {}
+    for key in all_keys:
+        if key in sticky:
+            composed[key] = {"retrieval_history_status": "AMBIGUOUS"}
+            continue
+        record, is_conflict = _compose_key(text_map.get(key), video_map.get(key))
+        if is_conflict and isinstance(ambiguous_keys, set):
+            ambiguous_keys.add(key)
+        composed[key] = record
+    return composed
+

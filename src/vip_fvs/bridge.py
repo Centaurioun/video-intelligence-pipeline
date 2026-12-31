@@ -84,6 +84,12 @@ from .mcp_tools import (
 )
 
 
+def _clear_inspector_cache(inspector: object | None) -> None:
+    clear_cache = getattr(inspector, "clear_session_cache", None)
+    if callable(clear_cache):
+        clear_cache()
+
+
 def _configure_visual_rag(server: BridgeServer, visual_rag_config: str | Path | None) -> None:
     from .mcp_tools import build_visual_evidence_tool
     from .visual_rag_evidence import load_server_visual_rag_context
@@ -135,12 +141,12 @@ def _configure_reference_tools(
         video_reference_context,
         session_history=history,
         session_key=history.session_key,
-        resolver_history=server._session_history,
     )
     if server._inspect_visual_evidence is not None:
-        server._inspect_visual_evidence.set_video_history_refresh(
-            server._search_by_video.refresh_resolver_projection
+        server._inspect_visual_evidence.set_video_history_projection(
+            server._search_by_video.get_resolver_projection
         )
+        history.register_clear_listener(server._inspect_visual_evidence.clear_session_cache)
 
 
 def _configure_hybrid_and_video_tools(
@@ -261,7 +267,10 @@ class BridgeServer:
 
     def close(self) -> None:
         first_error: Exception | None = None
+        self._session_history.clear()
+        _clear_inspector_cache(self._inspect_visual_evidence)
         for resource in (
+            self._video_reference_session_history,
             self._workspace,
             self._local_v2_session,
             self._personal_local_session,

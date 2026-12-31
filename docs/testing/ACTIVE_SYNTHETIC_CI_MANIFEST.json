@@ -1642,6 +1642,11 @@
       "rationale": "Pure-Python stdlib regression tests for _read_stable, _read_stable_bounded, and _open_regular_nofollow stability checks."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_partitioned_modality_resolver_history.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_catalog_surface.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

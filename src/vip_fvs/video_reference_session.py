@@ -9,7 +9,7 @@ import secrets
 import time
 from typing import Callable, Mapping
 
-from ._retrieval_history import canonical_identity_matches
+from ._retrieval_history import canonical_identity_matches, normalize_occurrence_bindings
 
 
 MAX_CANDIDATE_RECORDS = 1024
@@ -178,17 +178,27 @@ class VideoReferenceSessionHistory:
         self._closed = False
         self._query_seq = 0
         self._ambiguous_fingerprints: set[str] = set()
+        self._clear_listeners: list[Callable[[], None]] = []
 
     @property
     def session_key(self) -> str:
         """Opaque server-generated instance key; adapters never expose it to requests."""
         return self._session_key
 
-    def clear(self) -> None:
-        """Deterministically clear all session-scoped retrieval records."""
+    def register_clear_listener(self, callback: Callable[[], None]) -> None:
+        """Register a teardown callback invoked on explicit clear/close, not expiry."""
+        self._clear_listeners.append(callback)
+
+    def _clear_records(self) -> None:
         self._records.clear()
         self._ambiguous_fingerprints.clear()
         self._serialized_bytes = 2
+
+    def clear(self) -> None:
+        """Deterministically clear all session-scoped retrieval records."""
+        self._clear_records()
+        for callback in tuple(self._clear_listeners):
+            callback()
 
     def close(self) -> None:
         """Close the session and clear all retained history."""
@@ -199,7 +209,7 @@ class VideoReferenceSessionHistory:
         if self._closed:
             return False
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self.clear()
+            self._clear_records()
             self._poisoned = True
         return (type(session_key) is str and secrets.compare_digest(session_key, self._session_key)
                 and not self._poisoned)
@@ -215,7 +225,7 @@ class VideoReferenceSessionHistory:
         if self._closed or not secrets.compare_digest(session_key if type(session_key) is str else "", self._session_key):
             return
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self.clear()
+            self._clear_records()
             self._poisoned = True
             return
         if self._poisoned:
@@ -231,7 +241,7 @@ class VideoReferenceSessionHistory:
         if (len(self._records) + len(rows) > MAX_CANDIDATE_RECORDS
                 or self._serialized_bytes + sum(map(len, encoded)) + separators > MAX_HISTORY_BYTES):
             self._poisoned = True
-            self.clear()
+            self._clear_records()
             return
         for row, raw in zip(rows, encoded):
             self._serialized_bytes += len(raw) + (1 if self._records else 0)
@@ -270,48 +280,62 @@ class VideoReferenceSessionHistory:
         """Build the existing resolver view from canonical records at inspection time."""
         if not self._active(session_key):
             return {}
-        projection: dict[str, dict[str, object]] = {}
         grouped: dict[str, list[dict[str, object]]] = {}
         for record in self._records:
             fp = record.get("window_fingerprint")
             if isinstance(fp, str):
                 grouped.setdefault(fp, []).append(record)
+        projection: dict[str, dict[str, object]] = {}
         for fp, rows in grouped.items():
             if fp in self._ambiguous_fingerprints:
                 projection[fp] = {"retrieval_history_status": "AMBIGUOUS"}
                 continue
-            row = rows[-1]
-            bindings = row.get("occurrence_bindings")
-            has_occurrence = (
-                isinstance(row.get("source_revision_id"), str)
-                and isinstance(row.get("occurrence_id"), str)
-            ) or any(
-                isinstance(binding, Mapping)
-                and isinstance(binding.get("source_revision_id"), str)
-                and isinstance(binding.get("occurrence_id"), str)
-                for binding in (bindings if isinstance(bindings, list) else ())
-            )
-            if not all(isinstance(row.get(field), str) and row.get(field) for field in _IDENTITY_FIELDS) or not has_occurrence:
-                continue
-            projection[fp] = {
-                **{k: row[k] for k in _IDENTITY_FIELDS if k in row},
-                "revision_id": row.get("index_revision_id"),
-                "source_revision_id": row.get("source_revision_id"),
-                "occurrence_id": row.get("occurrence_id"),
-                "occurrence_bindings": row.get("occurrence_bindings"),
-                "original_query": row.get("original_query"), "rank": row.get("rank"),
-                "score": row.get("score"), "dense_score": row.get("dense_score"),
-                "rrf_score": row.get("rrf_score"), "query_modality": row.get("query_modality"),
-                "query_id": row.get("query_id"),
-                "retrieval_history_status": "MATCHED",
-            }
-            projection[fp] = copy.deepcopy(projection[fp])
-            for key in ("query_media_sha256", "processor_receipt_sha256", "artifact_sha256"):
-                if key in row:
-                    projection[fp][key] = row[key]
-            if "processor_receipt" in row:
-                projection[fp]["processor_receipt"] = copy.deepcopy(row["processor_receipt"])
+            entry = _build_projection_entry(rows[-1])
+            if entry is not None:
+                projection[fp] = entry
         return projection
+
+
+def _has_valid_occurrence(row: Mapping[str, object], bindings: tuple[dict[str, str], ...]) -> bool:
+    if isinstance(row.get("source_revision_id"), str) and isinstance(row.get("occurrence_id"), str):
+        return True
+    return any("source_revision_id" in b and "occurrence_id" in b for b in bindings)
+
+
+def _copy_optional_projection_fields(entry: dict[str, object], row: Mapping[str, object]) -> None:
+    if row.get("source_sha256") is not None:
+        entry["source_sha256"] = row["source_sha256"]
+    for key in ("query_media_sha256", "processor_receipt_sha256", "artifact_sha256"):
+        if key in row:
+            entry[key] = row[key]
+    if "processor_receipt" in row:
+        entry["processor_receipt"] = copy.deepcopy(row["processor_receipt"])
+
+
+def _has_identity_fields(row: Mapping[str, object]) -> bool:
+    return all(isinstance(row.get(field), str) and row.get(field) for field in _IDENTITY_FIELDS)
+
+
+def _build_projection_entry(row: Mapping[str, object]) -> dict[str, object] | None:
+    bindings = normalize_occurrence_bindings(row.get("occurrence_bindings"))
+    if not _has_identity_fields(row) or not _has_valid_occurrence(row, bindings):
+        return None
+    entry: dict[str, object] = {
+        **{k: row[k] for k in _IDENTITY_FIELDS if k in row},
+        "source_revision_id": row.get("source_revision_id"),
+        "occurrence_id": row.get("occurrence_id"),
+        "occurrence_bindings": bindings,
+        "original_query": row.get("original_query"),
+        "rank": row.get("rank"),
+        "score": row.get("score"),
+        "dense_score": row.get("dense_score"),
+        "rrf_score": row.get("rrf_score"),
+        "query_modality": row.get("query_modality"),
+        "query_id": row.get("query_id"),
+        "retrieval_history_status": "MATCHED",
+    }
+    _copy_optional_projection_fields(entry, row)
+    return copy.deepcopy(entry)
 
 
 VideoReferenceSessionLedger = VideoReferenceSessionHistory

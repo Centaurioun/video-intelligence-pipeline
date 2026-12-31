@@ -379,7 +379,14 @@ __all__ = [
 ]
 
 
-def _register_reference_search(handlers, video_reference_context, video_reference_session_history, resolver_history):
+def _wire_video_history_clear_listener(video_session_history: object | None, visual_tool: object) -> None:
+    register_clear = getattr(video_session_history, "register_clear_listener", None)
+    clear_cache = getattr(visual_tool, "clear_session_cache", None)
+    if callable(register_clear) and callable(clear_cache):
+        register_clear(clear_cache)
+
+
+def _register_reference_search(handlers, video_reference_context, video_reference_session_history):
     from .video_reference_session import VideoReferenceSessionHistory
 
     if not isinstance(video_reference_session_history, VideoReferenceSessionHistory):
@@ -388,7 +395,6 @@ def _register_reference_search(handlers, video_reference_context, video_referenc
         video_reference_context,
         session_history=video_reference_session_history,
         session_key=video_reference_session_history.session_key,
-        resolver_history=resolver_history,
     )
     handlers["search_by_video"] = video_reference_search
     return video_reference_search
@@ -501,7 +507,9 @@ def build_product_handlers(
 
     video_reference_search = None
     if is_video_reference_context_enabled(video_reference_context):
-        video_reference_search = _register_reference_search(handlers, video_reference_context, video_reference_session_history, resolver_history)
+        video_reference_search = _register_reference_search(
+            handlers, video_reference_context, video_reference_session_history,
+        )
 
     if visual_rag_config is not None:
         loaded_vis = (
@@ -509,11 +517,13 @@ def build_product_handlers(
             if isinstance(visual_rag_config, LoadedServerVisualRagContext)
             else load_server_visual_rag_context(Path(str(visual_rag_config)))
         )
-        handlers["inspect_visual_evidence"] = build_visual_evidence_tool(
+        visual_tool = build_visual_evidence_tool(
             loaded_vis,
             session_history=resolver_history,
-            refresh_session_history=(
-                getattr(video_reference_search, "refresh_resolver_projection", None)
+            video_projection_supplier=(
+                getattr(video_reference_search, "get_resolver_projection", None)
             ),
         )
+        _wire_video_history_clear_listener(video_reference_session_history, visual_tool)
+        handlers["inspect_visual_evidence"] = visual_tool
     return handlers
