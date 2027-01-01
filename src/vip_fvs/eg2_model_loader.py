@@ -31,6 +31,12 @@ from .eg2_runtime import (
     VideoEmbeddingBatch,
     ordered_video_window_fingerprint,
 )
+from ._eg2_artifact_io import (
+    compute_direct_modality_tokenizer_digest,
+    read_eg2_regular_file_bytes,
+    sha256_eg2_regular_file,
+    validate_eg2_model_root,
+)
 from .local_semantic import (
     CheckedLocalSemanticRuntime,
     CheckedRealEG2Runtime,
@@ -70,25 +76,44 @@ EG2_REQUIRED_ARTIFACTS: tuple[tuple[str, str | None], ...] = (
 )
 
 
+_DIRECT_MODALITY_TOKENIZER_NAMES: frozenset[str] = frozenset({
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model",
+    "tokenizer.model",
+    "added_tokens.json",
+})
+
+
+@dataclass(frozen=True, slots=True)
+class _VerifiedEG2InventoryDigests:
+    """Disk-verified digests extracted from ``verify_eg2_artifact_inventory``."""
+
+    weights_sha256: str
+    processor_digest: str
+    artifact_inventory_sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class _ExpectedEG2InventoryDigests:
+    """Caller-supplied expected digests for pre/post-load verification."""
+
+    weights_sha256: str
+    processor_digest: str
+    artifact_inventory_sha256: str | None
+
+
 def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(1024 * 1024):
-            h.update(chunk)
-    return h.hexdigest()
+    return sha256_eg2_regular_file(path, rel_label=str(path))
 
 
 def verify_eg2_artifact_inventory(model_root: str | Path) -> list[dict[str, object]]:
     """Read-only SHA-256 inventory over all explicitly enumerated EG2 local artifacts."""
-    root = Path(model_root)
-    if not root.is_dir():
-        raise FileNotFoundError(f"EG2_MODEL_ROOT_NOT_FOUND:{root}")
+    root = validate_eg2_model_root(model_root)
     inventory: list[dict[str, object]] = []
     for rel_path, expected_sha in EG2_REQUIRED_ARTIFACTS:
-        target = root / rel_path
-        if not target.is_file():
-            raise FileNotFoundError(f"EG2_ARTIFACT_MISSING:{rel_path}")
-        observed_sha = _sha256_file(target)
+        observed_sha = sha256_eg2_regular_file(root / rel_path, rel_label=rel_path)
         matched = expected_sha is not None and observed_sha == expected_sha
         if expected_sha is not None and not matched:
             raise ValueError(f"EG2_ARTIFACT_DIGEST_MISMATCH:{rel_path}")
@@ -102,6 +127,140 @@ def verify_eg2_artifact_inventory(model_root: str | Path) -> list[dict[str, obje
             }
         )
     return inventory
+
+
+def _read_direct_modality_json(root: Path, filename: str, *, invalid_code: str) -> dict[str, object]:
+    try:
+        raw = read_eg2_regular_file_bytes(root / filename, rel_label=filename)
+    except FileNotFoundError as exc:
+        raise ValueError(invalid_code) from exc
+    parsed = json.loads(raw.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError(invalid_code)
+    return parsed
+
+
+def _extract_effective_modality_config(sentence_config: dict[str, object]) -> dict[str, object]:
+    modality_config = sentence_config.get("modality_config")
+    if not isinstance(modality_config, dict) or "message" not in modality_config:
+        raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
+    return {key: value for key, value in modality_config.items() if key != "message"}
+
+
+def _verify_direct_modality_config(root: Path, expected_sha256: str) -> None:
+    sentence_config = _read_direct_modality_json(
+        root, "sentence_bert_config.json", invalid_code="EG2_DIRECT_MODALITY_CONFIG_INVALID",
+    )
+    effective_config = _extract_effective_modality_config(sentence_config)
+    effective_digest = hashlib.sha256(json.dumps(
+        effective_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+    ).encode("utf-8")).hexdigest()
+    if effective_digest != expected_sha256:
+        raise ValueError("EG2_DIRECT_MODALITY_CONFIG_DIGEST_MISMATCH")
+
+
+def _verify_direct_modality_prompt(root: Path, identity: DirectModalityEG2Identity) -> None:
+    st_config = _read_direct_modality_json(
+        root, "config_sentence_transformers.json", invalid_code="EG2_DIRECT_MODALITY_PROMPT_CONFIG_INVALID",
+    )
+    prompts = st_config.get("prompts")
+    if not isinstance(prompts, dict):
+        raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
+    if prompts.get(identity.prompt_name) != identity.prompt_text:
+        raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
+
+
+def _verify_direct_modality_tokenizer(root: Path, expected_sha256: str) -> None:
+    tokenizer_digest = compute_direct_modality_tokenizer_digest(root, _DIRECT_MODALITY_TOKENIZER_NAMES)
+    if tokenizer_digest != expected_sha256:
+        raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_DIGEST_MISMATCH")
+
+
+def _verify_direct_modality_disk_artifacts(
+    model_root: str | Path,
+    direct_modality_identity: DirectModalityEG2Identity,
+) -> None:
+    """Verify direct-modality config, prompt, and tokenizer files without following symlinks."""
+    root = validate_eg2_model_root(model_root)
+    _verify_direct_modality_config(root, direct_modality_identity.effective_modality_config_sha256)
+    _verify_direct_modality_prompt(root, direct_modality_identity)
+    _verify_direct_modality_tokenizer(root, direct_modality_identity.tokenizer_inventory_sha256)
+
+
+def _require_observed_sha256(
+    by_path: Mapping[object, dict[str, object]],
+    rel_path: str,
+    *,
+    phase: str,
+) -> str:
+    entry = by_path.get(rel_path)
+    if not isinstance(entry, dict):
+        raise ValueError(f"EG2_ARTIFACT_INVENTORY_INVALID:{phase}")
+    sha = entry.get("observed_sha256")
+    if not isinstance(sha, str) or len(sha) != 64:
+        raise ValueError(f"EG2_ARTIFACT_INVENTORY_INVALID:{phase}")
+    return sha
+
+
+def _extract_verified_inventory_digests(
+    inventory: list[dict[str, object]],
+    *,
+    phase: str,
+) -> _VerifiedEG2InventoryDigests:
+    inventory_sha256 = hashlib.sha256(canonical_json(inventory).encode("utf-8")).hexdigest()
+    by_path = {entry.get("path"): entry for entry in inventory if isinstance(entry, dict)}
+    weights_sha256 = _require_observed_sha256(by_path, "model.safetensors", phase=phase)
+    processor_digest = _require_observed_sha256(by_path, "processor_config.json", phase=phase)
+    return _VerifiedEG2InventoryDigests(
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=inventory_sha256,
+    )
+
+
+def _assert_digests_match_expected(
+    observed: _VerifiedEG2InventoryDigests,
+    expected: _ExpectedEG2InventoryDigests,
+    *,
+    phase: str,
+) -> None:
+    if observed.weights_sha256 != expected.weights_sha256:
+        raise ValueError(f"EG2_WEIGHTS_DIGEST_MISMATCH:{phase}")
+    if observed.processor_digest != expected.processor_digest:
+        raise ValueError(f"EG2_PROCESSOR_DIGEST_MISMATCH:{phase}")
+    if expected.artifact_inventory_sha256 is None:
+        return
+    if observed.artifact_inventory_sha256 != expected.artifact_inventory_sha256:
+        raise ValueError(f"EG2_ARTIFACT_INVENTORY_DIGEST_MISMATCH:{phase}")
+
+
+def _verify_eg2_inventory_digests(
+    model_root: str | Path,
+    expected: _ExpectedEG2InventoryDigests,
+    *,
+    direct_modality_identity: DirectModalityEG2Identity | None,
+    phase: str,
+) -> _VerifiedEG2InventoryDigests:
+    """Verify disk artifact inventory and match against caller and identity digests."""
+    inventory = verify_eg2_artifact_inventory(model_root)
+    observed = _extract_verified_inventory_digests(inventory, phase=phase)
+    _assert_digests_match_expected(observed, expected, phase=phase)
+    if direct_modality_identity is not None:
+        identity_expected = _ExpectedEG2InventoryDigests(
+            weights_sha256=direct_modality_identity.weights_sha256,
+            processor_digest=direct_modality_identity.processor_digest,
+            artifact_inventory_sha256=direct_modality_identity.model_inventory_sha256,
+        )
+        _assert_digests_match_expected(observed, identity_expected, phase=phase)
+    return observed
+
+
+def _assert_postload_digests_unchanged(
+    preload: _VerifiedEG2InventoryDigests,
+    postload: _VerifiedEG2InventoryDigests,
+) -> None:
+    if postload != preload:
+        raise ValueError("EG2_POSTLOAD_ARTIFACT_INVENTORY_CHANGED")
 
 
 def sample_local_mps_resources(
@@ -415,47 +574,7 @@ def load_controlled_local_eg2_runtime(
     if representation_version == "direct-modality-v2":
         if type(direct_modality_identity) is not DirectModalityEG2Identity:
             raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
-        config_path = Path(model_root) / "sentence_bert_config.json"
-        if config_path.is_symlink() or not config_path.is_file():
-            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
-        sentence_config = json.loads(config_path.read_text(encoding="utf-8"))
-        modality_config = sentence_config.get("modality_config")
-        if not isinstance(modality_config, dict) or "message" not in modality_config:
-            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
-        effective_config = {key: value for key, value in modality_config.items() if key != "message"}
-        effective_digest = hashlib.sha256(json.dumps(
-            effective_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-            allow_nan=False,
-        ).encode("utf-8")).hexdigest()
-        if effective_digest != direct_modality_identity.effective_modality_config_sha256:
-            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_DIGEST_MISMATCH")
-        st_config_path = Path(model_root) / "config_sentence_transformers.json"
-        if st_config_path.is_symlink() or not st_config_path.is_file():
-            raise ValueError("EG2_DIRECT_MODALITY_PROMPT_CONFIG_INVALID")
-        st_config = json.loads(st_config_path.read_text(encoding="utf-8"))
-        prompts = st_config.get("prompts")
-        if (not isinstance(prompts, dict)
-                or prompts.get(direct_modality_identity.prompt_name) != direct_modality_identity.prompt_text):
-            raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
-        tokenizer_names = {
-            "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
-            "spiece.model", "tokenizer.model", "added_tokens.json",
-        }
-        tokenizer_entries = []
-        for path in sorted(Path(model_root).rglob("*")):
-            if path.is_symlink() or not path.is_file() or path.name not in tokenizer_names:
-                continue
-            tokenizer_entries.append({
-                "path": path.relative_to(model_root).as_posix(),
-                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            })
-        if not tokenizer_entries:
-            raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_INVENTORY_MISSING")
-        tokenizer_digest = hashlib.sha256(json.dumps(
-            tokenizer_entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-        ).encode("utf-8")).hexdigest()
-        if tokenizer_digest != direct_modality_identity.tokenizer_inventory_sha256:
-            raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_DIGEST_MISMATCH")
+        _verify_direct_modality_disk_artifacts(model_root, direct_modality_identity)
         profiles = _build_direct_modality_eg2_profiles(direct_modality_identity)
         if expected_profile_fingerprints != tuple(p.profile_fingerprint for p in profiles):
             raise ValueError("EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH")
@@ -643,8 +762,22 @@ def load_controlled_local_eg2_runtime(
         elif (personal_local_gate is None and personal_local_search_gate is None
               and personal_local_library_search_gate is None):
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
+        if model_revision != direct_modality_identity.model_revision:
+            raise ValueError("EG2_DIRECT_MODALITY_MODEL_REVISION_MISMATCH")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
+
+    expected_digests = _ExpectedEG2InventoryDigests(
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=artifact_inventory_sha256,
+    )
+    preload_digests = _verify_eg2_inventory_digests(
+        model_root,
+        expected_digests,
+        direct_modality_identity=direct_modality_identity,
+        phase="pre_load",
+    )
 
     controlled_resource_path = (
         personal_local_library_search_gate is not None
@@ -691,8 +824,18 @@ def load_controlled_local_eg2_runtime(
     )
     if representation_version == "direct-modality-v2" and _after_physical_load is not None:
         _after_physical_load()
+    postload_digests = _verify_eg2_inventory_digests(
+        model_root,
+        expected_digests,
+        direct_modality_identity=direct_modality_identity,
+        phase="post_load",
+    )
+    _assert_postload_digests_unchanged(preload_digests, postload_digests)
     if representation_version == "direct-modality-v2":
         import copy
+
+        # Additional tokenizer files are outside the fixed twelve-file inventory.
+        _verify_direct_modality_tokenizer(Path(model_root), direct_modality_identity.tokenizer_inventory_sha256)
 
         module = model[0]
         modality_config = getattr(module, "modality_config", None)
@@ -815,9 +958,9 @@ def load_controlled_local_eg2_runtime(
     else:
         point_profile, video_profile = _build_real_eg2_profiles(
             model_revision=model_revision,
-            weights_sha256=weights_sha256,
-            processor_digest=processor_digest,
-            artifact_inventory_sha256=artifact_inventory_sha256,
+            weights_sha256=postload_digests.weights_sha256,
+            processor_digest=postload_digests.processor_digest,
+            artifact_inventory_sha256=postload_digests.artifact_inventory_sha256,
         )
     is_test = bool(_sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test)
     point_rt = _bind_controlled_real_eg2_runtime(
@@ -1138,16 +1281,20 @@ def load_real_eg2_session_bundle(
     ):
         raise ValueError("REAL_EG2_EXPECTED_RECEIPT_SHA256_INVALID")
 
-    root = Path(model_root)
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError("REAL_EG2_MODEL_ROOT_INVALID")
+    # Validate the original paths before resolution can erase symlink ancestors.
+    try:
+        root = validate_eg2_model_root(model_root)
+    except (OSError, ValueError) as exc:
+        raise ValueError("REAL_EG2_MODEL_ROOT_INVALID") from exc
     resolved_root = root.resolve()
 
     rpath = Path(receipt_path)
-    if rpath.is_symlink() or not rpath.is_file():
-        raise ValueError("REAL_EG2_RECEIPT_PATH_INVALID")
+    try:
+        receipt_bytes = read_eg2_regular_file_bytes(rpath, rel_label="receipt")
+    except (OSError, ValueError) as exc:
+        raise ValueError("REAL_EG2_RECEIPT_PATH_INVALID") from exc
     resolved_receipt = rpath.resolve()
-    receipt = json.loads(resolved_receipt.read_text(encoding="utf-8"))
+    receipt = json.loads(receipt_bytes.decode("utf-8"))
     if not isinstance(receipt, dict):
         raise ValueError("REAL_EG2_RECEIPT_INVALID")
     observed_receipt_sha256 = hashlib.sha256(canonical_json(receipt).encode("utf-8")).hexdigest()

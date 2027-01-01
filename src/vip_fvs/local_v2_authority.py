@@ -20,6 +20,7 @@ from pathlib import Path
 import stat
 import subprocess
 import time
+from types import MappingProxyType
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
@@ -72,6 +73,13 @@ _ORDINARY_V2_BUILD_HELPER_DEADLINE: ContextVar[float | None] = ContextVar(
     "ordinary_v2_build_helper_deadline", default=None,
 )
 _DEFAULT_HELPER_TIMEOUT_SECONDS = 10.0
+# Serving also verifies source rights and output evidence under their own purposes.
+_OWNER_LOCAL_PURPOSE_ROLES: Mapping[str, str] = MappingProxyType({
+    "ORDINARY_V2_BUILD": "BUILD",
+    "ORDINARY_V2_SOURCE_RIGHTS": "BUILD",
+    "ORDINARY_V2_OUTPUT_ATTESTATION": "OUTPUT_ATTESTATION",
+    "LOCAL_V2_SERVING": "RETRIEVAL",
+})
 
 
 class LocalV2AuthorityDenied(ValueError):
@@ -162,6 +170,7 @@ class LocalV2StartupConfig:
     output_trust_status_sha256: str
     config_sha256: str
     canonical_bytes: bytes = field(repr=False, compare=False)
+    release_manifest_sha256: str | None = None
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -177,8 +186,15 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
     expected = _check_digest(expected_config_sha256, "expected startup config digest")
     if type(raw_config) is not bytes or hashlib.sha256(raw_config).hexdigest() != expected:
         raise LocalV2AuthorityDenied("startup config digest mismatch")
-    doc = _canonical_document(raw_config, _STARTUP_CONFIG_FIELDS, "startup config")
-    if doc["schema_id"] != _STARTUP_CONFIG_SCHEMA:
+    fields = _STARTUP_CONFIG_FIELDS
+    try:
+        doc = _canonical_document(raw_config, fields, "startup config")
+    except LocalV2AuthorityDenied:
+        fields = fields | {"release_manifest_sha256"}
+        doc = _canonical_document(raw_config, fields, "startup config")
+    schema = ("vip_fvs.local_v2_startup_config.v2" if "release_manifest_sha256" in fields
+              else _STARTUP_CONFIG_SCHEMA)
+    if doc["schema_id"] != schema:
         raise LocalV2AuthorityDenied("unsupported local V2 startup config schema")
     if type(doc["config_id"]) is not str or not doc["config_id"].strip():
         raise LocalV2AuthorityDenied("startup config id is invalid")
@@ -196,7 +212,7 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
         if not path.is_absolute() or str(path) != value or any(part in {".", ".."} for part in path.parts):
             raise LocalV2AuthorityDenied(f"startup config {name} must be an absolute normalized path")
         paths[name] = path
-    digests = {name: _check_digest(doc[name], f"startup config {name}") for name in _STARTUP_CONFIG_FIELDS if name.endswith("sha256")}
+    digests = {name: _check_digest(doc[name], f"startup config {name}") for name in fields if name.endswith("sha256")}
     if (paths["model_root"] == paths["reservation_root"] or paths["reservation_root"].is_relative_to(paths["model_root"])
             or paths["index_root_path"] in (paths["model_root"], paths["reservation_root"])):
         raise LocalV2AuthorityDenied("reservation root must be separate from the model root")
@@ -359,7 +375,7 @@ def load_local_v2_trust_snapshot(
         raise LocalV2AuthorityDenied("trust config is not currently valid")
     owner_local_profile = None
     if config["classification"] == "OWNER_CONTROLLED_LOCAL":
-        owner_local_profile = _load_owner_local_deployment_profile()
+        owner_local_profile = _load_owner_local_deployment_profile(expected_purpose, now_utc=now)
         approved = owner_local_profile.parsed
         if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
             raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
@@ -391,21 +407,39 @@ def load_local_v2_trust_snapshot(
     )
 
 
-def _load_owner_local_deployment_profile():
+def _resolve_owner_local_role(expected_purpose: str) -> str:
+    """Map a local V2 purpose to its required operational role, failing closed."""
+    role = _OWNER_LOCAL_PURPOSE_ROLES.get(expected_purpose)
+    if role is None:
+        raise LocalV2AuthorityDenied(
+            f"owner-controlled local trust does not permit unmapped purpose {expected_purpose!r}"
+        )
+    return role
+
+
+def _load_owner_local_deployment_profile(expected_purpose: str, *, now_utc: datetime):
     """Load the independently root-pinned full deployment identity for production trust."""
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, _VERIFIED_CONFIG_SEAL, load_pinned_operational_trust_config,
+        require_pinned_operational_role,
     )
     from vip_fvs.pilot_authority import PilotAuthorityUnavailable
 
+    role = _resolve_owner_local_role(expected_purpose)
     try:
-        profile = load_pinned_operational_trust_config()
+        profile = load_pinned_operational_trust_config(now_utc=now_utc)
     except PilotAuthorityUnavailable as exc:
         raise LocalV2AuthorityDenied("owner-controlled local trust requires the pinned v3 deployment profile") from exc
     if (type(profile) is not VerifiedOperationalTrustConfig or profile._seal is not _VERIFIED_CONFIG_SEAL
             or profile.parsed.schema_id != "vip_fvs.operational_trust_config.v3"
             or profile.parsed.helper_identity.signer_profile != "APPLE_DEVELOPMENT_LOCAL_V1"):
         raise LocalV2AuthorityDenied("owner-controlled local trust requires the full pinned v3 deployment identity")
+    try:
+        require_pinned_operational_role(profile, role)
+    except PilotAuthorityUnavailable as exc:
+        raise LocalV2AuthorityDenied(
+            f"pinned operational trust profile does not permit role {role} for {expected_purpose}"
+        ) from exc
     return profile
 
 
