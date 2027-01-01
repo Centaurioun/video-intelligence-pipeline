@@ -6,7 +6,29 @@ from pathlib import Path
 import sys
 
 
-def main():
+_STARTUP_ERROR_CODES = {
+    "STORAGE_RELEASE_MISMATCH": "STORAGE_RELEASE_MISMATCH",
+    "STORAGE_INTERPRETER_MISMATCH": "STORAGE_INTERPRETER_MISMATCH",
+}
+
+
+def _classify_startup_error(exc):
+    if isinstance(exc, (RuntimeError, ValueError)):
+        return _STARTUP_ERROR_CODES.get(str(exc).strip(), "STORAGE_UNAVAILABLE")
+    if isinstance(exc, PermissionError):
+        return "PERMISSION_DENIED"
+    if isinstance(exc, FileNotFoundError):
+        return "FILE_NOT_FOUND"
+    return "STORAGE_UNAVAILABLE"
+
+
+def _emit_startup_error(exc, stream=None):
+    target = sys.stderr if stream is None else stream
+    target.write(json.dumps({"error_code": _classify_startup_error(exc)}, allow_nan=False) + "\n")
+    target.flush()
+
+
+def _run():
     os.umask(0o077)
     here = Path(__file__).resolve().parent
     workspace = here.parent
@@ -25,6 +47,16 @@ def main():
     os.environ.update(VIP_WORKSPACE=str(workspace), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     from vip_fvs.portable_settings import main as storage_main
     storage_main(workspace)
+
+
+def main():
+    try:
+        _run()
+    except SystemExit:
+        raise
+    except Exception as exc:
+        _emit_startup_error(exc)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

@@ -242,6 +242,15 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "query": {"type": "string"},
                 "top_k": _TOP_K,
                 "cursor": _CURSOR_SCHEMA,
+                "expand_terms": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Opt in to local terminology variants for unambiguous standalone terms. "
+                        "Keep the original query first and return query_assistance. "
+                        "Use the same setting for every cursor page."
+                    ),
+                },
                 "compact": {
                     "type": "boolean",
                     "default": False,

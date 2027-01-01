@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import anyio
+import pytest
 from mcp.client.session import ClientSession
 from mcp.shared.message import SessionMessage
-import pytest
 
 from vip_fvs import hybrid_product_serving, mcp_server, mcp_tools, video_serving
 from vip_fvs._mcp_image_reference import build_search_by_image_tool
@@ -17,7 +17,10 @@ from vip_fvs._mcp_retrieval_records import (
     _store_session_retrieval_history,
 )
 from vip_fvs._mcp_video_reference import build_search_by_video_reference_tool
-from vip_fvs._retrieval_history import SessionHistoryTransactionStore
+from vip_fvs._retrieval_history import (
+    SessionHistoryTransactionStore,
+    compose_resolver_history,
+)
 from vip_fvs.query_modality import QueryModality
 from vip_fvs.video_reference_session import VideoReferenceSessionHistory
 
@@ -527,7 +530,9 @@ def test_teardown_clears_staged_and_committed_and_preserves_video_reference_hook
     )
     assert delivered.is_error is False
     assert "wf-vref-1" in fresh_video_history.resolver_projection(fresh_video_history.session_key)
-    assert "wf-vref-1" in fresh_store
+    assert "wf-vref-1" not in fresh_store
+    composed = compose_resolver_history(fresh_store, fresh_handler.get_resolver_projection())
+    assert "wf-vref-1" in composed
     assert fresh_store.in_transaction is False
 
 
