@@ -4156,6 +4156,27 @@ final class BridgeEnvelopeTests: XCTestCase {
             requestID: "req-catalog-missing", operation: "library_catalog",
             arguments: ["limit": 10]
         ))
+        let catalogEnvelope = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-catalog", status: "OK", error_code: nil,
+            result: .object([
+                "status": .string("OK"),
+                "items": .array([]),
+                "total": .integer(0),
+                "offset": .integer(0),
+            ])
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(catalogEnvelope, operation: .library_catalog))
+        let generationBoundCatalogEnvelope = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-catalog-bound", status: "OK", error_code: nil,
+            result: .object([
+                "status": .string("OK"), "items": .array([]), "total": .integer(0),
+                "offset": .integer(0), "generation": .string(String(repeating: "a", count: 64)),
+            ])
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(generationBoundCatalogEnvelope, operation: .library_catalog))
+    }
+
+    func testLibraryCatalogOccurrenceFilterContracts() throws {
         let catalogFilteredOcc = try BridgeRequestContract.encode(
             requestID: "req-catalog-occ", operation: "library_catalog",
             arguments: ["library_id": "lib-1", "occurrence_id": "occ-850", "limit": 1, "offset": 0]
@@ -4180,24 +4201,6 @@ final class BridgeEnvelopeTests: XCTestCase {
                 arguments: badArguments
             ))
         }
-        let catalogEnvelope = RawBridgeTransportEnvelope(
-            protocol_version: 1, request_id: "req-catalog", status: "OK", error_code: nil,
-            result: .object([
-                "status": .string("OK"),
-                "items": .array([]),
-                "total": .integer(0),
-                "offset": .integer(0),
-            ])
-        )
-        XCTAssertNoThrow(try BridgeResponseContract.validate(catalogEnvelope, operation: .library_catalog))
-        let generationBoundCatalogEnvelope = RawBridgeTransportEnvelope(
-            protocol_version: 1, request_id: "req-catalog-bound", status: "OK", error_code: nil,
-            result: .object([
-                "status": .string("OK"), "items": .array([]), "total": .integer(0),
-                "offset": .integer(0), "generation": .string(String(repeating: "a", count: 64)),
-            ])
-        )
-        XCTAssertNoThrow(try BridgeResponseContract.validate(generationBoundCatalogEnvelope, operation: .library_catalog))
     }
 
     func testTopLevelErrorCodeValidationWithOptionalResult() throws {
