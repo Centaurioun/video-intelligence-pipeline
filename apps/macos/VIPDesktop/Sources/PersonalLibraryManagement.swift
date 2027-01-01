@@ -43,6 +43,8 @@ struct ManagedLibraryReply: Decodable {
         var id: String { library_id }
     }
     struct Hit: Decodable, Identifiable {
+        // Local rank before All Videos narrows the inspection to one hit. Never decoded.
+        var displayedSearchRank: Int?
         let occurrence_id, window_fingerprint: String
         let score: Double
         let stream_index: Int?
@@ -1345,7 +1347,8 @@ struct PersonalLibraryManagementView: View {
         guard let evidenceClass = hit.evidence_class, AssertionEvidenceClass.isValid(evidenceClass) else {
             return .invalid(message: "Assertion evidence class is unavailable for saving this hit.")
         }
-        return .valid(query: trimmed, rank: hitIndex + 1, evidenceClass: evidenceClass)
+        let rank = hits[hitIndex].displayedSearchRank ?? (hitIndex + 1)
+        return .valid(query: trimmed, rank: rank, evidenceClass: evidenceClass)
     }
 
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {

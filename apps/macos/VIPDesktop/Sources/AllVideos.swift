@@ -3,16 +3,21 @@ import SwiftUI
 struct AllVideosMatch: Identifiable {
     let library: ManagedLibraryReply.Item
     let generation: String
-    let hit: ManagedLibraryReply.Hit
+    var hit: ManagedLibraryReply.Hit
     var workspace: URL? = nil
     var id: String { library.id + ":" + generation + ":" + hit.id }
 
     static func ranked(_ input: [Self]) -> [Self] {
-        Array(input.sorted {
+        let ordered = input.sorted {
             if $0.hit.score != $1.hit.score { return $0.hit.score > $1.hit.score }
             if $0.library.id != $1.library.id { return $0.library.id < $1.library.id }
             return false
-        }.prefix(10))
+        }.prefix(10)
+        return ordered.enumerated().map { index, match in
+            var ranked = match
+            ranked.hit.displayedSearchRank = index + 1
+            return ranked
+        }
     }
 }
 

@@ -36,3 +36,25 @@ final class DiscoveryReturnTests: XCTestCase {
         XCTAssertFalse(saved.matches("dance", ["a", "2"]))
     }
 }
+
+extension AllVideosPortableTests {
+    func testSaveAfterInspectingSingleMatchPreservesDisplayedSearchRank() {
+        func match(_ library: String, _ score: Double) -> AllVideosMatch {
+            let hit = ManagedLibraryReply.Hit(
+                occurrence_id: library, window_fingerprint: "window", score: score,
+                start_pts: 1, end_pts_exclusive: 2, timebase_num: 1, timebase_den: 30,
+                evidence_class: "MATCHED")
+            return AllVideosMatch(library: .init(library_id: library, name: library),
+                                  generation: "gen", hit: hit)
+        }
+        let original = match("first", 0.4)
+        let ranked = AllVideosMatch.ranked([original, match("second", 0.9)])
+        let inspected = ranked[1].hit
+        XCTAssertEqual(PersonalLibraryManagementView.validatePersonalHitSaveProvenance(
+            query: "dance", hits: [inspected], hit: inspected),
+            .valid(query: "dance", rank: 2, evidenceClass: "MATCHED"))
+        XCTAssertEqual(PersonalLibraryManagementView.validatePersonalHitSaveProvenance(
+            query: "dance", hits: [original.hit], hit: original.hit),
+            .valid(query: "dance", rank: 1, evidenceClass: "MATCHED"))
+    }
+}
