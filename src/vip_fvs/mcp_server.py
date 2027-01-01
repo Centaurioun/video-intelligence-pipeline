@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections.abc import MutableMapping
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -14,6 +15,7 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from ._mcp_arguments import _ARGUMENT_VALIDATORS, _is_positive_int, _valid_arguments
+from ._retrieval_history import SessionHistoryTransactionStore
 from .mcp_tools import build_product_handlers
 from ._mcp_startup import (
     StartupSessions,
@@ -140,15 +142,37 @@ def _clear_handler_session_state(handler: Any) -> None:
         clear_cache()
 
 
+def _begin_session_history_transaction(
+    session_history: MutableMapping[str, dict[str, object]] | None,
+) -> None:
+    begin = getattr(session_history, "begin", None)
+    if callable(begin):
+        begin()
+
+
+def _finish_session_history_transaction(
+    session_history: MutableMapping[str, dict[str, object]] | None,
+    *,
+    commit: bool,
+) -> None:
+    action = getattr(session_history, "commit" if commit else "rollback", None)
+    if callable(action):
+        action()
+
+
 def _clear_server_session_state(
     active_handlers: dict[str, Any],
-    session_history: dict[str, dict[str, object]] | None,
+    session_history: MutableMapping[str, dict[str, object]] | None,
     video_reference_session_history: object | None,
 ) -> None:
     for handler in active_handlers.values():
         _clear_handler_session_state(handler)
-    if isinstance(session_history, dict):
-        session_history.clear()
+    rollback = getattr(session_history, "rollback", None)
+    if callable(rollback):
+        rollback()
+    clear = getattr(session_history, "clear", None)
+    if callable(clear):
+        clear()
     _reset_video_reference_history(video_reference_session_history)
 
 
@@ -171,16 +195,24 @@ def _execute_tool_call(
     args_dict: dict[str, Any],
     name: str,
     max_serialized_response_bytes: int,
+    *,
+    session_history: MutableMapping[str, dict[str, object]] | None = None,
 ) -> types.CallToolResult:
     discard = getattr(handler, "discard_session_history", None)
     if callable(discard):
         discard()
-    content, is_err = _invoke_handler(
-        handler,
-        args_dict,
-        tool_name=name,
-        max_serialized_response_bytes=max_serialized_response_bytes,
-    )
+    _begin_session_history_transaction(session_history)
+    try:
+        content, is_err = _invoke_handler(
+            handler,
+            args_dict,
+            tool_name=name,
+            max_serialized_response_bytes=max_serialized_response_bytes,
+        )
+    except BaseException:
+        _finish_session_history_transaction(session_history, commit=False)
+        raise
+    _finish_session_history_transaction(session_history, commit=not is_err)
     commit = getattr(handler, "commit_session_history", None)
     if not is_err and callable(commit):
         try:
@@ -198,7 +230,7 @@ def _make_server(
     personal_local_library_search_session: object | None = None,
     actual_pilot_retrieval_session: object | None = None,
     session_policy: PersonalMcpSessionPolicy | None = None,
-    session_history: dict[str, dict[str, object]] | None = None,
+    session_history: MutableMapping[str, dict[str, object]] | None = None,
     video_reference_session_history: object | None = None,
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> Server:
@@ -226,7 +258,11 @@ def _make_server(
             return error_result
         async with discovery_lock:
             return _execute_tool_call(
-                active_handlers[name], args_dict, name, max_serialized_response_bytes,
+                active_handlers[name],
+                args_dict,
+                name,
+                max_serialized_response_bytes,
+                session_history=session_history,
             )
 
     @asynccontextmanager
@@ -454,7 +490,7 @@ def _build_server(
         args, video_reference_context, bundle,
     )
     video_session_history = VideoReferenceSessionHistory()
-    session_history: dict[str, dict[str, object]] = {}
+    session_history = SessionHistoryTransactionStore()
     handlers = build_product_handlers(
         **build_core_handler_kwargs(args, paths, bundle),
         session_history=session_history,

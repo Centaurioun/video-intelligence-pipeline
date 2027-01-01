@@ -1602,6 +1602,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_mcp_session_history_transaction_staging.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_mcp_session_policy_and_query_history.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
