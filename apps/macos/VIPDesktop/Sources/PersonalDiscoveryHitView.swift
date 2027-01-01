@@ -628,6 +628,49 @@ struct PersonalResearchResults: View {
     }
 
     @MainActor
+    private func releaseCatalogLoadToken(
+        _ token: UUID,
+        context: PersonalSourceRequestContext
+    ) {
+        guard catalogLoadToken == token else { return }
+        catalogLoadToken = nil
+        if context.isCurrent(catalogContext, taskCancelled: false) {
+            catalogState.isLoading = false
+        }
+    }
+
+    @MainActor
+    private func loadNextCatalogPageIfCurrent(
+        context: PersonalSourceRequestContext,
+        pagesFetched: Int
+    ) async -> Bool {
+        guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return false }
+        let input = ResearchSourceCatalogPaginationInput(
+            state: catalogState,
+            hasSelectedHit: selectedHit != nil,
+            hasSelectedSource: selectedSource != nil,
+            pagesFetched: pagesFetched
+        )
+        guard ResearchResultProjection.shouldLoadNextCatalogPage(input) else { return false }
+        catalogState.isLoading = true
+        let priorCount = sources.count
+        let accepted = await fetchNextCatalogPage(context: context)
+        return accepted && sources.count > priorCount
+    }
+
+    @MainActor
+    private func recordLoadedCatalogPage(
+        manualBatch: Bool,
+        manualPagesFetched: inout Int
+    ) {
+        if manualBatch {
+            manualPagesFetched += 1
+        } else {
+            automaticPagesLoaded += 1
+        }
+    }
+
+    @MainActor
     private func loadSourceCatalogPages(
         context: PersonalSourceRequestContext,
         manualBatch: Bool
@@ -638,35 +681,14 @@ struct PersonalResearchResults: View {
         }
         let token = UUID()
         catalogLoadToken = token
-        defer {
-            if catalogLoadToken == token {
-                catalogLoadToken = nil
-                if context.isCurrent(catalogContext, taskCancelled: false) {
-                    catalogState.isLoading = false
-                }
-            }
-        }
+        defer { releaseCatalogLoadToken(token, context: context) }
 
         var manualPagesFetched = 0
-        while context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) {
-            let pagesFetched = manualBatch ? manualPagesFetched : automaticPagesLoaded
-            let input = ResearchSourceCatalogPaginationInput(
-                state: catalogState,
-                hasSelectedHit: selectedHit != nil,
-                hasSelectedSource: selectedSource != nil,
-                pagesFetched: pagesFetched
-            )
-            guard ResearchResultProjection.shouldLoadNextCatalogPage(input) else { return }
-            catalogState.isLoading = true
-            let priorCount = sources.count
-            let accepted = await fetchNextCatalogPage(context: context)
-            guard accepted else { return }
-            if manualBatch {
-                manualPagesFetched += 1
-            } else {
-                automaticPagesLoaded += 1
-            }
-            if sources.count <= priorCount { return }
+        while await loadNextCatalogPageIfCurrent(
+            context: context,
+            pagesFetched: manualBatch ? manualPagesFetched : automaticPagesLoaded
+        ) {
+            recordLoadedCatalogPage(manualBatch: manualBatch, manualPagesFetched: &manualPagesFetched)
         }
     }
 
