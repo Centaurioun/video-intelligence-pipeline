@@ -455,8 +455,8 @@ final class PersonalLibraryManagementModel: ObservableObject {
         detail: ManagedLibraryReply? = nil,
         statusPollDelay: Duration = PersonalLibraryManagementModel.defaultStatusPollDelay,
         statusRetryDelays: [Duration] = PersonalLibraryManagementModel.defaultStatusRetryDelays,
-        statusSleep: @escaping SleepHandler = { try await Task.sleep(for: $0) },
-        manageHandler: ManageHandler? = nil
+        manageHandler: ManageHandler? = nil,
+        statusSleep: @escaping SleepHandler = { try await Task.sleep(for: $0) }
     ) {
         self.libraries = libraries
         self.selection = selection

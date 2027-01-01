@@ -1016,8 +1016,7 @@ extension PersonalLibraryManagementTests {
             selection: "lib-1",
             statusPollDelay: pollDelay,
             statusRetryDelays: retryDelays,
-            statusSleep: statusSleep
-        ) { operation, _ in
+            manageHandler: { operation, _ in
             switch operation {
             case .library_index:
                 return replies.index
@@ -1029,7 +1028,8 @@ extension PersonalLibraryManagementTests {
             default:
                 throw BridgeError.unsupportedOperation
             }
-        }
+            }, statusSleep: statusSleep
+        )
     }
 
     @MainActor
