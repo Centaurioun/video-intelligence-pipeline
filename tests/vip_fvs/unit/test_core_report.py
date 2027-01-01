@@ -269,3 +269,22 @@ def test_validate_preserves_stage_error_precedence():
     with pytest.raises(ValueError, match="^CORE_REPORT_DIGEST_MISMATCH$"):
         validate_core_semantic_report(report)
 
+
+@pytest.mark.parametrize(
+    ("bad_point", "bad_timebase", "code"),
+    [
+        (True, False, "CORE_REPORT_SEMANTIC_POINT_INVALID"),
+        (False, True, "TIMEBASE_INVALID"),
+        (True, True, "CORE_REPORT_SEMANTIC_POINT_INVALID"),
+    ],
+)
+def test_point_shape_precedes_timebase_formatting(bad_point, bad_timebase, code):
+    hit_report = _report()
+    hit = hit_report["matches"][0]
+    if bad_point:
+        hit["approx_semantic_location"]["start"] = 0
+    if bad_timebase:
+        # True compares equal to the source numerator 1 but is not a valid integer.
+        hit["timebase"]["num"] = True
+    with pytest.raises(ValueError, match=f"^{code}$"):
+        validate_core_semantic_report(hit_report)

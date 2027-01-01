@@ -170,8 +170,15 @@ def _validate_hit_location_and_evidence(hit: Mapping[str, Any], hit_tb: Mapping[
     point = hit.get("approx_semantic_location")
     if not isinstance(point, Mapping) or (point.get("location_kind"), point.get("time_domain")) != ("POINT", "semantic_seconds"):
         raise ValueError("CORE_REPORT_SEMANTIC_LOCATION_INVALID")
-    expected_pos = format_rational_seconds(hit["source_pts"], hit_tb["num"], hit_tb["den"])
-    if "start" in point or "end" in point or (point.get("window_width_seconds"), point.get("position_seconds")) != ("NOT_OBSERVED", expected_pos):
+    # Reject interval-shaped points before interpreting their timebase.
+    if (
+        "start" in point
+        or "end" in point
+        or point.get("window_width_seconds") != "NOT_OBSERVED"
+        or point.get("position_seconds") != format_rational_seconds(
+            hit["source_pts"], hit_tb["num"], hit_tb["den"],
+        )
+    ):
         raise ValueError("CORE_REPORT_SEMANTIC_POINT_INVALID")
     relevance = hit.get("relevance")
     if not isinstance(relevance, Mapping) or relevance.get("evidence_class") != "MATCHED" or relevance.get("binding_eligible") is not False:
