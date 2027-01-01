@@ -537,7 +537,7 @@ def _verify_graph_nodes_and_edges(nodes: Any, edges: Any, refusal_code: str) -> 
 
 def _verify_relation_inventory(
     evidence: Mapping[str, Any], included_ids: list[str],
-) -> tuple[Mapping[str, Any], list[tuple[str, ...]]]:
+) -> tuple[Mapping[str, Any], tuple[tuple[str, ...], ...]]:
     rel = evidence.get("relation_inventory")
     _require(isinstance(rel, Mapping), "EVIDENCE_INCOMPLETE")
     _require(isinstance(rel.get("nodes"), list) and isinstance(rel.get("edges"), list), "EVIDENCE_INCOMPLETE")
@@ -552,7 +552,7 @@ def _verify_relation_inventory(
     return rel, components
 
 
-def _build_component_map(components: list[tuple[str, ...]]) -> tuple[dict[str, str], set[str]]:
+def _build_component_map(components: tuple[tuple[str, ...], ...]) -> tuple[dict[str, str], set[str]]:
     comp_id_for: dict[str, str] = {}
     expected_ids: set[str] = set()
     for component in components:
@@ -566,7 +566,7 @@ def _build_component_map(components: list[tuple[str, ...]]) -> tuple[dict[str, s
 def _verify_split_allocations(
     evidence: Mapping[str, Any],
     rel: Mapping[str, Any],
-    components: list[tuple[str, ...]],
+    components: tuple[tuple[str, ...], ...],
 ) -> _VerifiedGate0Graph:
     comp_id_for, expected_component_ids = _build_component_map(components)
     split = evidence.get("split")

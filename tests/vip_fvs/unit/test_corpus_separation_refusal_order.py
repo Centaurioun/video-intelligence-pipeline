@@ -86,15 +86,30 @@ def test_resolve_artifact_missing_file_chains_oserror_and_rejects_empty_path(tmp
         cs.resolve_artifact(root, "")
 
 
-def test_validate_attestation_rejects_negative_node_count_and_chains_digest_error() -> None:
+@pytest.mark.parametrize("node_count", [0, -1, True])
+def test_validate_node_count_with_both_digests_current(node_count: int) -> None:
     attestation = base._verify(base._fixture(), _auth())
-    attestation["candidate_relation_coverage"]["declared_node_count"] = -1
+    coverage = attestation["candidate_relation_coverage"]
+    coverage["declared_node_count"] = node_count
+    # Exercise the count guard independently of either digest mismatch.
+    projection = {key: attestation[key] for key in cs._ATTESTATION_INPUT_KEYS}
+    projection["candidate_relation_coverage"] = {
+        key: coverage[key] for key in (
+            "declared_universe_digest", "declared_node_count", "claimed_coverage_status", "method_ref",
+        )
+    }
+    attestation["deterministic_input_digest"] = base._digest(projection)
     body = dict(attestation)
     body.pop("attestation_digest")
     attestation["attestation_digest"] = base._digest(body)
+    if node_count == 0:
+        cs.validate_attestation(attestation)
+        return
     with pytest.raises(cs.CorpusSeparationError, match="ATTESTATION_DIGEST_MISMATCH"):
         cs.validate_attestation(attestation)
 
+
+def test_validate_attestation_chains_digest_error() -> None:
     bad = base._verify(base._fixture(), _auth())
     bad["corpus_id"] = float("nan")
     with pytest.raises(cs.CorpusSeparationError, match="ATTESTATION_DIGEST_MISMATCH") as exc_info:
