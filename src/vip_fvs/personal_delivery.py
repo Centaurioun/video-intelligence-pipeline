@@ -64,6 +64,7 @@ from ._personal_delivery_mcp import (
     McpDispatchContext,
     PERSONAL_MCP_ERROR_CODES as _PERSONAL_MCP_ERROR_CODES,
     attach_personal_mcp_search_extensions,
+    build_main_session_policy,
     check_personal_mcp_preconditions,
     dispatch_personal_mcp_view,
     effective_personal_mcp_policy,
@@ -1006,21 +1007,19 @@ def main():
     if mode == "owner":
         run_owner(state, config)
         return
-    from .portable_catalog import grants
-    reader_ids = grants(workspace) if mode == "mcp" and allowed is None else frozenset()
     allow_frames = settings.get("allow_mcp_frame_disclosure") is True
+    session_policy = (
+        build_main_session_policy(workspace, state, allowed, allow_frames)
+        if mode == "mcp"
+        else None
+    )
     run_surface(
         mode,
         state,
         config,
         allowed,
         moment_opener=_release_moment_opener(workspace, release) if mode == "mcp" else None,
-        session_policy=PersonalMcpSessionPolicy(
-            session_id=f"mcp-{uuid.uuid4().hex}",
-            allow_all_registered=allowed is not None,
-            allowed_library_ids=reader_ids,
-            allow_frame_bytes=allow_frames,
-        ),
+        session_policy=session_policy,
         frame_policy=FrameDisclosurePolicy(allow_frame_disclosure=allow_frames),
     )
 
