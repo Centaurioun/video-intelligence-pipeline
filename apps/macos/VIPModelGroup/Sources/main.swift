@@ -2,7 +2,7 @@ import Foundation
 import Security
 import Darwin
 
-enum Failure: Error { case signing, group, socket, peer, frame, request, owner }
+enum Failure: Error { case restarting, signing, group, socket, peer, frame, request, owner }
 
 func signingTeam() throws -> String {
     var code: SecCode?
@@ -45,7 +45,12 @@ func endpoint(_ path: String, listenHere: Bool) throws -> Int32 {
             return listenHere ? Darwin.bind(fd, $0, len) : Darwin.connect(fd, $0, len)
         }
     }
-    guard rc == 0 else { close(fd); throw Failure.socket }
+    guard rc == 0 else {
+        let reason = errno
+        close(fd)
+        if !listenHere && (reason == ENOENT || reason == ECONNREFUSED) { throw Failure.restarting }
+        throw Failure.socket
+    }
     return fd
 }
 
@@ -98,10 +103,17 @@ func serve(_ fd: Int32, team: String, owner: String) throws {
           let scoped = authorized(raw) else { throw Failure.request }
     let request = try JSONSerialization.data(withJSONObject: scoped, options: .withoutEscapingSlashes)
     guard request.count <= limit else { throw Failure.frame }
-    var st = stat()
-    guard lstat(owner, &st) == 0, st.st_uid == getuid(), st.st_mode & 0o077 == 0,
-          st.st_mode & S_IFMT == S_IFSOCK else { throw Failure.owner }
-    let service = try endpoint(owner, listenHere: false)
+    guard let deadline = scoped["deadline_monotonic_ns"] as? UInt64 else { throw Failure.request }
+    let service = try connectBeforeSend(deadline: deadline) {
+        var st = stat()
+        guard lstat(owner, &st) == 0 else {
+            if errno == ENOENT { throw Failure.restarting }
+            throw Failure.owner
+        }
+        guard st.st_uid == getuid(), st.st_mode & 0o077 == 0,
+              st.st_mode & S_IFMT == S_IFSOCK else { throw Failure.owner }
+        return try endpoint(owner, listenHere: false)
+    }
     defer { close(service) }
     try configure(service, seconds: 150)
     try writeMessage(service, request)

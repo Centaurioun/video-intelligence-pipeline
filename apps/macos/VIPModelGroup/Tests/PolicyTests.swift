@@ -19,3 +19,23 @@ final class PolicyTests: XCTestCase {
         }
     }
 }
+
+extension PolicyTests {
+    func testRecoveryOnlyRetriesBeforeSending() throws {
+        var tries = 0
+        let descriptor = try connectBeforeSend(deadline: UInt64.max, pause: {}) {
+            tries += 1
+            if tries == 1 { throw Failure.restarting }
+            return 42
+        }
+        XCTAssertEqual(descriptor, 42)
+        XCTAssertEqual(tries, 2)
+        XCTAssertThrowsError(try connectBeforeSend(deadline: UInt64.max, pause: { XCTFail() }) {
+            throw Failure.owner
+        })
+        XCTAssertThrowsError(try connectBeforeSend(deadline: 1, pause: { XCTFail() }) {
+            XCTFail()
+            return 1
+        })
+    }
+}
