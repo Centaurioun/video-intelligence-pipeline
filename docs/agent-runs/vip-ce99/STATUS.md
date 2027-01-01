@@ -6,6 +6,8 @@ The Owner lifted the OP05 suspension after OP06 and requested P0-first parallel 
 
 ## Decision ledger
 
+The Owner directed all five tracks to run locally in parallel and deferred GitHub publication. The controller makes routine engineering decisions directly. The [local record](EVIDENCE.md) and signed integration branch supersede the remote draft for recovery. Do not replace them with a checkout of the older draft. No operational authority changed.
+
 VIP-CE99-EXCHANGE-0001 requested a single draft PR, generated-only engineering verification and opt-in local expansion. The designated Architect returned VIP-CE99-RUL-001, approving those limits and requiring independent review, conflict reconciliation, deterministic bounded expansion, unchanged default direct behavior, provenance, no egress and refusal regressions. The reported baseline and first schema result were provisionally accepted with Architect verification pending. Continue execution. No main merge or terminal grant.
 
 Any future protected request requires the exact candidate and runtime, trust, provenance, input admission, enforceable resource limits, containment, retention, abort conditions and independent verification. Historical B12 and personal pilot receipts grant no renewed execution. No new real-media or model processing, model download, external provider, migration, production signing or activation, Gate promotion or editing. CodeScene is OUT_OF_SCOPE — OWNER_EXCLUDED.
