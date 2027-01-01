@@ -3,6 +3,32 @@ import XCTest
 @testable import VIPDesktop
 
 final class PersonalLibraryManagementTests: XCTestCase {
+    func testUnverifiedCompletedLibraryOffersExplicitRebuild() throws {
+        let record = #"{"status":"OK","state":"COMPLETE","availability":"AVAILABLE","coverage":"INVALID","can_index":true,"error_code":"LIBRARY_INDEX_VERIFICATION_FAILED"}"#
+        let detail = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(record.utf8))
+        XCTAssertTrue(detail.mayStart)
+        XCTAssertEqual(detail.indexActionTitle, "Rebuild index")
+        XCTAssertTrue(detail.recoveryGuidance?.contains("Rebuild index") == true)
+        let disabled = record.replacingOccurrences(of: "true", with: "false")
+        let denied = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(disabled.utf8))
+        XCTAssertFalse(denied.mayStart)
+        XCTAssertTrue(denied.recoveryGuidance?.contains("permissions") == true)
+        XCTAssertFalse(detail.summary.contains("Complete"))
+        XCTAssertFalse(detail.summary.contains("Library Index Verification Failed"))
+    }
+
+    func testInvalidIndexDoesNotOverrideJobAndDriveRecovery() throws {
+        for (state, availability, expected) in [
+            ("COMPLETE", "OFFLINE", "Reconnect"),
+            ("INTERRUPTED_UNCERTAIN", "AVAILABLE", "interrupted"),
+            ("FAILED", "AVAILABLE", "retry")
+        ] {
+            let record = #"{"status":"OK","state":"\#(state)","availability":"\#(availability)","coverage":"INVALID","can_index":true}"#
+            let detail = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(record.utf8))
+            XCTAssertTrue(detail.recoveryGuidance?.contains(expected) == true)
+        }
+    }
+
     func testBrowserProgressIsOnlyVisibleDuringActiveJobs() {
         for state in ["PREPARING", "QUEUED", "RUNNING", "CANCELLING"] {
             XCTAssertTrue(ManagedLibraryReply.showsIndexProgress(state))
@@ -482,6 +508,37 @@ extension PersonalLibraryManagementTests {
     }
 
     @MainActor
+    func testPersonalCollectionMutationsRejectBusyStateWithoutClearingActiveOperation() async throws {
+        let model = DiscoveryModel()
+        let activeOp = UUID()
+        model.activeCollectionOperationID = activeOp
+        model.isWorking = true
+
+        do {
+            _ = try await model.createPersonalCollection(title: "Draft")
+            XCTFail("Expected staleOperation while another collection operation is active")
+        } catch BridgeError.staleOperation {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.staleOperation))
+        }
+
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        do {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-1", libraryID: "lib-1", generationID: "g1",
+                hit: hit, query: "jump", rank: 1, evidenceClass: "MATCHED"
+            )
+            XCTFail("Expected staleOperation while another collection operation is active")
+        } catch BridgeError.staleOperation {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.staleOperation))
+        }
+
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.activeCollectionOperationID, activeOp)
+    }
+
+    @MainActor
     func testPersonalLibraryManagementModelReconcilesInterruptedJobAndRefreshesStatus() async throws {
         let interruptedJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"INTERRUPTED_UNCERTAIN","job_id":"job-1","execution_id":"exec-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true}"#.utf8)
         let failedAfterReconcileJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED","job_id":"job-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true,"error_code":"RECONCILED_AFTER_INTERRUPTION"}"#.utf8)
@@ -774,5 +831,379 @@ extension PersonalLibraryManagementTests {
         XCTAssertTrue(succeeded)
         XCTAssertEqual(createdLibraryIDs, ["lib-created-99"])
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
+    }
+
+    @MainActor
+    func testWarmingAndStartupTimeoutErrorsShowAccurateGuidanceWithoutMultiClientHint() async {
+        let timeoutModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.transportUncertain("pipe_read_timeout")
+        }
+        _ = await timeoutModel.perform(.library_list)
+        XCTAssertTrue(timeoutModel.message.contains("timed out"))
+        XCTAssertTrue(timeoutModel.message.contains("warming up"))
+        XCTAssertFalse(timeoutModel.message.contains("MCP"))
+        XCTAssertFalse(timeoutModel.message.contains("pipe_read_timeout"))
+
+        let warmingModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("MODEL_WARMING")
+        }
+        _ = await warmingModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(warmingModel.message.contains("warming up"))
+        XCTAssertFalse(warmingModel.message.contains("MCP"))
+
+        let ownerFailedModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("OWNER_START_FAILED")
+        }
+        _ = await ownerFailedModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(ownerFailedModel.message.contains("failed to start"))
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    func testResolveSeekFailurePreservesPermissionErrorsForRelinkAndSanitizedMessage() {
+        let permissionFixtures: [(underlying: NSError, leakedPath: String)] = [
+            (
+                NSError(
+                    domain: NSCocoaErrorDomain,
+                    code: NSFileReadNoPermissionError,
+                    userInfo: [
+                        NSFilePathErrorKey: "/Users/private/secret.mov",
+                        NSLocalizedDescriptionKey: "No permission for /Users/private/secret.mov",
+                    ]
+                ),
+                "/Users/private"
+            ),
+            (
+                NSError(
+                    domain: NSPOSIXErrorDomain,
+                    code: Int(POSIXErrorCode.EACCES.rawValue),
+                    userInfo: [NSLocalizedDescriptionKey: "Permission denied at /Volumes/Private/clip.mp4"]
+                ),
+                "/Volumes/Private"
+            ),
+        ]
+
+        for fixture in permissionFixtures {
+            let itemError = NSError(
+                domain: AVFoundationErrorDomain,
+                code: -11800,
+                userInfo: [
+                    NSUnderlyingErrorKey: fixture.underlying,
+                    NSLocalizedDescriptionKey: "Failed to open \(fixture.leakedPath)/clip.mov",
+                ]
+            )
+            let resolved = PlaybackController.resolveSeekFailure(itemError: itemError, isCancelled: false)
+            let nsResolved = resolved as NSError
+            XCTAssertEqual(nsResolved.domain, AVFoundationErrorDomain)
+            XCTAssertEqual(nsResolved.code, -11800)
+            XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolved))
+
+            let message = personalPlaybackErrorMessage(resolved)
+            XCTAssertTrue(message.contains("Folder access"))
+            XCTAssertTrue(message.contains("Relink folder"))
+            XCTAssertFalse(message.contains(fixture.leakedPath))
+        }
+    }
+
+    func testResolveSeekFailureHandlesNonPermissionNilAndCancelledCases() {
+        let nonPermission = NSError(
+            domain: AVFoundationErrorDomain,
+            code: -11828,
+            userInfo: [NSLocalizedDescriptionKey: "Cannot open /private/tmp/corrupt.mov"]
+        )
+        let resolvedNonPermission = PlaybackController.resolveSeekFailure(
+            itemError: nonPermission, isCancelled: false
+        )
+        XCTAssertEqual((resolvedNonPermission as NSError).domain, AVFoundationErrorDomain)
+        XCTAssertEqual((resolvedNonPermission as NSError).code, -11828)
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolvedNonPermission))
+        let nonPermissionMessage = personalPlaybackErrorMessage(resolvedNonPermission)
+        XCTAssertTrue(nonPermissionMessage.contains("Could not verify or play"))
+        XCTAssertFalse(nonPermissionMessage.contains("/private/tmp"))
+
+        let resolvedNil = PlaybackController.resolveSeekFailure(itemError: nil, isCancelled: false)
+        XCTAssertEqual(resolvedNil as? PlaybackController.SeekError, .playbackUnavailable)
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolvedNil))
+        XCTAssertTrue(personalPlaybackErrorMessage(resolvedNil).contains("Could not verify or play"))
+
+        let cancelledNil = PlaybackController.resolveSeekFailure(itemError: nil, isCancelled: true)
+        XCTAssertTrue(cancelledNil is CancellationError)
+
+        let cancelledWithError = PlaybackController.resolveSeekFailure(
+            itemError: nonPermission, isCancelled: true
+        )
+        XCTAssertTrue(cancelledWithError is CancellationError)
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    private func decodeStatusReply(
+        libraryID: String = "lib-1",
+        state: String?,
+        jobID: String? = "job-1",
+        completed: Int?,
+        total: Int?,
+        coverage: String = "UNPUBLISHED",
+        availability: String = "AVAILABLE"
+    ) throws -> ManagedLibraryReply {
+        var fields: [String] = [
+            #""status":"OK""#,
+            #""library_id":"\#(libraryID)""#,
+            #""coverage":"\#(coverage)""#,
+            #""availability":"\#(availability)""#,
+            #""can_index":true"#
+        ]
+        if let state { fields.append(#""state":"\#(state)""#) }
+        if let jobID { fields.append(#""job_id":"\#(jobID)""#) }
+        if let completed { fields.append(#""completed":\#(completed)"#) }
+        if let total { fields.append(#""total":\#(total)"#) }
+        let json = "{\(fields.joined(separator: ","))}"
+        return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+    }
+
+    func testIndexProgressPresentationCoversPreparingDeterminateAndHiddenStates() throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+        try preparing.validateStatus(for: "lib-1")
+        XCTAssertEqual(preparing.indexProgressPresentation, .indeterminate)
+
+        for activeState in ["QUEUED", "RUNNING", "CANCELLING"] {
+            let active = try decodeStatusReply(state: activeState, completed: 2, total: 5)
+            try active.validateStatus(for: "lib-1")
+            XCTAssertEqual(active.indexProgressPresentation, .determinate(completed: 2, total: 5))
+        }
+
+        let missingCompleted = try decodeStatusReply(state: "RUNNING", completed: nil, total: 5)
+        XCTAssertEqual(missingCompleted.indexProgressPresentation, .determinate(completed: 0, total: 5))
+
+        let missingTotal = try decodeStatusReply(state: "PREPARING", completed: 0, total: nil)
+        XCTAssertEqual(missingTotal.indexProgressPresentation, .hidden)
+
+        let negativeTotal = try decodeStatusReply(state: "PREPARING", completed: 0, total: -1)
+        XCTAssertEqual(negativeTotal.indexProgressPresentation, .hidden)
+
+        for inactiveState in ["IDLE", "COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN", nil] {
+            let jobID = inactiveState == "IDLE" ? nil : "job-1"
+            let zeroTotal = try decodeStatusReply(state: inactiveState, jobID: jobID, completed: 0, total: 0)
+            let positiveTotal = try decodeStatusReply(state: inactiveState, jobID: jobID, completed: 5, total: 5)
+            XCTAssertEqual(zeroTotal.indexProgressPresentation, .hidden)
+            XCTAssertEqual(positiveTotal.indexProgressPresentation, .hidden)
+        }
+    }
+
+    private func decodeStandardListAndIndexReplies() throws -> (list: ManagedLibraryReply, index: ManagedLibraryReply) {
+        let listReply = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8)
+        )
+        let indexReply = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"PREPARING"}"#.utf8)
+        )
+        return (listReply, indexReply)
+    }
+
+    @MainActor
+    private func makeStatusObservationModel(
+        pollDelay: Duration = .milliseconds(10),
+        retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)],
+        statusSleep: @escaping PersonalLibraryManagementModel.SleepHandler,
+        statusHandler: @escaping @MainActor (Int) throws -> ManagedLibraryReply
+    ) throws -> PersonalLibraryManagementModel {
+        let replies = try decodeStandardListAndIndexReplies()
+        var statusCalls = 0
+        return PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            statusPollDelay: pollDelay,
+            statusRetryDelays: retryDelays,
+            manageHandler: { operation, _ in
+            switch operation {
+            case .library_index:
+                return replies.index
+            case .library_list:
+                return replies.list
+            case .library_status:
+                statusCalls += 1
+                return try statusHandler(statusCalls)
+            default:
+                throw BridgeError.unsupportedOperation
+            }
+            }, statusSleep: statusSleep
+        )
+    }
+
+    @MainActor
+    func testObserveStatusRecoversAfterTransientErrorsAndResetsFailureCount() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+        let running = try decodeStatusReply(state: "RUNNING", completed: 2, total: 4)
+        let complete = try decodeStatusReply(state: "COMPLETE", completed: 4, total: 4, coverage: "COMPLETE")
+        let statusOutcomes: [Result<ManagedLibraryReply, Error>] = [
+            .success(preparing),
+            .failure(BridgeError.operationFailure("BRIDGE_BUSY")),
+            .failure(BridgeError.invalidPayload),
+            .success(running),
+            .failure(BridgeError.processExited),
+            .success(complete)
+        ]
+
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+        var recordedDelays: [Duration] = []
+        var messageDuringRetry: [String] = []
+        var statusCallCount = 0
+
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                messageDuringRetry.append(weakModel?.message ?? "")
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                let outcome = statusOutcomes[min(call - 1, statusOutcomes.count - 1)]
+                return try outcome.get()
+            }
+        )
+        weakModel = model
+
+        let started = await model.perform(.library_index)
+        XCTAssertTrue(started)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCallCount, 6)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0], retryDelays[1], pollDelay, retryDelays[0]])
+        XCTAssertEqual(messageDuringRetry, [
+            "",
+            PersonalLibraryManagementModel.transientStatusRetryMessage,
+            PersonalLibraryManagementModel.transientStatusRetryMessage,
+            "",
+            PersonalLibraryManagementModel.transientStatusRetryMessage
+        ])
+        XCTAssertEqual(model.detail?.state, "COMPLETE")
+        XCTAssertEqual(model.detail?.indexProgressPresentation, .hidden)
+        XCTAssertEqual(model.message, "")
+    }
+
+    @MainActor
+    func testObserveStatusSurfacesSanitizedErrorAndStopsAfterRetryLimit() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+        var recordedDelays: [Duration] = []
+        var statusCallCount = 0
+
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                if call == 1 { return preparing }
+                throw BridgeError.operationFailure("/private/secret/path")
+            }
+        )
+
+        let started = await model.perform(.library_index)
+        XCTAssertTrue(started)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCallCount, 5)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0], retryDelays[1], retryDelays[2]])
+        XCTAssertEqual(model.detail?.state, "PREPARING")
+        XCTAssertEqual(
+            model.message,
+            personalLibraryErrorMessage(BridgeError.operationFailure("/private/secret/path"))
+        )
+        XCTAssertFalse(model.message.contains("/private"))
+    }
+
+    @MainActor
+    func testObserveStatusCancelsCleanlyOnInvalidation() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+
+        var statusCalls = 0
+        var recordedDelays: [Duration] = []
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                if recordedDelays.count == 2 {
+                    weakModel?.invalidateStatusObservation()
+                }
+                try Task.checkCancellation()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                if call == 1 { return preparing }
+                throw BridgeError.processExited
+            }
+        )
+        weakModel = model
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 2)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0]])
+        XCTAssertEqual(model.message, PersonalLibraryManagementModel.transientStatusRetryMessage)
+    }
+
+    @MainActor
+    func testObserveStatusStopsWhenLibrarySelectionChanges() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+
+        var statusCalls = 0
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            statusSleep: { _ in
+                weakModel?.selection = "lib-2"
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                return preparing
+            }
+        )
+        weakModel = model
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 1)
+    }
+
+    @MainActor
+    func testObserveStatusStopsWhenJobIsReplaced() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+        let replacedJob = try decodeStatusReply(state: "RUNNING", jobID: "job-2", completed: 1, total: 4)
+
+        var statusCalls = 0
+        let model = try makeStatusObservationModel(
+            statusSleep: { _ in
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                return call == 1 ? preparing : replacedJob
+            }
+        )
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 2)
+        XCTAssertEqual(model.detail?.job_id, "job-1")
+        XCTAssertEqual(model.detail?.state, "PREPARING")
     }
 }

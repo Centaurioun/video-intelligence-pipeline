@@ -21,8 +21,6 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-import errno
-import fcntl
 import hashlib
 import inspect
 import json
@@ -30,10 +28,6 @@ import math
 import os
 from pathlib import Path
 import re
-import resource
-import stat
-import sys
-import tempfile
 import threading
 import time
 from typing import Any
@@ -725,6 +719,22 @@ def _emergency_stop_watcher_loop(
             return
 
 
+def _teardown_on_emergency_exception(
+    session: ActualPilotRetrievalSession,
+    emergency_triggered: threading.Event,
+    exc: BaseException,
+) -> None:
+    is_emergency = emergency_triggered.is_set() or (
+        isinstance(exc, ValueError) and str(exc) == "LOCAL_POLICY_EMERGENCY_STOP_ACTIVE"
+    )
+    if not is_emergency:
+        return
+    session._release_resident_lock_and_runtime()
+    session._terminate_tracked_workers()
+    if emergency_triggered.is_set():
+        raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+
+
 def _run_emergency_contained_retrieval(
     session: ActualPilotRetrievalSession,
     spec: _EmergencyContainmentSpec,
@@ -745,14 +755,7 @@ def _run_emergency_contained_retrieval(
     except BaseException as exc:
         stop_event.set()
         watcher.join(timeout=1.0)
-        is_emergency = emergency_triggered.is_set() or (
-            isinstance(exc, ValueError) and str(exc) == "LOCAL_POLICY_EMERGENCY_STOP_ACTIVE"
-        )
-        if is_emergency:
-            session._release_resident_lock_and_runtime()
-            session._terminate_tracked_workers()
-            if emergency_triggered.is_set():
-                raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+        _teardown_on_emergency_exception(session, emergency_triggered, exc)
         raise
     finally:
         stop_event.set()
@@ -848,6 +851,7 @@ def _check_live_hardware_se_status(
         else load_current_operational_status(
             expected_release_sha256=config.expected_operational_release_sha256,
             expected_attempt_id=config.attempt_id,
+            now_utc=now_utc,
         )
     )
     _validate_live_operational_status(
@@ -960,9 +964,9 @@ def _verify_live_query_identity_and_commitment(
     session: ActualPilotRetrievalSession,
     authority: Any,
     local_policy: Any,
-    query: str,
-    query_sha256: str,
+    query_and_digest: tuple[str, str],
 ) -> tuple[str, int]:
+    query, query_sha256 = query_and_digest
     payload = authority.payload
     sealed, admission_digest = _extract_sealed_authority_index(payload)
     try:
@@ -996,7 +1000,7 @@ def _prepare_authorized_pilot_query(
     try:
         local_policy = _revalidate_live_authority_for_query(session, authority, now_utc)
         query_sha256, authority_max_queries = _verify_live_query_identity_and_commitment(
-            session, authority, local_policy, query, query_sha256,
+            session, authority, local_policy, (query, query_sha256),
         )
         max_q, max_loads = _resolve_effective_pilot_budgets(
             session._config, is_open_query, authority_max_queries, local_policy,
@@ -2114,9 +2118,10 @@ def _open_without_injected_context(
         require_pinned_operational_role,
     )
 
-    trust_config = load_pinned_operational_trust_config()
+    now_utc = datetime.now(timezone.utc)
+    trust_config = load_pinned_operational_trust_config(now_utc=now_utc)
     require_pinned_operational_role(trust_config, "RETRIEVAL")
-    _check_live_hardware_se_status(config, None, datetime.now(timezone.utc))
+    _check_live_hardware_se_status(config, None, now_utc)
     raise ValueError("ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED")
 
 
