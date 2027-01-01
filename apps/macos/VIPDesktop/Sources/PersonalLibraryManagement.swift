@@ -172,9 +172,23 @@ struct ManagedLibraryReply: Decodable {
         }
     }
 
+    enum IndexProgressPresentation: Equatable, Sendable {
+        case hidden
+        case indeterminate
+        case determinate(completed: Int, total: Int)
+    }
+
     static func showsIndexProgress(_ state: String?) -> Bool {
         guard let state else { return false }
         return ["PREPARING", "QUEUED", "RUNNING", "CANCELLING"].contains(state)
+    }
+
+    var indexProgressPresentation: IndexProgressPresentation {
+        guard Self.showsIndexProgress(state), let total, total >= 0 else { return .hidden }
+        if total == 0 {
+            return .indeterminate
+        }
+        return .determinate(completed: completed ?? 0, total: total)
     }
 
     func validateStatus(for key: String) throws {
@@ -411,6 +425,15 @@ enum PersonalLibraryRelinkPolicy {
 @MainActor
 final class PersonalLibraryManagementModel: ObservableObject {
     typealias ManageHandler = @MainActor (BridgeOperation, [String: Any]) async throws -> ManagedLibraryReply
+    typealias SleepHandler = @MainActor (Duration) async throws -> Void
+
+    nonisolated static let defaultStatusPollDelay: Duration = .milliseconds(650)
+    nonisolated static let defaultStatusRetryDelays: [Duration] = [
+        .milliseconds(650),
+        .milliseconds(1_300),
+        .milliseconds(2_600)
+    ]
+    nonisolated static let transientStatusRetryMessage = "Status check interrupted. Retrying..."
 
     @Published var libraries: [ManagedLibraryReply.Item] = []
     @Published var selection = ""
@@ -420,22 +443,41 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @Published var playbackPermissionDenied = false
 
     private var statusObservation = PersonalStatusObservation()
+    private var statusObservationTask: Task<Void, Never>?
+    private let statusPollDelay: Duration
+    private let statusRetryDelays: [Duration]
+    private let statusSleep: SleepHandler
     private let manageHandler: ManageHandler?
 
     init(
         libraries: [ManagedLibraryReply.Item] = [],
         selection: String = "",
         detail: ManagedLibraryReply? = nil,
+        statusPollDelay: Duration = PersonalLibraryManagementModel.defaultStatusPollDelay,
+        statusRetryDelays: [Duration] = PersonalLibraryManagementModel.defaultStatusRetryDelays,
+        statusSleep: @escaping SleepHandler = { try await Task.sleep(for: $0) },
         manageHandler: ManageHandler? = nil
     ) {
         self.libraries = libraries
         self.selection = selection
         self.detail = detail
+        self.statusPollDelay = statusPollDelay
+        self.statusRetryDelays = statusRetryDelays
+        self.statusSleep = statusSleep
         self.manageHandler = manageHandler
     }
 
+    private func beginStatusObservation() -> UUID {
+        statusObservationTask?.cancel()
+        return statusObservation.beginRequest()
+    }
+
     func invalidateStatusObservation() {
-        _ = statusObservation.beginRequest()
+        _ = beginStatusObservation()
+    }
+
+    func waitForStatusObservation() async {
+        await statusObservationTask?.value
     }
 
     func clearDetail() {
@@ -518,7 +560,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
         }
         busy = true
         defer { busy = false }
-        let statusToken = statusObservation.beginRequest()
+        let statusToken = beginStatusObservation()
         message = ""
         var args: [String: Any] = [:]
         if operation == .library_search {
@@ -554,7 +596,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
             let current = try await manage(.library_status, ["library_id": selection])
             try current.validateStatus(for: selection)
             detail = current
-            if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
+            if ManagedLibraryReply.showsIndexProgress(current.state) {
                 observeStatus(library: selection, job: current.job_id, token: statusToken, using: manage)
             }
             return true
@@ -569,26 +611,63 @@ final class PersonalLibraryManagementModel: ObservableObject {
         }
     }
 
+    private func isActiveStatusObservation(token: UUID, library: String, job: String?) -> Bool {
+        statusObservation.matches(
+            token,
+            library: library,
+            job: job,
+            currentLibrary: selection,
+            currentJob: detail?.job_id
+        ) && !busy
+    }
+
+    private func handleStatusObservationFailure(_ error: Error, consecutiveFailures: inout Int) -> Duration? {
+        consecutiveFailures += 1
+        guard consecutiveFailures <= statusRetryDelays.count else {
+            message = personalLibraryErrorMessage(error)
+            return nil
+        }
+        if message.isEmpty {
+            message = Self.transientStatusRetryMessage
+        }
+        return statusRetryDelays[consecutiveFailures - 1]
+    }
+
     func observeStatus(library: String, job: String?, token: UUID, using handler: ManageHandler? = nil) {
         guard let manage = handler ?? manageHandler else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
-            guard statusObservation.matches(token, library: library, job: job,
-                currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
-            do {
-                let current = try await manage(.library_status, ["library_id": library])
-                try current.validateStatus(for: library)
-                guard statusObservation.matches(token, library: library, job: job,
-                    currentLibrary: selection, currentJob: detail?.job_id), !busy,
-                    current.job_id == job else { return }
-                detail = current
-                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
-                    observeStatus(library: library, job: job, token: token, using: manage)
+        statusObservationTask?.cancel()
+        statusObservationTask = Task { @MainActor in
+            var consecutiveFailures = 0
+            var nextDelay = statusPollDelay
+            while !Task.isCancelled {
+                do {
+                    try await statusSleep(nextDelay)
+                } catch {
+                    return
                 }
-            } catch {
-                guard statusObservation.matches(token, library: library, job: job,
-                    currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
-                message = personalLibraryErrorMessage(error)
+                guard !Task.isCancelled,
+                      isActiveStatusObservation(token: token, library: library, job: job) else { return }
+                do {
+                    let current = try await manage(.library_status, ["library_id": library])
+                    try current.validateStatus(for: library)
+                    guard !Task.isCancelled,
+                          isActiveStatusObservation(token: token, library: library, job: job),
+                          current.job_id == job else { return }
+                    detail = current
+                    consecutiveFailures = 0
+                    if message == Self.transientStatusRetryMessage {
+                        message = ""
+                    }
+                    guard ManagedLibraryReply.showsIndexProgress(current.state) else { return }
+                    nextDelay = statusPollDelay
+                } catch {
+                    guard !Task.isCancelled,
+                          isActiveStatusObservation(token: token, library: library, job: job) else { return }
+                    guard let retryDelay = handleStatusObservationFailure(error, consecutiveFailures: &consecutiveFailures) else {
+                        return
+                    }
+                    nextDelay = retryDelay
+                }
             }
         }
     }
@@ -1029,10 +1108,18 @@ struct PersonalLibraryManagementView: View {
                 HStack(spacing: 16) {
                     Text(detail.summary).font(.callout).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
-                    if ManagedLibraryReply.showsIndexProgress(detail.state),
-                       let total = detail.total, total > 0 {
-                        ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
-                            Text("\(detail.completed ?? 0) of \(total) windows").font(.caption)
+                    switch detail.indexProgressPresentation {
+                    case .hidden:
+                        EmptyView()
+                    case .indeterminate:
+                        ProgressView {
+                            Text("Preparing index...").font(.caption)
+                        }
+                        .controlSize(.small)
+                        .frame(maxWidth: 240, alignment: .trailing)
+                    case .determinate(let completed, let total):
+                        ProgressView(value: Double(completed), total: Double(total)) {
+                            Text("\(completed) of \(total) windows").font(.caption)
                         }
                         .frame(maxWidth: 240)
                     }

@@ -904,3 +904,275 @@ extension PersonalLibraryManagementTests {
         XCTAssertTrue(cancelledWithError is CancellationError)
     }
 }
+
+extension PersonalLibraryManagementTests {
+    private func decodeStatusReply(
+        libraryID: String = "lib-1",
+        state: String?,
+        jobID: String? = "job-1",
+        completed: Int?,
+        total: Int?,
+        coverage: String = "UNPUBLISHED",
+        availability: String = "AVAILABLE"
+    ) throws -> ManagedLibraryReply {
+        var fields: [String] = [
+            #""status":"OK""#,
+            #""library_id":"\#(libraryID)""#,
+            #""coverage":"\#(coverage)""#,
+            #""availability":"\#(availability)""#,
+            #""can_index":true"#
+        ]
+        if let state { fields.append(#""state":"\#(state)""#) }
+        if let jobID { fields.append(#""job_id":"\#(jobID)""#) }
+        if let completed { fields.append(#""completed":\#(completed)"#) }
+        if let total { fields.append(#""total":\#(total)"#) }
+        let json = "{\(fields.joined(separator: ","))}"
+        return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+    }
+
+    func testIndexProgressPresentationCoversPreparingDeterminateAndHiddenStates() throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+        try preparing.validateStatus(for: "lib-1")
+        XCTAssertEqual(preparing.indexProgressPresentation, .indeterminate)
+
+        for activeState in ["QUEUED", "RUNNING", "CANCELLING"] {
+            let active = try decodeStatusReply(state: activeState, completed: 2, total: 5)
+            try active.validateStatus(for: "lib-1")
+            XCTAssertEqual(active.indexProgressPresentation, .determinate(completed: 2, total: 5))
+        }
+
+        let missingCompleted = try decodeStatusReply(state: "RUNNING", completed: nil, total: 5)
+        XCTAssertEqual(missingCompleted.indexProgressPresentation, .determinate(completed: 0, total: 5))
+
+        let missingTotal = try decodeStatusReply(state: "PREPARING", completed: 0, total: nil)
+        XCTAssertEqual(missingTotal.indexProgressPresentation, .hidden)
+
+        let negativeTotal = try decodeStatusReply(state: "PREPARING", completed: 0, total: -1)
+        XCTAssertEqual(negativeTotal.indexProgressPresentation, .hidden)
+
+        for inactiveState in ["IDLE", "COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN", nil] {
+            let jobID = inactiveState == "IDLE" ? nil : "job-1"
+            let zeroTotal = try decodeStatusReply(state: inactiveState, jobID: jobID, completed: 0, total: 0)
+            let positiveTotal = try decodeStatusReply(state: inactiveState, jobID: jobID, completed: 5, total: 5)
+            XCTAssertEqual(zeroTotal.indexProgressPresentation, .hidden)
+            XCTAssertEqual(positiveTotal.indexProgressPresentation, .hidden)
+        }
+    }
+
+    private func decodeStandardListAndIndexReplies() throws -> (list: ManagedLibraryReply, index: ManagedLibraryReply) {
+        let listReply = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8)
+        )
+        let indexReply = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"PREPARING"}"#.utf8)
+        )
+        return (listReply, indexReply)
+    }
+
+    @MainActor
+    private func makeStatusObservationModel(
+        pollDelay: Duration = .milliseconds(10),
+        retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)],
+        statusSleep: @escaping PersonalLibraryManagementModel.SleepHandler,
+        statusHandler: @escaping @MainActor (Int) throws -> ManagedLibraryReply
+    ) throws -> PersonalLibraryManagementModel {
+        let replies = try decodeStandardListAndIndexReplies()
+        var statusCalls = 0
+        return PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            statusPollDelay: pollDelay,
+            statusRetryDelays: retryDelays,
+            statusSleep: statusSleep
+        ) { operation, _ in
+            switch operation {
+            case .library_index:
+                return replies.index
+            case .library_list:
+                return replies.list
+            case .library_status:
+                statusCalls += 1
+                return try statusHandler(statusCalls)
+            default:
+                throw BridgeError.unsupportedOperation
+            }
+        }
+    }
+
+    @MainActor
+    func testObserveStatusRecoversAfterTransientErrorsAndResetsFailureCount() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+        let running = try decodeStatusReply(state: "RUNNING", completed: 2, total: 4)
+        let complete = try decodeStatusReply(state: "COMPLETE", completed: 4, total: 4, coverage: "COMPLETE")
+        let statusOutcomes: [Result<ManagedLibraryReply, Error>] = [
+            .success(preparing),
+            .failure(BridgeError.operationFailure("BRIDGE_BUSY")),
+            .failure(BridgeError.invalidPayload),
+            .success(running),
+            .failure(BridgeError.processExited),
+            .success(complete)
+        ]
+
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+        var recordedDelays: [Duration] = []
+        var messageDuringRetry: [String] = []
+        var statusCallCount = 0
+
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                messageDuringRetry.append(weakModel?.message ?? "")
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                let outcome = statusOutcomes[min(call - 1, statusOutcomes.count - 1)]
+                return try outcome.get()
+            }
+        )
+        weakModel = model
+
+        let started = await model.perform(.library_index)
+        XCTAssertTrue(started)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCallCount, 6)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0], retryDelays[1], pollDelay, retryDelays[0]])
+        XCTAssertEqual(messageDuringRetry, [
+            "",
+            PersonalLibraryManagementModel.transientStatusRetryMessage,
+            PersonalLibraryManagementModel.transientStatusRetryMessage,
+            "",
+            PersonalLibraryManagementModel.transientStatusRetryMessage
+        ])
+        XCTAssertEqual(model.detail?.state, "COMPLETE")
+        XCTAssertEqual(model.detail?.indexProgressPresentation, .hidden)
+        XCTAssertEqual(model.message, "")
+    }
+
+    @MainActor
+    func testObserveStatusSurfacesSanitizedErrorAndStopsAfterRetryLimit() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", completed: 0, total: 0)
+
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+        var recordedDelays: [Duration] = []
+        var statusCallCount = 0
+
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCallCount = call
+                if call == 1 { return preparing }
+                throw BridgeError.operationFailure("/private/secret/path")
+            }
+        )
+
+        let started = await model.perform(.library_index)
+        XCTAssertTrue(started)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCallCount, 5)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0], retryDelays[1], retryDelays[2]])
+        XCTAssertEqual(model.detail?.state, "PREPARING")
+        XCTAssertEqual(
+            model.message,
+            personalLibraryErrorMessage(BridgeError.operationFailure("/private/secret/path"))
+        )
+        XCTAssertFalse(model.message.contains("/private"))
+    }
+
+    @MainActor
+    func testObserveStatusCancelsCleanlyOnInvalidation() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+        let pollDelay: Duration = .milliseconds(10)
+        let retryDelays: [Duration] = [.milliseconds(20), .milliseconds(40), .milliseconds(80)]
+
+        var statusCalls = 0
+        var recordedDelays: [Duration] = []
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            pollDelay: pollDelay,
+            retryDelays: retryDelays,
+            statusSleep: { delay in
+                recordedDelays.append(delay)
+                if recordedDelays.count == 2 {
+                    weakModel?.invalidateStatusObservation()
+                }
+                try Task.checkCancellation()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                if call == 1 { return preparing }
+                throw BridgeError.processExited
+            }
+        )
+        weakModel = model
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 2)
+        XCTAssertEqual(recordedDelays, [pollDelay, retryDelays[0]])
+        XCTAssertEqual(model.message, PersonalLibraryManagementModel.transientStatusRetryMessage)
+    }
+
+    @MainActor
+    func testObserveStatusStopsWhenLibrarySelectionChanges() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+
+        var statusCalls = 0
+        weak var weakModel: PersonalLibraryManagementModel?
+        let model = try makeStatusObservationModel(
+            statusSleep: { _ in
+                weakModel?.selection = "lib-2"
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                return preparing
+            }
+        )
+        weakModel = model
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 1)
+    }
+
+    @MainActor
+    func testObserveStatusStopsWhenJobIsReplaced() async throws {
+        let preparing = try decodeStatusReply(state: "PREPARING", jobID: "job-1", completed: 0, total: 0)
+        let replacedJob = try decodeStatusReply(state: "RUNNING", jobID: "job-2", completed: 1, total: 4)
+
+        var statusCalls = 0
+        let model = try makeStatusObservationModel(
+            statusSleep: { _ in
+                await Task.yield()
+            },
+            statusHandler: { call in
+                statusCalls = call
+                return call == 1 ? preparing : replacedJob
+            }
+        )
+
+        _ = await model.perform(.library_index)
+        await model.waitForStatusObservation()
+
+        XCTAssertEqual(statusCalls, 2)
+        XCTAssertEqual(model.detail?.job_id, "job-1")
+        XCTAssertEqual(model.detail?.state, "PREPARING")
+    }
+}
