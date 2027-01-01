@@ -70,6 +70,8 @@ def test_release_reads_exact_commit_and_hashes_files(tmp_path: Path) -> None:
     manifest = build_release(repo, commit, tree, tmp_path / "release")
 
     shipped = tmp_path / "release/application/src/vip_fvs/mcp_server.py"
+    assert os.access(tmp_path / "release/launchers/vip-runtime.sh", os.X_OK)
+    assert not os.access(shipped, os.X_OK)
     assert shipped.read_text(encoding="utf-8") == "MCP = True\n"
     assert manifest["source_commit"] == commit
     assert manifest["source_tree"] == tree

@@ -163,6 +163,8 @@ def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=N
             target = destination / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(payload.stdout)
+            if relative == "launchers/vip-runtime.sh":
+                target.chmod(0o700)
             files[relative] = hashlib.sha256(payload.stdout).hexdigest()
         required = {
             "application/src/vip_fvs/mcp_server.py", "application/src/vip_fvs/bridge.py",
