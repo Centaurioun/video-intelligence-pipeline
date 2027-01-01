@@ -547,6 +547,7 @@ class LocalPolicyOutputAttestation:
     inspected_at: str
     attestation_sha256: str
     _seal: object = field(default=None, repr=False, compare=False)
+    _policy_path: Path | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self._seal is not _ATTESTATION_SEAL:
@@ -621,6 +622,7 @@ def create_local_policy_output_attestation(
         **core,
         attestation_sha256=_attestation_core_digest(core),
         _seal=_ATTESTATION_SEAL,
+        _policy_path=policy.policy_path,
     )
 
 

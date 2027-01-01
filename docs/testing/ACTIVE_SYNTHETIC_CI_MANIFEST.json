@@ -1480,6 +1480,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_direct_local_policy_attestation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_discovery_service.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
