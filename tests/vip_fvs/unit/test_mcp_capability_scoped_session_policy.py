@@ -34,11 +34,12 @@ _PR597_TOOLS = (
     "collection_save",
 )
 
-_ALL_14_PERSONAL_TOOLS = (
+_ALL_16_PERSONAL_TOOLS = (
     "library_list",
     "library_status",
     "library_search",
     "library_inspect_frame",
+    "library_filmstrip", "library_contact_sheet",
     "library_open_moment",
     "library_shortlist",
     *_PR597_TOOLS,
@@ -267,9 +268,9 @@ def test_capability_flags_default_false_immutable_and_strict_bool() -> None:
             PersonalMcpSessionPolicy(session_id="sess-bad", **kwargs)  # type: ignore[arg-type]
 
 
-def test_all_14_personal_tools_are_registered() -> None:
-    assert set(_ALL_14_PERSONAL_TOOLS).issubset(mcp_server._PERSONAL_LIBRARY_TOOLS)
-    assert len(mcp_server._PERSONAL_LIBRARY_TOOLS) == 14
+def test_all_16_personal_tools_are_registered() -> None:
+    assert set(_ALL_16_PERSONAL_TOOLS).issubset(mcp_server._PERSONAL_LIBRARY_TOOLS)
+    assert len(mcp_server._PERSONAL_LIBRARY_TOOLS) == 16
 
 
 def test_restricted_policy_denies_all_pr597_tools_and_attaches_none(tmp_path: Path) -> None:
@@ -606,8 +607,8 @@ def test_offline_vs_denied_under_capability_scoped_session_policy(
         _assert_folder_ops_error(no_mgmt_mgr, auth_ops, "LIBRARY_SCOPE_DENIED")
 
 
-@pytest.mark.parametrize("tool_name", _ALL_14_PERSONAL_TOOLS)
-def test_all_14_personal_tools_omit_candidates_in_unexpected_errors(tool_name: str) -> None:
+@pytest.mark.parametrize("tool_name", _ALL_16_PERSONAL_TOOLS)
+def test_all_16_personal_tools_omit_candidates_in_unexpected_errors(tool_name: str) -> None:
     payload = mcp_server._unexpected_error_payload(tool_name)
     assert payload["status"] == "ERROR"
     assert payload["error_code"] == "DISCOVERY_FAILED"
