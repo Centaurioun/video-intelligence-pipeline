@@ -17,7 +17,7 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | C12 | 28 draft queries | Independent answerability and gold validation, freeze protocol and thresholds before results |
 | C21 | Scoring software and scoped label correction | Preserve query, video and revision key. Verify complete paired runs against joint freeze |
 | C22 | Blocked on C11, C12, C21, B23 | Run sealed paired direct/assisted retrieval and blind pooled results |
-| C23 | Human participation required | Two independent humans assess videos and moments. Retain original judgments and adjudicate disputes |
+| C23 | Owner accepted viewed search results for personal use | Separate C22–C24 study still needs independent blinded judgments and adjudication |
 | C24 | Blocked on C22–C23 | Compute preregistered utility, rank metrics, agreement, errors and uncertainty |
 | D11 | Desktop library components | Exercise filters, revoked permissions and cross-library coverage |
 | D12 | Bounded helper concurrency and cancellation, versioned reader settings | Confirm visibility and offline behavior in the signed GUI |
@@ -30,9 +30,9 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | E12 | Local SwiftUI names and timing matched 50/50 Bridge rows. Bridge and stdio matched 20/20 ranks | Check installed SwiftUI, CLI and MCP parity with scope changes |
 | E21 | Separate SDK stdio process, real search and scope refusal in isolated harness | Verify ordinary installed client with GUI closed, fallback, preview refusal and cancellation |
 | F11 | Component isolation evidence | Verify launch, helper resources, timeout and shutdown on selected execution path |
-| F12 | Ad hoc sandbox selection, generated CFR and VFR indexing, cold restart, missing path refusal and restoration observed with fixture controller | Same signed build, selected synthetic source, helper/FFmpeg, cache, persisted grant, relink, denial, revocation, unchanged input |
+| F12 | Native sandbox and inherited Bridge observed. Owner folder grant, persisted bookmark, saved seek and outside-file refusal verified on private copy | External model socket denied. Qualify approved model IPC, indexing, revocation and recovery on supported build |
 | F21 | Generated selective recovery, unpublished incomplete generations, competing grant writes | Representative interruption, detached media and deployed rollback |
-| F22 | Workload unqualified | Authorized cold/warm p50/p95, sample counts, resource peaks, cancellation, resume. Proposed 5/25/100/400 h steps remain held |
+| F22 | Eight-source local pilot measured build, retry, reuse, repeated Bridge and SDK searches, GUI launch and seek, disk and memory | Cold model, supported installation and representative scale remain open. No extrapolation or larger corpus release |
 | F23 | Integration open | Exact composed Python/Swift/MCP, packaging, workspace, secret checks, hosted matrix, independent critique and Quality |
 | F24 | Delivery held | Requires F23, D24, E21, positive C24 and measured F22. Second machine, upgrade, data preservation and rollback. Signing, notarization, production and Gate decisions are separate |
 
