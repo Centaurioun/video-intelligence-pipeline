@@ -242,6 +242,15 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "query": {"type": "string"},
                 "top_k": _TOP_K,
                 "cursor": _CURSOR_SCHEMA,
+                "expand_terms": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Opt in to local terminology variants for unambiguous standalone terms. "
+                        "Keep the original query first and return query_assistance. "
+                        "Use the same setting for every cursor page."
+                    ),
+                },
                 "compact": {
                     "type": "boolean",
                     "default": False,
@@ -382,13 +391,16 @@ _TOOLS: tuple[types.Tool, ...] = (
                 **{key: {"type": "string", "minLength": 1}
                    for key in ("library_id", "generation", "source_ref")},
                 "stream_index": {"type": "integer", "minimum": 0},
-                "frame_offset": {"type": "integer", "minimum": 0, "maximum": 11, "default": 0},
+                "frame_offset": frame_offset_schema,
             },
             "required": ["library_id", "generation", "source_ref", "stream_index"],
             "additionalProperties": False,
         },
         annotations=_READ_ONLY,
-    ) for name in ("library_filmstrip", "library_contact_sheet")),
+    ) for name, frame_offset_schema in (
+        ("library_filmstrip", {"type": "integer", "minimum": 0, "maximum": 11, "default": 0}),
+        ("library_contact_sheet", {"type": "integer", "minimum": 0, "maximum": 11}),
+    )),
     types.Tool(
         name="library_inspect_frame",
         description=(

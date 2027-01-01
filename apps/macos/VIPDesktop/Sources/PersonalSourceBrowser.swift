@@ -8,8 +8,8 @@ struct PersonalSourceBrowser: View {
     let display: WorkspaceDisplay
     let images: [String: NSImage]
     let states: [String: PersonalPreviewCardState]
-    let onVisible: (ManagedLibraryReply.Hit) -> Void
-    let onHidden: (String) -> Void
+    let onVisible: (PersonalPreviewVisibilityEvent) -> Void
+    let onHidden: (PersonalPreviewHiddenEvent) -> Void
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var total = 0
@@ -302,8 +302,8 @@ struct PersonalSourceSamples: View {
     let display: WorkspaceDisplay
     let images: [String: NSImage]
     let states: [String: PersonalPreviewCardState]
-    let onVisible: (ManagedLibraryReply.Hit) -> Void
-    let onHidden: (String) -> Void
+    let onVisible: (PersonalPreviewVisibilityEvent) -> Void
+    let onHidden: (PersonalPreviewHiddenEvent) -> Void
     let source: ManagedLibraryReply.CatalogSource
     var showsHoverPreview = false
     @Binding var hoveredSampleID: String?
@@ -360,10 +360,8 @@ struct PersonalSourceSamples: View {
             Task { await loadSelectedWindow(identity, context: context) }
         }
         .onChange(of: focusedSampleID) { _, newValue in
-            guard let newValue,
-                  let sample = samples.first(where: { $0.id == newValue }) else { return }
+            guard let newValue, samples.contains(where: { $0.id == newValue }) else { return }
             hoveredSampleID = nil
-            onVisible(hit(for: sample))
         }
         .onDisappear {
             requestContext = nil
@@ -475,13 +473,27 @@ struct PersonalSourceSamples: View {
     private var hoverPreviewContent: some View {
         if let previewSample = hoverPreviewSample {
             let previewHit = hit(for: previewSample)
-            if let image = images[previewHit.id] {
-                Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
-                Text(verbatim: previewHit.windowTiming).font(.caption.monospaced())
-            } else {
-                Text(Self.missingHoverPreviewMessage(for: states[previewHit.id]))
-                    .font(.caption).foregroundStyle(.secondary)
+            let previewImage = images[previewHit.id]
+            let previewState = PersonalPreviewCardState.resolved(
+                hasCachedImage: previewImage != nil,
+                recordedState: states[previewHit.id]
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                if let previewImage {
+                    Image(nsImage: previewImage).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
+                    Text(verbatim: previewHit.windowTiming).font(.caption.monospaced())
+                } else {
+                    Text(Self.missingHoverPreviewMessage(for: states[previewHit.id]))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
+            .personalPreviewLifecycle(
+                hit: previewHit,
+                hasCachedImage: previewImage != nil,
+                previewState: previewState,
+                onVisible: onVisible,
+                onHidden: onHidden
+            )
         } else if matchingSelection != nil {
             if failed || (didFinishInitialLoad && samples.count >= total) {
                 Text("Selected sample unavailable.").font(.caption).foregroundStyle(.secondary)
@@ -502,23 +514,33 @@ struct PersonalSourceSamples: View {
 
     private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
         let hit = hit(for: sample)
+        let image = images[hit.id]
+        let state = PersonalPreviewCardState.resolved(
+            hasCachedImage: image != nil,
+            recordedState: states[hit.id]
+        )
         let content = VStack(alignment: .leading) {
-            if let image = images[hit.id] {
+            if let image {
                 Image(nsImage: image).resizable().scaledToFit()
                     .frame(maxWidth: display == .cards ? .infinity : 150)
                     .frame(height: display == .cards ? 160 : 88)
             } else {
-                Text((states[hit.id] ?? .notRequested).resolved(hasImage: false).accessibilityDescription)
+                Text(state.accessibilityDescription)
                     .font(.caption)
                     .frame(maxWidth: display == .cards ? .infinity : 150)
                     .frame(height: display == .cards ? 160 : 88)
             }
             Text(verbatim: hit.windowTiming).font(.caption.monospaced())
         }
-        .onAppear { onVisible(hit) }
-        .onDisappear { onHidden(hit.id) }
+        .personalPreviewLifecycle(
+            hit: hit,
+            hasCachedImage: image != nil,
+            previewState: state,
+            onVisible: onVisible,
+            onHidden: onHidden
+        )
         .onHover { inside in
-            hoveredSampleID = inside && images[hit.id] != nil ? sample.id : nil
+            hoveredSampleID = inside && image != nil ? sample.id : nil
         }
         if display == .cards {
             return AnyView(content.frame(maxWidth: .infinity, alignment: .leading))
