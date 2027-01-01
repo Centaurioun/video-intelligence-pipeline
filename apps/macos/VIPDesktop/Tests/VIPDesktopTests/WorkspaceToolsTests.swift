@@ -11,6 +11,23 @@ final class WorkspaceToolsTests: XCTestCase {
         XCTAssertEqual(LoadedWindow.index(x: 100, width: 100, count: 3), 2)
     }
 
+    func testCardsSamplePageSizeMatchesBoundedHoverBudget() {
+        XCTAssertEqual(PersonalSourceSamples.samplePageSize(for: .cards), 8)
+        XCTAssertEqual(PersonalSourceSamples.samplePageSize(for: .list), 32)
+        XCTAssertEqual(PersonalSourceSamples.samplePageSize(for: .filmstrip), 32)
+        XCTAssertEqual(PersonalSourceSamples.samplePageSize(for: .contactSheet), 32)
+    }
+
+    func testHoverMapsPointerPositionsAcrossEightLoadedCardWindows() {
+        let count = PersonalSourceSamples.samplePageSize(for: .cards)
+        XCTAssertEqual(LoadedWindow.index(x: 0, width: 160, count: count), 0)
+        XCTAssertEqual(LoadedWindow.index(x: 20, width: 160, count: count), 1)
+        XCTAssertEqual(LoadedWindow.index(x: 80, width: 160, count: count), 4)
+        XCTAssertEqual(LoadedWindow.index(x: 140, width: 160, count: count), 7)
+        XCTAssertEqual(LoadedWindow.index(x: 160, width: 160, count: count), 7)
+        XCTAssertEqual(LoadedWindow.index(x: 80, width: 160, count: 1), 0)
+    }
+
     func testLocalPolicyRejectsMalformedAndMissingPermissions() throws {
         let policy = try JSONDecoder().decode(LocalMCPProfile.self, from: Data(
             #"{"libraries":["a","b"],"paths":false,"frames":true,"playback_library_ids":["a"]}"#.utf8))

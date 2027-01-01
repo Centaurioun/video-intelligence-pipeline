@@ -345,6 +345,7 @@ struct PersonalSourceSamples: View {
                 generation: generation, occurrenceID: source.occurrence_id,
                 sourceRevisionID: source.source_revision_id)
             requestContext = context
+            scrubID = nil
             samples = []
             total = 0
             failed = false
@@ -364,6 +365,7 @@ struct PersonalSourceSamples: View {
             hoveredSampleID = nil
         }
         .onDisappear {
+            scrubID = nil
             requestContext = nil
         }
     }
@@ -388,7 +390,7 @@ struct PersonalSourceSamples: View {
                                 }
                         }
                     }
-                    .help("Move across the card to preview loaded windows")
+                    .help(samples.count > 1 ? "Move across the card to preview loaded windows" : "")
             }
         } else {
             PersonalKeyboardSampleScrubber(
@@ -579,6 +581,10 @@ struct PersonalSourceSamples: View {
             source_revision_id: source.source_revision_id, relative_path: source.relative_path)
     }
 
+    nonisolated static func samplePageSize(for display: WorkspaceDisplay) -> Int {
+        display == .cards ? 8 : 32
+    }
+
     private func load(context: PersonalSourceRequestContext) async {
         while activeLoadToken != nil {
             guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
@@ -589,7 +595,7 @@ struct PersonalSourceSamples: View {
         activeLoadToken = token
         defer { if activeLoadToken == token { activeLoadToken = nil } }
         let offset = samples.count
-        let pageSize = display == .cards ? 1 : 32
+        let pageSize = Self.samplePageSize(for: display)
         do {
             let reply = try await model.manageLibrary(.library_samples, [
                 "library_id": libraryID, "generation": generation, "occurrence_id": source.occurrence_id,
