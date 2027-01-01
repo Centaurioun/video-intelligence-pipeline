@@ -14,8 +14,9 @@ def search(root, public, query, socket_path, mode="MOMENT", top_k=10):
     from .personal_production import production_release
     pub.validate_library_query(query, top_k)
     pub._validate_search_mode(mode)
-    library = ps.verify(root, public)["library"]
-    manifest, identity, matrix = ps.inspect(root, library)
+    snapshot = ps.verify(root, public)
+    library = snapshot.library
+    manifest, identity, matrix = snapshot.inspect()
     with contextlib.closing(PersonalModelExecutionClient(
         socket_path, production_release(), client_id="reader-" + uuid.uuid4().hex
     )) as client:
@@ -23,7 +24,7 @@ def search(root, public, query, socket_path, mode="MOMENT", top_k=10):
         scores = pub._similarities(matrix, client, query)
     hits, total = pub._select_hits(pub._ranked_windows(identity, scores), top_k, mode)
     images = {}
-    for _, entry, _ in ps.preview_entries(root, library, manifest, identity):
+    for _, entry, _ in snapshot.preview_entries(manifest, identity):
         images.setdefault(entry["window_fingerprint"], []).append({
             "pts": entry["pts"], "profile": entry["profile"], "image": f'preview-cache/{library}/{entry["rel_path"]}'})
     for hit in hits:

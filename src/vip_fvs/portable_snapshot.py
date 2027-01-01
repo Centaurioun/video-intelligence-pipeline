@@ -1,5 +1,7 @@
 """Signed, immutable personal snapshots. The recipient pins the public key separately."""
 import contextlib
+from dataclasses import dataclass
+import functools
 import hashlib
 import io
 import json
@@ -7,6 +9,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+from types import MappingProxyType
 
 from cryptography.exceptions import InvalidSignature as InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -141,37 +144,70 @@ def validate_image(data, entry):
         image.load()
 
 
-def preview_entries(root, library, manifest, identity, *, exporting=False):
-    from .personal_preview_adapter import PREVIEW_MAX_BYTES, compute_derivative_id
-    directory = f"preview-cache/{library}"
+_PREVIEW_ID_FIELDS = (
+    "library_id", "generation_id", "source_revision_id", "source_sha256",
+    "stream_index", "window_fingerprint", "sample_id", "pts", "timebase_num",
+    "timebase_den", "profile", "render_sha256",
+)
+
+
+@dataclass(frozen=True)
+class _PreviewSpec:
+    library: str
+    manifest: object
+    identity: object
+    exporting: bool = False
+
+
+def _check_preview_binding(library, generation_id, key, entry):
+    if (entry["library_id"] != library or entry["generation_id"] != generation_id
+            or entry["derivative_id"] != key or entry["rel_path"] != key + ".jpg"
+            or len(parts(key)) != 1):
+        raise ValueError("PREVIEW_BINDING")
+
+
+def _check_preview_window(windows, key, entry):
+    from .personal_preview_adapter import compute_derivative_id
+    window = windows[entry["window_fingerprint"]]
+    if any(entry[field] != window[field] for field in
+           ("source_sha256", "stream_index", "timebase_num", "timebase_den")):
+        raise ValueError("PREVIEW_SOURCE")
+    if compute_derivative_id(**{f: entry[f] for f in _PREVIEW_ID_FIELDS}) != key:
+        raise ValueError("PREVIEW_ID")
+    revisions = {b["source_revision_id"] for b in window["occurrence_bindings"]}
+    if entry["source_revision_id"] not in revisions:
+        raise ValueError("PREVIEW_REVISION")
+
+
+def _load_preview_manifest(reader, directory, exporting):
     try:
-        entries = json.loads(read(root, directory + "/manifest.json"))
+        return json.loads(reader(directory + "/manifest.json"))
     except FileNotFoundError:
         if exporting:
-            return
+            return None
         raise
-    windows = {w["window_fingerprint"]: w for w in identity.expected_coverage}
+
+
+def _yield_preview_entries(reader, spec):
+    from .personal_preview_adapter import PREVIEW_MAX_BYTES
+    directory = f"preview-cache/{spec.library}"
+    entries = _load_preview_manifest(reader, directory, spec.exporting)
+    if entries is None:
+        return
+    windows = {w["window_fingerprint"]: w for w in spec.identity.expected_coverage}
     for key, entry in entries.items():
-        if exporting and entry["generation_id"] != manifest.sha256:
+        if spec.exporting and entry["generation_id"] != spec.manifest.sha256:
             continue
-        if (entry["library_id"] != library or entry["generation_id"] != manifest.sha256
-                or entry["derivative_id"] != key or entry["rel_path"] != key + ".jpg"
-                or len(parts(key)) != 1):
-            raise ValueError("PREVIEW_BINDING")
-        window = windows[entry["window_fingerprint"]]
-        if any(entry[field] != window[field] for field in
-               ("source_sha256", "stream_index", "timebase_num", "timebase_den")):
-            raise ValueError("PREVIEW_SOURCE")
-        fields = ("library_id", "generation_id", "source_revision_id", "source_sha256",
-                  "stream_index", "window_fingerprint", "sample_id", "pts", "timebase_num",
-                  "timebase_den", "profile", "render_sha256")
-        if compute_derivative_id(**{f: entry[f] for f in fields}) != key:
-            raise ValueError("PREVIEW_ID")
-        if entry["source_revision_id"] not in {b["source_revision_id"] for b in window["occurrence_bindings"]}:
-            raise ValueError("PREVIEW_REVISION")
-        data = read(root, directory + "/" + entry["rel_path"], PREVIEW_MAX_BYTES)
+        _check_preview_binding(spec.library, spec.manifest.sha256, key, entry)
+        _check_preview_window(windows, key, entry)
+        data = reader(directory + "/" + entry["rel_path"], PREVIEW_MAX_BYTES)
         validate_image(data, entry)
         yield key, entry, data
+
+
+def preview_entries(root, library, manifest, identity, *, exporting=False):
+    spec = _PreviewSpec(library, manifest, identity, exporting=exporting)
+    return _yield_preview_entries(functools.partial(read, root), spec)
 
 
 def export_snapshot(state, library, destination, key, *, previews=True, sequence=1):
@@ -244,14 +280,121 @@ def validate_reader(root, library):
                 previews=count, sources=len(identity.declared_inventory))
 
 
-def verify(root, public):
+class VerifiedPortableSnapshot:
+    """Validated handle for reading signed members of a verified portable snapshot."""
+
+    def __init__(self, root, doc, verified_members=None):
+        self.root = Path(root)
+        self.library = doc["library"]
+        self.sequence = doc.get("sequence")
+        self.files = MappingProxyType(dict(doc["files"]))
+        fields = {"library": self.library, "files": self.files}
+        if "sequence" in doc:
+            fields["sequence"] = doc["sequence"]
+        self._doc = MappingProxyType(fields)
+        self._members = dict(verified_members or {})
+        self._inspected = None
+
+    def __getitem__(self, key):
+        return self._doc[key]
+
+    def __contains__(self, key):
+        return key in self._doc
+
+    def get(self, key, default=None):
+        return self._doc.get(key, default)
+
+    def keys(self):
+        return self._doc.keys()
+
+    def _read_uncached(self, name, limit):
+        data = read(self.root, name, limit)
+        if hashlib.sha256(data).hexdigest() != self.files[name]:
+            raise ValueError("SNAPSHOT_DIGEST_MISMATCH")
+        return data
+
+    def read_member(self, name, limit=LIMIT):
+        if name not in self.files:
+            raise ValueError("UNEXPECTED_PAYLOAD")
+        data = self._members.get(name)
+        if data is None:
+            return self._read_uncached(name, limit)
+        if len(data) > limit:
+            raise ValueError("MEMBER_LIMIT")
+        return data
+
+    def inspect(self):
+        if self._inspected is not None:
+            return self._inspected
+        token = self.read_member(f"index/{self.library}/current", 128).decode().strip()
+        if f"index/{self.library}/{token}" not in self.files:
+            raise ValueError("UNEXPECTED_PAYLOAD")
+        manifest, identity, matrix = inspect(self.root, self.library)
+        if not payloads(self.library, token, manifest) <= set(self.files):
+            raise ValueError("UNEXPECTED_PAYLOAD")
+        self._inspected = (manifest, identity, matrix)
+        return self._inspected
+
+    def preview_entries(self, manifest, identity):
+        spec = _PreviewSpec(self.library, manifest, identity)
+        return _yield_preview_entries(self.read_member, spec)
+
+
+def _member_capture_cap(name, remaining, preview_limit):
+    if name.startswith("preview-cache/") and name.endswith(".jpg"):
+        return min(preview_limit, remaining)
+    return remaining
+
+
+def _verify_and_capture(root, name, expected, cap):
+    digest = hashlib.sha256()
+    buf = bytearray()
+    within_cap = True
+    with member(root, name) as stream:
+        while block := stream.read(1 << 20):
+            digest.update(block)
+            if within_cap and len(buf) + len(block) <= cap:
+                buf.extend(block)
+            else:
+                within_cap = False
+                buf.clear()
+    if digest.hexdigest() != expected:
+        raise ValueError("SNAPSHOT_DIGEST_MISMATCH")
+    return bytes(buf) if within_cap else None
+
+
+def _capture_verified_members(root, files):
+    from .personal_preview_adapter import PREVIEW_MAX_BYTES
+    ordered = sorted(
+        files.items(),
+        key=lambda item: (not item[0].startswith("preview-cache/"), item[0]),
+    )
+    verified, total = {}, 0
+    for name, digest in ordered:
+        cap = _member_capture_cap(name, LIMIT - total, PREVIEW_MAX_BYTES)
+        data = _verify_and_capture(root, name, digest, cap)
+        if data is not None:
+            verified[name] = data
+            total += len(data)
+    return verified
+
+
+def _verify_envelope(root, public, *, capture=False):
     raw = read(root, "snapshot.json")
     public.verify(read(root, "signature", 64), DOMAIN + raw)
     doc = json.loads(raw)
-    for name, digest in doc["files"].items():
-        if transfer(root, name) != digest:
-            raise ValueError("SNAPSHOT_DIGEST_MISMATCH")
-    return doc
+    if not capture:
+        for name, digest in doc["files"].items():
+            if transfer(root, name) != digest:
+                raise ValueError("SNAPSHOT_DIGEST_MISMATCH")
+        return doc, {}
+    return doc, _capture_verified_members(root, doc["files"])
+
+
+def verify(root, public):
+    doc, verified_members = _verify_envelope(root, public, capture=True)
+    validate_reader(root, doc["library"])
+    return VerifiedPortableSnapshot(Path(root), doc, verified_members)
 
 
 def history(store, public, library):
@@ -263,7 +406,8 @@ def history(store, public, library):
         if not re.fullmatch(r"vip-[0-9]{20}-[a-f0-9]{64}", root.name):
             continue
         try:
-            if verify(root, public)["library"] == library:
+            doc, _ = _verify_envelope(root, public)
+            if doc["library"] == library:
                 valid.append(root)
         except (OSError, ValueError, InvalidSignature, KeyError):
             continue
@@ -281,7 +425,7 @@ def backup(source, store, public, library):
         previous = history(store, public, library)
         digest = transfer(source, "snapshot.json")
         if previous and transfer(previous[0], "snapshot.json") == digest:
-            verify(source, public)
+            _verify_envelope(source, public)
             return previous[0]
         stamp = max(time.time_ns(), int(previous[0].name.split("-")[1])+1 if previous else 0)
         target = store / f"vip-{stamp:020d}-{digest}"

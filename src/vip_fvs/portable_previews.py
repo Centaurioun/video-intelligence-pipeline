@@ -31,17 +31,20 @@ def choose(entries, limit):
 
 
 def _samples(root, public, occurrence, stream):
-    library = ps.verify(root, public)["library"]
-    manifest, identity, _ = ps.inspect(root, library)
+    snapshot = ps.verify(root, public)
+    manifest, identity, _ = snapshot.inspect()
     allowed = {(w["window_fingerprint"], b["source_revision_id"])
                for w in identity.expected_coverage if w["stream_index"] == stream
                for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence}
-    entries = [e for _, e, _ in ps.preview_entries(root, library, manifest, identity)
-               if e["profile"] == "CARD" and e["stream_index"] == stream
-               and (e["window_fingerprint"], e["source_revision_id"]) in allowed]
+    entries, images = [], {}
+    for _, entry, data in snapshot.preview_entries(manifest, identity):
+        if (entry["profile"] == "CARD" and entry["stream_index"] == stream
+                and (entry["window_fingerprint"], entry["source_revision_id"]) in allowed):
+            entries.append(entry)
+            images[entry["derivative_id"]] = data
     if len({e["source_revision_id"] for e in entries}) > 1:
         raise ValueError("AMBIGUOUS_SOURCE")
-    return library, manifest.sha256, entries
+    return snapshot.library, manifest.sha256, entries, images
 
 
 _PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -64,18 +67,15 @@ figcaption{padding:12px;font:13px ui-monospace,monospace;color:#cad2df}
 
 
 def render(root, public, occurrence, stream, destination, limit=12):
-    from .personal_preview_adapter import PREVIEW_MAX_BYTES
-    library, generation, entries = _samples(root, public, occurrence, stream)
+    library, generation, entries, images = _samples(root, public, occurrence, stream)
     selected = choose(entries, limit)
     frames = []
     with ps.publish(destination) as stage:
         stage.mkdir(mode=0o700)
         page = [_PAGE]
         for index, entry in enumerate(selected, 1):
-            data = ps.read(root, f"preview-cache/{library}/" + entry["rel_path"], PREVIEW_MAX_BYTES)
-            ps.validate_image(data, entry)
             name = f"{index:02d}.jpg"
-            (stage / name).write_bytes(data)
+            (stage / name).write_bytes(images[entry["derivative_id"]])
             frame = {k: entry[k] for k in ("pts", "timebase_num", "timebase_den", "render_sha256",
                                             "window_fingerprint", "source_revision_id", "sample_id")}
             frames.append(dict(frame, image=name))
