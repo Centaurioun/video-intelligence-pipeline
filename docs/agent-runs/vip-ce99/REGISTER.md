@@ -8,7 +8,7 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | A12 | Generated reopen without re-encoding, targeted refusal and damaged-sibling isolation | Verify supported formats, legacy preservation and same-generation restart on selected runtime |
 | A21 | Generated admission, binding, progress and retry | Validate coverage and retry on A22 |
 | A22 | Historical eight-video pilot only | C11 and scoped admission required. Verify reusable generation, sealed contents, coverage and restart |
-| B11 | Generated upgrade and rollback with loader helpers and catalog | Resolve checkout-dependent Local V2 observer and implementation identity. Bind interpreter, model, hashes and trust to the deployable release |
+| B11 | Generated upgrade and rollback with loader helpers and catalog | Observer packaged and four digests matched. Resolve standalone Git identity. Bind interpreter, model, hashes and trust to the deployable release |
 | B12 | Previous bounded five-input EG2 observation | Do not rerun by default. Internal consumption and upstream authenticity unobserved. Changed code requires separate release |
 | B21 | Bounded opt-in variants, direct default and generated client parity | Exercise genuine GUI on selected build. Evaluate utility only in the frozen study |
 | B22 | Ranked source hits | Verify coverage, source identity, ties, refusals and native time across supported paths |
@@ -30,7 +30,7 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | E12 | Generated query and timing parity, assisted SDK paging with injected vectors | Compare identical generation, profile and query across installed desktop, CLI and MCP with scope changes |
 | E21 | Requires B23, E11–12 and authority | Ordinary client with GUI closed, local fallback, attribution, preview refusal and cancellation |
 | F11 | Component isolation evidence | Verify launch, helper resources, timeout and shutdown on selected execution path |
-| F12 | Native sandbox incomplete | Same signed build, selected synthetic source, helper/FFmpeg, cache, persisted grant, relink, denial, revocation, unchanged input |
+| F12 | Native launch and separate sandbox helper probe passed. Desktop journey incomplete | Same signed build, selected synthetic source, helper/FFmpeg, cache, persisted grant, relink, denial, revocation, unchanged input |
 | F21 | Generated selective recovery, unpublished incomplete generations, competing grant writes | Representative interruption, detached media and deployed rollback |
 | F22 | Workload unqualified | Authorized cold/warm p50/p95, sample counts, resource peaks, cancellation, resume. Proposed 5/25/100/400 h steps remain held |
 | F23 | Integration open | Exact composed Python/Swift/MCP, packaging, workspace, secret checks, hosted matrix, independent critique and Quality |
