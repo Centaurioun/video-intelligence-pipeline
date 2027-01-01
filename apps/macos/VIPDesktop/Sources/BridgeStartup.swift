@@ -184,7 +184,11 @@ struct BridgeLaunchConfiguration: Equatable, Sendable {
 }
 
 var discoveryWorkspace: String? {
-    Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
+    let workspace = Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
+    if workspace == "@bundle/scope" {
+        return Bundle.main.resourceURL?.appendingPathComponent("scope").path
+    }
+    return workspace
 }
 
 var discoveryWorkspaceRoot: String? {
@@ -282,6 +286,13 @@ private struct BridgeLaunchPlan {
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
         var environment = ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
                            "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]
+        if isSandboxed && Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String == "@bundle/scope" {
+            environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+            for key in ["VIP_PRIVATE_GROUP", "VIP_SELECTED_FOLDER"] {
+                guard let path = parentEnvironment[key], path.hasPrefix("/") else { throw BridgeError.invalidArguments }
+                environment[key] = path
+            }
+        }
         if isSandboxed {
             if let ffmpeg = bundledHelpers.ffmpegExecutable { environment["VIP_FFMPEG"] = ffmpeg }
             if let ffprobe = bundledHelpers.ffprobeExecutable { environment["VIP_FFPROBE"] = ffprobe }
