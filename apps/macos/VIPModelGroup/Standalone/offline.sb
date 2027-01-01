@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny network-outbound (remote ip "*:*"))
+(deny network-inbound (local ip "*:*"))
+(deny file-write* (subpath (param "SOURCE")))
+(deny file-write* (subpath (param "MODEL")))

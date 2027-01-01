@@ -1,3 +1,5 @@
+**Personal standalone DMG** — Use the generated `VIP-Kurulum/AI-KURULUM.md` beside the image. The [build script](../../apps/macos/VIPModelGroup/Standalone/build.sh) renders the [guide and installer templates](../../apps/macos/VIPModelGroup/Standalone/templates) after image verification. Distribute the two outputs together through a trusted channel. Never run the raw templates. The archive reader instructions below are separate.
+
 # Install VIP Discovery on a receiving Mac
 
 For Codex or Claude with authorized local shell access. This procedure creates a reader for existing signed archives. It needs neither original videos nor a Drive integration in VIP. It does not configure new source indexing.
