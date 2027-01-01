@@ -827,3 +827,80 @@ extension PersonalLibraryManagementTests {
         XCTAssertTrue(ownerFailedModel.message.contains("failed to start"))
     }
 }
+
+extension PersonalLibraryManagementTests {
+    func testResolveSeekFailurePreservesPermissionErrorsForRelinkAndSanitizedMessage() {
+        let permissionFixtures: [(underlying: NSError, leakedPath: String)] = [
+            (
+                NSError(
+                    domain: NSCocoaErrorDomain,
+                    code: NSFileReadNoPermissionError,
+                    userInfo: [
+                        NSFilePathErrorKey: "/Users/private/secret.mov",
+                        NSLocalizedDescriptionKey: "No permission for /Users/private/secret.mov",
+                    ]
+                ),
+                "/Users/private"
+            ),
+            (
+                NSError(
+                    domain: NSPOSIXErrorDomain,
+                    code: Int(POSIXErrorCode.EACCES.rawValue),
+                    userInfo: [NSLocalizedDescriptionKey: "Permission denied at /Volumes/Private/clip.mp4"]
+                ),
+                "/Volumes/Private"
+            ),
+        ]
+
+        for fixture in permissionFixtures {
+            let itemError = NSError(
+                domain: AVFoundationErrorDomain,
+                code: -11800,
+                userInfo: [
+                    NSUnderlyingErrorKey: fixture.underlying,
+                    NSLocalizedDescriptionKey: "Failed to open \(fixture.leakedPath)/clip.mov",
+                ]
+            )
+            let resolved = PlaybackController.resolveSeekFailure(itemError: itemError, isCancelled: false)
+            let nsResolved = resolved as NSError
+            XCTAssertEqual(nsResolved.domain, AVFoundationErrorDomain)
+            XCTAssertEqual(nsResolved.code, -11800)
+            XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolved))
+
+            let message = personalPlaybackErrorMessage(resolved)
+            XCTAssertTrue(message.contains("Folder access"))
+            XCTAssertTrue(message.contains("Relink folder"))
+            XCTAssertFalse(message.contains(fixture.leakedPath))
+        }
+    }
+
+    func testResolveSeekFailureHandlesNonPermissionNilAndCancelledCases() {
+        let nonPermission = NSError(
+            domain: AVFoundationErrorDomain,
+            code: -11828,
+            userInfo: [NSLocalizedDescriptionKey: "Cannot open /private/tmp/corrupt.mov"]
+        )
+        let resolvedNonPermission = PlaybackController.resolveSeekFailure(
+            itemError: nonPermission, isCancelled: false
+        )
+        XCTAssertEqual((resolvedNonPermission as NSError).domain, AVFoundationErrorDomain)
+        XCTAssertEqual((resolvedNonPermission as NSError).code, -11828)
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolvedNonPermission))
+        let nonPermissionMessage = personalPlaybackErrorMessage(resolvedNonPermission)
+        XCTAssertTrue(nonPermissionMessage.contains("Could not verify or play"))
+        XCTAssertFalse(nonPermissionMessage.contains("/private/tmp"))
+
+        let resolvedNil = PlaybackController.resolveSeekFailure(itemError: nil, isCancelled: false)
+        XCTAssertEqual(resolvedNil as? PlaybackController.SeekError, .playbackUnavailable)
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(resolvedNil))
+        XCTAssertTrue(personalPlaybackErrorMessage(resolvedNil).contains("Could not verify or play"))
+
+        let cancelledNil = PlaybackController.resolveSeekFailure(itemError: nil, isCancelled: true)
+        XCTAssertTrue(cancelledNil is CancellationError)
+
+        let cancelledWithError = PlaybackController.resolveSeekFailure(
+            itemError: nonPermission, isCancelled: true
+        )
+        XCTAssertTrue(cancelledWithError is CancellationError)
+    }
+}

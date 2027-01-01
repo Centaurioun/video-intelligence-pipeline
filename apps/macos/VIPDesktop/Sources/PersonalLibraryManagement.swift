@@ -1448,15 +1448,15 @@ struct PersonalLibraryManagementView: View {
                     target = mapped
                 }
                 let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                guard await PlaybackController.seekWhenReady(player: next, to: target) else {
-                    throw BridgeError.invalidPayload
-                }
+                try await PlaybackController.seekWhenReadyOrThrow(player: next, to: target)
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 playbackAccessLease = pendingLease
                 pendingLease = nil
                 player = next
                 next.play()
+            } catch is CancellationError {
+                return
             } catch {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
