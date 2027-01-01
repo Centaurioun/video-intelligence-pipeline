@@ -23,7 +23,7 @@ _FIELDS = {
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
-    "library_search": {"top_k"},
+    "library_search": {"top_k", "expand_terms"},
     "library_catalog": {"limit", "offset"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
@@ -46,6 +46,8 @@ class LibraryManagement:
         required = _FIELDS[op] - optional
         allowed = _FIELDS[op] | optional
         if not required <= set(args) <= allowed:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_search" and type(args.get("expand_terms", False)) is not bool:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if not values:
             return
@@ -181,6 +183,7 @@ class LibraryManagement:
                 args["query"],
                 top_k=args.get("top_k", 10),
                 include_relative_path=_allow_relative_path(scope),
+                **({"expand_terms": True} if args.get("expand_terms") else {}),
             ))
         if op == "library_relink":
             with self.jobs.publication_guard(key):

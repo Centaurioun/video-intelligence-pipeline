@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 import json
 import os
@@ -75,10 +76,14 @@ from ._personal_mcp_session import PersonalMcpSessionPolicy
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None):
+    def __init__(
+        self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None,
+        owner_startup: Future[None] | None = None,
+    ):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
+        self._owner_startup = owner_startup
         self.threads = []
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
@@ -262,10 +267,25 @@ class DeliveryService(LibraryManagement):
             if exc.code != "CLIENT_CLOSED":
                 raise
 
+    def _owner_startup_error(self) -> str | None:
+        if self._owner_startup is None:
+            return None
+        try:
+            error = self._owner_startup.exception(timeout=0.25)
+        except TimeoutError:
+            return "MODEL_WARMING"
+        if error is None:
+            return None
+        return "OWNER_UNAVAILABLE" if str(error) == "OWNER_UNAVAILABLE" else "OWNER_START_FAILED"
+
     def _desktop_dispatch_online(self, operation: str, arguments: dict) -> dict:
         item = self._ensure_library_online(operation, arguments)
         if operation == "library_playback":
             return self.resolve_moment(arguments, explicit=False)
+        if operation == "library_search":
+            self.validate_arguments(operation, arguments, values=True)
+            if error := self._owner_startup_error():
+                return dict(status="UNAVAILABLE", error_code=error)
         if operation == "library_retry":
             retried = self._desktop_retry_failed_complete(item, arguments)
             if retried is not None:
@@ -393,13 +413,25 @@ class DeliveryService(LibraryManagement):
             with contextlib.suppress(OSError):
                 self.preview_service.discard_generation(library_id, staging_generation_id)
 
+    def _await_index_owner(self, jobs, key: str) -> bool:
+        # PREPARING can fail or be cancelled without claiming a live model execution.
+        while True:
+            error = self._owner_startup_error()
+            if jobs.get(key).state != "PREPARING":
+                return False
+            if error is None:
+                return True
+            if error != "MODEL_WARMING":
+                jobs.transition(key, "FAILED", error_code=error)
+                return False
+
     def _run_locked_process(self, source, jobs, job, staging_generation_id: str, preview_state: dict) -> None:
         key = job.job_id
         with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
             inventory = scan_inventory(source)
             from .personal_library_publication import plan_index_refresh
             refresh = plan_index_refresh(self.index, source, inventory, jobs, job)
-            if refresh.reused:
+            if refresh.reused or not self._await_index_owner(jobs, key):
                 return
             preview_sink, preview_state["staged"] = self._make_preview_sink(job.library_id, staging_generation_id)
             prepared = self._prepare_index_units(source, inventory, jobs, job, (Path(tmp), preview_sink))
@@ -757,6 +789,16 @@ def _launch_personal_owner(state) -> None:
         time.sleep(.05)
 
 
+def _connect_surface_owner(state, client) -> None:
+    from .personal_model_ipc import Operation
+
+    ensure_owner(
+        state,
+        lambda: _launch_personal_owner(state),
+        lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+    )
+
+
 def run_surface(
     mode,
     state,
@@ -768,7 +810,6 @@ def run_surface(
     moment_opener=None,
 ):
     from .personal_model_client import PersonalModelExecutionClient
-    from .personal_model_ipc import Operation
     from .personal_library_registry import PersonalLibraryRegistry
 
     with attached(state):
@@ -781,18 +822,21 @@ def run_surface(
             client_id=mode + "-" + uuid.uuid4().hex,
         )
         try:
-            ensure_owner(
-                state,
-                lambda: _launch_personal_owner(state),
-                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
-            )
-            service = DeliveryService(
-                state, registry, jobs, client, allowed=allowed, desktop=mode == "desktop",
-                session_policy=session_policy if mode == "mcp" else None,
-            )
             if mode == "desktop":
-                _run_personal_desktop_surface(state, service)
+                # A launched owner may still be binding its socket at EOF. Finish
+                # the serialized handoff before closing the client or detaching.
+                with ThreadPoolExecutor(max_workers=1, thread_name_prefix="vip-owner") as startup:
+                    service = DeliveryService(
+                        state, registry, jobs, client, allowed=allowed,
+                        owner_startup=startup.submit(_connect_surface_owner, state, client),
+                    )
+                    _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
+                _connect_surface_owner(state, client)
+                service = DeliveryService(
+                    state, registry, jobs, client, allowed=allowed, desktop=False,
+                    session_policy=session_policy,
+                )
                 _run_personal_mcp_surface(
                     service, session_policy=session_policy, frame_policy=frame_policy,
                     moment_opener=moment_opener,

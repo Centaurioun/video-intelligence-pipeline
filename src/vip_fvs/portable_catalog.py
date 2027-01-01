@@ -139,12 +139,12 @@ def inspect(root):
 
 
 def search(root, alias, client, query, *, top_k, mode="MOMENT", offset=0, _prefix=0,
-           include_relative_path=False):
+           include_relative_path=False, expand_terms=False):
     from . import personal_library_publication as pub
-    pub.validate_library_query(query, top_k)
+    plan = pub._query_plan(query, top_k, expand_terms)
     pub._validate_search_options(mode, offset, include_relative_path)
     with pub._publication_read():
         manifest, identity, matrix = inspect(root)
     pub._validate_search_profile(identity, client)
-    return pub.rank_publication(alias, query, manifest, identity, pub._similarities(matrix, client, query),
-                                top_k + _prefix, mode, offset, include_relative_path)
+    return pub._rank_query(alias, query, manifest, identity, matrix, client, plan,
+                           top_k + _prefix, mode, offset, include_relative_path)

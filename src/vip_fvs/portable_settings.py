@@ -100,8 +100,10 @@ def _query(workspace, key, args):
         from .personal_production import production_release
         with closing(PersonalModelExecutionClient(workspace / "personal/owner.sock", production_release(),
                                                   client_id="reader-" + uuid.uuid4().hex)) as client:
-            result = dict(catalog.search(root, key, client, args["query"], top_k=10,
-                                         include_relative_path=True), status="OK")
+            result = dict(catalog.search(
+                root, key, client, args["query"], top_k=10, include_relative_path=True,
+                **({"expand_terms": True} if args.get("expand_terms") else {}),
+            ), status="OK")
     else:
         result = _sample(root, key, args)
     if catalog.open_reader(workspace, key) != root:
@@ -111,6 +113,8 @@ def _query(workspace, key, args):
 
 def request(workspace, args):
     action, key = args["action"], args.get("library_id")
+    if "expand_terms" in args and (action != "search" or type(args["expand_terms"]) is not bool):
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     state, backups = workspace / "personal", workspace / "backups"
     search, visual = args.get("search") == "true", args.get("visual") == "true"
     if action == "import":

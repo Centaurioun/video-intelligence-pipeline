@@ -1460,6 +1460,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_desktop_term_expansion.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_discovery_service.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1537,6 +1542,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_library_term_expansion.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_live_search_revalidation.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1583,6 +1593,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_mcp_shortlist.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_mcp_term_expansion.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1677,6 +1692,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_delivery_recovery.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_desktop_startup_readiness.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

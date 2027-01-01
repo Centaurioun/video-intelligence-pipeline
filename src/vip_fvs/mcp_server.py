@@ -407,6 +407,10 @@ def _invoke_handler(
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
+        # An explicit opt-out must also work with pre-expansion library handlers.
+        if tool_name == "library_search" and arguments.get("expand_terms") is False:
+            arguments = arguments.copy()
+            del arguments["expand_terms"]
         payload = handler(**arguments)
     except Exception as exc:
         code = _project_public_refusal_code(exc, tool_name=tool_name)

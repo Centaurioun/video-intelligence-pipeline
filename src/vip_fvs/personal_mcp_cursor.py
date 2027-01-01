@@ -34,6 +34,7 @@ class CursorContext:
     library_id: str = ""
     query: str = ""
     mode: str = ""
+    expand_terms: bool = False
 
     def digest(self) -> str:
         payload = {
@@ -44,6 +45,10 @@ class CursorContext:
             "query": self.query,
             "mode": self.mode,
         }
+        if self.expand_terms:
+            from .terminology_catalog import CATALOG_VERSION
+
+            payload["terminology_catalog_version"] = CATALOG_VERSION
         return hashlib.sha256(canonical_bytes(payload)).hexdigest()
 
 

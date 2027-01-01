@@ -52,6 +52,10 @@ class _SearchRequest:
     cursor: object
     options: dict[str, object]
 
+    @property
+    def expand_terms(self) -> bool:
+        return self.options.get("expand_terms") is True
+
 
 def _unpack_session_scope(
     scope: frozenset[str] | McpSessionScope | None,
@@ -83,7 +87,8 @@ def project_search_result(result, *, compact=False, allow_relative_path_disclosu
 
 def _search_options(args):
     compact = args.pop("compact", False)
-    if type(compact) is not bool:
+    expand_terms = args.pop("expand_terms", False)
+    if type(compact) is not bool or type(expand_terms) is not bool:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     has_mode = "mode" in args
     mode = args.pop("mode") if has_mode else "MOMENT"
@@ -91,6 +96,8 @@ def _search_options(args):
         raise ValueError("LIBRARY_QUERY_INVALID")
     cursor = args.pop("cursor", None)
     options = {"mode": mode} if has_mode else {}
+    if expand_terms:
+        options["expand_terms"] = True
     return compact, mode, cursor, options
 
 
@@ -181,7 +188,17 @@ def _search_context(service, authorized_ids, client_id, request: _SearchRequest)
         library_id=request.key,
         query=request.query,
         mode=request.mode,
+        expand_terms=request.expand_terms,
     )
+
+
+def _verified_assistance(results):
+    """Require a shared query plan across all successfully searched libraries."""
+    records = [result.get("query_assistance") for result in results]
+    first = records[0]
+    if type(first) is not dict or not first or any(record != first for record in records[1:]):
+        raise PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")
+    return first
 
 
 def _format_search_page(
@@ -196,6 +213,8 @@ def _format_search_page(
     generation = str(result.get("generation", ""))
     if decoded is not None:
         validate_cursor_generation(decoded, generation, total)
+    if request.expand_terms:
+        _verified_assistance((result,))
     next_offset = offset + len(hits)
     has_more = bool(hits) and next_offset < total
     body = project_search_result(
@@ -268,17 +287,18 @@ def _all_videos(service, scope, search, arguments):
     keys = _authorized_library_keys(service, authorized)
     req = _parse_search_request(service, scope, dict(arguments, library_id=keys[0]))
     ctx = CursorContext("library_search_all", resolve_client_id(service.client, client_id),
-                        tuple(keys), query=req.query, mode=req.mode)
+                        tuple(keys), query=req.query, mode=req.mode, expand_terms=req.expand_terms)
     cursor = decode_and_validate_cursor(req.cursor, ctx) if req.cursor is not None else None
     offset = cursor.offset if cursor else 0
     if service.client is None:
         return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
     groups, unavailable = {}, {}
+    options = dict(req.options, mode=req.mode, _prefix=offset)
     for key in keys:
         service._scoped_library(key, authorized)
         try:
             groups[key] = search(service.index, key, service.jobs, service.client, req.query,
-                                 top_k=req.top_k, mode=req.mode, _prefix=offset)
+                                 top_k=req.top_k, **options)
         except MissingSearchPublication:
             unavailable[key] = _missing_publication(service.index / key / "current")["error_code"]
         except PublicationVerificationError:
@@ -294,9 +314,12 @@ def _all_videos(service, scope, search, arguments):
     hits = _combined_page(groups, req, offset)
     more = offset + len(hits) < total
     partial = unavailable or any(g["coverage"] != "COMPLETE" for g in groups.values())
-    return dict(status="OK", hits=hits, generations=generations, unavailable=unavailable,
+    page = dict(status="OK", hits=hits, generations=generations, unavailable=unavailable,
                 coverage="PARTIAL" if partial else "COMPLETE", total=total, has_more=more,
                 next_cursor=_next_page_cursor(ctx, generation, offset + len(hits), more))
+    if req.expand_terms:
+        page["query_assistance"] = _verified_assistance(groups.values())
+    return page
 
 
 def _combined_page(groups, request, offset):

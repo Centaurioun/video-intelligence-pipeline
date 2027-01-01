@@ -804,6 +804,52 @@ def _select_hits(raw_hits, top_k, mode, *, offset: int = 0):
     return hits, total
 
 
+def _query_plan(query, top_k, expand_terms):
+    validate_library_query(query, top_k)
+    if type(expand_terms) is not bool:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    if not expand_terms:
+        return None
+    from .terminology_catalog import resolve_terms
+
+    resolved = resolve_terms(query)
+    variants = [{"text": query, "role": "original"}]
+    cleaned = " ".join(query.split())
+    seen = {cleaned}
+    # A match inside a sentence cannot safely replace the entire sentence.
+    if (not resolved.ambiguous and len(resolved.matches) == 1
+            and resolved.matches[0].matched_surface == cleaned):
+        for text, role in resolved.variant_provenance:
+            if len(variants) >= 4:
+                break
+            key = " ".join(text.split())
+            if role == "original" or key in seen:
+                continue
+            validate_library_query(text, top_k)
+            variants.append({"text": text, "role": role})
+            seen.add(key)
+    return {
+        "mode": "LOCAL_TERMS" if len(variants) > 1 else "DIRECT",
+        "catalog_version": resolved.catalog_version,
+        "review_state": resolved.review_state,
+        "variants": variants,
+    }
+
+
+def _rank_query(library_id, query, manifest, identity, matrix, client, plan,
+                top_k, mode, offset, include_relative_path):
+    scores = _similarities(matrix, client, query)
+    if plan is not None:
+        import numpy as np
+        for variant in plan["variants"][1:]:
+            scores = np.maximum(scores, _similarities(matrix, client, variant["text"]))
+    result = rank_publication(library_id, query, manifest, identity, scores, top_k,
+                              mode, offset, include_relative_path)
+    if plan is not None:
+        result["query_assistance"] = plan
+    return result
+
+
 def search(
     index: Path,
     library_id: str,
@@ -816,19 +862,19 @@ def search(
     offset: int = 0,
     include_relative_path: bool = False,
     _prefix: int = 0,
+    expand_terms: bool = False,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
-    validate_library_query(query, top_k)
+    plan = _query_plan(query, top_k, expand_terms)
     _validate_search_options(mode, offset, include_relative_path)
     with _publication_read():
         manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
     with _publication_read():
         matrix = _matrix(index, manifest, identity, record_token=record_token)
-    scores = _similarities(matrix, client, query)
-    return rank_publication(library_id, query, manifest, identity, scores, top_k + _prefix,
-                            mode, offset, include_relative_path)
+    return _rank_query(library_id, query, manifest, identity, matrix, client, plan,
+                       top_k + _prefix, mode, offset, include_relative_path)
 
 
 def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
