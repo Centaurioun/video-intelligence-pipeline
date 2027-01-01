@@ -82,6 +82,12 @@ def _allow_policy(lib_id: str) -> personal_delivery.PersonalMcpSessionPolicy:
     )
 
 
+def _unrestricted_management_policy() -> personal_delivery.PersonalMcpSessionPolicy:
+    return personal_delivery.PersonalMcpSessionPolicy(
+        "fixture-all", allow_all_registered=True, allow_library_management=True,
+    )
+
+
 def _empty_policy() -> personal_delivery.PersonalMcpSessionPolicy:
     return personal_delivery.PersonalMcpSessionPolicy("fixture", allowed_library_ids=())
 
@@ -222,7 +228,13 @@ def test_unregistered_approved_offline_folder_returns_library_offline(
     service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
     )
-    manager = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
+    restricted = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(restricted, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
+    manager = index_control.FolderManager(service, _unrestricted_management_policy(), fx.config)
     _assert_no_leak(
         index_control.folder_operation(manager, "library_register", folder="studio_secret"),
         "LIBRARY_OFFLINE",
@@ -269,7 +281,9 @@ def test_pinned_folder_mismatch_and_unregistered_fail_closed_cases(
     unreg_service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
     )
-    unreg_manager = index_control.FolderManager(unreg_service, _allow_policy(fx.lib_id), fx.config)
+    unreg_manager = index_control.FolderManager(
+        unreg_service, _unrestricted_management_policy(), fx.config,
+    )
     _assert_no_leak(
         index_control.folder_operation(unreg_manager, "library_register", folder="studio_secret"),
         "LIBRARY_SCOPE_DENIED",
@@ -280,7 +294,9 @@ def test_pinned_folder_mismatch_and_unregistered_fail_closed_cases(
     scoped_service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=fx.media, desktop=False,
     )
-    scoped_manager = index_control.FolderManager(scoped_service, _allow_policy(fx.lib_id), fx.config)
+    scoped_manager = index_control.FolderManager(
+        scoped_service, _unrestricted_management_policy(), fx.config,
+    )
     _assert_no_leak(
         index_control.folder_operation(scoped_manager, "library_register", folder="studio_secret"),
         "LIBRARY_SCOPE_DENIED",

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schemas/retrieval_quality/metrics_v2.schema.json",
+  "title": "Retrieval quality metrics v2 result",
+  "type": "object",
+  "additionalProperties": {"$ref": "#/$defs/queryResult"},
+  "$defs": {
+    "axisMetrics": {
+      "type": "object",
+      "required": ["P@1", "P@5", "P@10", "first_relevant_rank", "RR", "nDCG@10", "R@10"],
+      "properties": {
+        "P@1": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "P@5": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "P@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "first_relevant_rank": {"type": ["integer", "null"], "minimum": 1},
+        "RR": {"type": "number", "minimum": 0, "maximum": 1},
+        "nDCG@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "R@10": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+      },
+      "additionalProperties": false
+    },
+    "axisDenominators": {
+      "type": "object",
+      "required": ["P@1", "P@5", "P@10", "R@10", "nDCG@10"],
+      "properties": {
+        "P@1": {"type": "integer", "minimum": 0},
+        "P@5": {"type": "integer", "minimum": 0},
+        "P@10": {"type": "integer", "minimum": 0},
+        "R@10": {"type": ["integer", "null"], "minimum": 0},
+        "nDCG@10": {"type": ["number", "null"], "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "queryResult": {
+      "type": "object",
+      "required": ["population", "metrics", "denominators", "judged_pool_complete", "axis_status", "recall_status", "evaluator_version", "query_digest", "generation_digest", "grade_thresholds", "gain_mapping"],
+      "properties": {
+        "population": {"enum": ["positive", "no_positive", "pool_incomplete", "zero_results", "execution_missing"]},
+        "metrics": {"oneOf": [
+          {"type": "null"},
+          {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisMetrics"}, "broad": {"$ref": "#/$defs/axisMetrics"}}, "additionalProperties": false}
+        ]},
+        "denominators": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"$ref": "#/$defs/axisDenominators"}, "broad": {"$ref": "#/$defs/axisDenominators"}}, "additionalProperties": false},
+        "judged_pool_complete": {"type": "boolean"},
+        "axis_status": {"type": "object", "required": ["strict", "broad"], "properties": {"strict": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}, "broad": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]}}, "additionalProperties": false},
+        "recall_status": {"enum": ["MEASURED", "NOT_COMPUTABLE_INCOMPLETE_POOL", "NOT_COMPUTABLE_NO_RESULTS", "NOT_COMPUTABLE_MISSING_EXECUTION", "NOT_DEFINED_NO_POSITIVES"]},
+        "evaluator_version": {"const": "metrics_v2"},
+        "query_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "generation_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "grade_thresholds": {"const": {"strict_min_grade": 2, "broad_min_grade": 1}},
+        "gain_mapping": {"const": {"0": 0, "1": 1, "2": 3, "3": 7}}
+      },
+      "additionalProperties": false
+    }
+  }
+}
