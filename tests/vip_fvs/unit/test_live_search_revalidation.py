@@ -1,13 +1,16 @@
 """Generated, sealed publications and deterministic text callbacks only."""
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import json
+import sqlite3
 from types import SimpleNamespace
 
 import pytest
 
 from gate0.canonical_json import canonical_bytes
+from persistent_local_index.video_persistence import canonical_json_bytes
 from test_personal_query_vector_lru import (
     _close_service,
     _CountingTextClient,
@@ -79,6 +82,54 @@ def test_all_videos_keeps_verified_sibling_when_publication_is_malformed(librari
     _assert_partial(service, good, damaged)
 
 
+def _refresh_publication_record(service, directory, record):
+    """Make the outer checksums match so the reader must verify the video seal."""
+    for artifact in record["manifest"]["artifacts"]:
+        payload = (service.index / artifact["relative_path"]).read_bytes()
+        artifact.update(byte_count=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+    record["manifest_sha256"] = hashlib.sha256(canonical_bytes(record["manifest"])).hexdigest()
+    raw = canonical_bytes(record)
+    token = hashlib.sha256(raw).hexdigest()
+    (directory / token).write_bytes(raw)
+    (directory / "current").write_text(token)
+
+
+@pytest.mark.parametrize("kind", ["database", "manifest"])
+@pytest.mark.parametrize("targeted", [False, True])
+@pytest.mark.parametrize("record_state", ["unchanged", "refreshed", "missing_digest"])
+def test_search_refuses_changed_artifact_before_reconstructing_identity(libraries, kind, targeted, record_state):
+    service, (good, damaged) = libraries
+    directory = service.index / damaged
+    pointer = directory / "current"
+    record = json.loads((directory / pointer.read_text()).read_bytes())
+    artifact = next(a for a in record["manifest"]["artifacts"] if a["kind"] == kind)
+    path = service.index / artifact["relative_path"]
+    if kind == "database":
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("DROP TABLE video_source_inventory")
+            db.commit()
+    else:
+        manifest = json.loads(path.read_bytes())
+        del manifest["space"]
+        path.write_bytes(canonical_json_bytes(manifest))
+
+    if record_state == "missing_digest":
+        receipt = next(a for a in record["manifest"]["artifacts"] if a["kind"] == "seal_receipt")
+        seal_path = service.index / receipt["relative_path"]
+        seal = json.loads(seal_path.read_bytes())
+        del seal["sqlite_file_sha256" if kind == "database" else "immutable_manifest_sha256"]
+        seal_path.write_bytes(canonical_json_bytes(seal))
+
+    if record_state != "unchanged":
+        _refresh_publication_record(service, directory, record)
+
+    if targeted:
+        result = service.mcp_handlers([damaged])["library_search"](library_id=damaged, query="dance")
+        assert result == {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
+    else:
+        _assert_partial(service, good, damaged)
+
+
 @pytest.mark.parametrize("payload", [b"null", b"[{}]", b"bad-digest"])
 def test_seal_must_be_an_object_before_reading_fields(libraries, payload):
     service, (good, damaged) = libraries
@@ -89,6 +140,7 @@ def test_seal_must_be_an_object_before_reading_fields(libraries, payload):
     if payload == b"bad-digest":
         payload = canonical_bytes(json.loads(path.read_bytes()) | {"sqlite_file_sha256": "invalid"})
     path.write_bytes(payload)
+    _refresh_publication_record(service, directory, record)
     _assert_partial(service, good, damaged)
     result = service.mcp_handlers([damaged])["library_search"](library_id=damaged, query="dance")
     assert result == {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
@@ -133,15 +185,19 @@ def test_all_videos_isolates_disk_error_while_reading_verified_matrix(libraries,
     _assert_partial(service, good, damaged)
 
 
-def test_all_videos_propagates_unknown_reader_error(libraries, monkeypatch):
+@pytest.mark.parametrize("failure", [
+    ValueError("UNEXPECTED_FAILURE"), KeyError("unexpected field"), sqlite3.OperationalError("unexpected query"),
+])
+def test_all_videos_propagates_unknown_reader_error(libraries, monkeypatch, failure):
     service, ids = libraries
 
     def fail(*args, **kwargs):
-        raise ValueError("UNEXPECTED_FAILURE")
+        raise failure
 
     monkeypatch.setattr(publication, "_matrix", fail)
-    with pytest.raises(ValueError, match="^UNEXPECTED_FAILURE$"):
+    with pytest.raises(type(failure)) as caught:
         service.mcp_handlers(ids)["library_search"](query="dance")
+    assert caught.value is failure
 
 
 @pytest.mark.parametrize("failure", [

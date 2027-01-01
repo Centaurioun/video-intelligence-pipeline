@@ -16,7 +16,10 @@ from typing import Any
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import (
+    _VIDEO_MANIFEST_DOMAIN,
+    _domain_sha,
     _identity_from_persisted,
+    _require_seal_digests,
     _validate_seal_payload,
     video_revision_paths,
 )
@@ -172,8 +175,25 @@ def _verify_snapshot_compatibility(
     )
 
 
+def _precheck_seal(paths, artifacts):
+    """Reject changed bytes before interpreting the database or manifest fields."""
+    seal = json.loads(_read(paths.seal_receipt))
+    if type(seal) is not dict:
+        raise ValueError("VIDEO_SEAL_RECEIPT_FIELDS_INVALID")
+    _require_seal_digests(seal)
+    digests = {artifact["kind"]: artifact["sha256"] for artifact in artifacts}
+    if (digests["database"] != seal["sqlite_file_sha256"]
+            or digests["vectors"] != seal["vector_file_sha256"]):
+        raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
+    manifest_payload = _read(paths.manifest)
+    if _domain_sha(_VIDEO_MANIFEST_DOMAIN, manifest_payload) != seal.get("immutable_manifest_sha256"):
+        raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
+    return seal, manifest_payload
+
+
 def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str,
-                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES):
+                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES,
+                expected_manifest: dict[str, Any] | None = None):
     paths = video_revision_paths(index, generation, revision)
     artifacts = []
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
@@ -186,13 +206,13 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
             sha256=sha256_hex,
             byte_count=byte_count,
         ))
-    identity = _identity_from_persisted(paths, generation, revision)
+    if expected_manifest is not None and expected_manifest.get("artifacts") != artifacts:
+        raise ValueError("GENERATION_MISMATCH")
+    seal, manifest_payload = _precheck_seal(paths, artifacts)
+    identity = _identity_from_persisted(paths, generation, revision, manifest_payload=manifest_payload)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
         validate_identity(identity)
-    seal = json.loads(_read(paths.seal_receipt))
-    if type(seal) is not dict:
-        raise ValueError("VIDEO_SEAL_RECEIPT_FIELDS_INVALID")
     _validate_seal_payload(paths, identity, seal)
     members = {
         m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
@@ -354,6 +374,7 @@ def _load_uncached_record(
         record["revision"],
         record["job_id"],
         max_manifest_bytes=_effective_manifest_bound(record_limit),
+        expected_manifest=record["manifest"],
     )
     if (record["manifest_sha256"] != manifest.sha256
             or canonical_bytes(record["manifest"]) != manifest.canonical_bytes):

@@ -52,6 +52,77 @@ async def _check_compact_video(client, args, desktop):
             assert hit[field] == expected[field]
 
 
+async def _check_local_term_search(client, original, translated):
+    search = next(tool for tool in (await client.list_tools()).tools if tool.name == "library_search")
+    option = search.model_dump(by_alias=True)["inputSchema"]["properties"]["expand_terms"]
+    assert option["type"] == "boolean" and option["default"] is False
+
+    query = "  piruet  "
+    args = dict(query=query, top_k=1)
+
+    async def page(**options):
+        result = await client.call_tool("library_search", dict(args, **options))
+        assert not result.is_error, result
+        return json.loads(result.content[0].text)
+
+    direct = await page(top_k=2)
+    assert "query_assistance" not in direct
+    assert [hit["library_id"] for hit in direct["hits"]] == [original, translated]
+    first = await page(expand_terms=True)
+    plan = first["query_assistance"]
+    assert plan["mode"] == "LOCAL_TERMS"
+    assert plan["variants"][:2] == [
+        {"text": query, "role": "original"}, {"text": "pirouette", "role": "canonical_fr"},
+    ]
+    cursor = first["next_cursor"]
+    assert cursor and len(first["hits"]) == 1
+    rejected = await client.call_tool("library_search", dict(args, cursor=cursor))
+    assert rejected.is_error
+    assert json.loads(rejected.content[0].text)["error_code"] == "LIBRARY_CURSOR_MISMATCH"
+    last = await page(expand_terms=True, cursor=cursor)
+    assert last["query_assistance"] == plan and not last["has_more"]
+    hits = first["hits"] + last["hits"]
+    assert [hit["library_id"] for hit in hits] == [translated, original]
+    assert hits == [
+        dict(direct["hits"][1], rank=1, score=pytest.approx(1.0)),
+        dict(direct["hits"][0], rank=2, score=pytest.approx(0.8)),
+    ]
+    assert all("relative_path" not in hit for hit in hits)
+    assert await page(top_k=2, expand_terms=False) == direct
+
+
+def test_generated_local_terms_over_mcp_stdio(short_root):
+    from personal_library_fixture import RELEASE, prepare
+    from tests.vip_fvs.unit.test_personal_query_vector_lru import _publish_synthetic_library
+    from vip_fvs.personal_model_controller import PersonalModelController
+
+    root = prepare(short_root)
+    original, _ = _publish_synthetic_library(root, short_root / "a", "a.mp4", [0.8, 0.6])
+    translated, _ = _publish_synthetic_library(root, short_root / "b", "b.mp4", [0.0, 1.0])
+
+    class GeneratedTextWorker:
+        def request(self, request, *, timeout):
+            assert request["operation"] == "EMBED_TEXTS"
+            vectors = [[0.0, 1.0] if text == "pirouette" else [1.0, 0.0] for text in request["texts"]]
+            return {"kind": "result", "result": {"vectors": vectors}}
+
+    async def exercise():
+        script = str(Path(__file__).with_name("personal_library_fixture.py"))
+        params = StdioServerParameters(
+            command=sys.executable, args=[script, "mcp", str(root), original, translated],
+            env={"PYTHONPATH": os.environ["PYTHONPATH"], "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        async with stdio_client(params) as streams, ClientSession(*streams) as client:
+            await client.initialize()
+            await _check_local_term_search(client, original, translated)
+
+    controller = PersonalModelController(root / "owner.sock", GeneratedTextWorker(), RELEASE)
+    try:
+        asyncio.run(exercise())
+    finally:
+        controller.close()
+
+
 def test_shared_generated_library_lifecycle(short_root):
     from personal_library_fixture import fixture_owner, prepare
 
