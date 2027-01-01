@@ -25,6 +25,7 @@ _PER_QUERY_METADATA_FIELDS = frozenset({
     "processor_receipt",
     "processor_receipt_sha256",
     "artifact_sha256",
+    "receipt_sha256",
     "query_history",
     "retrieval_history_status",
 })
@@ -82,6 +83,7 @@ def _is_ambiguous_or_conflicting(
 ) -> bool:
     return (
         current.get("retrieval_history_status") == "AMBIGUOUS"
+        or incoming.get("retrieval_history_status") == "AMBIGUOUS"
         or not canonical_identity_matches(current, incoming)
     )
 
@@ -102,9 +104,12 @@ def merge_session_history_record(
     incoming: Mapping[str, object],
 ) -> dict[str, object]:
     """Merge a retrieval hit into session history; abstain only on canonical identity conflict."""
+    if incoming.get("retrieval_history_status") == "AMBIGUOUS":
+        return {"retrieval_history_status": "AMBIGUOUS"}
     if current is None:
         stored = dict(incoming)
         stored["query_history"] = (extract_query_entry(incoming),)
+        stored["retrieval_history_status"] = "MATCHED"
         return stored
     current = _retain_point_digest(current, incoming)
     incoming = _retain_point_digest(incoming, current)
@@ -112,6 +117,7 @@ def merge_session_history_record(
         return {"retrieval_history_status": "AMBIGUOUS"}
     merged = dict(incoming)
     merged["query_history"] = _append_bounded_query_history(current, incoming)
+    merged["retrieval_history_status"] = "MATCHED"
     return merged
 
 
