@@ -770,18 +770,23 @@ def _validate_search_options(mode, offset, include_relative_path):
         raise ValueError("LIBRARY_QUERY_INVALID")
 
 
-def _hit_with_optional_path(hit, inv, include_relative_path):
+def _hit_with_optional_path(hit, inv, include_relative_path, matched_variant=None):
     if include_relative_path:
         hit["relative_path"] = inv.get("relative_path", "")
+    if matched_variant is not None:
+        hit["matched_variant"] = dict(matched_variant)
     return hit
 
 
-def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
+def _ranked_windows(
+    identity, scores, *, include_relative_path: bool = False, winning_variants=None
+):
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in range(len(scores)):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
+        matched_variant = None if winning_variants is None else winning_variants[row]
         bindings = window["occurrence_bindings"]
         binding_eligible = (len(bindings) == 1)
         for binding in bindings:
@@ -807,7 +812,9 @@ def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
                 "evidence_class": "MATCHED",
                 "binding_eligible": binding_eligible,
             }
-            raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
+            raw_hits.append(
+                _hit_with_optional_path(hit, inv, include_relative_path, matched_variant)
+            )
     raw_hits.sort(key=lambda h: (
         -h["score"],
         h["window_fingerprint"],
@@ -831,7 +838,7 @@ def _query_plan(query, top_k, expand_terms):
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     if not expand_terms:
         return None
-    from .terminology_catalog import resolve_terms
+    from .terminology_catalog import resolve_terms, strip_outer_punctuation
 
     resolved = resolve_terms(query)
     variants = [{"text": query, "role": "original"}]
@@ -839,7 +846,7 @@ def _query_plan(query, top_k, expand_terms):
     seen = {cleaned}
     # A match inside a sentence cannot safely replace the entire sentence.
     if (not resolved.ambiguous and len(resolved.matches) == 1
-            and resolved.matches[0].matched_surface == cleaned):
+            and resolved.matches[0].matched_surface == strip_outer_punctuation(cleaned)):
         for text, role in resolved.variant_provenance:
             if len(variants) >= 4:
                 break
@@ -857,15 +864,35 @@ def _query_plan(query, top_k, expand_terms):
     }
 
 
+def _fuse_variant_scores(matrix, client, scores, variants):
+    import numpy as np
+
+    best_scores = np.array(scores, copy=True)
+    winning_indices = np.zeros(len(best_scores), dtype=np.intp)
+    for index, variant in enumerate(variants[1:], start=1):
+        candidate = _similarities(matrix, client, variant["text"])
+        improved = candidate > best_scores
+        best_scores = np.where(improved, candidate, best_scores)
+        winning_indices = np.where(improved, index, winning_indices)
+    winning_variants = [
+        {"text": variants[i]["text"], "role": variants[i]["role"]}
+        for i in winning_indices.tolist()
+    ]
+    return best_scores, winning_variants
+
+
 def _rank_query(library_id, query, manifest, identity, matrix, client, plan,
                 top_k, mode, offset, include_relative_path):
     scores = _similarities(matrix, client, query)
+    winning_variants = None
     if plan is not None:
-        import numpy as np
-        for variant in plan["variants"][1:]:
-            scores = np.maximum(scores, _similarities(matrix, client, variant["text"]))
-    result = rank_publication(library_id, query, manifest, identity, scores, top_k,
-                              mode, offset, include_relative_path)
+        scores, winning_variants = _fuse_variant_scores(
+            matrix, client, scores, plan["variants"]
+        )
+    result = rank_publication(
+        library_id, query, manifest, identity, scores, top_k,
+        mode, offset, include_relative_path, winning_variants=winning_variants,
+    )
     if plan is not None:
         result["query_assistance"] = plan
     return result
@@ -909,9 +936,15 @@ def identity_compatibility_sha256(identity: Any) -> str:
     ).hexdigest()
 
 
-def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
+def rank_publication(
+    library_id, query, manifest, identity, scores, top_k, mode, offset,
+    include_relative_path, *, winning_variants=None,
+):
     raw_hits = _ranked_windows(
-        identity, scores, include_relative_path=include_relative_path
+        identity,
+        scores,
+        include_relative_path=include_relative_path,
+        winning_variants=winning_variants,
     )
     hits, total = _select_hits(raw_hits, top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()

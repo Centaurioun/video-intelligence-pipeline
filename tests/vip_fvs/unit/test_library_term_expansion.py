@@ -70,12 +70,27 @@ def test_assisted_scoring_preserves_identity_and_loads_once(run_query):
     assert loads == [1]
 
 
-@pytest.mark.parametrize("query", ["arabesk", "piruet müziksiz", "no turn", "plié + piruet", "unknown"])
+@pytest.mark.parametrize(
+    "query",
+    ["arabesk", "piruet müziksiz", "no turn", "plié + piruet", "piruet, no turn", "unknown"],
+)
 def test_ambiguous_or_constrained_text_keeps_verbatim_direct_query(run_query, query):
     run, calls, _, _ = run_query
     answer = run(query, expand_terms=True)
     assert answer["query_assistance"]["mode"] == "DIRECT"
     assert calls == [query]
+
+
+@pytest.mark.parametrize("query", ["piruet?", '"pirouette"', "plié!", "  (piruet),  "])
+def test_punctuated_single_terms_expand_in_local_terms_mode(run_query, query):
+    run, calls, _, _ = run_query
+    answer = run(query, expand_terms=True)
+    plan = answer["query_assistance"]
+    assert plan["mode"] == "LOCAL_TERMS"
+    assert plan["variants"][0] == {"text": query, "role": "original"}
+    assert [variant["text"] for variant in plan["variants"]] == calls
+    assert 2 <= len(calls) <= 4
+    assert answer["query_sha256"] == hashlib.sha256(query.encode()).hexdigest()
 
 
 @pytest.mark.parametrize("value", [1, 0, None, "false", []])
@@ -125,7 +140,99 @@ def test_generated_generation_preserves_results_across_client_routes(tmp_path):
             assert result["query_assistance"]["mode"] == "LOCAL_TERMS"
             assert len(result["hits"]) == 1
             for field in ("score", "window_fingerprint", "source_revision_id", "occurrence_id",
-                          "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
+                          "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+                          "matched_variant"):
                 assert result["hits"][0][field] == single["hits"][0][field]
+        expected_variant = single["hits"][0]["matched_variant"]
+        assert expected_variant in single["query_assistance"]["variants"]
+        compact_single = service.mcp_handlers([key])[op](**parsed, compact=True)
+        compact_all = service.mcp_handlers([key])[op](
+            **{k: v for k, v in parsed.items() if k != "library_id"}, compact=True,
+        )
+        assert compact_single["hits"][0]["matched_variant"] == expected_variant
+        assert compact_all["hits"][0]["matched_variant"] == expected_variant
+        direct_args = {k: v for k, v in parsed.items() if k != "expand_terms"}
+        for compact in (False, True):
+            direct = service.mcp_handlers([key])[op](**direct_args, compact=compact)
+            assert "query_assistance" not in direct
+            assert "matched_variant" not in direct["hits"][0]
     finally:
         _close_service(service)
+
+
+def _three_window_identity():
+    inventory = [
+        {"occurrence_id": f"occ-{i}", "source_sha256": f"{i}" * 64}
+        for i in range(3)
+    ]
+    coverage = [
+        {
+            "window_fingerprint": f"win-{i}",
+            "expected_ordinal": i,
+            "stream_index": 0,
+            "start_pts": i * 10,
+            "end_pts_exclusive": (i + 1) * 10,
+            "timebase_num": 1,
+            "timebase_den": 10,
+            "occurrence_bindings": [{"occurrence_id": f"occ-{i}", "source_revision_id": f"rev-{i}"}],
+        }
+        for i in range(3)
+    ]
+    return SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_space_id="space",
+        video_policy_id="policy",
+        runtime_identity={},
+        video_generation_id="g",
+        video_revision_id="r",
+        declared_inventory=inventory,
+        expected_coverage=coverage,
+    )
+
+
+@pytest.mark.parametrize("adapter", ["live", "portable"])
+def test_winning_variant_attribution_and_earliest_tie_break(adapter, monkeypatch, tmp_path):
+    manifest = SimpleNamespace(sha256="a" * 64, excluded_occurrences=[], coverage_state="COMPLETE")
+    identity = _three_window_identity()
+    matrix = np.eye(3, dtype=np.float64)
+    variant_vectors = (
+        [0.8, 0.0, 0.6],
+        [0.8, 0.6, 0.0],
+        [0.0, 0.6, 0.8],
+        [-1.0, 0.0, 0.0],
+    )
+    calls = []
+
+    def embed(texts, **kw):
+        idx = len(calls)
+        calls.extend(texts)
+        return [variant_vectors[min(idx, len(variant_vectors) - 1)]]
+
+    client = SimpleNamespace(embed_texts=embed)
+    monkeypatch.setattr(pub, "_search_generation", lambda *a: (manifest, identity, "token"))
+    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: matrix)
+    monkeypatch.setattr(portable_catalog, "inspect", lambda *a: (manifest, identity, matrix))
+
+    def execute(query, **kw):
+        if adapter == "live":
+            return pub.search(tmp_path, "lib", None, client, query, top_k=3, **kw)
+        return portable_catalog.search(tmp_path, "lib", client, query, top_k=3, **kw)
+
+    direct = execute("piruet?", expand_terms=False)
+    assert all("matched_variant" not in hit for hit in direct["hits"])
+
+    calls.clear()
+    assisted = execute("piruet?", expand_terms=True)
+    variants = assisted["query_assistance"]["variants"]
+    by_window = {hit["window_fingerprint"]: hit for hit in assisted["hits"]}
+    assert by_window["win-0"]["matched_variant"] == variants[0]
+    assert by_window["win-1"]["matched_variant"] == variants[1]
+    assert by_window["win-2"]["matched_variant"] == variants[2]
+
+    calls.clear()
+    constrained = execute("piruet, no turn", expand_terms=True)
+    assert constrained["query_assistance"]["mode"] == "DIRECT"
+    assert all(
+        hit["matched_variant"] == {"text": "piruet, no turn", "role": "original"}
+        for hit in constrained["hits"]
+    )

@@ -84,8 +84,18 @@ async def _check_local_term_search(client, original, translated):
     hits = first["hits"] + last["hits"]
     assert [hit["library_id"] for hit in hits] == [translated, original]
     assert hits == [
-        dict(direct["hits"][1], rank=1, score=pytest.approx(1.0)),
-        dict(direct["hits"][0], rank=2, score=pytest.approx(0.8)),
+        dict(
+            direct["hits"][1],
+            rank=1,
+            score=pytest.approx(1.0),
+            matched_variant={"text": "pirouette", "role": "canonical_fr"},
+        ),
+        dict(
+            direct["hits"][0],
+            rank=2,
+            score=pytest.approx(0.8),
+            matched_variant={"text": query, "role": "original"},
+        ),
     ]
     assert all("relative_path" not in hit for hit in hits)
     assert await page(top_k=2, expand_terms=False) == direct

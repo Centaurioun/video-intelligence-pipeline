@@ -28,6 +28,7 @@ _COMPACT_FIELDS = (
 _PUBLIC_HIT_FIELDS = _COMPACT_FIELDS + (
     "generation_id", "revision_id", "video_space_id",
     "expected_ordinal", "vector_row_id", "source_sha256",
+    "matched_variant",
 )
 _LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
 
@@ -65,9 +66,16 @@ def _unpack_session_scope(
     return scope, None
 
 
+def _compact_hit(hit):
+    projected = {field: hit[field] for field in _COMPACT_FIELDS}
+    if "matched_variant" in hit:
+        projected["matched_variant"] = hit["matched_variant"]
+    return projected
+
+
 def _compact_search_result(result):
     """Project fresh records so later detailed requests keep the original data."""
-    hits = [{field: hit[field] for field in _COMPACT_FIELDS} for hit in result["hits"]]
+    hits = [_compact_hit(hit) for hit in result["hits"]]
     return {**result, "hits": hits}
 
 

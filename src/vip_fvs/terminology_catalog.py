@@ -15,6 +15,7 @@ CATALOG_STATUS = _DATA["expert_validation_status"]
 _SOURCE_COMMIT = _DATA["source"]["research_commit"]
 _MAX_CONCEPTS = 4
 _MAX_VARIANTS = 4
+OUTER_PUNCTUATION = ".,;:!?()[]{}\"'`’‘“”"
 _TURKISH_SUFFIXES = (
     "ler", "lar", "leri", "ları", "nin", "nın", "den", "dan", "ten", "tan",
     "ye", "ya", "yi", "yu", "le", "la", "de", "da", "i", "e", "a",
@@ -74,12 +75,16 @@ _ALIAS_INDEX = MappingProxyType({key: tuple(value) for key, value in _ALIAS_INDE
 _MAX_ALIAS_TOKENS = max(len(alias.split()) for alias in _ALIAS_INDEX)
 
 
+def strip_outer_punctuation(text: str) -> str:
+    return text.strip(OUTER_PUNCTUATION)
+
+
 def _tokens(query: str) -> tuple[list[str], list[str]]:
     raw_tokens = query.split()
     normalized_tokens: list[str] = []
     surface_tokens: list[str] = []
     for raw in raw_tokens:
-        surface = raw.strip(".,;:!?()[]{}\"'`’‘“”")
+        surface = strip_outer_punctuation(raw)
         key = normalize_lookup_text(surface)
         if surface and key:
             surface_tokens.append(surface)
@@ -185,5 +190,12 @@ def resolve_terms(query: str) -> TerminologyCatalogResult:
     )
 
 
-__all__ = ["CATALOG_VERSION", "CATALOG_STATUS", "TermMatch",
-           "TerminologyCatalogResult", "resolve_terms"]
+__all__ = [
+    "CATALOG_STATUS",
+    "CATALOG_VERSION",
+    "OUTER_PUNCTUATION",
+    "TermMatch",
+    "TerminologyCatalogResult",
+    "resolve_terms",
+    "strip_outer_punctuation",
+]
