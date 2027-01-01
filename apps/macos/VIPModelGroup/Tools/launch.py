@@ -1,4 +1,4 @@
-"""Start the signed development pair without activating a second model owner."""
+"""Start the signed development pair with a supervised shared model owner."""
 from pathlib import Path
 import os
 import select
@@ -19,21 +19,43 @@ def run():
         requirement = f'anchor apple generic and identifier "{name}" and certificate leaf[subject.OU] = "{team}"'
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "--deep",
                         "-R=" + requirement, item], check=True, env=env)
-    owner = Path.home() / "VIP-Discovery/personal/owner.sock"
-    if not owner.is_socket():
-        raise RuntimeError("Start the local VIP Discovery model service first.")
     with (base / "session.log").open("ab") as log:
         with subprocess.Popen(
-            ["/usr/bin/sandbox-exec", "-f", base / "offline.sb", host],
-            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-        ) as service:
+            ["/usr/bin/sandbox-exec", "-f", base / "offline.sb", sys.executable,
+             "-IB", base / "supervisor.py"], env=dict(env, PATH=env["PATH"] + ":/opt/homebrew/bin:/usr/local/bin"), stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=log,
+        ) as supervisor:
             try:
-                if not select.select([service.stdout], [], [], 10)[0] or service.stdout.readline() != b"READY\n":
-                    raise RuntimeError("VIP model endpoint unavailable or already in use.")
-                return subprocess.call([app / "Contents/MacOS/VIPDesktop"], env=env,
-                                       stdout=log, stderr=log, stdin=subprocess.DEVNULL)
+                if not select.select([supervisor.stdout], [], [], 160)[0] or supervisor.stdout.readline() != b"READY\n":
+                    raise RuntimeError("Cannot start verified local model service")
+                return desktop(base, host, app, env, log, supervisor)
             finally:
-                service.stdin.close()
+                supervisor.stdin.close()
+
+
+def desktop(base, host, app, env, log, supervisor):
+    with subprocess.Popen(
+        ["/usr/bin/sandbox-exec", "-f", base / "offline.sb", host],
+        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+    ) as service:
+        try:
+            if not select.select([service.stdout], [], [], 10)[0] or service.stdout.readline() != b"READY\n":
+                raise RuntimeError("VIP model endpoint unavailable or already in use.")
+            with subprocess.Popen([app / "Contents/MacOS/VIPDesktop"], env=env,
+                                  stdout=log, stderr=log, stdin=subprocess.DEVNULL) as ui:
+                notified = False
+                while ui.poll() is None:
+                    if not notified and (supervisor.poll() is not None or service.poll() is not None):
+                        notified = True
+                        subprocess.run(["/usr/bin/osascript", "-e",
+                            'display alert "VIP Discovery" message "Model service unavailable. Save your work and reopen VIP Discovery."'])
+                    try:
+                        return ui.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        pass
+                return ui.returncode
+        finally:
+            service.stdin.close()
 
 
 if __name__ == "__main__":

@@ -880,6 +880,8 @@ def test_synthetic_identity_allowed_where_guarded(tmp_path: Path, monkeypatch: p
             generation={"qualification_mode": "SYNTHETIC"},
             video_generation_id=gen_sha,
             video_revision_id="rev-gen-1",
+            video_space_id="space-synthetic-v1",
+            video_policy_id="policy-synthetic-v1",
             space={"synthetic": True},
             policy={},
             runtime_identity="synthetic",

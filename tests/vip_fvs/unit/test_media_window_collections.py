@@ -599,6 +599,8 @@ def test_personal_collection_workspace_requires_provenance_and_approved_evidence
             generation={"qualification_mode": "SYNTHETIC"},
             video_generation_id=gen_sha,
             video_revision_id="rev-gen-1",
+            video_space_id="space-synthetic-v1",
+            video_policy_id="policy-synthetic-v1",
             space={"synthetic": True},
             policy={},
             runtime_identity="synthetic",
@@ -736,8 +738,14 @@ def test_portable_rebind_requires_exact_unique_window():
     hit = _hit()
     window = hit.to_dict()
     window["occurrence_bindings"] = [{"occurrence_id": hit.occurrence_id, "source_revision_id": "new"}]
-    identity = SimpleNamespace(expected_coverage=[window], video_generation_id="a" * 64,
-                               video_revision_id="updated")
+    identity = SimpleNamespace(
+        expected_coverage=[window],
+        video_generation_id="a" * 64,
+        video_revision_id="updated",
+        video_space_id="space-rebind-v1",
+        video_policy_id="policy-rebind-v1",
+        runtime_identity="runtime-rebind-v1",
+    )
     current = rebind(hit, "lib_" + "f"*32, "b"*64, identity)
     assert current.source_revision_id == "new" and current.snapshot_sha256 == "b"*64
     for changed in (dict(source_sha256="e"*64), dict(stream_index=1), dict(start_pts=301),
@@ -778,7 +786,14 @@ def test_signed_collection_import_safely_replays_and_rejects_conflicts(tmp_path,
     receiver.mkdir(mode=0o700)  # The installer creates the workspace before reader registration.
     window = dict(hit.to_dict(), occurrence_bindings=[
         dict(occurrence_id=hit.occurrence_id, source_revision_id="current")])
-    identity = SimpleNamespace(expected_coverage=[window], video_generation_id="a"*64, video_revision_id="v")
+    identity = SimpleNamespace(
+        expected_coverage=[window],
+        video_generation_id="a" * 64,
+        video_revision_id="v",
+        video_space_id="space-import-v1",
+        video_policy_id="policy-import-v1",
+        runtime_identity="runtime-import-v1",
+    )
     monkeypatch.setattr(pc.catalog, "open_reader", lambda *args: tmp_path)
     monkeypatch.setattr(pc.catalog, "inspect", lambda root: (SimpleNamespace(sha256="b"*64), identity, None))
     assert pc.import_file(receiver, public, package) == dict(added=2, references=2)
