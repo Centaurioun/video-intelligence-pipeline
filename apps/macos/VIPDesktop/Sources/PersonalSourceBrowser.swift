@@ -360,7 +360,7 @@ struct PersonalSourceSamples: View {
             Task { await loadSelectedWindow(identity, context: context) }
         }
         .onChange(of: focusedSampleID) { _, newValue in
-            guard newValue != nil else { return }
+            guard let newValue, samples.contains(where: { $0.id == newValue }) else { return }
             hoveredSampleID = nil
         }
         .onDisappear {

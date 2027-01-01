@@ -1,6 +1,32 @@
 import Foundation
 import SwiftUI
 
+struct PersonalPreviewQueue {
+    typealias Hit = ManagedLibraryReply.Hit
+    private var pending: [Hit] = []
+
+    mutating func enqueue(_ hit: Hit, running: Task<Void, Never>?) -> Bool {
+        // A cancelled request still holds its slot. Keep the new hit while the
+        // previous generation drains, without launching two tasks for one ID.
+        if let running, !running.isCancelled { return false }
+        if let index = pending.firstIndex(where: { $0.id == hit.id }) {
+            pending[index] = hit
+        } else {
+            pending.append(hit)
+        }
+        return true
+    }
+
+    mutating func next(whileRunning active: [String: Task<Void, Never>]) -> Hit? {
+        guard let index = pending.firstIndex(where: { active[$0.id] == nil }) else { return nil }
+        return pending.remove(at: index)
+    }
+
+    mutating func remove(_ id: String) {
+        pending.removeAll { $0.id == id }
+    }
+}
+
 struct PersonalPreviewConsumerToken: Hashable, Sendable {
     let rawValue: UUID
 

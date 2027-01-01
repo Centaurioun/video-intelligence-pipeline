@@ -10,12 +10,41 @@ struct ManagedLibraryEnvelope: Decodable {
 }
 
 struct ManagedLibraryReply: Decodable {
+    struct Terms: Decodable, Equatable {
+        static let catalogVersion = "ballet-ontology-v2-exploratory-1"
+        struct Variant: Decodable, Equatable { let text, role: String }
+        let catalog_version, mode: String
+        let variants: [Variant]
+        var summary: String {
+            if mode == "DIRECT" { return "No unambiguous term found. Searched your original words." }
+            return "Also searched for " + variants.dropFirst().map(\.text).joined(separator: " · ")
+        }
+    }
+    let query_assistance: Terms?
+
+    func verifiedTerms(for text: String, requested: Bool) throws -> Terms? {
+        guard requested else {
+            guard query_assistance == nil else { throw BridgeError.invalidPayload }
+            return nil
+        }
+        guard let info = query_assistance, info.catalog_version == Terms.catalogVersion,
+              (1...4).contains(info.variants.count),
+              info.mode == (info.variants.count > 1 ? "LOCAL_TERMS" : "DIRECT"),
+              info.variants.first?.text == text, info.variants.first?.role == "original",
+              info.variants.allSatisfy({ !$0.text.isEmpty && $0.text.utf8.count <= 1024 }),
+              info.variants.dropFirst().allSatisfy({ ["canonical_fr", "en_visual", "tr_alias"].contains($0.role) })
+        else { throw BridgeError.invalidPayload }
+        return info
+    }
+
     struct Item: Decodable, Identifiable {
         let library_id: String
         let name: String
         var id: String { library_id }
     }
     struct Hit: Decodable, Identifiable {
+        // Local rank before All Videos narrows the inspection to one hit. Never decoded.
+        var displayedSearchRank: Int?
         let occurrence_id, window_fingerprint: String
         let score: Double
         let stream_index: Int?
@@ -128,6 +157,7 @@ struct ManagedLibraryReply: Decodable {
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
+    let compatibility_sha256: String?
     let source_pts, stream_start_pts: Int64?
     let relative_pts, timebase_num, timebase_den: Int64?
 
@@ -387,6 +417,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @Published var detail: ManagedLibraryReply?
     @Published var busy = false
     @Published var message = ""
+    @Published var playbackPermissionDenied = false
 
     private var statusObservation = PersonalStatusObservation()
     private let manageHandler: ManageHandler?
@@ -417,10 +448,56 @@ final class PersonalLibraryManagementModel: ObservableObject {
     }
 
     @discardableResult
+    func handleRelinkedLibrary(
+        _ relinkedID: String,
+        refreshedStatus: ManagedLibraryReply?,
+        statusMessage: String
+    ) -> Bool {
+        guard selection == relinkedID else { return false }
+        if let refreshedStatus {
+            detail = refreshedStatus
+            message = ""
+        } else if !statusMessage.isEmpty {
+            message = statusMessage
+        }
+        playbackPermissionDenied = false
+        return true
+    }
+
+    @discardableResult
+    func relinkSelectedLibrary(
+        to url: URL,
+        using model: DiscoveryModel
+    ) async -> Bool {
+        guard !busy, !selection.isEmpty else { return false }
+        let targetID = selection
+        busy = true
+        defer { busy = false }
+        invalidateStatusObservation()
+        message = ""
+        let succeeded = await model.reauthorizePersonalLibrary(
+            targetID,
+            url: url,
+            enqueuePromptOnFailure: false
+        ) { [weak self] refreshedStatus in
+            self?.handleRelinkedLibrary(
+                targetID,
+                refreshedStatus: refreshedStatus,
+                statusMessage: model.status
+            )
+        }
+        if !succeeded {
+            message = model.status
+        }
+        return succeeded
+    }
+
+    @discardableResult
     func perform(
         _ operation: BridgeOperation,
         path: String? = nil,
         query: String? = nil,
+        expandTerms: Bool = false,
         using handler: ManageHandler? = nil,
         onLibraryCreated: (@MainActor (String) -> Void)? = nil,
         onSearchResult: (@MainActor (ManagedLibraryReply) -> Void)? = nil
@@ -445,7 +522,8 @@ final class PersonalLibraryManagementModel: ObservableObject {
         message = ""
         var args: [String: Any] = [:]
         if operation == .library_search {
-            args["query"] = searchText
+            args["query"] = expandTerms ? (query ?? "") : searchText
+            if expandTerms { args["expand_terms"] = true }
             args["top_k"] = 10
         }
         if let path { args["path"] = path }
@@ -458,6 +536,9 @@ final class PersonalLibraryManagementModel: ObservableObject {
         }
         do {
             let result = try await manage(operation, args)
+            if operation == .library_search {
+                _ = try result.verifiedTerms(for: query ?? "", requested: expandTerms)
+            }
             if operation == .library_create, let createdID = result.library_id, !createdID.isEmpty {
                 onLibraryCreated?(createdID)
             }
@@ -479,7 +560,9 @@ final class PersonalLibraryManagementModel: ObservableObject {
             return true
         } catch {
             message = personalLibraryErrorMessage(error)
-            if operation == .library_list, case BridgeError.transportUncertain = error {
+            if operation == .library_list,
+               case BridgeError.transportUncertain(let detail) = error,
+               detail != "pipe_read_timeout" {
                 message += " If another VIP app or MCP client is using the model in a different workspace, close that client first."
             }
             return false
@@ -514,7 +597,16 @@ final class PersonalLibraryManagementModel: ObservableObject {
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @StateObject private var libraryModel = PersonalLibraryManagementModel()
+    @StateObject private var storageBackupModel = StorageBackupModel()
     @State private var presentationState = PersonalDiscoveryState()
+    private var termPreference: Binding<Bool> {
+        Binding(get: { presentationState.expandTerms }, set: { enabled in
+            guard enabled != presentationState.expandTerms else { return }
+            stopPlayback()
+            savedDiscovery = nil
+            presentationState.setExpandTerms(enabled)
+        })
+    }
     @State private var player: AVPlayer?
     @State private var playbackAccessLease: SecurityScopedAccessLease?
     @State private var previewCache = PersonalPreviewCache()
@@ -524,11 +616,8 @@ struct PersonalLibraryManagementView: View {
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
     @State private var previewVisibility = PersonalPreviewVisibilityTracker()
-    @State private var pendingPreviewIDs: [String] = []
-    @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
+    @State private var pendingPreviews = PersonalPreviewQueue()
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
-    @State private var previewInFlightCount = 0
-    @State private var playbackPermissionDenied = false
 
     nonisolated static func shouldEagerlyLoadPersonalLibraries(
         bundleWorkspace: String?,
@@ -647,26 +736,7 @@ struct PersonalLibraryManagementView: View {
                         .frame(maxWidth: .infinity)
                 }
                 if destination == .settings {
-                    VStack(alignment: .leading, spacing: 4) {
-                        PersonalSettingsContent(presentation: $model.workspacePresentation,
-                            runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
-                            registeredLibraryCount: libraryModel.libraries.count,
-                            selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
-                            coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
-                            totalWindows: libraryModel.detail?.total)
-                        if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
-                        if let url = storageURL {
-                            StorageBackupView(workspace: url, libraries: libraryModel.libraries) { storageRevision += 1 }
-                        }
-                        DisclosureGroup("Advanced settings file") {
-                            DesktopSettingsFileControls(model: model)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .disabled(libraryModel.busy)
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                    .frame(maxWidth: 840)
-                    .frame(maxWidth: .infinity)
+                    settingsContent
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
@@ -721,7 +791,7 @@ struct PersonalLibraryManagementView: View {
                     AllVideosView(model: model, libraries: readerSelection.isEmpty ? libraryModel.libraries : [],
                         workspace: storageURL, portable: readers.filter { readerSelection.isEmpty || $0.id == readerSelection },
                         query: Binding(get: { presentationState.query }, set: { presentationState.setQuery($0) }),
-                        scope: discoveryScope, saved: $savedDiscovery, inspect: inspectMatch)
+                        scope: discoveryScope, saved: $savedDiscovery, expandTerms: termPreference, inspect: inspectMatch)
                         .id(discoveryScope)
                         .disabled(libraryModel.busy || model.isWorking)
                 } else if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
@@ -745,6 +815,7 @@ struct PersonalLibraryManagementView: View {
                                     }
                                 })).textFieldStyle(.roundedBorder)
                                 .onSubmit { submitSearch() }
+                                LocalTermToggle(enabled: termPreference)
                                 Button("Find moments") { submitSearch() }
                                     .buttonStyle(.borderedProminent)
                                     .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -753,6 +824,9 @@ struct PersonalLibraryManagementView: View {
                             .padding(12)
                             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                             .disabled(libraryModel.busy || model.isWorking)
+                            if let terms = presentationState.terms {
+                                Text(terms.summary).font(.callout).foregroundStyle(.secondary)
+                            }
                         }
                         if destination == .library, let generation = detail.generation {
                             PersonalSourceBrowser(model: model, libraryID: libraryModel.selection, generation: generation,
@@ -825,7 +899,7 @@ struct PersonalLibraryManagementView: View {
                     if destination == .discover,
                        PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
                            detail: detail,
-                           playbackPermissionDenied: playbackPermissionDenied
+                           playbackPermissionDenied: libraryModel.playbackPermissionDenied
                        ) {
                         HStack(spacing: 10) {
                             Image(systemName: "folder.badge.questionmark")
@@ -980,10 +1054,13 @@ struct PersonalLibraryManagementView: View {
                 isReauthorizing: model.isReauthorizing,
                 onReauthorize: {
                     model.reauthorizeSlot(prompt.slot) { relinkedID, refreshedStatus in
-                        if libraryModel.selection == relinkedID {
-                            libraryModel.detail = refreshedStatus
-                            playbackPermissionDenied = false
-                        } else if !libraryModel.busy {
+                        savedDiscovery = nil
+                        let handledSelected = libraryModel.handleRelinkedLibrary(
+                            relinkedID,
+                            refreshedStatus: refreshedStatus,
+                            statusMessage: model.status
+                        )
+                        if !handledSelected, !libraryModel.busy {
                             request(.library_list)
                         }
                     }
@@ -1037,6 +1114,37 @@ struct PersonalLibraryManagementView: View {
             stopPlayback()
             previewCache.clear(); previewStates = [:]
         }
+    }
+
+    @ViewBuilder
+    private var settingsContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PersonalSettingsContent(
+                presentation: $model.workspacePresentation,
+                runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                registeredLibraryCount: libraryModel.libraries.count,
+                selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
+                coverage: libraryModel.detail?.coverage,
+                completedWindows: libraryModel.detail?.completed,
+                totalWindows: libraryModel.detail?.total
+            )
+            if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
+            if let url = storageURL {
+                StorageBackupView(
+                    workspace: url,
+                    libraries: libraryModel.libraries,
+                    backupModel: storageBackupModel
+                ) { storageRevision += 1 }
+            }
+            DisclosureGroup("Advanced settings file") {
+                DesktopSettingsFileControls(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .disabled(libraryModel.busy)
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
     }
 
     private var activeReauthorizationPrompt: Binding<ReauthorizationPrompt?> {
@@ -1130,11 +1238,9 @@ struct PersonalLibraryManagementView: View {
         if previewStates[id] == .available {
             previewStates[id] = .notRequested
         }
-        if previewTasks[id] != nil { return }
         guard previewStates[id] == nil || previewStates[id] == .notRequested else { return }
+        guard pendingPreviews.enqueue(hit, running: previewTasks[id]) else { return }
         previewStates[id] = .loading
-        pendingPreviewHits[id] = hit
-        if !pendingPreviewIDs.contains(id) { pendingPreviewIDs.append(id) }
         drainPreviewQueue()
     }
 
@@ -1142,34 +1248,31 @@ struct PersonalLibraryManagementView: View {
         let id = event.hitID
         _ = previewVisibility.markHidden(hitID: id, consumer: event.consumer)
         guard !previewVisibility.isVisible(id) else { return }
-        pendingPreviewHits[id] = nil
-        pendingPreviewIDs.removeAll { $0 == id }
+        pendingPreviews.remove(id)
         previewTasks[id]?.cancel()
         if previewCache.images[id] == nil { previewStates[id] = .notRequested }
         drainPreviewQueue()
     }
 
     private func drainPreviewQueue() {
-        while previewInFlightCount < PersonalPreviewCache.maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
-            let id = pendingPreviewIDs.removeFirst()
-            guard previewVisibility.isVisible(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+        while previewTasks.count < PersonalPreviewCache.maximumConcurrentRequests,
+              let hit = pendingPreviews.next(whileRunning: previewTasks) {
+            let id = hit.id
+            guard previewVisibility.isVisible(id),
                   let generation = previewGeneration else { continue }
             let scope = PersonalPreviewScope(library: libraryModel.selection, generation: generation)
-            previewInFlightCount += 1
             previewTasks[id] = Task { @MainActor in
                 let result = await model.fetchPersonalPreviewImage(
                     libraryID: scope.library, generationID: scope.generation, hit: hit, profile: "CARD"
                 )
                 let cancelled = Task.isCancelled
                 previewTasks[id] = nil
-                previewInFlightCount = max(0, previewInFlightCount - 1)
                 let current = libraryModel.selection == scope.library && previewGeneration == scope.generation
                 if !cancelled && current && previewVisibility.isVisible(id) {
                     applyPreviewResult(result, for: id, in: scope)
-                } else if previewVisibility.isVisible(id) {
-                    previewStates[id] = .notRequested
-                    if current { schedulePreviewFetchIfNeeded(hit) }
                 }
+                // The queue owns any replacement. Never replay a cancelled
+                // task's old hit or overwrite the next generation's state.
                 drainPreviewQueue()
             }
         }
@@ -1204,8 +1307,7 @@ struct PersonalLibraryManagementView: View {
 
     private func cancelPreviewWork() {
         previewTasks.values.forEach { $0.cancel() }
-        pendingPreviewIDs = []
-        pendingPreviewHits = [:]
+        pendingPreviews = PersonalPreviewQueue()
         previewVisibility.reset()
     }
 
@@ -1245,7 +1347,8 @@ struct PersonalLibraryManagementView: View {
         guard let evidenceClass = hit.evidence_class, AssertionEvidenceClass.isValid(evidenceClass) else {
             return .invalid(message: "Assertion evidence class is unavailable for saving this hit.")
         }
-        return .valid(query: trimmed, rank: hitIndex + 1, evidenceClass: evidenceClass)
+        let rank = hits[hitIndex].displayedSearchRank ?? (hitIndex + 1)
+        return .valid(query: trimmed, rank: rank, evidenceClass: evidenceClass)
     }
 
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
@@ -1358,7 +1461,7 @@ struct PersonalLibraryManagementView: View {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 if PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(error) {
-                    playbackPermissionDenied = true
+                    libraryModel.playbackPermissionDenied = true
                 }
                 libraryModel.message = personalPlaybackErrorMessage(error)
             }
@@ -1366,7 +1469,7 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func stopPlayback() {
-        playbackPermissionDenied = false
+        libraryModel.playbackPermissionDenied = false
         model.clearPlayer()
         player?.pause()
         player = nil
@@ -1399,10 +1502,17 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        model.authorizePersonalLibraryURL(
-            url,
-            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
-        )
+        if operation == .library_relink {
+            guard !libraryModel.busy, !model.isReauthorizing else { return }
+            savedDiscovery = nil
+            let targetID = libraryModel.selection
+            presentationState.selectLibrary(targetID)
+            Task { @MainActor in
+                guard targetID == libraryModel.selection else { return }
+                _ = await libraryModel.relinkSelectedLibrary(to: url, using: model)
+            }
+            return
+        }
         request(operation, path: url.path, authorizedURL: url)
     }
 
@@ -1416,8 +1526,7 @@ struct PersonalLibraryManagementView: View {
     private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
         let retainedIDs = Set(found.map(\.id))
         previewTasks.values.forEach { $0.cancel() }
-        pendingPreviewIDs = []
-        pendingPreviewHits = [:]
+        pendingPreviews = PersonalPreviewQueue()
         previewVisibility.retainOnly(hitIDs: retainedIDs)
         previewStates = [:]
         _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
@@ -1440,34 +1549,38 @@ struct PersonalLibraryManagementView: View {
         presentationState.selectLibrary(libraryModel.selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
+        let expandTerms = presentationState.expandTerms
         Task { @MainActor in
-            var rekeyedCreatedBookmark = false
+            guard !libraryModel.busy else { return }
+            if let authorizedURL { model.authorizePersonalLibraryURL(authorizedURL) }
+            var pendingFolder = authorizedURL
+            defer {
+                if let pendingFolder {
+                    model.removePersonalLibraryBookmark(forKey: pendingFolder.standardizedFileURL.path)
+                }
+            }
             let succeeded = await libraryModel.perform(
                 operation,
                 path: path,
                 query: query,
+                expandTerms: expandTerms,
                 using: model.manageLibrary,
                 onLibraryCreated: { createdID in
                     if let authorizedURL {
                         model.rekeyPersonalLibraryBookmark(for: authorizedURL, to: createdID)
-                        rekeyedCreatedBookmark = true
+                        pendingFolder = nil
                     }
                 }
             ) { result in
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
-                    if presentationState.accept(searchToken, generation: generationID, hits: found) {
+                    if presentationState.accept(searchToken, generation: generationID, hits: found,
+                                                terms: result.query_assistance) {
                         refreshVisiblePreviews(found, generationID: generationID)
                     }
                 }
             }
-            if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
-                model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
-            }
             if operation == .library_status { finishInspection(succeeded) }
-            if succeeded, operation == .library_relink {
-                playbackPermissionDenied = false
-            }
         }
     }
 }

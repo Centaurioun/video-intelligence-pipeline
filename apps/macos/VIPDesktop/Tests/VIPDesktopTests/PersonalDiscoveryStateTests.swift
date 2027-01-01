@@ -8,6 +8,35 @@ final class PersonalDiscoveryStateTests: XCTestCase {
         """.utf8))
     }
 
+    @MainActor
+    func testPreviewRefreshWaitsForCancelledRequestWithoutLosingTheNewRevision() throws {
+        var queue = PersonalPreviewQueue()
+        let first = try hit()
+        let updated = ManagedLibraryReply.Hit(
+            occurrence_id: first.occurrence_id, window_fingerprint: first.window_fingerprint, score: 0.9,
+            stream_index: 0, start_pts: 1, end_pts_exclusive: 2, timebase_num: 1, timebase_den: 30,
+            source_revision_id: "new"
+        )
+        let sibling = ManagedLibraryReply.Hit(
+            occurrence_id: "other", window_fingerprint: "frame", score: 0.8, stream_index: 0,
+            start_pts: 1, end_pts_exclusive: 2, timebase_num: 1, timebase_den: 30
+        )
+        let task = Task { @MainActor in }
+        let running = [first.id: task]
+        XCTAssertFalse(queue.enqueue(first, running: task))
+        task.cancel()
+        XCTAssertTrue(queue.enqueue(updated, running: task))
+        XCTAssertEqual(first.id, updated.id)
+        XCTAssertTrue(queue.enqueue(sibling, running: nil))
+        XCTAssertEqual(queue.next(whileRunning: running)?.id, sibling.id)
+        XCTAssertNil(queue.next(whileRunning: running))
+        XCTAssertEqual(queue.next(whileRunning: [:])?.source_revision_id, "new")
+        XCTAssertNil(queue.next(whileRunning: [:]))
+        XCTAssertTrue(queue.enqueue(updated, running: task))
+        queue.remove(updated.id)
+        XCTAssertNil(queue.next(whileRunning: [:]))
+    }
+
     func testLayoutChangesPreserveSelectionAndGeneration() throws {
         var state = PersonalDiscoveryState()
         state.selectLibrary("library")

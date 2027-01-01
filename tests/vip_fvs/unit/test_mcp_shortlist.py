@@ -3,6 +3,58 @@ import pytest
 from vip_fvs import mcp_server
 
 
+@pytest.mark.parametrize("route", ["live", "portable", "portable-changed", "unchanged"])
+def test_shortlist_rechecks_earlier_library_after_second_search(tmp_path, monkeypatch, route):
+    from contextlib import closing
+    from vip_fvs import portable_catalog
+    from vip_fvs._personal_delivery_mcp import attach_personal_mcp_search_extensions
+    from vip_fvs.personal_delivery import DeliveryService, PersonalMcpSessionPolicy
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry, LibraryId
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    root = tmp_path / "selected"
+    root.mkdir()
+    policy = PersonalMcpSessionPolicy("shortlist", allow_all_registered=True)
+    with closing(PersonalLibraryRegistry(state / "registry")) as registry:
+        service = DeliveryService(state, registry, None, None, allowed=None, desktop=True)
+        second = service.desktop("library_create", {"path": str(root)})["library_id"]
+        if route.startswith("portable"):
+            first = LibraryId.new().value
+        else:
+            other = tmp_path / "other"
+            other.mkdir()
+            first = service.desktop("library_create", {"path": str(other)})["library_id"]
+        readers = {first: portable_catalog.Reader(first, "A", True, False, "a" * 64)}
+
+        def get_reader(workspace, key):
+            assert route.startswith("portable") and key == first
+            return readers.get(key)
+
+        monkeypatch.setattr(portable_catalog, "get_reader", get_reader)
+
+        def search(library_id, **_):
+            if library_id == second:
+                if route == "live":
+                    (state / first).unlink()
+                elif route == "portable":
+                    readers.clear()
+                elif route == "portable-changed":
+                    readers[first] = portable_catalog.Reader(first, "A", True, False, "b" * 64)
+            return dict(status="OK", generation="a" * 64, hits=[
+                dict(source_sha256=library_id, occurrence_id=library_id, window_fingerprint="f",
+                     start_pts=0, end_pts_exclusive=30, timebase_num=1, timebase_den=10)
+            ])
+
+        handlers = {"library_search": search}
+        attach_personal_mcp_search_extensions(handlers, service, policy, None)
+        result = handlers["library_shortlist"](library_ids=[first, second], english_query="dance")
+        if route == "unchanged":
+            assert [hit["library_id"] for hit in result["hits"]] == [first, second]
+        else:
+            assert result == {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+
+
 def test_shortlist_bounds():
     valid = dict(library_ids=["one", "two"], english_query="ballet dancers")
     check = lambda **kw: mcp_server._valid_arguments("library_shortlist", valid | kw)
