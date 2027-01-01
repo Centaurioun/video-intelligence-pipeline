@@ -1,12 +1,54 @@
 """Static contract tests for apps/macos/VIPModelGroup/Tools/OneClick.swift."""
-from pathlib import Path
 import re
 import unittest
-
+from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
 ONECLICK_SWIFT = TOOLS_DIR / "OneClick.swift"
 INSTALL_LOCAL_SH = TOOLS_DIR / "install-local.sh"
+
+
+def _skip_line_comment(source: str, start: int) -> int:
+    newline = source.find("\n", start + 2)
+    return len(source) if newline == -1 else newline
+
+
+def _skip_block_comment(source: str, start: int) -> int:
+    i = start + 2
+    n = len(source)
+    depth = 1
+    while i < n and depth > 0:
+        pair = source[i:i + 2]
+        if pair == "/*":
+            depth += 1
+            i += 2
+        elif pair == "*/":
+            depth -= 1
+            i += 2
+        else:
+            i += 1
+    return i
+
+
+def _skip_string_literal(source: str, start: int, delimiter: str) -> int:
+    delim_len = len(delimiter)
+    i = start + delim_len
+    n = len(source)
+    while i < n and not source.startswith(delimiter, i):
+        i += 2 if source[i] == "\\" else 1
+    return min(n, i + delim_len)
+
+
+def _consume_trivia_or_string(source: str, index: int) -> int | None:
+    if source.startswith("//", index):
+        return _skip_line_comment(source, index)
+    if source.startswith("/*", index):
+        return _skip_block_comment(source, index)
+    if source.startswith('"""', index):
+        return _skip_string_literal(source, index, '"""')
+    if source[index] == '"':
+        return _skip_string_literal(source, index, '"')
+    return None
 
 
 def strip_swift_strings_and_comments(source: str) -> str:
@@ -15,49 +57,11 @@ def strip_swift_strings_and_comments(source: str) -> str:
     i = 0
     n = len(source)
     while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        # Line comment
-        if ch == "/" and nxt == "/":
-            i += 2
-            while i < n and source[i] != "\n":
-                i += 1
+        next_index = _consume_trivia_or_string(source, i)
+        if next_index is not None:
+            i = next_index
             continue
-        # Block comment (supports nesting)
-        if ch == "/" and nxt == "*":
-            depth = 1
-            i += 2
-            while i < n and depth > 0:
-                if source[i] == "/" and i + 1 < n and source[i + 1] == "*":
-                    depth += 1
-                    i += 2
-                elif source[i] == "*" and i + 1 < n and source[i + 1] == "/":
-                    depth -= 1
-                    i += 2
-                else:
-                    i += 1
-            continue
-        # Multiline string literal
-        if source[i:i + 3] == '"""':
-            i += 3
-            while i < n and source[i:i + 3] != '"""':
-                if source[i] == "\\":
-                    i += 2
-                else:
-                    i += 1
-            i += 3
-            continue
-        # Regular string literal
-        if ch == '"':
-            i += 1
-            while i < n and source[i] != '"':
-                if source[i] == "\\":
-                    i += 2
-                else:
-                    i += 1
-            i += 1
-            continue
-        out.append(ch)
+        out.append(source[i])
         i += 1
     return "".join(out)
 

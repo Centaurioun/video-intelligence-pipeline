@@ -483,13 +483,28 @@ private final class MediaInstallSession {
         return fileManager.isWritableFile(atPath: url.path)
     }
 
+    typealias CompletionHandler = (
+        _ succeeded: Bool,
+        _ wasCancelled: Bool,
+        _ reason: String,
+        _ excerpt: String,
+        _ logURL: URL
+    ) -> Void
+
     func start(
         config: LauncherConfig,
         onOutputUpdate: @escaping (String) -> Void,
-        onComplete: @escaping (_ succeeded: Bool, _ wasCancelled: Bool, _ reason: String, _ excerpt: String, _ logURL: URL) -> Void
+        onComplete: @escaping CompletionHandler
     ) {
         let pipe = Pipe()
+        configureProcess(config: config, outputPipe: pipe)
+        openLogFileHeader()
+        startOutputReader(readHandle: pipe.fileHandleForReading, onOutputUpdate: onOutputUpdate)
+        installTerminationHandler(onComplete: onComplete)
+        launchProcess(outputPipe: pipe, onComplete: onComplete)
+    }
 
+    private func configureProcess(config: LauncherConfig, outputPipe: Pipe) {
         // Use the validated Python interpreter to call setsid() and execv("/bin/bash", ...)
         // so the entire Homebrew install tree lives in its own POSIX process group (pgid == pid).
         let setsidTrampoline = """
@@ -519,63 +534,83 @@ private final class MediaInstallSession {
             "USER": NSUserName()
         ]
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = pipe
-        process.standardError = pipe
+        process.standardOutput = outputPipe
+        process.standardError = outputPipe
+    }
 
-        if let handle = try? FileHandle(forWritingTo: logURL) {
-            _ = try? handle.seekToEnd()
-            let header = "\n=== VIP Discovery Media Tools Install (\(ISO8601DateFormatter().string(from: Date()))) ===\n"
-            if let headerData = header.data(using: .utf8) {
-                try? handle.write(contentsOf: headerData)
-            }
-            self.logFileHandle = handle
+    private func openLogFileHeader() {
+        guard let handle = try? FileHandle(forWritingTo: logURL) else { return }
+        _ = try? handle.seekToEnd()
+        let header = "\n=== VIP Discovery Media Tools Install (\(ISO8601DateFormatter().string(from: Date()))) ===\n"
+        if let headerData = header.data(using: .utf8) {
+            try? handle.write(contentsOf: headerData)
         }
+        self.logFileHandle = handle
+    }
 
-        let readHandle = pipe.fileHandleForReading
+    private func startOutputReader(readHandle: FileHandle, onOutputUpdate: @escaping (String) -> Void) {
         ioGroup.enter()
         ioQueue.async { [weak self] in
             defer {
                 try? readHandle.close()
                 self?.ioGroup.leave()
             }
-            while true {
-                let chunk = readHandle.availableData
-                if chunk.isEmpty { break }
-                self?.handleChunk(chunk, onOutputUpdate: onOutputUpdate)
-            }
+            self?.drainOutput(from: readHandle, onOutputUpdate: onOutputUpdate)
         }
+    }
 
+    private func drainOutput(from readHandle: FileHandle, onOutputUpdate: @escaping (String) -> Void) {
+        var chunk = readHandle.availableData
+        while !chunk.isEmpty {
+            handleChunk(chunk, onOutputUpdate: onOutputUpdate)
+            chunk = readHandle.availableData
+        }
+    }
+
+    private func installTerminationHandler(onComplete: @escaping CompletionHandler) {
         process.terminationHandler = { [weak self] proc in
-            guard let self = self else { return }
-            self.controlQueue.async {
-                self.ioGroup.wait()
-                self.closeLogFile()
-                let wasCancelled = self.isCancelled
-                let status = proc.terminationStatus
-                let succeeded = (!wasCancelled && status == 0)
-                let reason = LauncherStrings.exitStatusReason(status)
-                let excerpt = self.outputBuffer.tailExcerpt()
-                DispatchQueue.main.async {
-                    onComplete(succeeded, wasCancelled, reason, excerpt, self.logURL)
-                }
+            self?.finishAfterTermination(status: proc.terminationStatus, onComplete: onComplete)
+        }
+    }
+
+    private func finishAfterTermination(status: Int32, onComplete: @escaping CompletionHandler) {
+        controlQueue.async {
+            self.ioGroup.wait()
+            self.closeLogFile()
+            let wasCancelled = self.isCancelled
+            let succeeded = (!wasCancelled && status == 0)
+            let reason = LauncherStrings.exitStatusReason(status)
+            let excerpt = self.outputBuffer.tailExcerpt()
+            DispatchQueue.main.async {
+                onComplete(succeeded, wasCancelled, reason, excerpt, self.logURL)
             }
         }
+    }
 
+    private func launchProcess(outputPipe: Pipe, onComplete: @escaping CompletionHandler) {
         do {
             try process.run()
-            lock.lock()
-            started = true
-            lock.unlock()
-            try? pipe.fileHandleForWriting.close()
+            markStarted()
+            try? outputPipe.fileHandleForWriting.close()
         } catch {
-            try? pipe.fileHandleForWriting.close()
-            controlQueue.async {
-                self.ioGroup.wait()
-                self.closeLogFile()
-                let reason = LauncherStrings.launchErrorReason(error.localizedDescription)
-                DispatchQueue.main.async {
-                    onComplete(false, false, reason, "", self.logURL)
-                }
+            try? outputPipe.fileHandleForWriting.close()
+            finishAfterLaunchFailure(error: error, onComplete: onComplete)
+        }
+    }
+
+    private func markStarted() {
+        lock.lock()
+        started = true
+        lock.unlock()
+    }
+
+    private func finishAfterLaunchFailure(error: Error, onComplete: @escaping CompletionHandler) {
+        controlQueue.async {
+            self.ioGroup.wait()
+            self.closeLogFile()
+            let reason = LauncherStrings.launchErrorReason(error.localizedDescription)
+            DispatchQueue.main.async {
+                onComplete(false, false, reason, "", self.logURL)
             }
         }
     }
