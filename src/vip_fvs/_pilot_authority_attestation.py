@@ -176,47 +176,6 @@ def _verify_sealed_local_policy_pilot_attestation(
     })
 
 
-def _is_valid_direct_local_policy_header(authorization: Any) -> bool:
-    from vip_fvs.local_policy_authority import (LOCAL_POLICY_ATTESTATION_SCHEMA_ID, _ATTESTATION_SEAL)
-
-    if authorization._seal is not _ATTESTATION_SEAL:
-        return False
-    if authorization.schema_id != LOCAL_POLICY_ATTESTATION_SCHEMA_ID:
-        return False
-    return authorization.authority_mode == "LOCAL_POLICY" and authorization.inspection_verdict == "PASS"
-
-
-def _verify_direct_local_policy_attestation(authorization: Any) -> Mapping[str, object]:
-    from vip_fvs.local_policy_authority import _attestation_core_digest
-
-    _require(
-        _is_valid_direct_local_policy_header(authorization),
-        "LOCAL_POLICY output attestation is unsealed or inspection_verdict must be PASS",
-    )
-    core_keys = (
-        "schema_id", "authority_mode", "policy_id", "policy_sha256",
-        "generation_id", "revision_id", "output_evidence_sha256",
-        "seal_sha256", "inspection_verdict", "inspector_id", "inspected_at",
-    )
-    core = {key: getattr(authorization, key) for key in core_keys}
-    _require(
-        _attestation_core_digest(core) == authorization.attestation_sha256,
-        "LOCAL_POLICY output attestation digest mismatch",
-    )
-    return MappingProxyType({
-        "authority_mode": "LOCAL_POLICY",
-        "authorization_digest": authorization.attestation_sha256,
-        "authorization_ref": f"LOCAL_POLICY:{authorization.policy_id}:{authorization.inspector_id}",
-        "policy_id": authorization.policy_id,
-        "policy_sha256": authorization.policy_sha256,
-        "generation_id": authorization.generation_id,
-        "revision_id": authorization.revision_id,
-        "output_evidence_sha256": authorization.output_evidence_sha256,
-        "seal_sha256": authorization.seal_sha256,
-        "inspection_verdict": authorization.inspection_verdict,
-    })
-
-
 def _verify_hardware_se_pilot_attestation(
     authorization: VerifiedPilotOutputAttestation,
 ) -> Mapping[str, object]:
@@ -253,16 +212,12 @@ def _is_test_only_release(authorization: object) -> bool:
 
 def verify_actual_pilot_operational_authority(authorization: object) -> dict[str, object]:
     """Project a refreshed BUILD release plus separate signed output attestation (HARDWARE_SE or LOCAL_POLICY)."""
-    from vip_fvs.local_policy_authority import LocalPolicyOutputAttestation
-
     _require(
         not _is_test_only_release(authorization),
         "test-only operational proof cannot admit actual pilot output",
     )
     if _is_sealed_local_policy_pilot_attestation(authorization):
         return _verify_sealed_local_policy_pilot_attestation(authorization)  # type: ignore[arg-type,return-value]
-    if type(authorization) is LocalPolicyOutputAttestation:
-        return _verify_direct_local_policy_attestation(authorization)  # type: ignore[return-value]
     _require(
         type(authorization) is VerifiedPilotOutputAttestation,
         "verified actual-pilot output attestation required",

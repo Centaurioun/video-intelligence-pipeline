@@ -1949,6 +1949,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_pilot_authority_sealed_attestation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_pilot_authorization.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
