@@ -10,6 +10,8 @@ dir="$HOME/Library/Application Support/VIP Discovery Local"
 test ! -e "$app" && test ! -e "$dir" || exit 2
 test -x "$python"
 mkdir -p "$dir" "$app/Contents/MacOS"
+mkdir -p "$app/Contents/Resources"
+cp dependencies.sh "$app/Contents/Resources/"
 for name in "VIP Discovery Sandbox.app" VIPModelGroup team offline.sb; do
     ditto "$pair/$name" "$dir/$name"
 done
