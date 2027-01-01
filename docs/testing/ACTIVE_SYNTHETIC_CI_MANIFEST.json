@@ -1480,6 +1480,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_direct_local_policy_attestation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_discovery_service.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1994,7 +1999,17 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_portable_snapshot_inventory.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_portable_storage_errors.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_portable_vault_and_key_hardening.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -2161,6 +2176,12 @@
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit",
       "rationale": "Pure-Python synthetic unit tests for hardened macOS source-authority Python adapter (merged in PR #421); no native binary or Keychain mutation."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_macos_runtime_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for configurable macOS helper runtime timeouts and SIGTERM-before-SIGKILL termination grace behavior; no native binary or Keychain mutation."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_source_authority_verify.py",

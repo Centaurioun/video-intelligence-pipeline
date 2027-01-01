@@ -3,7 +3,6 @@ import base64
 import errno
 import json
 import os
-import plistlib
 import shutil
 import subprocess
 import sys
@@ -13,7 +12,12 @@ from contextlib import closing
 from fractions import Fraction
 from pathlib import Path
 
-from . import portable_backup as backup, portable_catalog as catalog, portable_snapshot as ps
+from . import (
+    _portable_launch_agent as launch_agent,
+    portable_backup as backup,
+    portable_catalog as catalog,
+    portable_snapshot as ps,
+)
 from .personal_library_registry import PersonalLibraryRegistry
 
 
@@ -25,6 +29,18 @@ _TOKEN_ERROR_CODES = {
     "SOURCE_NOT_FOUND": "SOURCE_NOT_FOUND",
     "NO_PREVIEW": "NO_PREVIEW",
     "INVALID_VAULT": "INVALID_VAULT",
+    "VAULT_PATH_UNSAFE": "INVALID_VAULT",
+    "VAULT_OWNER_MISMATCH": "INVALID_VAULT",
+    "VAULT_PERMISSIONS_TOO_OPEN": "INVALID_VAULT",
+    "VAULT_INTEGRITY_FAILED": "INVALID_VAULT",
+    "VAULT_FOREIGN_KEY_INTEGRITY_FAILED": "INVALID_VAULT",
+    "VAULT_SCHEMA_CORRUPT": "INVALID_VAULT",
+    "VAULT_SCHEMA_VERSION_UNSUPPORTED": "INVALID_VAULT",
+    "VAULT_DATA_INVALID": "INVALID_VAULT",
+    "UNSAFE_KEY": "INVALID_VAULT",
+    "KEY_OWNER_MISMATCH": "INVALID_VAULT",
+    "KEY_PERMISSIONS_TOO_OPEN": "INVALID_VAULT",
+    "INVALID_KEY": "INVALID_VAULT",
     "UNKNOWN_LIBRARY": "UNKNOWN_LIBRARY",
     "INVALID_ACTION": "INVALID_ACTION",
     "WRONG_PUBLISHER": "WRONG_PUBLISHER",
@@ -109,37 +125,44 @@ def _agent(base):
     return Path.home() / "Library/LaunchAgents" / f"local.vip.backup.{base.name}.plist"
 
 
-def _automatic(base, state, enabled):
+def _ensure_agent_dir(path):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    try:
+        launch_agent.check_directory(path.parent, require_private=False)
+    except (OSError, ValueError) as exc:
+        raise ValueError("INVALID_AGENT") from exc
+
+
+def _bootstrap_agent(domain, path, expected):
+    launch_agent.write_agent_plist(path, expected)
+    try:
+        _run_launchctl("bootstrap", domain, path)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _automatic(base, state, enabled, workspace=None):
+    ws = state.parent if workspace is None else workspace
+    server = launch_agent.verify_pinned_release(ws)
     path = _agent(base)
     domain = f"gui/{os.getuid()}"
-    path.parent.mkdir(exist_ok=True, parents=True)
-    if path.is_symlink():
-        raise ValueError("INVALID_AGENT")
-    if path.exists():
-        config = plistlib.loads(path.read_bytes())
-        if config["Label"] != path.stem or str(base) not in config["ProgramArguments"]:
-            raise ValueError("INVALID_AGENT")
+    spec = launch_agent.AgentSpec(
+        label=path.stem,
+        workspace=ws,
+        vault=base,
+        state=state,
+        key=base.parent / "publisher.key",
+    )
+    expected = launch_agent.build_agent_config(server, spec)
+    _ensure_agent_dir(path)
+    if launch_agent.validate_existing_agent(path, expected):
         if not enabled:
             _run_launchctl("bootout", domain, path)
             path.unlink()
         return
-    if not enabled:
-        return
-    root = Path(__file__).resolve().parents[2]
-    config = dict(Label=path.stem, RunAtLoad=True, KeepAlive=True, ThrottleInterval=60,
-                  WorkingDirectory=str(root), ProcessType="Background", Umask=0o077,
-                  ProgramArguments=[sys.executable, "-B", "-s", "-u", "-m", "vip_fvs.portable_backup",
-                                    "--vault", str(base), "watch", "--state", str(state),
-                                    "--key", str(base.parent / "publisher.key")],
-                  EnvironmentVariables={"PYTHONPATH": os.pathsep.join(str(root / f)
-                                                                     for f in ("src", "experiments", "scripts"))})
-    with path.open("xb") as stream:
-        plistlib.dump(config, stream)
-    try:
-        _run_launchctl("bootstrap", domain, path)
-    except Exception:
-        path.unlink()
-        raise
+    if enabled:
+        _bootstrap_agent(domain, path, expected)
 
 
 def _status(base, public):
@@ -220,7 +243,7 @@ def request(workspace, args):
     with closing(PersonalLibraryRegistry(state / "registry")) as registry:
         libraries = {item.library_id: item.name for item in registry.libraries()}
     key_path = backups / "publisher.key"
-    private = ps.Ed25519PrivateKey.from_private_bytes(ps.read(backups, "publisher.key")) if key_path.exists() else None
+    private = ps.load_publisher_key(backups, "publisher.key") if os.path.lexists(key_path) else None
     if action == "status":
         return dict(backups=[_status(backups / k, private.public_key() if private else None) for k in libraries],
                     readers=[dict(vars(item), revision=item.revision)
@@ -234,13 +257,16 @@ def request(workspace, args):
         backups.mkdir(mode=0o700, exist_ok=True)
         if not private:
             private = ps.new_key(key_path)
-            with (backups / "public").open("x") as output:
-                output.write(private.public_key().public_bytes_raw().hex())
+            ps.write_private_atomic(
+                backups / "public",
+                private.public_key().public_bytes_raw().hex().encode("ascii"),
+                exclusive=True,
+            )
         if not base.exists():
             backup.create(base, key, private.public_key())
         if action == "save":
             return dict(saved=backup.save(base, state, private))
-        _automatic(base, state, args["enabled"] == "true")
+        _automatic(base, state, args["enabled"] == "true", workspace=workspace)
         return {}
     public = private.public_key()
     if action == "export":

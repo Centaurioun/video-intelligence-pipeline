@@ -156,7 +156,7 @@ def _axis_values(rows, pool, *, axis, complete):
     predicate = _AXES[axis]
     relevant = _axis_pool(pool, predicate)
     denominator = _axis_denominators(rows, relevant, predicate, complete)
-    values = _rank_metrics(rows, pool, predicate, denominator)
+    values = _rank_metrics(rows, pool, predicate, denominator, complete=complete, relevant=relevant)
     values.update(_recall_metrics(rows, pool, predicate, relevant, denominator, complete))
     return values, denominator
 
@@ -169,10 +169,13 @@ def _axis_denominators(rows, relevant, predicate, complete):
     return _denominators(len(rows), len(relevant) if complete else None, idcg)
 
 
-def _rank_metrics(rows, pool, predicate, denominator):
+def _rank_metrics(rows, pool, predicate, denominator, *, complete, relevant):
+    if complete and not relevant:
+        return {**{f"P@{k}": None for k in _CUTOFFS}, "first_relevant_rank": None, "RR": None}
     first = _first_relevant(rows, pool, predicate)
+    rr = 1.0 / first if first is not None else (0.0 if complete else None)
     return {**_axis_precision(rows, pool, predicate, denominator),
-            "first_relevant_rank": first, "RR": 0.0 if first is None else 1.0 / first}
+            "first_relevant_rank": first, "RR": rr}
 
 
 def _recall_metrics(rows, pool, predicate, relevant, denominator, complete):
@@ -191,8 +194,9 @@ def _empty_axis(pool, axis, returned_count, complete):
     gains = sorted((_gain(row["grade"], predicate) for row in relevant), reverse=True)
     idcg = _discounted_gain(gains) if complete and gains else (0.0 if complete else None)
     count = len(relevant) if complete else None
+    rr = 0.0 if complete and relevant else None
     metrics = {**{f"P@{k}": None for k in _CUTOFFS}, "first_relevant_rank": None,
-               "RR": 0.0, "nDCG@10": None, "R@10": None}
+               "RR": rr, "nDCG@10": None, "R@10": None}
     return metrics, _denominators(returned_count, count, idcg)
 
 
@@ -212,7 +216,9 @@ def _axis_status(pool, *, complete):
 
 def _validate_query_pool(query, rows, pool):
     _validate_ranked_judgments(rows, pool)
-    complete = query["judged_pool_complete"] and all(row["judged"] for row in pool.values())
+    if query["judged_pool_complete"] and not pool:
+        raise ValueError("judged_pool_complete requires a non-empty judgment pool")
+    complete = query["judged_pool_complete"] and bool(pool) and all(row["judged"] for row in pool.values())
     broad_positive = bool(_axis_pool(pool, _AXES["broad"]))
     _validate_positive_flag(query, complete, broad_positive)
     if not pool and rows:

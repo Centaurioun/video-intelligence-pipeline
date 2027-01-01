@@ -153,3 +153,78 @@ def test_real_probe_fails_closed_when_no_video_stream_is_eligible(tmp_path):
             source, executable=tmp_path / "ffprobe", source_revision_id="rev-no-video", policy_identity="policy-no-video",
             runner=_completed_probe(payload),
         )
+
+
+def test_real_probe_single_byte_toctou_mutation_raises_source_digest_mismatch(tmp_path):
+    from vip_fvs.real_source_probe import assert_source_unchanged
+
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+
+    def mutating_runner(argv, **kwargs):
+        data = bytearray(source.read_bytes())
+        data[len(data) // 2] ^= 0x01
+        source.write_bytes(bytes(data))
+        return _completed_probe(observed)(argv, **kwargs)
+
+    with pytest.raises(ProbeFailure, match="SOURCE_DIGEST_MISMATCH"):
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-toctou",
+            policy_identity="policy-toctou", runner=mutating_runner,
+        )
+
+    binding = probe_real_source(
+        source, executable=tmp_path / "ffprobe", source_revision_id="rev-stable",
+        policy_identity="policy-stable", runner=_completed_probe(observed),
+    )
+    assert_source_unchanged(binding)
+    mutated = bytearray(source.read_bytes())
+    mutated[-1] ^= 0x01
+    source.write_bytes(bytes(mutated))
+    with pytest.raises(ProbeFailure, match="SOURCE_DIGEST_MISMATCH"):
+        assert_source_unchanged(binding)
+
+
+def test_streaming_sha256_and_probe_memory_stay_o_1_mib_on_multi_mb_file(tmp_path):
+    import hashlib
+    import tracemalloc
+    from vip_fvs._streaming_hash import STREAM_HASH_CHUNK_BYTES, sha256_file
+    from vip_fvs.real_source_probe import assert_source_unchanged
+    from vip_fvs.real_source_service import _source_sha
+
+    source = tmp_path / "synthetic-16mib.mp4"
+    block = bytes(range(256)) * 4096  # 1 MiB deterministic block
+    tail = b"trailing-bytes"
+    expected_hasher = hashlib.sha256()
+    with source.open("wb") as handle:
+        for _ in range(16):
+            handle.write(block)
+            expected_hasher.update(block)
+        handle.write(tail)
+        expected_hasher.update(tail)
+    expected_size = 16 * len(block) + len(tail)
+    expected_sha = expected_hasher.hexdigest()
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        size, digest = sha256_file(source)
+        _, hash_peak = tracemalloc.get_traced_memory()
+
+        tracemalloc.reset_peak()
+        binding = probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-mem",
+            policy_identity="policy-mem", runner=_completed_probe(observed),
+        )
+        assert_source_unchanged(binding)
+        _, probe_peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert (size, digest) == (expected_size, expected_sha)
+    assert _source_sha(source) == expected_sha
+    assert binding.source_byte_count == expected_size
+    assert binding.source_sha256 == expected_sha
+    assert hash_peak < 4 * STREAM_HASH_CHUNK_BYTES
+    assert probe_peak < 4 * STREAM_HASH_CHUNK_BYTES

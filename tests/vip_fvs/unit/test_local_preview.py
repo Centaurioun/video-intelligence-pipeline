@@ -401,3 +401,49 @@ def test_v2_preview_authorization_create_and_from_json_file_round_trip(tmp_path:
     path.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
     loaded = PreviewAuthorization.from_json_file(path, expected_output_root=output_root)
     assert loaded == auth
+
+
+def test_render_preview_single_byte_toctou_mutation_raises_source_digest_mismatch(monkeypatch, tmp_path: Path):
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "source.mp4", tmp_path / "previews"
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+
+    class MutatingRenderRunner(Runner):
+        def __call__(self, argv, **kwargs):
+            result = super().__call__(argv, **kwargs)
+            if argv[0].endswith("ffmpeg"):
+                data = bytearray(source.read_bytes())
+                data[0] ^= 0x01
+                source.write_bytes(bytes(data))
+            return result
+
+    with pytest.raises(PreviewRefusal, match="SOURCE_DIGEST_MISMATCH"):
+        LocalPreviewAdapter(runner=MutatingRenderRunner()).render_preview(
+            artifacts, authorization=_auth(artifacts, source, output), source_path=source,
+            output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        )
+    assert list(output.glob("*.preview.mp4")) == []
+
+
+def test_real_preview_verifier_detects_single_byte_mutation_with_streaming_hash(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_preview_verifier import verify_preview
+
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "source.mp4", tmp_path / "previews"
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+    artifact = LocalPreviewAdapter(runner=Runner()).render_preview(
+        artifacts, authorization=_auth(artifacts, source, output), source_path=source,
+        output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+    )
+    verified = verify_preview(artifact, source_path=source, attempt_id="verify-streaming-1")
+    assert verified.status == "PASS"
+
+    mutated = bytearray(source.read_bytes())
+    mutated[-1] ^= 0x01
+    source.write_bytes(bytes(mutated))
+    with pytest.raises(ValueError, match="SOURCE_DIGEST_MISMATCH"):
+        verify_preview(artifact, source_path=source, attempt_id="verify-streaming-2")

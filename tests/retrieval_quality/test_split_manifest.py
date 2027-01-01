@@ -1,10 +1,25 @@
 import copy
 import hashlib
 import json
+from pathlib import Path
 
+import jsonschema
 import pytest
 
-from experiments.retrieval_quality.split_manifest import build_split_bundle, build_split_manifest, validate_split_manifest
+from experiments.retrieval_quality.split_manifest import (
+    build_split_bundle,
+    build_split_manifest,
+    validate_split_manifest,
+)
+
+_SCHEMA_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "schemas"
+    / "retrieval_quality"
+    / "split_manifest_v1.schema.json"
+)
+_SCHEMA = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+_SCHEMA_VALIDATOR = jsonschema.Draft202012Validator(_SCHEMA)
 
 
 def groups(prefix, n, *, relation=None):
@@ -96,3 +111,82 @@ def test_published_relationship_order_uses_opaque_ids_not_raw_relation_sort(monk
     opaque = [row["relation_id"] for row in manifest["source_relationships"]]
     assert opaque == sorted(opaque)
     assert set(crosswalk["source_relationships"]) == {"raw-alpha", "raw-zeta"}
+
+
+def test_skewed_two_component_fixture_reserves_holdout_across_all_seeds():
+    sources = groups("s", 10, relation=lambda i: "small-component" if i < 2 else "large-component")
+    queries = groups("q", 10, relation=lambda i: "q-small" if i < 2 else "q-large")
+    for seed in range(20):
+        manifest, crosswalk = build_split_bundle(sources, queries, seed=seed)
+        assert manifest["independent_holdout_available"] is True
+        source_splits = {row["split"] for row in manifest["sources"]}
+        query_splits = {row["split"] for row in manifest["queries"]}
+        assert source_splits == {"development", "holdout"}
+        assert query_splits == {"development", "holdout"}
+        source_by_id = {row["item_id"]: row["split"] for row in manifest["sources"]}
+        small_splits = {source_by_id[crosswalk["sources"][f"s{i}"]] for i in range(2)}
+        large_splits = {source_by_id[crosswalk["sources"][f"s{i}"]] for i in range(2, 10)}
+        assert len(small_splits) == 1
+        assert len(large_splits) == 1
+        assert small_splits != large_splits
+        validate_split_manifest(manifest)
+        _SCHEMA_VALIDATOR.validate(manifest)
+
+
+def test_single_component_fixture_falls_back_to_development_only():
+    sources = groups("s", 5, relation=lambda _i: "single-source-component")
+    queries = groups("q", 4)
+    manifest = build_split_manifest(sources, queries, seed=11)
+    assert manifest["independent_holdout_available"] is False
+    assert {row["split"] for row in manifest["sources"]} == {"development"}
+    validate_split_manifest(manifest)
+    _SCHEMA_VALIDATOR.validate(manifest)
+
+
+def test_empty_partial_and_duplicate_relationship_proofs_fail_closed():
+    sources = groups("s", 4, relation=lambda i: "pair-a" if i < 2 else f"solo-{i}")
+    queries = groups("q", 4)
+    base = build_split_manifest(sources, queries, seed=5)
+
+    empty_sources = copy.deepcopy(base)
+    empty_sources["source_relationships"] = []
+    for idx, row in enumerate(empty_sources["sources"]):
+        row["group_id"] = f"{idx:032x}"
+    _refresh(empty_sources)
+    with pytest.raises(ValueError, match="relationship proof is missing"):
+        validate_split_manifest(empty_sources)
+
+    empty_queries = copy.deepcopy(base)
+    empty_queries["query_family_relationships"] = []
+    for idx, row in enumerate(empty_queries["queries"]):
+        row["group_id"] = f"{idx:032x}"
+    _refresh(empty_queries)
+    with pytest.raises(ValueError, match="relationship proof is missing"):
+        validate_split_manifest(empty_queries)
+
+    partial = copy.deepcopy(base)
+    for edge in partial["source_relationships"]:
+        if len(edge["member_item_ids"]) == 2:
+            edge["member_item_ids"] = edge["member_item_ids"][:1]
+            break
+    _refresh(partial)
+    with pytest.raises(ValueError, match="does not cover all assigned items"):
+        validate_split_manifest(partial)
+
+    duplicate = copy.deepcopy(base)
+    duplicate["source_relationships"].append(copy.deepcopy(duplicate["source_relationships"][0]))
+    _refresh(duplicate)
+    with pytest.raises(ValueError, match="duplicate source relationship ID"):
+        validate_split_manifest(duplicate)
+
+
+def test_split_manifest_v1_schema_rejects_empty_relationship_arrays():
+    manifest = build_split_manifest(groups("s", 4), groups("q", 4), seed=2)
+    _SCHEMA_VALIDATOR.validate(manifest)
+
+    for field in ("source_relationships", "query_family_relationships"):
+        tampered = copy.deepcopy(manifest)
+        tampered[field] = []
+        _refresh(tampered)
+        with pytest.raises(jsonschema.ValidationError):
+            _SCHEMA_VALIDATOR.validate(tampered)

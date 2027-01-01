@@ -14,6 +14,8 @@ from typing import Any, Mapping, Sequence
 
 import gate3.authority as _gate3_authority
 
+from ._streaming_hash import sha256_file
+
 from ._real_source_temporal import (
     RealSourcePreparationRefusal,
     _display_presentation,
@@ -271,7 +273,7 @@ def resume_multi_source_reconciliation(
 
 
 def _source_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256_file(path)[1]
 
 
 def _refinement_id_filename(value: Any) -> str:

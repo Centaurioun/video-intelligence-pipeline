@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 import hashlib
 import json
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -187,33 +188,37 @@ def _is_valid_direct_local_policy_header(authorization: Any) -> bool:
 
 
 def _verify_direct_local_policy_attestation(authorization: Any) -> Mapping[str, object]:
-    from vip_fvs.local_policy_authority import _attestation_core_digest
-
     _require(
         _is_valid_direct_local_policy_header(authorization),
         "LOCAL_POLICY output attestation is unsealed or inspection_verdict must be PASS",
     )
-    core_keys = (
-        "schema_id", "authority_mode", "policy_id", "policy_sha256",
-        "generation_id", "revision_id", "output_evidence_sha256",
-        "seal_sha256", "inspection_verdict", "inspector_id", "inspected_at",
-    )
-    core = {key: getattr(authorization, key) for key in core_keys}
+    policy_path = getattr(authorization, "_policy_path", None)
     _require(
-        _attestation_core_digest(core) == authorization.attestation_sha256,
-        "LOCAL_POLICY output attestation digest mismatch",
+        isinstance(policy_path, (str, Path)) and bool(str(policy_path).strip()),
+        "LOCAL_POLICY output attestation is missing pinned policy path",
+    )
+    verified = _reverify_local_policy_observation(
+        authorization,
+        {
+            "policy_path": str(policy_path),
+            "policy_sha256": authorization.policy_sha256,
+            "generation_id": authorization.generation_id,
+            "revision_id": authorization.revision_id,
+            "output_evidence_sha256": authorization.output_evidence_sha256,
+            "seal_sha256": authorization.seal_sha256,
+        },
     )
     return MappingProxyType({
         "authority_mode": "LOCAL_POLICY",
-        "authorization_digest": authorization.attestation_sha256,
-        "authorization_ref": f"LOCAL_POLICY:{authorization.policy_id}:{authorization.inspector_id}",
-        "policy_id": authorization.policy_id,
-        "policy_sha256": authorization.policy_sha256,
-        "generation_id": authorization.generation_id,
-        "revision_id": authorization.revision_id,
-        "output_evidence_sha256": authorization.output_evidence_sha256,
-        "seal_sha256": authorization.seal_sha256,
-        "inspection_verdict": authorization.inspection_verdict,
+        "authorization_digest": verified.attestation_sha256,
+        "authorization_ref": f"LOCAL_POLICY:{verified.policy_id}:{verified.inspector_id}",
+        "policy_id": verified.policy_id,
+        "policy_sha256": verified.policy_sha256,
+        "generation_id": verified.generation_id,
+        "revision_id": verified.revision_id,
+        "output_evidence_sha256": verified.output_evidence_sha256,
+        "seal_sha256": verified.seal_sha256,
+        "inspection_verdict": verified.inspection_verdict,
     })
 
 

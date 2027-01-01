@@ -61,11 +61,9 @@ def _stat_or_create_private_file(path: str) -> os.stat_result:
         return os.lstat(path)
 
 
-def ensure_private_sqlite_path(path: str, errors: PrivateSqliteErrors) -> bool:
-    """Validate or privately create the file and report whether it is empty."""
-    if path == ":memory:":
-        return True
-    st = _stat_or_create_private_file(path)
+def _verify_private_stat(
+    st: os.stat_result, errors: PrivateSqliteErrors
+) -> None:
     is_regular = not stat.S_ISLNK(st.st_mode) and stat.S_ISREG(st.st_mode)
     _require(is_regular, errors.error_type, errors.path_unsafe)
     _require(st.st_uid == os.getuid(), errors.error_type, errors.owner_mismatch)
@@ -74,6 +72,14 @@ def ensure_private_sqlite_path(path: str, errors: PrivateSqliteErrors) -> bool:
         errors.error_type,
         errors.permissions_too_open,
     )
+
+
+def ensure_private_sqlite_path(path: str, errors: PrivateSqliteErrors) -> bool:
+    """Validate or privately create the file and report whether it is empty."""
+    if path == ":memory:":
+        return True
+    st = _stat_or_create_private_file(path)
+    _verify_private_stat(st, errors)
     return st.st_size == 0
 
 
@@ -212,14 +218,34 @@ def _initialize_store(
         raise
 
 
+def _verify_post_open_inode(
+    db_path: str, before_stat: os.stat_result | None, errors: PrivateSqliteErrors
+) -> None:
+    if before_stat is None:
+        return
+    try:
+        after_stat = os.lstat(db_path)
+    except OSError as exc:
+        raise errors.error_type(errors.path_unsafe) from exc
+    _verify_private_stat(after_stat, errors)
+    same_inode = (after_stat.st_dev, after_stat.st_ino) == (
+        before_stat.st_dev,
+        before_stat.st_ino,
+    )
+    _require(same_inode, errors.error_type, errors.path_unsafe)
+
+
 def open_private_sqlite_store(
     database: str | Path, spec: PrivateSqliteSpec
 ) -> sqlite3.Connection:
     """Open, harden, initialize, and validate a private SQLite database."""
     db_path = str(database)
     initially_empty = ensure_private_sqlite_path(db_path, spec.errors)
+    before_stat = None if db_path == ":memory:" else os.lstat(db_path)
     db = sqlite3.connect(db_path, timeout=5, isolation_level=None)
     try:
+        _verify_post_open_inode(db_path, before_stat, spec.errors)
+        db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=5000")
         _initialize_store(db, spec, initially_empty=initially_empty)

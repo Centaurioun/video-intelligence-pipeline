@@ -14,7 +14,9 @@ def search(root, public, query, socket_path, mode="MOMENT", top_k=10):
     from .personal_production import production_release
     pub.validate_library_query(query, top_k)
     pub._validate_search_mode(mode)
-    library = ps.verify(root, public)["library"]
+    doc = ps.verify(root, public)
+    library = doc["library"]
+    ps.validate_reader(root, library)
     manifest, identity, matrix = ps.inspect(root, library)
     with contextlib.closing(PersonalModelExecutionClient(
         socket_path, production_release(), client_id="reader-" + uuid.uuid4().hex
@@ -23,7 +25,9 @@ def search(root, public, query, socket_path, mode="MOMENT", top_k=10):
         scores = pub._similarities(matrix, client, query)
     hits, total = pub._select_hits(pub._ranked_windows(identity, scores), top_k, mode)
     images = {}
-    for _, entry, _ in ps.preview_entries(root, library, manifest, identity):
+    for _, entry, _ in ps.preview_entries(
+        root, library, manifest, identity, signed_files=doc["files"]
+    ):
         images.setdefault(entry["window_fingerprint"], []).append({
             "pts": entry["pts"], "profile": entry["profile"], "image": f'preview-cache/{library}/{entry["rel_path"]}'})
     for hit in hits:
@@ -72,7 +76,7 @@ def _managed(args):
         store.pair(base, public, args.library)
         return {"paired": args.library}
     if args.action == "checkpoint":
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        key = ps.load_publisher_key(args.key.parent, args.key.name)
         return str(store.checkpoint(base, args.state, key))
     if args.action == "activate":
         return str(store.activate(base, args.snapshot))
@@ -164,7 +168,7 @@ def main():
         print(ps.new_key(args.key).public_key().public_bytes_raw().hex())
         return
     if args.action == "export":
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        key = ps.load_publisher_key(args.key.parent, args.key.name)
         result = dict(previews=ps.export_snapshot(
             args.state, args.library, args.snapshot, key, previews=not args.no_previews, sequence=args.sequence))
     else:
