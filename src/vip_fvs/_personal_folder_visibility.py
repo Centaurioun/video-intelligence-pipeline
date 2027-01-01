@@ -13,8 +13,13 @@ def management_allowed(policy: object) -> bool:
     return getattr(policy, "allow_library_management", False) is True
 
 
+def _matches_service_allowed(service: object, item: object) -> bool:
+    allowed = getattr(service, "allowed", None)
+    return allowed is None or str(item.root_path) == str(allowed)
+
+
 def _is_authorized_item(service: object, policy: object, item: object) -> bool:
-    if not policy.allows_library(item.library_id):
+    if not policy.allows_library(item.library_id) or not _matches_service_allowed(service, item):
         return False
     is_authorized = getattr(service, "is_authorized", None)
     return not callable(is_authorized) or bool(is_authorized(item))
@@ -46,12 +51,6 @@ def _filtered_folder_rules(
     }
 
 
-def _allow_all_unscoped(service: object, policy: object) -> bool:
-    if getattr(service, "allowed", None) is not None:
-        return False
-    return getattr(policy, "allow_all_registered", False) is True
-
-
 def visible_folder_rules(
     service: object,
     policy: object,
@@ -60,7 +59,10 @@ def visible_folder_rules(
 ) -> dict[str, dict[str, Any]] | None:
     if policy is None:
         return None
-    if _allow_all_unscoped(service, policy):
+    if (
+        getattr(policy, "allow_all_registered", False) is True
+        and getattr(service, "allowed", None) is None
+    ):
         return folders
     allowed_roots = _authorized_roots(service, policy, db)
     return _filtered_folder_rules(folders, allowed_roots)
@@ -89,4 +91,15 @@ def check_folder_request(
     folders = folder_rules(manager.path)
     if operation == "library_folders":
         return visible_folders_page(manager, db, folders, args), folders
-    return None, folders
+    if manager.policy is None:
+        return None, folders
+    # Creation cannot depend on a registry row that does not exist yet.
+    # Registration still checks the rule, existing bindings and the pinned root.
+    root = getattr(manager.service, "allowed", None)
+    if (operation == "library_register" and root is not None
+            and getattr(manager.policy, "allow_all_registered", False) is True):
+        return None, _filtered_folder_rules(folders, {str(root)})
+    visible = visible_folder_rules(manager.service, manager.policy, db, folders)
+    if visible is None:
+        return error("LIBRARY_SCOPE_DENIED"), {}
+    return None, visible

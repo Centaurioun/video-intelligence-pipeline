@@ -1,13 +1,14 @@
 """Private MCP surface policy, dispatch, and error helpers for personal_delivery."""
 from __future__ import annotations
 
-import json
-import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._personal_delivery_jobs import is_valid_binding_record
+from ._personal_mcp_errors import (
+    PERSONAL_MCP_ERROR_CODES as PERSONAL_MCP_ERROR_CODES,
+    personal_mcp_refusal_code,
+)
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
@@ -27,29 +28,6 @@ from .personal_mcp_cursor import (
     parse_page_request,
     resolve_client_id,
 )
-
-PERSONAL_MCP_ERROR_CODES = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_UNAUTHORIZED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "LIBRARY_CURSOR_INVALID",
-    "LIBRARY_CURSOR_MISMATCH",
-    "LIBRARY_CURSOR_STALE",
-    "BRIDGE_ARGUMENTS_INVALID",
-    "VISUAL_DISCLOSURE_UNAUTHORIZED",
-    "RESPONSE_BUDGET_EXCEEDED",
-    "FRAME_EVIDENCE_NOT_FOUND",
-    "FRAME_EVIDENCE_UNAVAILABLE",
-    "COLLECTION_ACCESS_DENIED",
-    "COLLECTION_NOT_FOUND",
-    "COLLECTION_NAME_IN_USE",
-    "LIBRARY_BUSY",
-    "LIBRARY_OFFLINE",
-})
 
 
 @dataclass(frozen=True)
@@ -125,74 +103,22 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
     if ctx.operation == "library_inspect_frame":
         return inspect_personal_frame_evidence(view, ids, ctx.args, ctx.effective_policy)
     result = _portable_result(view, ids, ctx)
-    if result is not None:
-        return result
-    result = view.mcp_handlers(
-        ids,
-        client_id=ctx.session_policy.session_id,
-        allow_relative_path=ctx.session_policy.allow_relative_path,
-    )[ctx.operation](**ctx.args)
-    return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    if result is None:
+        result = view.mcp_handlers(
+            ids,
+            client_id=ctx.session_policy.session_id,
+            allow_relative_path=ctx.session_policy.allow_relative_path,
+        )[ctx.operation](**ctx.args)
+        result = apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    if ctx.operation in ("library_list", "library_status"):
+        from .personal_mcp_search import _verify_all_authorized
 
-
-def _is_live_path_in_scope(state: Path, allowed: Path | None, path: Path) -> bool:
-    if not path.is_absolute():
-        return False
-    if allowed is not None and path != allowed:
-        return False
-    return not (path.is_relative_to(state) or state.is_relative_to(path))
-
-
-def _has_valid_live_binding(state: Path, allowed: Path | None, item: object) -> bool:
-    path = Path(item.root_path)
-    if not _is_live_path_in_scope(state, allowed, path):
-        return False
-    try:
-        from .source_adapter import _read_regular_file_bytes
-        raw = _read_regular_file_bytes(
-            state / item.library_id,
-            allowed_root=state,
-            max_bytes=4096,
-            code_prefix="LIBRARY_BINDING",
-        )
-        expected = json.loads(raw)
-    except (OSError, ValueError):
-        return False
-    return is_valid_binding_record(expected, str(path))
-
-
-def resolve_authorized_live_library_ids(state: Path, allowed: Path | None) -> frozenset[str]:
-    """Return persisted, in-scope live library IDs authorized for this state and root."""
-    registry_path = state / "registry"
-    if not os.path.lexists(registry_path):
-        return frozenset()
-    from .personal_library_registry import PersonalLibraryRegistry
-
-    db = PersonalLibraryRegistry(registry_path)
-    try:
-        return frozenset(
-            item.library_id
-            for item in db.libraries()
-            if _has_valid_live_binding(state, allowed, item)
-        )
-    finally:
-        db.close()
-
-
-def resolve_production_mcp_grants(
-    workspace: Path,
-    state: Path,
-    allowed: Path | None,
-) -> tuple[bool, frozenset[str]]:
-    """Return (allow_all_registered, allowed_library_ids) for production MCP startup."""
-    if allowed is not None:
-        return False, resolve_authorized_live_library_ids(state, allowed)
-    from .portable_catalog import grants
-
-    reader_ids = grants(workspace)
-    if not reader_ids:
-        return True, frozenset()
-    return False, resolve_authorized_live_library_ids(state, None) | reader_ids
+        live_ids = ids
+        if ctx.operation == "library_status":
+            key = ctx.args.get("library_id")
+            live_ids = [key] if key in ids else []
+        _verify_all_authorized(view, live_ids)
+    return result
 
 
 def effective_personal_mcp_policy(service, session_policy):
@@ -244,6 +170,50 @@ def _attach_management_if_allowed(handlers, service, policy) -> None:
     attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
 
 
+def _shortlist_bindings(service, policy, keys):
+    """Snapshot only the requested grants, using a connection local to this call."""
+    from contextlib import closing
+    from .personal_library_registry import PersonalLibraryRegistry
+    from .portable_catalog import get_reader
+
+    selected = {key for key in keys if policy.allows_library(key)}
+    bindings = {}
+    with closing(PersonalLibraryRegistry(service.state / "registry")) as registry:
+        for item in registry.libraries():
+            key = item.library_id
+            if key in selected:
+                selected.remove(key)
+                binding = service._read_authorization_binding(item)
+                if binding is not None:
+                    bindings[key] = tuple(binding)
+    if service.allowed is None:
+        for key in selected:
+            reader = get_reader(service.state.parent, key)
+            if reader is not None and reader.search:
+                bindings[key] = reader
+    return bindings
+
+
+def _checked_shortlist(handlers, service, policy, args):
+    from .personal_shortlist import shortlist
+
+    keys = args["library_ids"]
+    before = _shortlist_bindings(service, policy, keys)
+    contributors = set()
+
+    def search(**request):
+        page = handlers["library_search"](**request)
+        if page.get("status") == "OK":
+            contributors.add(request["library_id"])
+        return page
+
+    result = shortlist(search, inspect=handlers.get("library_inspect_frame"), **args)
+    # A later page or a visual comparison can outlive a grant used by an earlier page.
+    if not contributors.issubset(before) or before != _shortlist_bindings(service, policy, keys):
+        return {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+    return result
+
+
 def attach_personal_mcp_search_extensions(handlers, service, policy, session_client) -> None:
     if "library_search" not in handlers:
         return
@@ -251,19 +221,8 @@ def attach_personal_mcp_search_extensions(handlers, service, policy, session_cli
         handlers["library_search"].clear_session_cache = session_client.clear_cache
     if not policy.has_any_library_access():
         return
-    from .personal_shortlist import shortlist
-
-    handlers["library_shortlist"] = lambda **kw: shortlist(
-        handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw,
-    )
+    handlers["library_shortlist"] = lambda **kw: _checked_shortlist(handlers, service, policy, kw)
     _attach_management_if_allowed(handlers, service, policy)
-
-
-def _extract_personal_mcp_error_text(exc: Exception) -> str:
-    if not isinstance(exc, KeyError) or not exc.args:
-        return str(exc)
-    first = exc.args[0]
-    return first if isinstance(first, str) else str(exc)
 
 
 def _error_payload_for_operation(operation: str, code: str) -> dict[str, object]:
@@ -276,7 +235,5 @@ def _error_payload_for_operation(operation: str, code: str) -> dict[str, object]
 
 
 def personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
-    code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
-    if code not in PERSONAL_MCP_ERROR_CODES:
-        code = "DISCOVERY_FAILED"
+    code = personal_mcp_refusal_code(exc) or "DISCOVERY_FAILED"
     return _error_payload_for_operation(operation, code)

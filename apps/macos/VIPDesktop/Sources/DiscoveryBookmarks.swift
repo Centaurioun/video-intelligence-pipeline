@@ -11,16 +11,26 @@ extension DiscoveryModel {
     func restorePersonalLibraryBookmarks() {
         for libraryID in bookmarkStore.allPersonalLibraryIDs() {
             let slot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+            // Older versions persisted an in-progress folder selection as an ID.
+            guard !slot.isTemporaryLibrarySlot else {
+                removePersonalLibraryBookmark(forKey: libraryID)
+                continue
+            }
             do {
-                guard let url = try bookmarkStore.resolveBookmark(for: slot) else { continue }
+                guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
+                    // Older releases kept the ID after deleting an expired bookmark.
+                    if case .notConfigured = bookmarkStore.state(for: slot) {
+                        bookmarkStore.markReauthorizationRequired(
+                            for: slot, reason: "Library access expired. Choose the folder again."
+                        )
+                    }
+                    syncSlotStateAndPromptIfNeeded(slot)
+                    continue
+                }
                 resolvedBookmarkURLs[slot] = url
                 slotStates[slot] = bookmarkStore.state(for: slot)
             } catch {
-                let state = bookmarkStore.state(for: slot)
-                slotStates[slot] = state
-                if case .reauthorizationRequired(let reason) = state {
-                    enqueueReauthorizationPrompt(slot: slot, message: reason)
-                }
+                syncSlotStateAndPromptIfNeeded(slot)
             }
         }
     }
@@ -103,13 +113,9 @@ extension DiscoveryModel {
         } catch {
             bookmarkStore.markReauthorizationRequired(
                 for: slot,
-                reason: "Could not persist access for \(slot.displayName): \(error.localizedDescription)"
+                reason: "Could not persist access for \(slot.displayName)."
             )
-            slotStates[slot] = bookmarkStore.state(for: slot)
-            enqueueReauthorizationPrompt(
-                slot: slot,
-                message: "Could not persist access for \(slot.displayName)."
-            )
+            syncSlotStateAndPromptIfNeeded(slot)
             status = "Could not authorize \(slot.displayName)."
             return nil
         }
@@ -118,14 +124,14 @@ extension DiscoveryModel {
     private func restoreBookmark(_ slot: SecurityScopedBookmarkSlot) {
         do {
             guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
-                slotStates[slot] = bookmarkStore.state(for: slot)
+                syncSlotStateAndPromptIfNeeded(slot)
                 return
             }
             resolvedBookmarkURLs[slot] = url
             slotStates[slot] = bookmarkStore.state(for: slot)
             applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: true)
         } catch {
-            recordBookmarkFailure(slot)
+            syncSlotStateAndPromptIfNeeded(slot, reportFailure: true)
         }
     }
 
@@ -138,12 +144,15 @@ extension DiscoveryModel {
         return fields[slot]
     }
 
-    private func recordBookmarkFailure(_ slot: SecurityScopedBookmarkSlot) {
+    func syncSlotStateAndPromptIfNeeded(_ slot: SecurityScopedBookmarkSlot, reportFailure: Bool = false) {
         let state = bookmarkStore.state(for: slot)
         slotStates[slot] = state
         if case .reauthorizationRequired(let reason) = state {
+            if resolvedBookmarkURLs.removeValue(forKey: slot) != nil {
+                ensureBridgeAccessLease()
+            }
             enqueueReauthorizationPrompt(slot: slot, message: reason)
-            status = reason
+            if reportFailure { status = reason }
         }
     }
 }

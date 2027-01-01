@@ -12,7 +12,6 @@ import pytest
 from vip_fvs import personal_delivery, personal_management, portable_catalog, portable_mcp
 from vip_fvs._personal_delivery_mcp import (
     McpDispatchContext,
-    resolve_production_mcp_grants,
 )
 from vip_fvs._personal_folder_visibility import visible_folder_rules
 from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
@@ -130,12 +129,9 @@ def test_single_folder_grants_and_library_list_isolate_live_library(tmp_path, mo
     fx = _build_scope_fixture(tmp_path)
     monkeypatch.setattr(portable_catalog, "listing", lambda ws: {_PORTABLE_ID: _portable_reader()})
 
-    allow_all, allowed_ids = resolve_production_mcp_grants(fx.workspace, fx.state, fx.allowed_root)
-    assert allow_all is False
-    assert allowed_ids == frozenset({_LIVE_ID})
 
     policy = PersonalMcpSessionPolicy(
-        "single-root", allow_all_registered=allow_all, allowed_library_ids=allowed_ids,
+        "single-root", allow_all_registered=True,
     )
     listed = _invoke_mcp(fx, "library_list", {}, policy)
     assert listed["status"] == "OK"
@@ -155,11 +151,9 @@ def test_single_folder_denies_portable_operations_without_leak(tmp_path, monkeyp
     fx = _build_scope_fixture(tmp_path)
     monkeypatch.setattr(portable_catalog, "listing", lambda ws: {_PORTABLE_ID: _portable_reader()})
 
-    allow_all, allowed_ids = resolve_production_mcp_grants(fx.workspace, fx.state, fx.allowed_root)
     policy = PersonalMcpSessionPolicy(
         "single-root",
-        allow_all_registered=allow_all,
-        allowed_library_ids=allowed_ids,
+        allow_all_registered=True,
         allow_frame_bytes=True,
     )
     result = _invoke_mcp(fx, operation, args, policy)
@@ -251,61 +245,10 @@ def test_single_folder_alias_filtering_via_library_folders_operation(tmp_path):
     assert "secret_alias" not in json.dumps(result)
 
 
-def test_unrestricted_session_preserves_portable_and_handles_revocation(tmp_path, monkeypatch):
+@pytest.mark.parametrize("single_root, grants", [(True, True), (False, True), (False, False)])
+def test_personal_delivery_startup_does_not_broaden_grants(tmp_path, monkeypatch, single_root, grants):
     fx = _build_scope_fixture(tmp_path)
-    readers = {_PORTABLE_ID: _portable_reader()}
-    monkeypatch.setattr(portable_catalog, "listing", lambda ws: dict(readers))
-    monkeypatch.setattr(portable_catalog, "open_reader", lambda *a, **kw: tmp_path)
-    monkeypatch.setattr(
-        portable_catalog,
-        "inspect",
-        lambda root: (SimpleNamespace(sha256="a" * 64), SimpleNamespace(expected_coverage=("v1",)), None),
-    )
-
-    allow_all, allowed_ids = resolve_production_mcp_grants(fx.workspace, fx.state, None)
-    assert allow_all is False
-    assert allowed_ids == frozenset({_LIVE_ID, _HIDDEN_ID, _PORTABLE_ID})
-
-    policy = PersonalMcpSessionPolicy(
-        "unrestricted",
-        allow_all_registered=allow_all,
-        allowed_library_ids=allowed_ids,
-        allow_frame_bytes=True,
-    )
-    listed = personal_delivery._invoke_personal_mcp_operation(
-        fx.state, None, None, "library_list", {}, session_policy=policy,
-    )
-    assert {item["library_id"] for item in listed["libraries"]} == {_LIVE_ID, _HIDDEN_ID, _PORTABLE_ID}
-
-    status_ok = personal_delivery._invoke_personal_mcp_operation(
-        fx.state, None, None, "library_status", {"library_id": _PORTABLE_ID}, session_policy=policy,
-    )
-    assert status_ok["status"] == "OK"
-    assert status_ok["portable"] is True
-
-    readers[_PORTABLE_ID] = _portable_reader(search=False, visual=False)
-    listed_after = personal_delivery._invoke_personal_mcp_operation(
-        fx.state, None, None, "library_list", {}, session_policy=policy,
-    )
-    assert _PORTABLE_ID not in {item["library_id"] for item in listed_after["libraries"]}
-    status_denied = personal_delivery._invoke_personal_mcp_operation(
-        fx.state, None, None, "library_status", {"library_id": _PORTABLE_ID}, session_policy=policy,
-    )
-    _assert_no_portable_leak(status_denied, fx)
-
-
-def test_unrestricted_empty_grants_keeps_allow_all_registered(tmp_path, monkeypatch):
-    fx = _build_scope_fixture(tmp_path)
-    monkeypatch.setattr(portable_catalog, "listing", lambda ws: {})
-
-    allow_all, allowed_ids = resolve_production_mcp_grants(fx.workspace, fx.state, None)
-    assert allow_all is True
-    assert allowed_ids == frozenset()
-
-
-def test_personal_delivery_main_wires_single_folder_policy(tmp_path, monkeypatch):
-    fx = _build_scope_fixture(tmp_path)
-    monkeypatch.setattr(portable_catalog, "listing", lambda ws: {_PORTABLE_ID: _portable_reader()})
+    monkeypatch.setattr(portable_catalog, "listing", lambda ws: {_PORTABLE_ID: _portable_reader()} if grants else {})
     monkeypatch.setenv("VIP_WORKSPACE", str(fx.workspace))
     monkeypatch.setenv("VIP_RUNTIME_RELEASE_PATH", str(tmp_path / "release"))
     monkeypatch.delenv("VIP_CP05_FIXTURE", raising=False)
@@ -314,7 +257,7 @@ def test_personal_delivery_main_wires_single_folder_policy(tmp_path, monkeypatch
     monkeypatch.setattr(
         personal_delivery,
         "load_production_config_and_settings",
-        lambda ws: ({"allow_mcp_frame_disclosure": False}, object(), fx.allowed_root),
+        lambda ws: ({"allow_mcp_frame_disclosure": False}, object(), fx.allowed_root if single_root else None),
     )
     monkeypatch.setattr(personal_delivery, "prepare_private_state_dir", lambda ws: fx.state)
     monkeypatch.setattr(personal_delivery, "_release_moment_opener", lambda ws, rel: None)
@@ -325,7 +268,8 @@ def test_personal_delivery_main_wires_single_folder_policy(tmp_path, monkeypatch
         captured["policy"] = kwargs["session_policy"]
 
     monkeypatch.setattr(personal_delivery, "run_surface", fake_run_surface)
+    monkeypatch.setattr(personal_delivery.os, "umask", lambda _: 0)
     personal_delivery.main()
     policy = captured["policy"]
-    assert policy.allow_all_registered is False
-    assert policy.allowed_library_ids == frozenset({_LIVE_ID})
+    assert policy.allow_all_registered is single_root
+    assert policy.allowed_library_ids == ({_PORTABLE_ID} if grants and not single_root else set())
