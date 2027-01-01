@@ -72,15 +72,17 @@ extension DiscoveryModel {
         ]
     }
 
-    func acknowledgePersonalLocalSnapshot(_ acceptance: PersonalLocalSearchAcceptance,
-                                          settings: BridgeStartupSettings, contextID: UUID) async -> Bool {
+    func acknowledgePersonalLocalSnapshot(
+        _ acceptance: PersonalLocalSearchAcceptance, settings: BridgeStartupSettings, contextID: UUID
+    ) async -> SnapshotAcknowledgement {
+        guard acceptance.requestID?.isEmpty == false else { return .rejected }
         let snapshot = BridgeMediaAcceptSnapshot(
             query_id: acceptance.queryID, query_sha256: acceptance.querySHA256,
             snapshot_sha256: acceptance.snapshotSHA256, compatibility_sha256: acceptance.compatibilitySHA256,
             accepted_hit_count: acceptance.hitCount
         )
-        guard let count = await acceptedHitCount(snapshot, settings: settings, contextID: contextID) else { return false }
-        return count == acceptance.hitCount && acceptance.requestID?.isEmpty == false
+        return await acknowledgeSnapshot(snapshot, settings: settings, contextID: contextID,
+                                         expectedCount: acceptance.hitCount)
     }
 
     func manageLibrary(_ operation: BridgeOperation, _ arguments: [String: Any]) async throws -> ManagedLibraryReply {

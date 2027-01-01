@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from . import portable_snapshot as ps
+from ._personal_mcp_errors import PersonalMcpDomainError
 
 
 def instant(entry):
@@ -23,7 +24,7 @@ def choose(entries, limit):
         seen_images.add(digest)
         unique.append(item)
     if not unique:
-        raise ValueError("NO_CACHED_PREVIEWS")
+        raise PersonalMcpDomainError("NO_CACHED_PREVIEWS")
     if len(unique) <= limit:
         return unique
     return [unique[round(Fraction(i * (len(unique) - 1), limit - 1))] for i in range(limit)]

@@ -1,113 +1,12 @@
 """Video reference admission, serialized session history and visual inspection."""
 from __future__ import annotations
 
-import copy
 import re
 from typing import Callable, Mapping
 
 from ._mcp_errors import _error_response
 from ._mcp_retrieval_records import _video_reference_projection
-from ._retrieval_history import (
-    _PER_QUERY_METADATA_FIELDS,
-    canonical_identity_matches,
-    extract_query_entry,
-    merge_session_history_record,
-)
-
-
-def _is_video_reference_entry(entry: object) -> bool:
-    return isinstance(entry, Mapping) and entry.get("query_modality") == "VIDEO_REFERENCE"
-
-
-def _has_video_reference_provenance(record: Mapping[str, object]) -> bool:
-    history = record.get("query_history")
-    if isinstance(history, (list, tuple)):
-        return any(_is_video_reference_entry(entry) for entry in history)
-    return record.get("query_modality") == "VIDEO_REFERENCE"
-
-
-def _remaining_non_video_history(record: Mapping[str, object]) -> tuple[dict[str, object], ...]:
-    history = record.get("query_history")
-    if isinstance(history, (list, tuple)):
-        return tuple(entry for entry in history if not _is_video_reference_entry(entry))
-    if record.get("query_modality") == "VIDEO_REFERENCE":
-        return ()
-    return (extract_query_entry(record),)
-
-
-def _prune_expired_video_reference_entry(
-    resolver_history: dict[str, dict[str, object]],
-    key: str,
-) -> None:
-    current = resolver_history.get(key)
-    if not isinstance(current, Mapping) or current.get("retrieval_history_status") == "AMBIGUOUS":
-        return
-    if not _has_video_reference_provenance(current):
-        return
-    remaining = _remaining_non_video_history(current)
-    if not remaining:
-        resolver_history.pop(key, None)
-        return
-    canonical = {
-        field: value
-        for field, value in current.items()
-        if field not in _PER_QUERY_METADATA_FIELDS
-    }
-    resolver_history[key] = {
-        **canonical,
-        **copy.deepcopy(remaining[-1]),
-        "query_history": remaining,
-        "retrieval_history_status": "MATCHED",
-    }
-
-
-def _has_projected_query(
-    current: Mapping[str, object],
-    projected: Mapping[str, object],
-) -> bool:
-    query_id = projected.get("query_id")
-    if not isinstance(query_id, str) or not query_id:
-        return False
-    modality = projected.get("query_modality")
-    history = current.get("query_history")
-    if not isinstance(history, (list, tuple)):
-        return current.get("query_id") == query_id and current.get("query_modality") == modality
-    return any(
-        isinstance(entry, Mapping)
-        and entry.get("query_id") == query_id
-        and entry.get("query_modality") == modality
-        for entry in history
-    )
-
-
-def _merge_projected_entry(
-    resolver_history: dict[str, dict[str, object]],
-    key: str,
-    projected: Mapping[str, object],
-) -> None:
-    current = resolver_history.get(key)
-    if (
-        isinstance(current, Mapping)
-        and current.get("retrieval_history_status") != "AMBIGUOUS"
-        and projected.get("retrieval_history_status") != "AMBIGUOUS"
-        and canonical_identity_matches(current, projected)
-        and _has_projected_query(current, projected)
-    ):
-        return
-    resolver_history[key] = merge_session_history_record(current, projected)
-
-
-def _sync_video_reference_projection(
-    resolver_history: dict[str, dict[str, object]],
-    projection: Mapping[str, Mapping[str, object]],
-    projected_keys: set[str],
-) -> None:
-    for key in (set(resolver_history) | projected_keys) - set(projection):
-        _prune_expired_video_reference_entry(resolver_history, key)
-    for key, projected in projection.items():
-        _merge_projected_entry(resolver_history, key, projected)
-    projected_keys.clear()
-    projected_keys.update(projection)
+from ._retrieval_history import canonical_identity_matches, compose_resolver_history
 
 
 def build_search_by_video_reference_tool(
@@ -115,22 +14,21 @@ def build_search_by_video_reference_tool(
     *,
     session_history: object,
     session_key: str,
-    resolver_history: dict[str, dict[str, object]],
+    resolver_history: dict[str, dict[str, object]] | None = None,
 ) -> Callable[..., dict[str, object]]:
     """Bind the MCP route to trusted P3 context and one server-owned history."""
     from .video_reference_session import VideoReferenceSessionHistory
 
+    del resolver_history
     if not isinstance(session_history, VideoReferenceSessionHistory):
         raise TypeError("VIDEO_REFERENCE_SESSION_HISTORY_REQUIRED")
     if session_key != session_history.session_key:
         raise ValueError("VIDEO_REFERENCE_SESSION_KEY_MISMATCH")
 
-    projected_keys: set[str] = set()
     pending_result: dict[str, object] | None = None
 
-    def refresh_projection() -> None:
-        projection = _video_reference_projection(session_history, session_key)
-        _sync_video_reference_projection(resolver_history, projection, projected_keys)
+    def get_resolver_projection() -> dict[str, dict[str, object]]:
+        return _video_reference_projection(session_history, session_key)
 
     def search_by_video(reference_id: str, top_k: int = 10) -> dict[str, object]:
         nonlocal pending_result
@@ -159,14 +57,56 @@ def build_search_by_video_reference_tool(
         result, pending_result = pending_result, None
         if result is not None:
             session_history.record_search(session_key, "VIDEO_REFERENCE", result)
-            refresh_projection()
 
-    # The inspection builder calls this immediately before resolver invocation;
-    # the canonical store, rather than a retained parallel copy, is authoritative.
-    setattr(search_by_video, "refresh_resolver_projection", refresh_projection)
+    # Read-only projection supplier; the text/point resolver_history partition is never mutated.
+    setattr(search_by_video, "get_resolver_projection", get_resolver_projection)
     setattr(search_by_video, "discard_session_history", discard_session_history)
     setattr(search_by_video, "commit_session_history", commit_session_history)
     return search_by_video
+
+
+class _VisualHistoryState:
+    """Read-time composed history state for one visual evidence tool instance."""
+
+    def __init__(
+        self,
+        session_history: Mapping[str, Mapping[str, object]] | None,
+        refresh_callback: Callable[[], None] | None,
+        projection_supplier: Callable[[], Mapping[str, Mapping[str, object]]] | None,
+    ) -> None:
+        self._session_history = session_history
+        self._refresh_callback = refresh_callback
+        self._projection_supplier = projection_supplier
+        self._ambiguous_keys: set[str] = set()
+
+    def set_refresh(self, callback: Callable[[], None] | None) -> None:
+        self._refresh_callback = callback
+        if callback is None:
+            self._projection_supplier = None
+
+    def set_projection(
+        self,
+        supplier: Callable[[], Mapping[str, Mapping[str, object]]] | None,
+    ) -> None:
+        self._projection_supplier = supplier
+
+    def clear_cache(self) -> None:
+        self._ambiguous_keys.clear()
+
+    def observe_commit(self, key: str, video_record: Mapping[str, object]) -> None:
+        if self._projection_supplier is None or self._session_history is None:
+            return
+        text_record = self._session_history.get(key)
+        if text_record is not None and not canonical_identity_matches(text_record, video_record):
+            self._ambiguous_keys.add(key)
+
+    def compose(self) -> Mapping[str, Mapping[str, object]] | None:
+        if self._refresh_callback is not None:
+            self._refresh_callback()
+        if self._projection_supplier is None and not self._ambiguous_keys:
+            return self._session_history
+        video_projection = self._projection_supplier() if self._projection_supplier is not None else None
+        return compose_resolver_history(self._session_history, video_projection, self._ambiguous_keys)
 
 
 def build_visual_evidence_tool(
@@ -174,6 +114,7 @@ def build_visual_evidence_tool(
     *,
     session_history: dict[str, dict[str, object]] | None = None,
     refresh_session_history: Callable[[], None] | None = None,
+    video_projection_supplier: Callable[[], Mapping[str, Mapping[str, object]]] | None = None,
 ) -> Callable[..., dict[str, object]]:
     """Expose bounded candidate-bound native-PTS visual evidence inspection."""
     import base64
@@ -185,7 +126,9 @@ def build_visual_evidence_tool(
     if not isinstance(loaded_context, LoadedServerVisualRagContext):
         raise TypeError("LOADED_VISUAL_RAG_CONTEXT_REQUIRED")
 
-    active_history_refresh = [refresh_session_history]
+    history_state = _VisualHistoryState(
+        session_history, refresh_session_history, video_projection_supplier,
+    )
 
     def inspect_visual_evidence_tool(
         candidates: list[dict[str, object]] | tuple[dict[str, object], ...],
@@ -193,8 +136,7 @@ def build_visual_evidence_tool(
         request_source_context_preview: str | None = None,
     ) -> dict[str, object]:
         try:
-            if active_history_refresh[0] is not None:
-                active_history_refresh[0]()
+            composed_history = history_state.compose()
             parsed = parse_candidate_lookup_requests(candidates)
             bundle, image_bytes = inspect_visual_evidence(
                 VisualEvidenceRequest(
@@ -207,7 +149,7 @@ def build_visual_evidence_tool(
                 binding_manifest=loaded_context.binding_manifests,
                 disclosure=loaded_context.disclosure,
                 budget=loaded_context.budget,
-                session_retrieval_history=session_history,
+                session_retrieval_history=composed_history,
             )
             images_out: list[dict[str, object]] = []
             img_meta_by_ref: dict[str, dict[str, object]] = {}
@@ -244,11 +186,11 @@ def build_visual_evidence_tool(
         except Exception as exc:
             return _error_response(exc)
 
-    setattr(
-        inspect_visual_evidence_tool,
-        "set_video_history_refresh",
-        lambda callback: active_history_refresh.__setitem__(0, callback),
-    )
+    setattr(inspect_visual_evidence_tool, "set_video_history_refresh", history_state.set_refresh)
+    setattr(inspect_visual_evidence_tool, "set_video_history_projection", history_state.set_projection)
+    setattr(inspect_visual_evidence_tool, "clear_session_cache", history_state.clear_cache)
+    setattr(inspect_visual_evidence_tool, "observe_history_commit", history_state.observe_commit)
+    setattr(inspect_visual_evidence_tool, "get_composed_resolver_history", history_state.compose)
     return inspect_visual_evidence_tool
 
 
