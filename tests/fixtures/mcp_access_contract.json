@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "description": "Shared Swift-Python contract fixture for config/management.json session_capabilities fail-closed decoding parity.",
+  "cases": [
+    {
+      "id": "missing_session_capabilities_with_legacy_grants",
+      "description": "Legacy grants without session_capabilities must fail closed for all capabilities.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "extra": 7
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "missingSessionCapabilities"
+    },
+    {
+      "id": "missing_session_capabilities_no_grants",
+      "description": "Missing session_capabilities with disabled grants fails closed and reports missing state.",
+      "management_json": {
+        "collection_read": false,
+        "collection_write": false
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "missingSessionCapabilities"
+    },
+    {
+      "id": "non_dict_session_capabilities_null",
+      "description": "Null session_capabilities fails closed and reports invalid state.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": null
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "invalidSessionCapabilities"
+    },
+    {
+      "id": "non_dict_session_capabilities_list",
+      "description": "List session_capabilities fails closed and reports invalid state.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": [
+          "allow_collection_read"
+        ]
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "invalidSessionCapabilities"
+    },
+    {
+      "id": "non_dict_session_capabilities_bool",
+      "description": "Boolean session_capabilities fails closed and reports invalid state.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": true
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "invalidSessionCapabilities"
+    },
+    {
+      "id": "non_dict_session_capabilities_string",
+      "description": "String session_capabilities fails closed and reports invalid state.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": "true"
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "invalidSessionCapabilities"
+    },
+    {
+      "id": "string_true_and_int_one_capability_values_fail_closed",
+      "description": "Non-boolean capability values like string 'true' or integer 1 fail closed while valid booleans remain effective.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": {
+          "allow_library_management": "true",
+          "allow_collection_read": true,
+          "allow_collection_write": 1
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": true,
+        "write": false
+      },
+      "expected_swift_state": "invalidSessionCapabilities"
+    },
+    {
+      "id": "non_boolean_legacy_grant_values_fail_closed",
+      "description": "Non-boolean legacy grant fields fail closed even when session_capabilities flags are true.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": "true",
+        "collection_write": 1,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": true
+        }
+      },
+      "expected_effective": {
+        "folders": true,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "paused_folders_disables_library_management",
+      "description": "paused_folders keeps library management disabled even when allow_library_management is true.",
+      "management_json": {
+        "paused_folders": {
+          "archive": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": false,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": true
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": true,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "invalid_folder_alias_with_spaces_disables_library_management",
+      "description": "Any invalid folder alias invalidates folder_rules and disables library management while preserving collection capabilities.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          },
+          "bad alias!": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": false,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": false
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": true,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "invalid_folder_alias_path_traversal_disables_library_management",
+      "description": "Path-traversal folder alias fails closed for library management.",
+      "management_json": {
+        "folders": {
+          "../escape": {
+            "index": true
+          }
+        },
+        "collection_read": false,
+        "collection_write": true,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": false,
+          "allow_collection_write": true
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": true
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "valid_explicit_all_enabled",
+      "description": "Valid explicit flags intersected with active grants enable all three capabilities.",
+      "management_json": {
+        "folders": {
+          "studio_1-main": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": true
+        }
+      },
+      "expected_effective": {
+        "folders": true,
+        "read": true,
+        "write": true
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "valid_explicit_all_disabled",
+      "description": "Explicit false session_capabilities block all capabilities even when legacy grants are true.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": {
+          "allow_library_management": false,
+          "allow_collection_read": false,
+          "allow_collection_write": false
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "valid_explicit_empty_session_capabilities_dict",
+      "description": "Empty session_capabilities object fails closed for omitted flags.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": true,
+        "collection_write": true,
+        "session_capabilities": {}
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "valid_explicit_partial_intersection",
+      "description": "Effective capabilities require both grant and explicit session capability to be true.",
+      "management_json": {
+        "folders": {
+          "studio": {
+            "index": true
+          }
+        },
+        "collection_read": false,
+        "collection_write": true,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": false
+        }
+      },
+      "expected_effective": {
+        "folders": true,
+        "read": false,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    },
+    {
+      "id": "valid_explicit_empty_folders_dict",
+      "description": "Empty folders dict disables library management even when allow_library_management is true.",
+      "management_json": {
+        "folders": {},
+        "collection_read": true,
+        "collection_write": false,
+        "session_capabilities": {
+          "allow_library_management": true,
+          "allow_collection_read": true,
+          "allow_collection_write": false
+        }
+      },
+      "expected_effective": {
+        "folders": false,
+        "read": true,
+        "write": false
+      },
+      "expected_swift_state": "configured"
+    }
+  ]
+}
