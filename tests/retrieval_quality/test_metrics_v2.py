@@ -131,8 +131,10 @@ def test_empty_retrieval_with_incomplete_pool_stays_zero_results_and_metrics_una
     out = score([{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": False, "has_positive": True}], [], [])["q1"]
     assert out["population"] == "zero_results"
     assert out["metrics"]["broad"]["P@5"] is None
+    assert out["metrics"]["broad"]["RR"] is None
     assert out["metrics"]["broad"]["R@10"] is None
     assert out["metrics"]["broad"]["nDCG@10"] is None
+    assert out["metrics"]["strict"]["RR"] is None
 
 
 def test_query_and_generation_digests_must_be_exact_sha256():
@@ -192,6 +194,119 @@ def test_axis_status_keeps_broad_only_pool_distinct_from_strict_no_positive():
     assert out["axis_status"] == {"strict": "NOT_DEFINED_NO_POSITIVES", "broad": "MEASURED"}
     assert out["denominators"]["strict"]["R@10"] == 0
     assert out["denominators"]["broad"]["R@10"] == 1
+    assert out["metrics"]["strict"] == {
+        "P@1": None,
+        "P@5": None,
+        "P@10": None,
+        "first_relevant_rank": None,
+        "RR": None,
+        "nDCG@10": None,
+        "R@10": None,
+    }
+    assert out["metrics"]["broad"]["P@1"] == 1.0
+    assert out["metrics"]["broad"]["RR"] == 1.0
+
+
+def test_no_positive_complete_query_emits_null_precision_and_rr():
+    query = [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": False}]
+    rankings = [{"query_id": "q1", "candidate_id": "a", "rank": 1, "score": 0.4}]
+    judgments = [{"query_id": "q1", "candidate_id": "a", "grade": 0, "judged": True}]
+    out = score(query, rankings, judgments)["q1"]
+    assert out["population"] == "no_positive"
+    for axis in ("strict", "broad"):
+        assert out["axis_status"][axis] == "NOT_DEFINED_NO_POSITIVES"
+        assert out["metrics"][axis] == {
+            "P@1": None,
+            "P@5": None,
+            "P@10": None,
+            "first_relevant_rank": None,
+            "RR": None,
+            "nDCG@10": None,
+            "R@10": None,
+        }
+
+
+def test_incomplete_pool_rr_is_null_without_hit_and_reciprocal_rank_with_hit():
+    query = [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": False, "has_positive": True}]
+    miss_out = score(
+        query,
+        [{"query_id": "q1", "candidate_id": "a", "rank": 1, "score": 0.9}],
+        [{"query_id": "q1", "candidate_id": "a", "grade": 0, "judged": True}],
+    )["q1"]
+    assert miss_out["axis_status"] == {"strict": "NOT_COMPUTABLE_INCOMPLETE_POOL", "broad": "NOT_COMPUTABLE_INCOMPLETE_POOL"}
+    assert miss_out["metrics"]["broad"]["P@1"] == 0.0
+    assert miss_out["metrics"]["broad"]["first_relevant_rank"] is None
+    assert miss_out["metrics"]["broad"]["RR"] is None
+    assert miss_out["metrics"]["strict"]["RR"] is None
+
+    hit_out = score(
+        query,
+        [
+            {"query_id": "q1", "candidate_id": "a", "rank": 1, "score": 0.9},
+            {"query_id": "q1", "candidate_id": "b", "rank": 2, "score": 0.8},
+        ],
+        [
+            {"query_id": "q1", "candidate_id": "a", "grade": 0, "judged": True},
+            {"query_id": "q1", "candidate_id": "b", "grade": 1, "judged": True},
+        ],
+    )["q1"]
+    assert hit_out["metrics"]["broad"]["P@1"] == 0.0
+    assert hit_out["metrics"]["broad"]["P@5"] == 0.5
+    assert hit_out["metrics"]["broad"]["first_relevant_rank"] == 2
+    assert hit_out["metrics"]["broad"]["RR"] == 0.5
+    assert hit_out["metrics"]["strict"]["first_relevant_rank"] is None
+    assert hit_out["metrics"]["strict"]["RR"] is None
+
+
+def test_zero_result_and_measured_miss_preserve_zero_rr_when_positives_exist():
+    query = [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": True}]
+    zero_out = score(query, [], [{"query_id": "q1", "candidate_id": "pos", "grade": 1, "judged": True}])["q1"]
+    assert zero_out["metrics"]["broad"]["RR"] == 0.0
+    assert zero_out["metrics"]["broad"]["R@10"] == 0.0
+    assert zero_out["metrics"]["broad"]["nDCG@10"] == 0.0
+    assert zero_out["metrics"]["broad"]["P@1"] is None
+    assert zero_out["metrics"]["strict"]["RR"] is None
+    assert zero_out["metrics"]["strict"]["R@10"] is None
+    assert zero_out["metrics"]["strict"]["nDCG@10"] is None
+
+    miss_out = score(
+        query,
+        [{"query_id": "q1", "candidate_id": "neg", "rank": 1, "score": 0.5}],
+        [
+            {"query_id": "q1", "candidate_id": "neg", "grade": 0, "judged": True},
+            {"query_id": "q1", "candidate_id": "pos", "grade": 2, "judged": True},
+        ],
+    )["q1"]
+    for axis in ("strict", "broad"):
+        assert miss_out["axis_status"][axis] == "MEASURED"
+        assert miss_out["metrics"][axis]["P@1"] == 0.0
+        assert miss_out["metrics"][axis]["first_relevant_rank"] is None
+        assert miss_out["metrics"][axis]["RR"] == 0.0
+
+
+def test_empty_judgment_pool_claiming_complete_raises_value_error():
+    for has_positive in (False, True):
+        query = [{"query_id": "q1", "execution_status": "completed", "judged_pool_complete": True, "has_positive": has_positive}]
+        with pytest.raises(ValueError, match="non-empty judgment pool"):
+            score(query, [], [])
+
+
+def test_metrics_v2_schema_allows_null_rr():
+    import jsonschema
+
+    schema_path = Path(__file__).resolve().parents[2] / "schemas/retrieval_quality/metrics_v2.schema.json"
+    schema = json.loads(schema_path.read_text())
+    result = score(
+        [
+            {"query_id": "q_no_pos", "execution_status": "completed", "judged_pool_complete": True, "has_positive": False},
+            {"query_id": "q_incomplete", "execution_status": "completed", "judged_pool_complete": False, "has_positive": True},
+        ],
+        [{"query_id": "q_no_pos", "candidate_id": "a", "rank": 1, "score": 0.5}],
+        [{"query_id": "q_no_pos", "candidate_id": "a", "grade": 0, "judged": True}],
+    )
+    assert result["q_no_pos"]["metrics"]["broad"]["RR"] is None
+    assert result["q_incomplete"]["metrics"]["broad"]["RR"] is None
+    jsonschema.validate(result, schema)
 
 
 def test_metrics_v2_schema_rejects_unknown_axis_denominator_and_status_properties():
