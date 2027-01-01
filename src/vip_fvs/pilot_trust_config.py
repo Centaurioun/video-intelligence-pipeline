@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -24,6 +24,7 @@ from vip_fvs.source_authority.macos_identity import HelperIdentity
 from vip_fvs.source_authority.macos_runtime import HelperRuntime
 from vip_fvs.source_authority.macos import MacOSSignatureVerifier
 from vip_fvs.source_authority.signature_check import TrustStore
+from vip_fvs.source_authority.verification_policy import VerificationDenied, _parse_time
 
 
 CONFIG_PATH = Path("/Library/Application Support/Centaurioun/VIP/operational-trust.json")
@@ -196,8 +197,22 @@ def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str)
             and role in OPERATIONAL_ROLES and role in config.permitted_roles)
 
 
-def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
-    """Load the config only against its separately root-owned approved digest."""
+def _require_active_trust_window(parsed: ParsedOperationalTrustConfig, now_utc: str | datetime) -> None:
+    """Use the same canonical timestamp and aware datetime rules as signed grants."""
+    try:
+        current = _parse_time(now_utc)
+        start = _parse_time(parsed.effective_at)
+        end = _parse_time(parsed.expires_at)
+    except (VerificationDenied, OverflowError) as exc:
+        raise PilotAuthorityUnavailable("operational trust verification time is invalid") from exc
+    if not start <= current < end:
+        raise PilotAuthorityUnavailable("operational trust configuration is outside its validity window")
+
+
+def load_pinned_operational_trust_config(
+    *, now_utc: str | datetime | None = None,
+) -> VerifiedOperationalTrustConfig:
+    """Load only active, independently pinned trust, using UTC now unless a verifier supplies its clock."""
     for path in (APPROVED_DIGEST_PATH, CONFIG_PATH, HELPER_PATH):
         if not root_protected_deployment_path(path):
             raise PilotAuthorityUnavailable("operational trust deployment root or helper is unavailable")
@@ -213,6 +228,7 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
             raise ValueError("operational deployment requires the full v3 helper identity profile")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
+    _require_active_trust_window(parsed, datetime.now(timezone.utc) if now_utc is None else now_utc)
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
         parsed.issuer_ref, parsed.fingerprint_sha256, parsed.public_key,
     )}, MacOSSignatureVerifier(HelperRuntime(HELPER_PATH, parsed.helper_identity)))
