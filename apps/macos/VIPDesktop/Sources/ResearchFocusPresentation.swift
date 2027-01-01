@@ -130,6 +130,152 @@ enum ResearchResultProjection {
                 (hit.source_revision_id == nil || source.source_revision_id == hit.source_revision_id)
         }
     }
+
+    static func catalogLookupArguments(
+        libraryID: String,
+        for hit: ManagedLibraryReply.Hit
+    ) -> [String: Any]? {
+        guard !libraryID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !hit.occurrence_id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        var arguments: [String: Any] = [
+            "library_id": libraryID,
+            "occurrence_id": hit.occurrence_id,
+            "limit": 1,
+            "offset": 0,
+        ]
+        if let revisionID = hit.source_revision_id,
+           !revisionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            arguments["source_revision_id"] = revisionID
+        }
+        return arguments
+    }
+}
+
+enum ResearchSourceCatalogStatus: Equatable, Sendable {
+    case loading
+    case loaded
+    case notFound
+    case generationChanged
+    case unavailable
+
+    var message: String {
+        switch self {
+        case .loading:
+            "Loading source context…"
+        case .loaded:
+            "Source context loaded."
+        case .notFound:
+            "Selected source is not present in the published catalog."
+        case .generationChanged:
+            "Source catalog generation changed; refresh the library."
+        case .unavailable:
+            "Source catalog unavailable."
+        }
+    }
+}
+
+struct ResearchSourceCatalogCache: Equatable {
+    struct SourceIdentity: Equatable, Hashable {
+        let occurrenceID: String
+        let sourceRevisionID: String?
+
+        init(hit: ManagedLibraryReply.Hit) {
+            self.occurrenceID = hit.occurrence_id
+            self.sourceRevisionID = hit.source_revision_id
+        }
+    }
+
+    private(set) var libraryID = ""
+    private(set) var generation = ""
+    private(set) var sources: [ManagedLibraryReply.CatalogSource] = []
+    private(set) var status: ResearchSourceCatalogStatus = .loading
+    private(set) var lastLookedUpIdentity: SourceIdentity?
+
+    mutating func bind(libraryID: String, generation: String) -> Bool {
+        guard self.libraryID != libraryID || self.generation != generation else { return false }
+        self.libraryID = libraryID
+        self.generation = generation
+        sources = []
+        status = .loading
+        lastLookedUpIdentity = nil
+        return true
+    }
+
+    func source(for hit: ManagedLibraryReply.Hit) -> ManagedLibraryReply.CatalogSource? {
+        ResearchResultProjection.sourceContext(in: sources, for: hit)
+    }
+
+    mutating func beginLookup(for hit: ManagedLibraryReply.Hit) -> Bool {
+        let identity = SourceIdentity(hit: hit)
+        if source(for: hit) != nil {
+            lastLookedUpIdentity = identity
+            status = .loaded
+            return false
+        }
+        lastLookedUpIdentity = identity
+        status = .loading
+        return true
+    }
+
+    mutating func applyReply(
+        _ reply: ManagedLibraryReply,
+        expectedLibraryID: String,
+        expectedGeneration: String,
+        for hit: ManagedLibraryReply.Hit
+    ) {
+        guard libraryID == expectedLibraryID, generation == expectedGeneration else { return }
+        let identity = SourceIdentity(hit: hit)
+        lastLookedUpIdentity = identity
+        guard reply.library_id == expectedLibraryID, reply.generation == expectedGeneration else {
+            status = .generationChanged
+            return
+        }
+        guard reply.offset == 0, let page = reply.items else {
+            status = .unavailable
+            return
+        }
+        guard let matched = ResearchResultProjection.sourceContext(in: page, for: hit) else {
+            status = .notFound
+            return
+        }
+        if !sources.contains(where: {
+            $0.occurrence_id == matched.occurrence_id &&
+                $0.source_revision_id == matched.source_revision_id
+        }) {
+            sources.append(matched)
+        }
+        status = .loaded
+    }
+
+    mutating func markUnavailable(
+        expectedLibraryID: String,
+        expectedGeneration: String,
+        for hit: ManagedLibraryReply.Hit? = nil
+    ) {
+        guard libraryID == expectedLibraryID, generation == expectedGeneration else { return }
+        if let hit {
+            lastLookedUpIdentity = SourceIdentity(hit: hit)
+        }
+        status = .unavailable
+    }
+
+    func statusMessage(for hit: ManagedLibraryReply.Hit?) -> String {
+        if let hit, source(for: hit) != nil {
+            return ResearchSourceCatalogStatus.loaded.message
+        }
+        if status == .generationChanged {
+            return ResearchSourceCatalogStatus.generationChanged.message
+        }
+        guard let hit else {
+            return status == .loaded ? ResearchSourceCatalogStatus.loading.message : status.message
+        }
+        if lastLookedUpIdentity == SourceIdentity(hit: hit), status != .loaded {
+            return status.message
+        }
+        return ResearchSourceCatalogStatus.loading.message
+    }
 }
 
 struct ResearchFocusControl: View {

@@ -19,6 +19,42 @@ from .pilot_authorization import (
 from .semantic_index import SemanticIndexEngine, SemanticSpace
 
 
+_GATE3_MODULE_TIMEOUT_SECONDS = 120.0
+
+
+def _coerce_subprocess_output(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return str(value)
+
+
+def _execute_gate3_module_record(module_path: str) -> dict[str, object]:
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-c",
+             "import runpy; runpy.run_path(%r, run_name='__main__')" % module_path],
+            cwd=Path.cwd(), capture_output=True, text=True, check=False,
+            timeout=_GATE3_MODULE_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stderr = _coerce_subprocess_output(exc.stderr)
+        if not stderr:
+            stderr = f"SUBPROCESS_TIMEOUT:{_GATE3_MODULE_TIMEOUT_SECONDS}"
+        return {
+            "module": Path(module_path).stem, "phase": "gate3", "executed": True,
+            "returncode": -1, "outcome": "TIMEOUT",
+            "stdout": _coerce_subprocess_output(exc.stdout), "stderr": stderr,
+        }
+    return {
+        "module": Path(module_path).stem, "phase": "gate3", "executed": True,
+        "returncode": completed.returncode,
+        "outcome": "PASS" if completed.returncode == 0 else "FAILED",
+        "stdout": completed.stdout, "stderr": completed.stderr,
+    }
+
+
 def _require_synthetic_preflight(
     context: SyntheticPreflightContext | None, bindings: Sequence[AdmissionBinding] | None, *, operation: str,
     output_root: Path, source_path: Path | None = None, allow_synthetic: bool,
@@ -611,19 +647,7 @@ class SyntheticVerticalSliceServices:
         # provider, model, or export path is involved.
         module_entries = sorted({p.split(":", 1)[0] for p in load_bearing_digests(Path.cwd())
                                  if p.split(":", 1)[0].startswith("tests/gate3/test_")})
-        module_records = []
-        for module_path in module_entries:
-            completed = subprocess.run(
-                [sys.executable, "-c",
-                 "import runpy; runpy.run_path(%r, run_name='__main__')" % module_path],
-                cwd=Path.cwd(), capture_output=True, text=True, check=False,
-            )
-            module_records.append({
-                "module": Path(module_path).stem, "phase": "gate3", "executed": True,
-                "returncode": completed.returncode,
-                "outcome": "PASS" if completed.returncode == 0 else "FAILED",
-                "stdout": completed.stdout, "stderr": completed.stderr,
-            })
+        module_records = [_execute_gate3_module_record(module_path) for module_path in module_entries]
         module_collection = build_module_execution_records(
             run_id=scenario, attempt_id="fvs:verify", idempotency_key="fvs:" + scenario,
             candidate_revision=revision_id, records=module_records)

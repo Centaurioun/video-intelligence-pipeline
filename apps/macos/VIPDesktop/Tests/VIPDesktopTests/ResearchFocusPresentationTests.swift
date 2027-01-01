@@ -214,4 +214,131 @@ final class ResearchFocusPresentationTests: XCTestCase {
         XCTAssertTrue(localAnnouncement.contains("1 of 2"))
         XCTAssertTrue(localAnnouncement.contains("same source"))
     }
+
+    func testCatalogLookupArgumentsIncludeOptionalRevisionAndRejectBlankIdentifiers() {
+        let withRevision = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-850", window_fingerprint: "win-1", score: 0.9,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev-850"
+        )
+        let args = ResearchResultProjection.catalogLookupArguments(libraryID: "lib-1", for: withRevision)
+        XCTAssertEqual(args?["library_id"] as? String, "lib-1")
+        XCTAssertEqual(args?["occurrence_id"] as? String, "occ-850")
+        XCTAssertEqual(args?["source_revision_id"] as? String, "rev-850")
+        XCTAssertEqual(args?["limit"] as? Int, 1)
+        XCTAssertEqual(args?["offset"] as? Int, 0)
+
+        let withoutRevision = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-851", window_fingerprint: "win-2", score: 0.8,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: nil
+        )
+        let argsNoRev = ResearchResultProjection.catalogLookupArguments(libraryID: "lib-1", for: withoutRevision)
+        XCTAssertEqual(argsNoRev?["occurrence_id"] as? String, "occ-851")
+        XCTAssertNil(argsNoRev?["source_revision_id"])
+
+        let blankOccurrence = ManagedLibraryReply.Hit(
+            occurrence_id: "   ", window_fingerprint: "win-3", score: 0.8,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev-1"
+        )
+        XCTAssertNil(ResearchResultProjection.catalogLookupArguments(libraryID: "lib-1", for: blankOccurrence))
+        XCTAssertNil(ResearchResultProjection.catalogLookupArguments(libraryID: " ", for: withRevision))
+    }
+
+    func testResearchSourceCatalogCacheResolvesReusesAndReportsTruthfulStatuses() throws {
+        var cache = ResearchSourceCatalogCache()
+        let generationA = String(repeating: "a", count: 64)
+        let generationB = String(repeating: "b", count: 64)
+        let hit850 = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-850", window_fingerprint: "win-850-a", score: 0.95,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev-850"
+        )
+        let hit850SecondWindow = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-850", window_fingerprint: "win-850-b", score: 0.90,
+            stream_index: 0, start_pts: 30, end_pts_exclusive: 40,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev-850"
+        )
+        let hitMissing = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-missing", window_fingerprint: "win-missing", score: 0.80,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: "rev-missing"
+        )
+
+        XCTAssertTrue(cache.bind(libraryID: "lib-1", generation: generationA))
+        XCTAssertFalse(cache.bind(libraryID: "lib-1", generation: generationA))
+        XCTAssertEqual(cache.statusMessage(for: hit850), "Loading source context…")
+        XCTAssertTrue(cache.beginLookup(for: hit850))
+
+        let matchedReply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data("""
+            {
+              "status": "OK",
+              "library_id": "lib-1",
+              "generation": "\(generationA)",
+              "offset": 0,
+              "total": 1,
+              "items": [
+                {
+                  "occurrence_id": "occ-850",
+                  "source_revision_id": "rev-850",
+                  "relative_path": "clips/video-850.mov",
+                  "index_state": "INDEXED"
+                }
+              ]
+            }
+            """.utf8))
+        cache.applyReply(matchedReply, expectedLibraryID: "lib-1", expectedGeneration: generationA, for: hit850)
+        XCTAssertEqual(cache.source(for: hit850)?.relative_path, "clips/video-850.mov")
+        XCTAssertEqual(cache.statusMessage(for: hit850), "Source context loaded.")
+        // Revisiting another hit from the same cached source avoids a bridge call.
+        XCTAssertFalse(cache.beginLookup(for: hit850SecondWindow))
+        XCTAssertEqual(cache.source(for: hit850SecondWindow)?.occurrence_id, "occ-850")
+
+        // Uncached hit never displays "Source context loaded." before lookup completes.
+        XCTAssertEqual(cache.statusMessage(for: hitMissing), "Loading source context…")
+        XCTAssertTrue(cache.beginLookup(for: hitMissing))
+        let emptyReply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data("""
+            {
+              "status": "OK",
+              "library_id": "lib-1",
+              "generation": "\(generationA)",
+              "offset": 0,
+              "total": 0,
+              "items": []
+            }
+            """.utf8))
+        cache.applyReply(emptyReply, expectedLibraryID: "lib-1", expectedGeneration: generationA, for: hitMissing)
+        XCTAssertNil(cache.source(for: hitMissing))
+        XCTAssertEqual(
+            cache.statusMessage(for: hitMissing),
+            "Selected source is not present in the published catalog."
+        )
+
+        // Generation mismatch prompts library refresh.
+        let staleReply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data("""
+            {
+              "status": "OK",
+              "library_id": "lib-1",
+              "generation": "\(generationB)",
+              "offset": 0,
+              "total": 0,
+              "items": []
+            }
+            """.utf8))
+        cache.applyReply(staleReply, expectedLibraryID: "lib-1", expectedGeneration: generationA, for: hitMissing)
+        XCTAssertEqual(
+            cache.statusMessage(for: hitMissing),
+            "Source catalog generation changed; refresh the library."
+        )
+
+        // Switching generation invalidates cached sources and resets to loading.
+        XCTAssertTrue(cache.bind(libraryID: "lib-1", generation: generationB))
+        XCTAssertNil(cache.source(for: hit850))
+        XCTAssertEqual(cache.statusMessage(for: hit850), "Loading source context…")
+
+        // Bridge error reports unavailable truthfully.
+        cache.markUnavailable(expectedLibraryID: "lib-1", expectedGeneration: generationB, for: hit850)
+        XCTAssertEqual(cache.statusMessage(for: hit850), "Source catalog unavailable.")
+    }
 }

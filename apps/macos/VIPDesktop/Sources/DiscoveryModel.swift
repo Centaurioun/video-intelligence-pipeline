@@ -60,7 +60,14 @@ final class DiscoveryModel: ObservableObject {
     @Published var libraryCatalogPage: LibraryPageState = .initial
     @Published var libraryCatalogDeclaredCount: Int?
     @Published var libraryCatalogFilteredCount: Int?
-    @Published var libraryCatalogFilter = LibraryPageFilter()
+    @Published var libraryCatalogFilterState = LibraryCatalogFilterState()
+    var libraryCatalogFilter: LibraryPageFilter {
+        get { libraryCatalogFilterState.applied }
+        set { libraryCatalogFilterState.applied = newValue }
+    }
+    var shouldLoadLibraryCatalogOnAppear: Bool {
+        libraryCatalogDeclaredCount == nil && activeLibraryCatalogRequestID == nil
+    }
     @Published var selectedLibraryCatalogKey: SourceKey?
     @Published var libraryCatalogScope: LibraryScopeDisclosure = .unobserved
 #if DEBUG
@@ -179,7 +186,7 @@ final class DiscoveryModel: ObservableObject {
     var startupContextID = UUID()
     var activePersonalLocalSearchID: UUID?
     var activePersonalLocalPresentationID: UUID?
-    var activePersonalLocalPlaybackID: UUID?
+    var activePlaybackRequest: PlaybackRequestToken?
     var discoverModeContextID = UUID()
     var personalLocalInputGeneration: UInt64 = 0
     let makePlaybackPlayer: (URL) -> AVPlayer

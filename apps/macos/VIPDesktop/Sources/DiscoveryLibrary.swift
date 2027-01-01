@@ -129,7 +129,7 @@ extension DiscoveryModel {
         libraryCatalogItems = result.items.enumerated().map { index, row in
             row.assignedRowID(offset + index)
         }
-        libraryCatalogFilter = filter
+        libraryCatalogFilterState.applied = filter
         libraryCatalogPage = acceptedPage
         libraryCatalogDeclaredCount = result.declared_count
         libraryCatalogFilteredCount = result.filtered_count

@@ -417,6 +417,7 @@ private struct BridgeLaunchPlan {
         var environment = [
             "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
             "PYTHONNOUSERSITE": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
         ]
@@ -430,7 +431,6 @@ private struct BridgeLaunchPlan {
         if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
-            environment["PYTHONDONTWRITEBYTECODE"] = "1"
             environment.removeValue(forKey: "PYTHONPATH")
             arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
                          "desktop", fixture]
