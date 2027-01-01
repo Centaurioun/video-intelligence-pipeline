@@ -20,15 +20,15 @@ from .ffprobe_frame_rows import (
     normalized_frame_rows,
     normalized_packet_rows,
 )
+from ._streaming_hash import sha256_file
 from .local_preview import PreviewArtifact
 
 
 def _sha256(path: Path) -> tuple[int, str]:
     try:
-        payload = path.read_bytes()
+        return sha256_file(path)
     except OSError as exc:
         raise ValueError(f"LOCAL_ARTIFACT_UNREADABLE: {path}") from exc
-    return len(payload), hashlib.sha256(payload).hexdigest()
 
 
 def _canonical_digest(value: Any) -> str:
