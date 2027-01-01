@@ -316,7 +316,16 @@ def _load_copied_storage_start(workspace: Path, release_dir: str, sha256: str):
     return module
 
 
-def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path):
+def _assert_storage_refusal(module, capsys, code):
+    with pytest.raises(SystemExit) as exc:
+        module.main()
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert json.loads(captured.err) == {"error_code": code}
+
+
+def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path, capsys):
     workspace = tmp_path.resolve()
     releases = workspace / "runtime/releases"
     releases.mkdir(parents=True)
@@ -327,18 +336,16 @@ def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path):
     good_sha = hashlib.sha256(manifest).hexdigest()
 
     escape_mod = _load_copied_storage_start(workspace, "../escaped", good_sha)
-    with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
-        escape_mod.main()
+    _assert_storage_refusal(escape_mod, capsys, "STORAGE_RELEASE_MISMATCH")
 
     rel = releases / "rel-1"
     rel.mkdir()
     (rel / "release-manifest.json").write_bytes(manifest)
     bad_sha_mod = _load_copied_storage_start(workspace, "rel-1", "0" * 64)
-    with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
-        bad_sha_mod.main()
+    _assert_storage_refusal(bad_sha_mod, capsys, "STORAGE_RELEASE_MISMATCH")
 
 
-def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path):
+def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path, capsys):
     workspace = tmp_path.resolve()
     rel = workspace / "runtime/releases/rel-1"
     (rel / "launchers").mkdir(parents=True)
@@ -352,8 +359,7 @@ def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path):
         application_path=rel / "application",
     )
     monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
-    with pytest.raises(RuntimeError, match="STORAGE_INTERPRETER_MISMATCH"):
-        mod.main()
+    _assert_storage_refusal(mod, capsys, "STORAGE_INTERPRETER_MISMATCH")
 
 
 def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path):
