@@ -536,3 +536,71 @@ def test_e11_cli_help_inventory_no_hidden_build_and_readme_startup(tmp_path: Pat
     for wal_file in index_root.rglob("*.sqlite-wal"):
         assert wal_file.stat().st_size == 0
     assert hashlib.sha256(manifest_path.read_bytes()).hexdigest() == before_manifest
+
+
+def test_stdio_video_history_is_committed_only_in_the_searching_session(tmp_path: Path) -> None:
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import stdio_client
+
+    from tests.vip_fvs.integration.test_desktop_shared_retrieval import _build_desktop_fixtures
+    from tests.vip_fvs.integration.test_mcp_video_reference_stdio import _write_stdio_visual_config
+
+    fixtures = _build_desktop_fixtures(tmp_path)
+    visual_config = _write_stdio_visual_config(tmp_path, {
+        "index_root": fixtures["video_root"],
+        "identity": fixtures["video_identity"],
+        "admission_digest": fixtures["video_trust"].admission_receipt_sha256,
+    })
+    repo = Path(__file__).resolve().parents[3]
+    params = _server_params(fixtures["manifest_path"], fixtures["index_root"], repo)
+    params.env = {k: v for k, v in params.env.items() if not k.startswith("VIP_FVS_")}
+    params.args.extend(("--video-config-json", str(fixtures["video_cfg_path"]),
+                        "--visual-rag-config-json", str(visual_config)))
+
+    async def inspect(client, candidate):
+        result = await client.call_tool("inspect_visual_evidence", {
+            "candidates": [candidate], "include_images": False,
+        })
+        assert not result.is_error and len(result.content) == 1
+        return json.loads(result.content[0].text)["items"][0]["retrieval_evidence"]
+
+    async def exercise():
+        async with stdio_client(params) as streams, ClientSession(*streams) as client:
+            await client.initialize()
+            tools = {tool.name for tool in (await client.list_tools()).tools}
+            assert {"search_video", "inspect_visual_evidence"} <= tools
+            query = "a dancer turns"
+            result = await client.call_tool("search_video", {"query": query, "top_k": 1})
+            assert not result.is_error
+            (hit,) = json.loads(result.content[0].text)["hits"]
+            candidate = {
+                "candidate_type": "VIDEO_WINDOW", "coordinate_domain": "SYNTHETIC_PTS",
+                "selected_stream_index": hit["stream_index"],
+                "occurrence_id": hit["occurrence_bindings"][0]["occurrence_id"],
+                **{key: hit[key] for key in (
+                    "generation_id", "revision_id", "video_space_id", "profile_fingerprint",
+                    "window_fingerprint", "source_sha256", "start_pts", "end_pts_exclusive",
+                    "timebase_num", "timebase_den",
+                )},
+            }
+            evidence = await inspect(client, candidate)
+            assert evidence["retrieval_history_status"] == "AVAILABLE"
+            assert evidence["evidence_class"] == "MATCHED"
+            assert evidence["query_modality"] == "TEXT_VIDEO"
+            assert evidence["original_query"] == query
+            assert evidence["rank"] == hit["rank"] == 1
+
+            async with stdio_client(params) as peer_streams, ClientSession(*peer_streams) as peer:
+                await peer.initialize()
+                other = await inspect(peer, candidate)
+                assert other["retrieval_history_status"] == "NOT_OBSERVED"
+                assert other["original_query"] is None and other["evidence_class"] is None
+
+            refused = await client.call_tool("inspect_visual_evidence", {
+                "candidates": [dict(candidate, generation_id="f" * 64)], "include_images": False,
+            })
+            assert refused.is_error
+            assert json.loads(refused.content[0].text)["error_code"] == "CANDIDATE_IDENTITY_UNVERIFIED"
+            assert await inspect(client, candidate) == evidence
+
+    asyncio.run(asyncio.wait_for(exercise(), timeout=30))

@@ -555,7 +555,7 @@ final class SecurityScopedAccessTests: XCTestCase {
         let relinkedURL = URL(fileURLWithPath: "/private/tmp/f12-restored-lib-1", isDirectory: true)
         var refreshedAvailability: String?
         let ok = await model.reauthorizePersonalLibrary("lib-1", url: relinkedURL) { refreshed in
-            refreshedAvailability = refreshed.availability
+            refreshedAvailability = refreshed?.availability
         }
 
         XCTAssertTrue(ok)
@@ -593,7 +593,8 @@ final class SecurityScopedAccessTests: XCTestCase {
         let folderURL = URL(fileURLWithPath: "/private/tmp/f12-new-library", isDirectory: true)
         let tempKey = folderURL.standardizedFileURL.path
         XCTAssertTrue(model.authorizePersonalLibraryURL(folderURL, libraryID: nil))
-        XCTAssertEqual(bookmarkStore.allPersonalLibraryIDs(), [tempKey])
+        XCTAssertNotNil(bookmarkStore.rawBookmarkData(for: .personalLibrary(tempKey)))
+        XCTAssertTrue(bookmarkStore.allPersonalLibraryIDs().isEmpty)
 
         model.rekeyPersonalLibraryBookmark(for: folderURL, to: "lib-server-42")
 
@@ -604,6 +605,107 @@ final class SecurityScopedAccessTests: XCTestCase {
             bookmarkStore.state(for: .personalLibrary("lib-server-42")),
             .authorized(path: tempKey)
         )
+    }
+
+    @MainActor
+    func testFailedCreatedLibraryBookmarkTransferReleasesPathAndRelaunchPromptsOnlyForID() throws {
+        let suite = "org.centaurioun.vip.transfer.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let manager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"], bookmarkStore: store,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let url = URL(fileURLWithPath: "/tmp/f12-new-library", isDirectory: true)
+        let temp = SecurityScopedBookmarkSlot.personalLibrary(url.standardizedFileURL.path)
+        let library = SecurityScopedBookmarkSlot.personalLibrary("lib-created")
+        XCTAssertTrue(model.authorizePersonalLibraryURL(url, libraryID: nil))
+        XCTAssertEqual(manager.activeCount(for: url), 1)
+        XCTAssertNil(defaults.data(forKey: temp.defaultsKey))
+        XCTAssertTrue(SecurityScopedBookmarkStore(defaults: defaults, codec: codec).allPersonalLibraryIDs().isEmpty)
+
+        codec.failRefreshSlots.insert(url.path)
+        model.rekeyPersonalLibraryBookmark(for: url, to: "lib-created")
+        XCTAssertEqual(store.allPersonalLibraryIDs(), ["lib-created"])
+        XCTAssertNil(store.rawBookmarkData(for: temp))
+        XCTAssertEqual(store.state(for: temp), .notConfigured)
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(url))
+        XCTAssertEqual(manager.activeCount(for: url), 0)
+        XCTAssertEqual(model.reauthorizationPromptQueue.map(\.slot), [library])
+
+        let restored = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let relaunched = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"], bookmarkStore: restored,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(restored.allPersonalLibraryIDs(), ["lib-created"])
+        XCTAssertEqual(relaunched.reauthorizationPromptQueue.map(\.slot), [library])
+        XCTAssertTrue(relaunched.authorizedBookmarkURLs().isEmpty)
+        XCTAssertEqual(manager.activeCount(for: url), 0)
+    }
+
+    @MainActor
+    func testLegacyPathBookmarkIsDiscardedWithoutAccessAndInvalidTransferDropsLease() throws {
+        let suite = "org.centaurioun.vip.legacy.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let codec = MockBookmarkCodec()
+        let url = URL(fileURLWithPath: "/tmp/f12-path-legacy", isDirectory: true)
+        let key = url.standardizedFileURL.path
+        let temp = SecurityScopedBookmarkSlot.personalLibrary(key)
+        defaults.set(try codec.createBookmarkData(for: url), forKey: temp.defaultsKey)
+        defaults.set([key], forKey: "vip.desktop.security-bookmarks.v1.personalLibraryIndex")
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let manager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"], bookmarkStore: store,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertTrue(store.allPersonalLibraryIDs().isEmpty)
+        XCTAssertNil(defaults.data(forKey: temp.defaultsKey))
+        XCTAssertTrue(model.authorizedBookmarkURLs().isEmpty)
+        XCTAssertTrue(model.reauthorizationPromptQueue.isEmpty)
+        for invalid in ["  ", key] {
+            XCTAssertTrue(model.authorizePersonalLibraryURL(url, libraryID: nil))
+            XCTAssertEqual(manager.activeCount(for: url), 1)
+            model.rekeyPersonalLibraryBookmark(for: url, to: invalid)
+            XCTAssertEqual(manager.activeCount(for: url), 0)
+            XCTAssertTrue(store.allPersonalLibraryIDs().isEmpty)
+            XCTAssertTrue(model.reauthorizationPromptQueue.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testFailedInitialBookmarkSaveCannotPersistPathAsRecoveryID() throws {
+        let suite = "org.centaurioun.vip.initial.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let manager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"], bookmarkStore: store,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let url = URL(fileURLWithPath: "/tmp/f12-create-failure", isDirectory: true)
+        let temp = SecurityScopedBookmarkSlot.personalLibrary(url.standardizedFileURL.path)
+        codec.failRefreshSlots.insert(url.path)
+        XCTAssertFalse(model.authorizePersonalLibraryURL(url, libraryID: nil))
+        XCTAssertTrue(store.allPersonalLibraryIDs().isEmpty)
+        XCTAssertNil(defaults.string(forKey: temp.reauthorizationReasonDefaultsKey))
+        XCTAssertEqual(manager.activeCount(for: url), 0)
+        model.rekeyPersonalLibraryBookmark(for: url, to: "lib-created")
+        let restored = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let relaunched = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"], bookmarkStore: restored,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(restored.allPersonalLibraryIDs(), ["lib-created"])
+        XCTAssertEqual(relaunched.reauthorizationPromptQueue.map(\.slot), [.personalLibrary("lib-created")])
+        XCTAssertNil(defaults.string(forKey: temp.reauthorizationReasonDefaultsKey))
     }
 
     @MainActor
@@ -682,7 +784,7 @@ final class SecurityScopedAccessTests: XCTestCase {
         var refreshedAvailability: String?
         let retryOK = await model.reauthorizePersonalLibrary("lib-1", url: retryURL) { refreshed in
             relinkCallbackCount += 1
-            refreshedAvailability = refreshed.availability
+            refreshedAvailability = refreshed?.availability
         }
 
         XCTAssertTrue(retryOK)
@@ -739,14 +841,17 @@ final class SecurityScopedAccessTests: XCTestCase {
 
         let replacementURL = URL(fileURLWithPath: "/private/tmp/f12-new-statusfail-lib-1", isDirectory: true)
         var relinkCallbackInvoked = false
-        let ok = await model.reauthorizePersonalLibrary("lib-1", url: replacementURL) { _ in
+        var receivedRefreshedStatus: ManagedLibraryReply?
+        let ok = await model.reauthorizePersonalLibrary("lib-1", url: replacementURL) { refreshed in
             relinkCallbackInvoked = true
+            receivedRefreshedStatus = refreshed
         }
 
-        // Relink succeeded so the replacement binding is committed and FIFO queue advances,
-        // while status clearly reports the post-relink status-refresh failure.
+        // Relink succeeded so the replacement binding is committed, onRelinked runs with nil status,
+        // and FIFO queue advances while status clearly reports the post-relink status-refresh failure.
         XCTAssertTrue(ok)
-        XCTAssertFalse(relinkCallbackInvoked)
+        XCTAssertTrue(relinkCallbackInvoked)
+        XCTAssertNil(receivedRefreshedStatus)
         XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
         XCTAssertEqual(store.state(for: .personalLibrary("lib-1")), .authorized(path: replacementURL.standardizedFileURL.path))
         XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: replacementURL.standardizedFileURL.path))
@@ -811,5 +916,370 @@ final class SecurityScopedAccessTests: XCTestCase {
         XCTAssertEqual(model.pythonPath, validVenv.path)
         XCTAssertEqual(codec.createdURLs, [validVenv])
         XCTAssertTrue(model.status.localizedCaseInsensitiveContains("invalid"))
+    }
+
+    func testFailedResolutionPersistsReauthorizationStateAcrossStoreInstances() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.fail.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let wsURL = URL(fileURLWithPath: "/private/tmp/f12-persist-ws", isDirectory: true)
+        _ = try store.saveBookmark(for: wsURL, slot: .workspaceRoot)
+
+        codec.failingSlots.insert(wsURL.path)
+        XCTAssertThrowsError(try store.resolveBookmark(for: .workspaceRoot))
+        XCTAssertNil(store.rawBookmarkData(for: .workspaceRoot))
+
+        let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertEqual(reloadedStore.state(for: .workspaceRoot), store.state(for: .workspaceRoot))
+        XCTAssertNotNil(defaults.string(forKey: SecurityScopedBookmarkSlot.workspaceRoot.reauthorizationReasonDefaultsKey))
+    }
+
+    func testMarkReauthorizationRequiredPersistsAcrossStoreInstances() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.mark.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let libSlot = SecurityScopedBookmarkSlot.personalLibrary("lib-persist")
+        store.markReauthorizationRequired(for: .sourceDirectory, reason: "Source folder revoked.")
+        store.markReauthorizationRequired(for: libSlot, reason: "Personal library moved.")
+
+        let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertEqual(reloadedStore.state(for: .sourceDirectory), .reauthorizationRequired(reason: "Source folder revoked."))
+        XCTAssertEqual(reloadedStore.state(for: libSlot), .reauthorizationRequired(reason: "Personal library moved."))
+        XCTAssertTrue(reloadedStore.allPersonalLibraryIDs().contains("lib-persist"))
+    }
+
+    func testRemoveBookmarkClearsPersistedReauthorizationState() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.remove.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let libSlot = SecurityScopedBookmarkSlot.personalLibrary("lib-persist")
+        store.markReauthorizationRequired(for: .sourceDirectory, reason: "Source folder revoked.")
+        store.markReauthorizationRequired(for: libSlot, reason: "Personal library moved.")
+
+        let reloadedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        reloadedStore.removeBookmark(for: .sourceDirectory)
+        reloadedStore.removeBookmark(for: libSlot)
+
+        let postCleanupStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertEqual(postCleanupStore.state(for: .sourceDirectory), .notConfigured)
+        XCTAssertEqual(postCleanupStore.state(for: libSlot), .notConfigured)
+        XCTAssertFalse(postCleanupStore.allPersonalLibraryIDs().contains("lib-persist"))
+    }
+
+    func testCommitStagedBookmarkDataClearsPersistedReauthorizationState() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.persist.commit.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        store.markReauthorizationRequired(for: .workspaceRoot, reason: "Workspace moved.")
+
+        let replacementWS = URL(fileURLWithPath: "/private/tmp/f12-persist-ws-new", isDirectory: true)
+        let stagedData = try store.createStagedBookmarkData(for: replacementWS)
+        store.commitStagedBookmarkData(stagedData, for: replacementWS, slot: .workspaceRoot)
+
+        let postCommitStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertNil(defaults.string(forKey: SecurityScopedBookmarkSlot.workspaceRoot.reauthorizationReasonDefaultsKey))
+        XCTAssertEqual(postCommitStore.state(for: .workspaceRoot), .persistedUnresolved)
+    }
+
+    @MainActor
+    func testRestoreReenqueuesPromptsAcrossRelaunchesForStartupAndPersonalLibrarySlots() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.reauth.relaunch.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let seedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let wsURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-ws", isDirectory: true)
+        let libURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-lib", isDirectory: true)
+        _ = try seedStore.saveBookmark(for: wsURL, slot: .workspaceRoot)
+        _ = try seedStore.saveBookmark(for: libURL, slot: .personalLibrary("lib-relaunch"))
+
+        // Launch 1: both bookmarks fail resolution; user dismisses prompts and quits.
+        codec.failingSlots.insert(wsURL.path)
+        codec.failingSlots.insert(libURL.path)
+        let firstLaunchModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: SecurityScopedBookmarkStore(defaults: defaults, codec: codec),
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(
+            firstLaunchModel.reauthorizationPromptQueue.map(\.slot),
+            [.workspaceRoot, .personalLibrary("lib-relaunch")]
+        )
+        firstLaunchModel.dismissCurrentReauthorizationPrompt()
+        firstLaunchModel.dismissCurrentReauthorizationPrompt()
+        XCTAssertTrue(firstLaunchModel.reauthorizationPromptQueue.isEmpty)
+
+        // Launch 2: bookmark bytes are gone, but persisted reauthorization records re-enqueue both prompts.
+        let relaunchedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        XCTAssertNil(relaunchedStore.rawBookmarkData(for: .workspaceRoot))
+        XCTAssertNil(relaunchedStore.rawBookmarkData(for: .personalLibrary("lib-relaunch")))
+        let relaunchedModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: relaunchedStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(
+            relaunchedModel.reauthorizationPromptQueue.map(\.slot),
+            [.workspaceRoot, .personalLibrary("lib-relaunch")]
+        )
+        assertReauthorizationRequired(
+            relaunchedModel.slotStates[.workspaceRoot],
+            "Expected startup slot to remain .reauthorizationRequired across relaunch"
+        )
+        assertReauthorizationRequired(
+            relaunchedModel.slotStates[.personalLibrary("lib-relaunch")],
+            "Expected personal library slot to remain .reauthorizationRequired across relaunch"
+        )
+
+        // Calling restorePersonalLibraryBookmarks again (e.g. view onAppear) does not duplicate prompts.
+        relaunchedModel.restorePersonalLibraryBookmarks()
+        XCTAssertEqual(
+            relaunchedModel.reauthorizationPromptQueue.map(\.slot),
+            [.workspaceRoot, .personalLibrary("lib-relaunch")]
+        )
+    }
+
+    private func assertReauthorizationRequired(
+        _ state: SecurityScopedSlotState?,
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        guard case .reauthorizationRequired = state else {
+            XCTFail(message, file: file, line: line)
+            return
+        }
+    }
+
+    @MainActor
+    func testRelaunchRequeuesMissingIndexedPersonalLibraryAndSkipsRemovedLibrary() throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.relaunch.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let seedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let expiredURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-expired", isDirectory: true)
+        let healthyURL = URL(fileURLWithPath: "/private/tmp/f12-relaunch-healthy", isDirectory: true)
+        _ = try seedStore.saveBookmark(for: expiredURL, slot: .personalLibrary("lib-expired"))
+        _ = try seedStore.saveBookmark(for: healthyURL, slot: .personalLibrary("lib-healthy"))
+        codec.failingSlots.insert(expiredURL.path)
+
+        // First launch fails resolution and clears bookmark payload while retaining ID in personalLibraryIndex.
+        let firstLaunchStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        _ = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: firstLaunchStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertNil(firstLaunchStore.rawBookmarkData(for: .personalLibrary("lib-expired")))
+        XCTAssertEqual(firstLaunchStore.allPersonalLibraryIDs(), ["lib-expired", "lib-healthy"])
+
+        // Older releases retained the library ID without a stored reauthorization reason.
+        defaults.removeObject(forKey: SecurityScopedBookmarkSlot.personalLibrary("lib-expired").reauthorizationReasonDefaultsKey)
+        let relaunchStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let relaunchModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: relaunchStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertEqual(relaunchModel.reauthorizationPromptQueue.map(\.slot), [.personalLibrary("lib-expired")])
+        assertReauthorizationRequired(
+            relaunchModel.slotStates[.personalLibrary("lib-expired")],
+            "Expected reauthorization for the indexed library with no bookmark payload"
+        )
+        XCTAssertEqual(
+            relaunchModel.slotStates[.personalLibrary("lib-healthy")],
+            .authorized(path: healthyURL.standardizedFileURL.path)
+        )
+
+        // Removing the bookmark unregisters the ID from personalLibraryIndex so future launches do not re-prompt.
+        relaunchStore.removeBookmark(for: .personalLibrary("lib-expired"))
+        XCTAssertEqual(relaunchStore.allPersonalLibraryIDs(), ["lib-healthy"])
+
+        let afterRemovalStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let afterRemovalModel = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: afterRemovalStore,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        XCTAssertTrue(afterRemovalModel.reauthorizationPromptQueue.isEmpty)
+        XCTAssertEqual(
+            afterRemovalModel.slotStates[.personalLibrary("lib-healthy")],
+            .authorized(path: healthyURL.standardizedFileURL.path)
+        )
+    }
+
+    @MainActor
+    func testRevokedLiveBookmarkDropsResolvedURLAndBridgeAccess() throws {
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: nil, codec: codec)
+        let manager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences"],
+            bookmarkStore: store, accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let url = URL(fileURLWithPath: "/tmp/f12-revoke-live", isDirectory: true)
+        XCTAssertTrue(model.authorizePersonalLibraryURL(url, libraryID: "revoked"))
+        XCTAssertEqual(manager.activeCount(for: url), 1)
+        codec.failingSlots.insert(url.path)
+        model.restorePersonalLibraryBookmarks()
+        XCTAssertNil(store.rawBookmarkData(for: .personalLibrary("revoked")))
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(url))
+        XCTAssertEqual(manager.activeCount(for: url), 0)
+        XCTAssertEqual(model.reauthorizationPromptQueue.map(\.slot), [.personalLibrary("revoked")])
+    }
+
+    @MainActor
+    func testRelinkRejectsReplyForAnotherLibraryBeforeCommit() async throws {
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: nil, codec: codec)
+        let manager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+        let child = StubSandboxBridgeChild()
+        child.enqueueResponse(["status": "OK", "library_id": "lib-other"])
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/tmp/f12-ws"],
+            bridge: PythonBridge(controller: child), bookmarkStore: store,
+            accessManager: manager, openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let url = URL(fileURLWithPath: "/tmp/f12-relink-live", isDirectory: true)
+        let previous = URL(fileURLWithPath: "/tmp/f12-prior-live", isDirectory: true)
+        XCTAssertTrue(model.authorizePersonalLibraryURL(previous, libraryID: "lib-1"))
+        let priorData = try XCTUnwrap(store.rawBookmarkData(for: .personalLibrary("lib-1")))
+        let ok = await model.reauthorizePersonalLibrary("lib-1", url: url)
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(manager.activeCount(for: url), 0)
+        XCTAssertEqual(manager.activeCount(for: previous), 1)
+        XCTAssertEqual(child.recordedRequestList().count, 1)
+    }
+
+    @MainActor
+    func testManualRelinkFailurePreservesPriorBookmarkDataAndResolvedURL() async throws {
+        let suiteName = "org.centaurioun.vip.manual.relink.fail.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let accessManager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+
+        let priorURL = URL(fileURLWithPath: "/tmp/vip-manual-relink-prior", isDirectory: true)
+        let priorData = try store.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = StubSandboxBridgeChild()
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "RELINK_REFUSED"],
+            envelopeStatus: "ERROR"
+        )
+
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/tmp/vip-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager,
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1"
+        )
+        libraryModel.playbackPermissionDenied = true
+
+        let invalidURL = URL(fileURLWithPath: "/tmp/vip-manual-relink-invalid", isDirectory: true)
+        let ok = await libraryModel.relinkSelectedLibrary(to: invalidURL, using: model)
+
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(
+            store.state(for: .personalLibrary("lib-1")),
+            .authorized(path: priorURL.standardizedFileURL.path)
+        )
+        XCTAssertEqual(
+            model.slotStates[.personalLibrary("lib-1")],
+            .authorized(path: priorURL.standardizedFileURL.path)
+        )
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(priorURL))
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(invalidURL))
+        XCTAssertEqual(accessManager.activeCount(for: invalidURL), 0)
+        XCTAssertTrue(model.reauthorizationPromptQueue.isEmpty)
+        XCTAssertTrue(libraryModel.message.contains("RELINK_REFUSED"))
+        XCTAssertTrue(libraryModel.playbackPermissionDenied)
+        XCTAssertFalse(libraryModel.busy)
+    }
+
+    @MainActor
+    func testManualRelinkClearsPlaybackPermissionDeniedEvenWhenStatusRefreshThrows() async throws {
+        let suiteName = "org.centaurioun.vip.manual.relink.statusfail.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let codec = MockBookmarkCodec()
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let accessManager = SecurityScopedAccessManager(accessor: MockResourceAccessor())
+
+        let priorURL = URL(fileURLWithPath: "/tmp/vip-statusfail-prior", isDirectory: true)
+        let priorData = try store.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = StubSandboxBridgeChild()
+        child.enqueueResponse([
+            "status": "OK",
+            "library_id": "lib-1",
+        ])
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "STATUS_UNAVAILABLE"],
+            envelopeStatus: "ERROR"
+        )
+
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/tmp/vip-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager,
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1"
+        )
+        libraryModel.playbackPermissionDenied = true
+
+        let replacementURL = URL(fileURLWithPath: "/tmp/vip-statusfail-replacement", isDirectory: true)
+        let ok = await libraryModel.relinkSelectedLibrary(to: replacementURL, using: model)
+
+        XCTAssertTrue(ok)
+        XCTAssertFalse(libraryModel.playbackPermissionDenied)
+        XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(
+            model.slotStates[.personalLibrary("lib-1")],
+            .authorized(path: replacementURL.standardizedFileURL.path)
+        )
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(replacementURL))
+        XCTAssertTrue(libraryModel.message.contains("status refresh failed"))
+        XCTAssertTrue(libraryModel.message.contains("STATUS_UNAVAILABLE"))
+        XCTAssertFalse(libraryModel.busy)
     }
 }

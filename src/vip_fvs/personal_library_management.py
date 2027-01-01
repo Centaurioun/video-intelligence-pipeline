@@ -7,7 +7,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from .personal_library_publication import (
-    PublicationDigestMismatch, completed_generation, completed_generation_with_inventory, search, validate_library_query,
+    MissingSearchPublication, PublicationDigestMismatch, PublicationVerificationError,
+    completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
 from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
@@ -23,12 +24,16 @@ _FIELDS = {
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
-    "library_search": {"top_k"},
+    "library_search": {"top_k", "expand_terms"},
     "library_catalog": {"limit", "offset"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
 _PRE_UNIT_MASKED_STATES = frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"})
+
+
+def _allow_relative_path(scope) -> bool:
+    return scope is None or getattr(scope, "allow_relative_path", False) is True
 
 
 class LibraryManagement:
@@ -42,6 +47,8 @@ class LibraryManagement:
         required = _FIELDS[op] - optional
         allowed = _FIELDS[op] | optional
         if not required <= set(args) <= allowed:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_search" and type(args.get("expand_terms", False)) is not bool:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if not values:
             return
@@ -98,11 +105,17 @@ class LibraryManagement:
         scope = frozenset(authorized_ids)
         for key in scope:
             LibraryId(key)
-        session = McpSessionScope(scope, client_id, allow_relative_path)
+        allow_path = allow_relative_path is True
+        session = McpSessionScope(scope, client_id, allow_path)
+        search_fn = (
+            (lambda *a, **kw: search(*a, **kw, include_relative_path=True))
+            if allow_path
+            else (lambda *a, **kw: search(*a, **kw))
+        )
         return {
             "library_list": lambda **args: mcp_list_libraries(self, session, args),
             "library_status": lambda **args: self._dispatch("library_status", args, scope),
-            "library_search": lambda **args: mcp_search(self, session, search, args),
+            "library_search": lambda **args: mcp_search(self, session, search_fn, args),
         }
 
     def _scoped_library(self, key, scope):
@@ -163,8 +176,24 @@ class LibraryManagement:
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
-            return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+            assisted = args.get("expand_terms", False)
+            try:
+                return dict(status="OK", **search(
+                    self.index, key, self.jobs, self.client, args["query"],
+                    top_k=args.get("top_k", 10),
+                    include_relative_path=_allow_relative_path(scope),
+                    **({"expand_terms": True} if assisted else {}),
+                ))
+            except MissingSearchPublication as exc:
+                if not assisted:
+                    raise
+                pointer = self.index / key / "current"
+                code = "LIBRARY_GENERATION_INVALID" if os.path.lexists(pointer) else "LIBRARY_NOT_INDEXED"
+                raise ValueError(code) from exc
+            except PublicationVerificationError as exc:
+                if not assisted:
+                    raise
+                raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED") from exc
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)

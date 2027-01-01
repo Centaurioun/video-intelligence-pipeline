@@ -26,6 +26,10 @@ def _copy_minimal_repo(
     modules: list[dict],
     dedicated_workflows: dict | None = None,
 ) -> tuple[Path, Path]:
+    lockfile = tmp_path / "requirements/ci-synthetic.lock"
+    lockfile.parent.mkdir(parents=True, exist_ok=True)
+    if not lockfile.exists():
+        lockfile.write_text("pytest==8.3.3\n", encoding="utf-8")
     for rel in test_files:
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -422,3 +426,103 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+    # The generated library's CFR/VFR bridge case must run under the FFmpeg skip guard.
+    media = {row["test_path"] for row in payload["modules"] if row.get("shard") == "linux-synthetic-media"}
+    assert "tests/vip_fvs/integration/test_personal_library_generated.py" in media
+    assert "tests/vip_fvs/integration/test_mcp_server.py" in media
+
+
+def _manual_repo(tmp_path: Path, rationale: str) -> tuple[Path, Path]:
+    lockfile = tmp_path / "requirements/ci-synthetic.lock"
+    lockfile.parent.mkdir(parents=True, exist_ok=True)
+    lockfile.write_text(
+        "# Pinned test lockfile\n"
+        "anyio==4.16.0 \\\n"
+        "    --hash=sha256:0000\n"
+        "mcp==2.3.0 \\\n"
+        "    --hash=sha256:1111\n"
+        "pydantic-core==2.50.5 \\\n"
+        "    --hash=sha256:2222\n"
+        "numpy==2.4.6 ; python_full_version < '3.12' \\\n"
+        "    --hash=sha256:3333\n"
+        "NumPy==2.5.5 ; python_full_version >= '3.12' \\\n"
+        "    --hash=sha256:4444\n"
+        "click==8.5.1 ; sys_platform != 'emscripten'\n"
+        "colorama==0.4.6 ; sys_platform == 'win32'\n"
+        "legacy==1.0 ; python_version < '3.12'\n"
+        "recent==1.0 ; python_version >= '3.12' and sys_platform == 'linux'\n",
+        encoding="utf-8",
+    )
+    modules = sorted(
+        _base_valid_modules()
+        + [
+            {
+                "test_path": "tests/vip_fvs/unit/test_stale_exclusion.py",
+                "tier": "manual-qualification",
+                "shard": None,
+                "rationale": rationale,
+            }
+        ],
+        key=lambda item: item["test_path"],
+    )
+    return _copy_minimal_repo(
+        tmp_path,
+        test_files=[row["test_path"] for row in modules],
+        modules=modules,
+    )
+
+
+@pytest.mark.parametrize(
+    ("rationale", "expected_pkg"),
+    [
+        ("Requires optional package 'mcp' outside requirements/ci-synthetic.lock.", "mcp"),
+        ("Requires optional package 'anyio' outside requirements/ci-synthetic.lock.", "anyio"),
+        ("Missing package 'pydantic_core' in Linux CI environment.", "pydantic_core"),
+        ("Requires package 'numpy' outside requirements/ci-synthetic.lock.", "numpy"),
+        ("Missing package 'click' in Linux CI environment.", "click"),
+    ],
+)
+def test_manual_qualification_claiming_pinned_lockfile_package_fails_closed(
+    tmp_path: Path, rationale: str, expected_pkg: str,
+) -> None:
+    repo, manifest_path = _manual_repo(tmp_path, rationale)
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert any(
+        "tests/vip_fvs/unit/test_stale_exclusion.py" in err and expected_pkg in err and "already pinned" in err
+        for err in errors
+    ), f"Expected stale lockfile rationale rejection for {expected_pkg!r}, got: {errors}"
+
+
+@pytest.mark.parametrize("rationale", [
+    "Requires optional package 'torch' outside requirements/ci-synthetic.lock.",
+    "Requires package 'mcp' and access to a manual host fixture.",
+    "Missing package 'colorama' on Linux.",
+    "Missing package 'legacy' on Python 3.14.",
+    "Missing package 'recent' on Python 3.11.",
+])
+def test_manual_qualification_without_stale_missing_package_claim_passes(tmp_path: Path, rationale: str) -> None:
+    repo, manifest_path = _manual_repo(tmp_path, rationale)
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert errors == []
+
+
+def test_unsupported_lock_marker_cannot_silently_justify_deferral(tmp_path: Path) -> None:
+    repo, manifest = _manual_repo(tmp_path, "Missing package 'other' on Linux.")
+    with (repo / "requirements/ci-synthetic.lock").open("a", encoding="utf-8") as lock:
+        lock.write("other==1.0 ; unknown_platform == 'other'\n")
+    errors, paths = list_shard_modules(repo, manifest, "fast-shard")
+    assert not paths
+    assert any("requirements/ci-synthetic.lock" in err and "unknown_platform" in err for err in errors)
+
+
+@pytest.mark.parametrize("lockfile", ["other.lock", "requirements/ci-synthetic.lock"])
+def test_manifest_cannot_bypass_workflow_lockfile(tmp_path: Path, lockfile: str) -> None:
+    repo, manifest = _manual_repo(tmp_path, "Requires a manual host fixture.")
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload["dependency_policy"] = {"python_lockfile": lockfile}
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    (repo / "other.lock").write_text("other==1.0\n", encoding="utf-8")
+    (repo / "requirements/ci-synthetic.lock").write_text("# missing pins\n", encoding="utf-8")
+    errors, paths = list_shard_modules(repo, manifest, "fast-shard")
+    assert not paths
+    assert any("requirements/ci-synthetic.lock" in err for err in errors)
