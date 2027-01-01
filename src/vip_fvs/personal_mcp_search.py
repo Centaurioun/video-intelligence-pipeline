@@ -4,9 +4,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_publication import (
-    PublicationDigestMismatch,
     MissingSearchPublication,
+    PublicationVerificationError,
     validate_library_query,
 )
 from .personal_mcp_cursor import (
@@ -51,6 +52,10 @@ class _SearchRequest:
     cursor: object
     options: dict[str, object]
 
+    @property
+    def expand_terms(self) -> bool:
+        return self.options.get("expand_terms") is True
+
 
 def _unpack_session_scope(
     scope: frozenset[str] | McpSessionScope | None,
@@ -82,7 +87,8 @@ def project_search_result(result, *, compact=False, allow_relative_path_disclosu
 
 def _search_options(args):
     compact = args.pop("compact", False)
-    if type(compact) is not bool:
+    expand_terms = args.pop("expand_terms", False)
+    if type(compact) is not bool or type(expand_terms) is not bool:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     has_mode = "mode" in args
     mode = args.pop("mode") if has_mode else "MOMENT"
@@ -90,6 +96,8 @@ def _search_options(args):
         raise ValueError("LIBRARY_QUERY_INVALID")
     cursor = args.pop("cursor", None)
     options = {"mode": mode} if has_mode else {}
+    if expand_terms:
+        options["expand_terms"] = True
     return compact, mode, cursor, options
 
 
@@ -180,7 +188,17 @@ def _search_context(service, authorized_ids, client_id, request: _SearchRequest)
         library_id=request.key,
         query=request.query,
         mode=request.mode,
+        expand_terms=request.expand_terms,
     )
+
+
+def _verified_assistance(results):
+    """Require a shared query plan across all successfully searched libraries."""
+    records = [result.get("query_assistance") for result in results]
+    first = records[0]
+    if type(first) is not dict or not first or any(record != first for record in records[1:]):
+        raise PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")
+    return first
 
 
 def _format_search_page(
@@ -195,6 +213,8 @@ def _format_search_page(
     generation = str(result.get("generation", ""))
     if decoded is not None:
         validate_cursor_generation(decoded, generation, total)
+    if request.expand_terms:
+        _verified_assistance((result,))
     next_offset = offset + len(hits)
     has_more = bool(hits) and next_offset < total
     body = project_search_result(
@@ -212,6 +232,8 @@ def _format_search_page(
 def mcp_search(service, scope, search, arguments):
     """Check the authorized library before revealing model or publication state."""
     authorized_ids, client_id = _unpack_session_scope(scope)
+    if "library_id" not in arguments:
+        return _all_videos(service, scope, search, arguments)
     request = _parse_search_request(service, scope, arguments)
     context = _search_context(service, authorized_ids, client_id, request)
     decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
@@ -222,8 +244,91 @@ def mcp_search(service, scope, search, arguments):
     try:
         result = search(service.index, request.key, service.jobs, service.client,
                         request.query, top_k=request.top_k, **options)
-    except PublicationDigestMismatch:
-        return {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
+    except PublicationVerificationError:
+        page = {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
     except MissingSearchPublication:
-        return _missing_publication(service.index / request.key / "current")
-    return _format_search_page(result, request, context, decoded)
+        page = _missing_publication(service.index / request.key / "current")
+    else:
+        page = _format_search_page(result, request, context, decoded)
+    _verify_all_authorized(service, (request.key,))
+    return page
+
+
+def _authorized_library_keys(service, authorized):
+    keys = sorted(
+        item.library_id for item in service.registry.libraries()
+        if authorized is not None and item.library_id in authorized
+    )
+    if not keys:
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    return keys
+
+
+def _verify_all_authorized(service, keys):
+    authorized_now = getattr(service, "is_authorized", None)
+    if authorized_now and not all(authorized_now(service.registry.get(k)) for k in keys):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+
+
+def _all_videos_generation(groups, unavailable):
+    import hashlib
+    import json
+    if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
+        raise PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")
+    generations = {k: g["generation"] for k, g in groups.items()}
+    digest = hashlib.sha256(
+        json.dumps([generations, unavailable], sort_keys=True).encode()
+    ).hexdigest()
+    return generations, digest
+
+
+def _all_videos(service, scope, search, arguments):
+    authorized, client_id = _unpack_session_scope(scope)
+    keys = _authorized_library_keys(service, authorized)
+    req = _parse_search_request(service, scope, dict(arguments, library_id=keys[0]))
+    ctx = CursorContext("library_search_all", resolve_client_id(service.client, client_id),
+                        tuple(keys), query=req.query, mode=req.mode, expand_terms=req.expand_terms)
+    cursor = decode_and_validate_cursor(req.cursor, ctx) if req.cursor is not None else None
+    offset = cursor.offset if cursor else 0
+    if service.client is None:
+        return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
+    groups, unavailable = {}, {}
+    options = dict(req.options, mode=req.mode, _prefix=offset)
+    for key in keys:
+        service._scoped_library(key, authorized)
+        try:
+            groups[key] = search(service.index, key, service.jobs, service.client, req.query,
+                                 top_k=req.top_k, **options)
+        except MissingSearchPublication:
+            unavailable[key] = _missing_publication(service.index / key / "current")["error_code"]
+        except PublicationVerificationError:
+            unavailable[key] = "LIBRARY_INDEX_VERIFICATION_FAILED"
+    _verify_all_authorized(service, keys)
+    if not groups:
+        return dict(status="ERROR", hits=[], error_code=next(iter(unavailable.values())),
+                    unavailable=unavailable)
+    generations, generation = _all_videos_generation(groups, unavailable)
+    total = sum(g["total"] for g in groups.values())
+    if cursor:
+        validate_cursor_generation(cursor, generation, total)
+    hits = _combined_page(groups, req, offset)
+    more = offset + len(hits) < total
+    partial = unavailable or any(g["coverage"] != "COMPLETE" for g in groups.values())
+    page = dict(status="OK", hits=hits, generations=generations, unavailable=unavailable,
+                coverage="PARTIAL" if partial else "COMPLETE", total=total, has_more=more,
+                next_cursor=_next_page_cursor(ctx, generation, offset + len(hits), more))
+    if req.expand_terms:
+        page["query_assistance"] = _verified_assistance(groups.values())
+    return page
+
+
+def _combined_page(groups, request, offset):
+    ranked = []
+    for key, group in groups.items():
+        projected = project_search_result(group, compact=request.compact,
+                                          allow_relative_path_disclosure=request.allow_relative_path)
+        ranked.extend(dict(hit, library_id=key, generation=group["generation"])
+                      for hit in projected["hits"])
+    ranked.sort(key=lambda h: (-h["score"], h["library_id"], h["rank"]))
+    return [dict(hit, rank=i) for i, hit in
+            enumerate(ranked[offset:offset + request.top_k], offset + 1)]

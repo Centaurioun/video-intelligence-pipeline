@@ -41,10 +41,16 @@ def workspace(service, policy):
         view = DeliveryService(state, db, jobs, service.client, allowed=service.allowed,
                                desktop=False, session_policy=policy)
         verifier = DeliveryWindowReferenceVerifier(view)
-        with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
-            yield PersonalCollectionWorkspace(store, view, verifier), {
+
+        def live_ids(requested=None):
+            return {
                 item.library_id for item in db.libraries()
-                if policy.allows_library(item.library_id) and view.is_authorized(item)}
+                if (requested is None or item.library_id in requested)
+                and policy.allows_library(item.library_id) and view.is_authorized(item)
+            }
+
+        with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
+            yield PersonalCollectionWorkspace(store, view, verifier), live_ids
 
 
 def _visible(store, col, allowed):
@@ -57,8 +63,9 @@ def _visible(store, col, allowed):
         library = key.query_id.removeprefix("personal:")
         if not key.query_id.startswith("personal:") or library not in allowed:
             return None
-        hits.append(dict(library_id=library, generation=key.generation_id,
+        hits.append(dict(library_id=library, generation=key.snapshot_sha256,
                          occurrence_id=key.occurrence_id, window_fingerprint=key.window_fingerprint,
+                         stream_index=key.stream_index,
                          start_pts=key.start_pts, end_pts_exclusive=key.end_pts_exclusive,
                          timebase_num=key.timebase_num, timebase_den=key.timebase_den))
     return dict(collection_id=col.collection_id, title=col.title, hits=hits, count=len(hits))
@@ -75,27 +82,69 @@ def _key(hit):
     return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
 
 
-def existing_collection(store, matches, allowed, hits):
-    if len(matches) != 1:
+def existing_collection(visible_matches, hits):
+    if len(visible_matches) != 1:
         return error("COLLECTION_NAME_IN_USE")
-    prior = _visible(store, matches[0], allowed)
-    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+    prior = visible_matches[0]
+    if list(map(_key, prior["hits"])) != list(map(_key, hits)):
         return error("COLLECTION_NAME_IN_USE")
-    return dict(status="OK", collection_id=matches[0].collection_id, count=len(hits), created=False)
+    return {
+        "status": "OK",
+        "collection_id": prior["collection_id"],
+        "count": len(hits),
+        "created": False,
+    }
 
 
-def save(workspace_scope, title, query, hits):
-    ws, allowed = workspace_scope
-    if not hits or any(h["library_id"] not in allowed for h in hits):
-        return error("LIBRARY_SCOPE_DENIED")
-    with ws.store.atomic_batch():
-        existing = [c for c in _collections(ws.store) if c.title == title.strip()]
-        if existing:
-            return existing_collection(ws.store, existing, allowed, hits)
-        col = ws.store.create(title)
-        for hit in hits:
-            ws.add_window_reference(col.collection_id, dict(hit, query=query))
-        return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
+class _SaveDenied(Exception):
+    """Escape the atomic batch so a late revocation rolls back every reference."""
+
+
+def _create_collection(ws, title, query, hits):
+    col = ws.store.create(title)
+    for hit in hits:
+        ws.add_window_reference(col.collection_id, dict(hit, query=query))
+    return {
+        "status": "OK",
+        "collection_id": col.collection_id,
+        "count": len(hits),
+        "created": True,
+    }
+
+
+def _visible_matches(store, title_matches, allowed):
+    return [
+        summary
+        for col in title_matches
+        if (summary := _visible(store, col, allowed))
+    ]
+
+
+def save(workspace_scope, title, query, hits, *, can_write=None):
+    ws, live_ids = workspace_scope
+    requested = {hit["library_id"] for hit in hits}
+
+    def check_access():
+        if can_write is not None and not can_write():
+            raise _SaveDenied("COLLECTION_ACCESS_DENIED")
+        if not requested or requested != live_ids(requested):
+            raise _SaveDenied("LIBRARY_SCOPE_DENIED")
+
+    try:
+        check_access()
+        with ws.store.atomic_batch():
+            title_matches = [c for c in _collections(ws.store) if c.title == title.strip()]
+            check_access()
+            visible_matches = _visible_matches(ws.store, title_matches, live_ids()) if title_matches else []
+            if visible_matches:
+                result = existing_collection(visible_matches, hits)
+            else:
+                check_access()
+                result = _create_collection(ws, title, query, hits)
+            check_access()
+            return result
+    except _SaveDenied as exc:
+        return error(exc.args[0])
 
 
 def _visible_collections(store, allowed):
@@ -132,6 +181,33 @@ def _collection_detail(store, collection_id, allowed):
     return dict(status="OK", **item) if item else error("COLLECTION_NOT_FOUND")
 
 
+def _checked_detail(result, readers, root):
+    from . import portable_catalog as pc
+    snapshots = {}
+    for hit in result.get("hits", []):
+        alias = hit["library_id"]
+        if alias in readers:
+            if alias not in snapshots:
+                path = pc.open_reader(root.parent, alias, mcp=True)
+                snapshots[alias] = pc.inspect(path)[0].sha256
+            if snapshots[alias] != hit["generation"]:
+                return error("STALE_LIBRARY_GENERATION")
+    return result
+
+
+def _permitted_readers(service, policy):
+    root = getattr(service, "state", None)
+    if not isinstance(root, Path):
+        return {}
+    if getattr(service, "allowed", None) is not None:
+        return {}
+    from . import portable_catalog as pc
+    return {
+        k: v.active for k, v in pc.listing(root.parent).items()
+        if v.search and policy.allows_library(k)
+    }
+
+
 @dataclass(frozen=True)
 class Management:
     service: object
@@ -149,22 +225,33 @@ class Management:
         if not self.permitted("collection_write"):
             return error("COLLECTION_ACCESS_DENIED")
         result = shortlist(search, **args)
-        if result["status"] != "OK":
-            return result
         if not self.permitted("collection_write"):
             return error("COLLECTION_ACCESS_DENIED")
+        if result["status"] != "OK":
+            return result
         with workspace(self.service, self.policy) as scope:
-            return save(scope, title, args["english_query"], result["hits"])
+            return save(scope, title, args["english_query"], result["hits"],
+                        can_write=partial(self.permitted, "collection_write"))
 
     def read(self, collection_id=None, limit=DEFAULT_LIST_LIMIT, cursor=None):
         if not self.permitted("collection_read"):
             return error("COLLECTION_ACCESS_DENIED")
-        with workspace(self.service, self.policy) as (ws, allowed):
+        with workspace(self.service, self.policy) as (ws, live_ids):
+            root = getattr(self.service, "state", None)
+            live = live_ids()
+            readers = _permitted_readers(self.service, self.policy)
+            allowed = live.union(readers)
             if collection_id is None:
                 request = parse_page_request(limit, cursor)
                 context = _collection_context(self.service, self.policy, allowed)
-                return collection_page(ws.store, allowed, request, context)
-            return _collection_detail(ws.store, collection_id, allowed)
+                result = collection_page(ws.store, allowed, request, context)
+            else:
+                result = _collection_detail(ws.store, collection_id, allowed)
+                result = _checked_detail(result, readers, root)
+            if (readers != _permitted_readers(self.service, self.policy)
+                    or live != live_ids() or not self.permitted("collection_read")):
+                return error("COLLECTION_ACCESS_DENIED")
+            return result
 
 _COLLECTION_SAVE_DOMAIN_ERRORS = frozenset({
     "LIBRARY_OFFLINE",

@@ -354,15 +354,23 @@ def _is_sealed_build_authority(authority: Any) -> bool:
     return type(authority) is PilotBuildAuthority and authority._seal is _VERIFIED_AUTHORITY_SEAL
 
 
+def _phase_within_trust_config_window(payload: Mapping[str, Any], config: Any) -> bool:
+    effective_at = _parse_time_hook(config.parsed.effective_at)
+    expires_at = _parse_time_hook(config.parsed.expires_at)
+    issued = _parse_time_hook(payload["issued_at"])
+    expires = _parse_time_hook(payload["expires_at"])
+    return issued >= effective_at and expires <= expires_at
+
+
 def _load_matching_pinned_role_config(
-    release: VerifiedPilotOperationalRelease, role: str
+    release: VerifiedPilotOperationalRelease, role: str, *, now: str | datetime
 ) -> tuple[Any, PilotTrustSnapshot, IssuerStatus]:
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
         require_pinned_operational_role,
     )
 
-    config = load_pinned_operational_trust_config()
+    config = load_pinned_operational_trust_config(now_utc=now)
     _require(
         type(config) is VerifiedOperationalTrustConfig,
         "pinned operational trust configuration changed",
@@ -412,7 +420,7 @@ def verify_pinned_pilot_build_authority(
     )
     revalidator = _facade_attr("revalidate_pilot_operational_release", revalidate_pilot_operational_release)
     release = revalidator(operational_release, now=now)
-    config, snapshot, status = _load_matching_pinned_role_config(release, "BUILD")
+    config, snapshot, status = _load_matching_pinned_role_config(release, "BUILD", now=now)
     build_verifier = _facade_attr("verify_pilot_build_authority", verify_pilot_build_authority)
     verified = build_verifier(
         envelope_bytes,
@@ -420,6 +428,10 @@ def verify_pinned_pilot_build_authority(
         trust_snapshot=snapshot,
         now=now,
         expected_payload=expected_payload,
+    )
+    _require(
+        _phase_within_trust_config_window(verified.payload, config),
+        "pilot BUILD phase validity window exceeds pinned trust configuration",
     )
     _require(
         status.issuer_ref == verified.payload.get("issuer_ref"),
@@ -565,7 +577,7 @@ def verify_pinned_pilot_retrieval_authority(
         _release_binds_build_digest(current_release, build_authority.digest),
         "operational BUILD release does not match retrieval BUILD authority",
     )
-    config, snapshot, status = _load_matching_pinned_role_config(current_release, "RETRIEVAL")
+    config, snapshot, status = _load_matching_pinned_role_config(current_release, "RETRIEVAL", now=now)
     retrieval_verifier = _facade_attr("verify_pilot_retrieval_authority", verify_pilot_retrieval_authority)
     verified = retrieval_verifier(
         envelope_bytes,
@@ -574,6 +586,10 @@ def verify_pinned_pilot_retrieval_authority(
         now=now,
         expected_payload=expected_payload,
         build_authority=build_authority,
+    )
+    _require(
+        _phase_within_trust_config_window(verified.payload, config),
+        "pilot RETRIEVAL phase validity window exceeds pinned trust configuration",
     )
     _require(
         status.issuer_ref == verified.payload.get("issuer_ref"),

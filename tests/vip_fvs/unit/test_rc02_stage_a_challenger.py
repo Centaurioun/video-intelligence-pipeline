@@ -640,12 +640,7 @@ def test_delivery_process_binds_previews_and_discards_on_failure(
     with tempfile.TemporaryDirectory(dir=sock_parent) as sock_dir:
         sock_path = Path(sock_dir) / "owner.sock"
         controller = PersonalModelController(sock_path, _StubWorker(), release)
-        real_live_exec = delivery_mod.live_index_execution
-
-        def _redirect_live_exec(job_store, job_id, _socket_path, rel):
-            return real_live_exec(job_store, job_id, sock_path, rel)
-
-        monkeypatch.setattr(delivery_mod, "live_index_execution", _redirect_live_exec)
+        service.client = SimpleNamespace(owner_socket=sock_path)
         try:
             source = InventoryRoot.create(lib_dir, library_id)
             job = jobs.begin_preparation(library_id)

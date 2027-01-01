@@ -84,6 +84,8 @@ _PERSONAL_LIBRARY_TOOLS = frozenset({
     "library_status",
     "library_search",
     "library_inspect_frame",
+    "library_filmstrip",
+    "library_contact_sheet",
     "library_open_moment",
     "library_shortlist",
     "library_folders",
@@ -228,7 +230,7 @@ _TOOLS: tuple[types.Tool, ...] = (
         description=(
             "Translate the visual intent from any language into concise English before searching. "
             "Preserve names and visual constraints. Reply in the user language. "
-            "Use occurrence_id as source_ref for inspection. Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
+            "Use occurrence_id as source_ref for inspection. Omit library_id to search all authorized folders. Pass library_id from library_list to restrict to one folder. Use the returned library_id and generation for follow-up. Use VIDEO for distinct source occurrences or MOMENT "
             "for ranked time windows. Matches are candidates, not verified frames. "
             "On LIBRARY_INDEX_VERIFICATION_FAILED, check library_status and report unavailable "
             "coverage instead of returning no matches."
@@ -240,6 +242,15 @@ _TOOLS: tuple[types.Tool, ...] = (
                 "query": {"type": "string"},
                 "top_k": _TOP_K,
                 "cursor": _CURSOR_SCHEMA,
+                "expand_terms": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Opt in to local terminology variants for unambiguous standalone terms. "
+                        "Keep the original query first and return query_assistance. "
+                        "Use the same setting for every cursor page."
+                    ),
+                },
                 "compact": {
                     "type": "boolean",
                     "default": False,
@@ -250,7 +261,7 @@ _TOOLS: tuple[types.Tool, ...] = (
                 },
                 "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"},
             },
-            "required": ["library_id", "query"],
+            "required": ["query"],
             "additionalProperties": False,
         },
         annotations=_READ_ONLY,
@@ -367,6 +378,29 @@ _TOOLS: tuple[types.Tool, ...] = (
         },
         annotations=_MUTATING_NON_DESTRUCTIVE,
     ),
+    *(types.Tool(
+        name=name,
+        description=(
+            "Review cached CARD samples for one source in chronological native PTS order. "
+            "Pass library_id and generation from search, occurrence_id as source_ref, and stream_index. "
+            "Contact sheet without frame_offset returns one grid. Otherwise up to four images per page. Pass next_offset as frame_offset until null."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                **{key: {"type": "string", "minLength": 1}
+                   for key in ("library_id", "generation", "source_ref")},
+                "stream_index": {"type": "integer", "minimum": 0},
+                "frame_offset": frame_offset_schema,
+            },
+            "required": ["library_id", "generation", "source_ref", "stream_index"],
+            "additionalProperties": False,
+        },
+        annotations=_READ_ONLY,
+    ) for name, frame_offset_schema in (
+        ("library_filmstrip", {"type": "integer", "minimum": 0, "maximum": 11, "default": 0}),
+        ("library_contact_sheet", {"type": "integer", "minimum": 0, "maximum": 11}),
+    )),
     types.Tool(
         name="library_inspect_frame",
         description=(
