@@ -1029,6 +1029,87 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testCatalogFilterPersistsAcrossTabSwitchAndPreservesPagination() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, offset: 0, labelPrefix: "clip-")],
+            [try mediaCatalogFrame(itemCount: 10, declaredCount: 60, offset: 50, labelPrefix: "clip-")],
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, offset: 0, labelPrefix: "clip-")],
+        ])
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+        model.navigate(to: .library)
+
+        let activeFilter = LibraryPageFilter(text: "clip", sourceAvailability: "PRESENT")
+        model.libraryCatalogFilterState.draft = activeFilter
+        model.loadLibraryCatalog(filter: model.libraryCatalogFilterState.draft)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.libraryCatalogFilterState.draft, activeFilter)
+        XCTAssertEqual(model.libraryCatalogFilterState.applied, activeFilter)
+        XCTAssertEqual(model.libraryCatalogFilter, activeFilter)
+        XCTAssertTrue(model.libraryCatalogFilterState.canClear)
+        XCTAssertFalse(model.shouldLoadLibraryCatalogOnAppear)
+
+        model.navigate(to: .search)
+        model.navigate(to: .library)
+        XCTAssertEqual(model.libraryCatalogFilterState.draft, activeFilter)
+        XCTAssertEqual(model.libraryCatalogFilterState.applied, activeFilter)
+        XCTAssertTrue(model.libraryCatalogFilterState.canClear)
+
+        model.loadLibraryCatalog(direction: .next)
+        await waitForModelIdle(model)
+        let nextRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual((nextRequest["arguments"] as? [String: Any])?["offset"] as? Int, 50)
+        XCTAssertEqual(((nextRequest["arguments"] as? [String: Any])?["filter"] as? [String: String])?["text"], "clip")
+        XCTAssertEqual(((nextRequest["arguments"] as? [String: Any])?["filter"] as? [String: String])?["presence"], "PRESENT")
+        XCTAssertEqual(model.libraryCatalogPage.offset, 50)
+
+        model.loadLibraryCatalog(direction: .previous)
+        await waitForModelIdle(model)
+        let previousRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual((previousRequest["arguments"] as? [String: Any])?["offset"] as? Int, 0)
+        XCTAssertEqual(((previousRequest["arguments"] as? [String: Any])?["filter"] as? [String: String])?["text"], "clip")
+        XCTAssertEqual(((previousRequest["arguments"] as? [String: Any])?["filter"] as? [String: String])?["presence"], "PRESENT")
+        XCTAssertEqual(model.libraryCatalogPage.offset, 0)
+    }
+
+    @MainActor
+    func testFailedCatalogFilterRetainsDraftAndAppliedScopeAcrossTabSwitch() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, offset: 0, labelPrefix: "accepted-")],
+            [try wireFrame(["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR")],
+            [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, offset: 0, labelPrefix: "retry-")],
+        ])
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+        model.navigate(to: .library)
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+
+        let pendingDraft = LibraryPageFilter(text: "retry")
+        model.libraryCatalogFilterState.draft = pendingDraft
+        model.loadLibraryCatalog(filter: model.libraryCatalogFilterState.draft)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.libraryCatalogFilterState.draft, pendingDraft)
+        XCTAssertEqual(model.libraryCatalogFilterState.applied, LibraryPageFilter())
+        XCTAssertEqual(model.libraryCatalogFilter, LibraryPageFilter())
+        XCTAssertTrue(model.libraryCatalogFilterState.canClear)
+        XCTAssertEqual(model.libraryCatalogItems.count, 50)
+
+        model.navigate(to: .search)
+        model.navigate(to: .library)
+        XCTAssertEqual(model.libraryCatalogFilterState.draft, pendingDraft)
+        XCTAssertEqual(model.libraryCatalogFilterState.applied, LibraryPageFilter())
+
+        model.loadLibraryCatalog(filter: model.libraryCatalogFilterState.draft)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilterState.applied, pendingDraft)
+        XCTAssertEqual(model.libraryCatalogFilter, pendingDraft)
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["retry-0.mov"])
+    }
+
+    @MainActor
     func testCatalogFailureDoesNotFallBackToLegacyLibrary() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try wireFrame(
