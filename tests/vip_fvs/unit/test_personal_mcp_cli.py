@@ -142,3 +142,14 @@ def test_saved_selection_only_stores_replay_arguments(tmp_path):
     with pytest.raises(ValueError):
         load_selection(tmp_path, "../trial")
     assert not any("images" in json.loads(p.read_text()) for p in tmp_path.rglob("*.json"))
+
+
+def test_cli_search_expands_terms_only_on_request():
+    from vip_fvs.personal_mcp_cli import parse
+
+    command = ["search", "x", "--english-query", "  plie  "]
+    direct = dict(library_id="x", query="  plie  ", mode="VIDEO", top_k=5, page=1)
+    assert parse(command) == ("library_search", direct)
+    assert parse(command + ["--expand-terms"]) == ("library_search", dict(direct, expand_terms=True))
+    with pytest.raises(SystemExit):
+        parse(["shortlist", "x", "--english-query", "plie", "--expand-terms"])

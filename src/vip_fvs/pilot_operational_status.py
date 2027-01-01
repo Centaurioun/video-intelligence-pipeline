@@ -332,25 +332,37 @@ class StatusHighWaterStore:
             os.close(lock_fd)
 
 
+def _require_status_within_trust_window(status: VerifiedOperationalStatus, trust_config: Any) -> None:
+    effective_at = _parse_time(trust_config.parsed.effective_at, "effective_at")
+    expires_at = _parse_time(trust_config.parsed.expires_at, "expires_at")
+    issued_at = _parse_time(status.issued_at, "issued_at")
+    status_expires = _parse_time(status.expires_at, "expires_at")
+    if issued_at < effective_at or status_expires > expires_at:
+        raise OperationalStatusError("operational status validity window exceeds pinned trust configuration")
+
+
 def load_current_operational_status(
     *,
     expected_release_sha256: str,
     expected_attempt_id: str,
+    now_utc: str | datetime | None = None,
 ) -> VerifiedOperationalStatus:
     """Refresh status from the fixed signed deployment file and user-local high-water."""
     from vip_fvs.pilot_trust_config import load_pinned_operational_trust_config
 
-    trust_config = load_pinned_operational_trust_config()
+    effective_now = datetime.now(timezone.utc) if now_utc is None else now_utc
+    trust_config = load_pinned_operational_trust_config(now_utc=effective_now)
     try:
         raw = STATUS_PATH.read_bytes()
     except OSError as exc:
         raise PilotAuthorityUnavailable("independently authenticated issuer status is unavailable") from exc
     status = _verify_envelope(
-        raw, trust_store=trust_config.trust_store, now_utc=datetime.now(timezone.utc),
+        raw, trust_store=trust_config.trust_store, now_utc=effective_now,
         expected_config_sha256=trust_config.parsed.config_sha256,
         expected_release_sha256=expected_release_sha256,
         expected_attempt_id=expected_attempt_id, test_only=False,
     )
+    _require_status_within_trust_window(status, trust_config)
     if status.status != "ACTIVE":
         raise OperationalStatusError("operational issuer status is not active")
     high_water = StatusHighWaterStore(HIGH_WATER_PATH)

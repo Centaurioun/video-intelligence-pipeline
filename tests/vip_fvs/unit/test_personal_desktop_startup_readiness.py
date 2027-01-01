@@ -1,206 +1,204 @@
-"""Unit tests for decoupled desktop startup readiness in personal_delivery."""
+"""Generated desktop Bridge startup checks. No subprocess or model is started."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import threading
-import time
+
 import pytest
 
 from persistent_local_index.storage import WriterLock
-import vip_fvs.bridge as bridge_mod
-import vip_fvs.personal_delivery as delivery_mod
-import vip_fvs.personal_library_management as mgmt_mod
-import vip_fvs.personal_model_client as client_mod
+from vip_fvs import bridge, personal_delivery as delivery, personal_library_management
+from vip_fvs.personal_model_client import PersonalModelExecutionClient
+from vip_fvs.personal_model_ipc import Operation
 
 
-class _FakeModelClient:
-    def __init__(self, *_a, **_kw) -> None:
-        self.closed = False
+@pytest.fixture
+def surface(tmp_path, monkeypatch):
+    state, root = tmp_path / "state", tmp_path / "generated"
+    state.mkdir(mode=0o700)
+    root.mkdir()
+    launches = []
+    monkeypatch.setattr(delivery, "_launch_personal_owner", launches.append)
 
-    def _exchange(self, *_a, **_kw) -> bool:
+    def run(health, stdio, mode="desktop"):
+        def exchange(self, operation, texts, *, timeout):
+            assert operation == Operation.HEALTH and texts == ()
+            return health()
+
+        monkeypatch.setattr(PersonalModelExecutionClient, "_exchange", exchange)
+        if mode == "desktop":
+            monkeypatch.setattr(bridge, "run_stdio", stdio)
+        else:
+            monkeypatch.setattr(delivery, "_run_personal_mcp_surface", stdio)
+        try:
+            delivery.run_surface(mode, state, config=None, allowed=root)
+        finally:
+            assert launches == [state]
+            with WriterLock(state / "startup.lock"), WriterLock(state / "attachments"):
+                pass
+
+    return root, run
+
+
+def _request(server, operation, **arguments):
+    return json.loads(server.handle_line(json.dumps({
+        "protocol_version": 1, "request_id": operation,
+        "operation": operation, "arguments": arguments,
+    }).encode()))
+
+
+def test_desktop_metadata_and_scope_checks_work_before_health_then_search_resumes(surface, monkeypatch):
+    root, run = surface
+    checking, ready = threading.Event(), threading.Event()
+    searches = []
+
+    def health():
+        checking.set()
+        return ready.wait(4)
+
+    def search(_index, library_id, _jobs, _client, query, **kwargs):
+        searches.append((library_id, query))
+        return {"generation": "generated", "hits": []}
+
+    def stdio(server):
+        assert checking.wait(2)
+        try:
+            created = _request(server, "library_create", path=str(root))
+            key = created["result"]["library_id"]
+            assert _request(server, "library_list")["result"]["libraries"][0]["library_id"] == key
+            assert _request(server, "library_status", library_id=key)["result"]["state"] == "IDLE"
+            denied = _request(server, "library_search", library_id="lib_" + "a" * 32, query="x")
+            assert denied["error_code"] == "LIBRARY_SCOPE_DENIED"
+            invalid = _request(server, "library_search", library_id=key, query="")
+            assert invalid["error_code"] == "LIBRARY_QUERY_INVALID"
+            warming = _request(server, "library_search", library_id=key, query="sunset")
+            assert warming["status"] == "UNAVAILABLE"
+            assert warming["result"]["error_code"] == "MODEL_WARMING"
+            assert not searches
+        finally:
+            ready.set()
+        result = _request(server, "library_search", library_id=key, query="sunset")
+        assert result["status"] == "OK"
+        assert result["result"]["generation"] == "generated"
+        assert searches == [(key, "sunset")]
+
+    monkeypatch.setattr(personal_library_management, "search", search)
+    run(health, stdio)
+
+
+@pytest.mark.parametrize("failure,code", [
+    (False, "OWNER_UNAVAILABLE"),
+    (RuntimeError("private startup details"), "OWNER_START_FAILED"),
+])
+def test_failed_owner_keeps_metadata_but_refuses_search_and_fails_index_job(
+    surface, monkeypatch, failure, code,
+):
+    root, run = surface
+    attempted = []
+
+    def health():
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    def unexpected(*args, **kwargs):
+        attempted.append(True)
+        raise AssertionError("unexpected model access")
+
+    def stdio(server):
+        key = _request(server, "library_create", path=str(root))["result"]["library_id"]
+        result = _request(server, "library_search", library_id=key, query="sunset")
+        assert result["status"] == "UNAVAILABLE"
+        assert result["result"]["error_code"] == code
+        job = _request(server, "library_index", library_id=key)["result"]["job_id"]
+        for thread in server._library_management.threads:
+            thread.join(timeout=2)
+        status = _request(server, "library_status", library_id=key)["result"]
+        assert status["job_id"] == job
+        assert status["state"] == "FAILED"
+        assert status["error_code"] == code
+
+    monkeypatch.setattr(delivery, "prepare_library", unexpected)
+    monkeypatch.setattr(delivery, "live_index_execution", unexpected)
+    monkeypatch.setattr(personal_library_management, "search", unexpected)
+    run(health, stdio)
+    assert not attempted
+
+
+def test_warming_index_can_be_cancelled_without_waiting_for_owner(surface, monkeypatch):
+    root, run = surface
+    ready = threading.Event()
+    prepared = []
+
+    def stdio(server):
+        try:
+            key = _request(server, "library_create", path=str(root))["result"]["library_id"]
+            job = _request(server, "library_index", library_id=key)["result"]["job_id"]
+            warming = _request(server, "library_search", library_id=key, query="sunset")
+            assert warming["result"]["error_code"] == "MODEL_WARMING"
+            cancel = _request(server, "library_cancel", library_id=key, job_id=job)
+            assert cancel["result"]["state"] == "CANCELLED"
+            for thread in server._library_management.threads:
+                thread.join(timeout=2)
+                assert not thread.is_alive()
+            assert _request(server, "library_status", library_id=key)["result"]["state"] == "CANCELLED"
+        finally:
+            ready.set()
+
+    monkeypatch.setattr(delivery, "prepare_library", lambda *a, **kw: prepared.append(True))
+    run(lambda: ready.wait(4), stdio)
+    assert not prepared
+
+
+def test_eof_waits_for_owner_health_before_closing_client(surface, monkeypatch):
+    _, run = surface
+    checking, eof = threading.Event(), threading.Event()
+    events = []
+
+    def health():
+        checking.set()
+        if eof.wait(4):
+            events.append("health")
         return True
 
-    def close(self) -> None:
-        self.closed = True
+    def stdio(server):
+        assert checking.wait(2)
+        assert _request(server, "library_list")["status"] == "OK"
+        eof.set()
+
+    monkeypatch.setattr(PersonalModelExecutionClient, "close", lambda self: events.append("close"))
+    run(health, stdio)
+    assert events == ["health", "close"]
 
 
-def _send_bridge_request(server, req_id: str, op: str, args: dict) -> dict:
-    line = json.dumps({
-        "protocol_version": 1,
-        "request_id": req_id,
-        "operation": op,
-        "arguments": args,
-    }).encode("utf-8") + b"\n"
-    return json.loads(server.handle_line(line))
+@pytest.mark.parametrize("healthy", [True, False])
+def test_mcp_still_requires_successful_synchronous_startup(surface, healthy):
+    _, run = surface
+    calls = []
+
+    def health():
+        calls.append(threading.current_thread())
+        return healthy
+
+    def serve(*args, **kwargs):
+        calls.append("mcp")
+
+    if healthy:
+        run(health, serve, mode="mcp")
+        assert calls == [threading.current_thread(), "mcp"]
+    else:
+        with pytest.raises(RuntimeError, match="OWNER_UNAVAILABLE"):
+            run(health, serve, mode="mcp")
+        assert calls == [threading.current_thread()]
 
 
-def test_run_surface_desktop_serves_metadata_while_owner_warming_and_gates_search(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    media = tmp_path / "media"
-    media.mkdir()
-
-    owner_entered = threading.Event()
-    allow_owner_finish = threading.Event()
-    owner_finished = threading.Event()
-
-    def _blocking_ensure_owner(*_a, **_kw) -> None:
-        owner_entered.set()
-        assert allow_owner_finish.wait(timeout=5.0)
-        owner_finished.set()
-
-    def _fake_search(*_a, **_kw):
-        return {"generation": "gen-ready", "hits": []}
-
-    responses: list[dict] = []
-
-    def _drive_stdio(server) -> None:
-        assert owner_entered.wait(timeout=2.0)
-        server._library_management._search_warm_wait_seconds = 0.02
-
-        t0 = time.monotonic()
-        create_res = _send_bridge_request(server, "req-create", "library_create", {"path": str(media)})
-        lib_id = create_res["result"]["library_id"]
-        list_res = _send_bridge_request(server, "req-list", "library_list", {})
-        status_res = _send_bridge_request(server, "req-status", "library_status", {"library_id": lib_id})
-        elapsed = time.monotonic() - t0
-        assert elapsed < 2.0, f"metadata calls took {elapsed:.3f}s while owner warming"
-        assert list_res["status"] == "OK"
-        assert status_res["status"] == "OK"
-        assert not allow_owner_finish.is_set()
-
-        warming_search = _send_bridge_request(
-            server,
-            "req-search-warming",
-            "library_search",
-            {"library_id": lib_id, "query": "sunset", "top_k": 5},
-        )
-        assert warming_search["status"] == "UNAVAILABLE"
-        assert warming_search["result"]["error_code"] == "MODEL_WARMING"
-
-        allow_owner_finish.set()
-        assert owner_finished.wait(timeout=2.0)
-        # Wait briefly for readiness transition after ensure_owner returns.
-        assert server._library_management._owner_readiness.wait_ready(timeout=2.0) == "READY"
-
-        ready_search = _send_bridge_request(
-            server,
-            "req-search-ready",
-            "library_search",
-            {"library_id": lib_id, "query": "sunset", "top_k": 5},
-        )
-        assert ready_search["status"] == "OK"
-        assert ready_search["result"]["generation"] == "gen-ready"
-        responses.extend([create_res, list_res, status_res, warming_search, ready_search])
-
-    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeModelClient)
-    monkeypatch.setattr(delivery_mod, "ensure_owner", _blocking_ensure_owner)
-    monkeypatch.setattr(mgmt_mod, "search", _fake_search)
-    monkeypatch.setattr(bridge_mod, "run_stdio", _drive_stdio)
-
-    delivery_mod.run_surface("desktop", state, config=None, allowed=media)
-
-    assert len(responses) == 5
-    with WriterLock(state / "startup.lock"), WriterLock(state / "attachments"):
-        pass
-
-
-def test_run_surface_desktop_reports_owner_failure_and_gates_index_execution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    media = tmp_path / "media"
-    media.mkdir()
-
-    def _failing_ensure_owner(*_a, **_kw) -> None:
-        raise RuntimeError("OWNER_START_FAILED")
-
-    live_called = False
-
-    def _unexpected_live(*_a, **_kw):
-        nonlocal live_called
-        live_called = True
-        raise AssertionError("live_index_execution must not run when owner failed")
-
-    def _drive_stdio(server) -> None:
-        service = server._library_management
-        assert service._owner_readiness.wait_ready(timeout=2.0) == "FAILED"
-        lib_id = service.desktop("library_create", {"path": str(media)})["library_id"]
-        assert service.desktop("library_list", {})["status"] == "OK"
-
-        search_res = service.desktop(
-            "library_search", {"library_id": lib_id, "query": "ocean", "top_k": 5},
-        )
-        assert search_res == {"status": "UNAVAILABLE", "error_code": "OWNER_START_FAILED"}
-
-        job = service.jobs.create_job(lib_id, unit_ids=("unit-1",))
-        ok = service._run_live_index_execution(
-            service.jobs, job.job_id, (None, None, None, None, (), None),
-        )
-        assert ok is False
-        failed_job = service.jobs.get(job.job_id)
-        assert failed_job.state == "FAILED"
-        assert failed_job.error_code == "OWNER_START_FAILED"
-
-    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeModelClient)
-    monkeypatch.setattr(delivery_mod, "ensure_owner", _failing_ensure_owner)
-    monkeypatch.setattr(delivery_mod, "live_index_execution", _unexpected_live)
-    monkeypatch.setattr(bridge_mod, "run_stdio", _drive_stdio)
-
-    delivery_mod.run_surface("desktop", state, config=None, allowed=media)
-    assert live_called is False
-
-
-def test_run_surface_desktop_close_while_owner_warming_releases_locks_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    owner_finished = threading.Event()
-
-    def _slow_ensure_owner(owner_state, *_a, **_kw) -> None:
-        with WriterLock.blocking_exclusive(owner_state / "startup.lock"):
-            time.sleep(0.15)
-        owner_finished.set()
-
-    def _quick_eof_stdio(server) -> None:
-        assert server._library_management.desktop("library_list", {})["status"] == "OK"
-
-    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeModelClient)
-    monkeypatch.setattr(delivery_mod, "ensure_owner", _slow_ensure_owner)
-    monkeypatch.setattr(bridge_mod, "run_stdio", _quick_eof_stdio)
-
-    delivery_mod.run_surface("desktop", state, config=None, allowed=None)
-
-    assert owner_finished.is_set()
-    with WriterLock(state / "startup.lock"), WriterLock(state / "attachments"):
-        pass
-
-
-def test_run_surface_mcp_keeps_synchronous_owner_startup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    events: list[str] = []
-
-    class _TrackingClient(_FakeModelClient):
-        def close(self) -> None:
-            events.append("client_close")
-
-    def _sync_ensure_owner(*_a, **_kw) -> None:
-        events.append("ensure_owner")
-
-    def _fake_mcp_surface(*_a, **_kw) -> None:
-        events.append("mcp_surface")
-
-    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _TrackingClient)
-    monkeypatch.setattr(delivery_mod, "ensure_owner", _sync_ensure_owner)
-    monkeypatch.setattr(delivery_mod, "_run_personal_mcp_surface", _fake_mcp_surface)
-
-    delivery_mod.run_surface("mcp", state, config=None, allowed=None)
-    assert events == ["ensure_owner", "mcp_surface", "client_close"]
+def test_desktop_rejects_untrusted_release_before_startup(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["personal_delivery", "desktop"])
+    monkeypatch.setattr(delivery.os, "umask", lambda _: 0)
+    monkeypatch.delenv("VIP_CP05_FIXTURE", raising=False)
+    monkeypatch.setenv("VIP_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("VIP_RUNTIME_RELEASE_PATH", str(tmp_path / "untrusted"))
+    monkeypatch.setattr(delivery, "run_surface", lambda *a, **kw: pytest.fail("untrusted startup"))
+    with pytest.raises(ValueError, match="PRIVATE_RELEASE_REQUIRED"):
+        delivery.main()
+    assert not (tmp_path / "personal").exists()

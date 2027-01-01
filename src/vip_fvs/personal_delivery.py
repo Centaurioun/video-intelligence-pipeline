@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 import json
 import os
@@ -50,6 +51,7 @@ from ._personal_delivery_jobs import (
     prepare_private_state_dir,
     probe_video_stream,
     read_job_error_file,
+    read_private_config_text,
     record_process_failure,
     resolve_relative_media_path,
     stage_playback_target,
@@ -71,68 +73,21 @@ from ._personal_delivery_mcp import (
 from ._personal_mcp_session import PersonalMcpSessionPolicy
 
 
-class _OwnerReadiness:
-    """Thread-safe model owner readiness state for decoupled desktop startup."""
-
-    def __init__(self, initial_state: str = "READY") -> None:
-        self._cond = threading.Condition()
-        self._state = initial_state
-        self._error_code: str | None = None
-
-    @property
-    def state(self) -> str:
-        with self._cond:
-            return self._state
-
-    @property
-    def error_code(self) -> str | None:
-        with self._cond:
-            return self._error_code
-
-    def mark_ready(self) -> None:
-        with self._cond:
-            self._state = "READY"
-            self._error_code = None
-            self._cond.notify_all()
-
-    def mark_failed(self, error_code: str) -> None:
-        with self._cond:
-            self._state = "FAILED"
-            self._error_code = error_code
-            self._cond.notify_all()
-
-    def wait_ready(self, timeout: float = 0.0) -> str:
-        with self._cond:
-            if self._state == "WARMING" and timeout > 0:
-                self._cond.wait_for(lambda: self._state != "WARMING", timeout=timeout)
-            return self._state
-
-
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
     def __init__(
-        self,
-        state,
-        registry,
-        jobs,
-        client,
-        *,
-        allowed,
-        desktop=True,
-        session_policy=None,
-        owner_readiness: _OwnerReadiness | None = None,
-        search_warm_wait_seconds: float = 0.25,
+        self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None,
+        owner_startup: Future[None] | None = None,
     ):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
+        self._owner_startup = owner_startup
         self.threads = []
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
         self._job_errors: dict[str, str] = {}
-        self._owner_readiness = owner_readiness if owner_readiness is not None else _OwnerReadiness("READY")
-        self._search_warm_wait_seconds = max(0.0, float(search_warm_wait_seconds))
         self.preview_service = None
         super().__init__(
             registry, jobs, state / "index", (), client=client,
@@ -268,6 +223,8 @@ class DeliveryService(LibraryManagement):
         selected = path.lstat()
         self._roots[path] = selected
         result = super().desktop(operation, arguments)
+        if operation == "library_search" and result.get("hits"):
+            return self._desktop_search_paths(arguments["library_id"], result)
         record = self.state / result["library_id"]
         tmp = self.state / uuid.uuid4().hex
         tmp.write_text(json.dumps([str(path), selected.st_dev, selected.st_ino]))
@@ -312,39 +269,54 @@ class DeliveryService(LibraryManagement):
             if exc.code != "CLIENT_CLOSED":
                 raise
 
-    def _check_owner_ready_for_search(self) -> dict | None:
-        state = self._owner_readiness.wait_ready(timeout=self._search_warm_wait_seconds)
-        if state == "READY":
+    def _owner_startup_error(self) -> str | None:
+        if self._owner_startup is None:
             return None
-        if state == "WARMING":
-            return dict(status="UNAVAILABLE", error_code="MODEL_WARMING")
-        return dict(
-            status="UNAVAILABLE",
-            error_code=self._owner_readiness.error_code or "OWNER_START_FAILED",
-        )
+        try:
+            error = self._owner_startup.exception(timeout=0.25)
+        except TimeoutError:
+            return "MODEL_WARMING"
+        if error is None:
+            return None
+        if isinstance(error, PermissionError) or (
+            isinstance(error.__cause__, PermissionError)
+            and (str(error) == "OWNER_UNAVAILABLE" or getattr(error, "code", None) == "SHARED_OWNER_UNAVAILABLE")
+        ):
+            return "OWNER_ACCESS_DENIED"
+        return "OWNER_UNAVAILABLE" if str(error) == "OWNER_UNAVAILABLE" else "OWNER_START_FAILED"
 
-    def _desktop_search_online(self, arguments: dict) -> dict:
-        self.validate_arguments("library_search", arguments, values=True)
-        unavailable = self._check_owner_ready_for_search()
-        if unavailable is not None:
-            return unavailable
-        return super().desktop("library_search", arguments)
+    def _desktop_search_paths(self, library_id: str, result: dict) -> dict:
+        """Resolve desktop labels from the sealed inventory, never the live directory."""
+        from .personal_library_publication import completed_generation_with_inventory
 
-    def _desktop_retry_online(self, item, arguments: dict) -> dict:
-        retried = self._desktop_retry_failed_complete(item, arguments)
-        if retried is not None:
-            return retried
-        return super().desktop("library_retry", arguments)
+        manifest, _, snapshot = completed_generation_with_inventory(self.index, library_id, self.jobs)
+        if manifest.sha256 != result["generation"]:
+            raise ValueError("STALE_GENERATION")
+        entries = index_snapshot_entries(snapshot)
+        hits = []
+        for hit in result["hits"]:
+            entry = entries.get((hit["occurrence_id"], hit["source_revision_id"]))
+            if (entry is None or hit.get("source_sha256") not in (None, "", entry.sha256)
+                    or hit.get("relative_path") not in (None, "", entry.relative_path)):
+                raise ValueError("SOURCE_REVISION_CHANGED")
+            hits.append(dict(hit, relative_path=entry.relative_path))
+        return dict(result, hits=hits)
 
     def _desktop_dispatch_online(self, operation: str, arguments: dict) -> dict:
         item = self._ensure_library_online(operation, arguments)
         if operation == "library_playback":
             return self.resolve_moment(arguments, explicit=False)
         if operation == "library_search":
-            return self._desktop_search_online(arguments)
+            self.validate_arguments(operation, arguments, values=True)
+            if error := self._owner_startup_error():
+                return dict(status="UNAVAILABLE", error_code=error)
         if operation == "library_retry":
-            return self._desktop_retry_online(item, arguments)
+            retried = self._desktop_retry_failed_complete(item, arguments)
+            if retried is not None:
+                return retried
         result = super().desktop(operation, arguments)
+        if operation == "library_search" and result.get("hits"):
+            return self._desktop_search_paths(arguments["library_id"], result)
         if operation == "library_cancel":
             self._cancel_active_live_request(arguments)
         return result
@@ -400,29 +372,10 @@ class DeliveryService(LibraryManagement):
             )
         raise exc
 
-    def _fail_queued_job_on_owner_error(self, jobs, key: str, code: str) -> None:
-        current_job = jobs.get(key)
-        if current_job.state == "QUEUED":
-            jobs.transition(key, "RUNNING", execution_id=uuid.uuid4().hex)
-            jobs.transition(key, "FAILED", error_code=code)
-
-    def _wait_for_owner_for_index(self, jobs, key: str) -> bool:
-        while True:
-            state = self._owner_readiness.wait_ready(timeout=0.1)
-            if state == "READY":
-                return jobs.get(key).state == "QUEUED"
-            if jobs.get(key).state != "QUEUED":
-                return False
-            if state == "FAILED":
-                code = self._owner_readiness.error_code or "OWNER_START_FAILED"
-                self._fail_queued_job_on_owner_error(jobs, key, code)
-                return False
-
     def _run_live_index_execution(self, jobs, key: str, plan: tuple) -> bool:
-        if not self._wait_for_owner_for_index(jobs, key):
-            return False
         source, inventory, paths, identity, units, prior_generation = plan
-        with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+        endpoint = self.client.owner_socket if self.client is not None else self.state / "owner.sock"
+        with live_index_execution(jobs, key, endpoint, production_release()) as live:
             with self._active_lock:
                 self._active_live[key] = live
             try:
@@ -487,13 +440,25 @@ class DeliveryService(LibraryManagement):
             with contextlib.suppress(OSError):
                 self.preview_service.discard_generation(library_id, staging_generation_id)
 
+    def _await_index_owner(self, jobs, key: str) -> bool:
+        # PREPARING can fail or be cancelled without claiming a live model execution.
+        while True:
+            error = self._owner_startup_error()
+            if jobs.get(key).state != "PREPARING":
+                return False
+            if error is None:
+                return True
+            if error != "MODEL_WARMING":
+                jobs.transition(key, "FAILED", error_code=error)
+                return False
+
     def _run_locked_process(self, source, jobs, job, staging_generation_id: str, preview_state: dict) -> None:
         key = job.job_id
         with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
             inventory = scan_inventory(source)
             from .personal_library_publication import plan_index_refresh
             refresh = plan_index_refresh(self.index, source, inventory, jobs, job)
-            if refresh.reused:
+            if refresh.reused or not self._await_index_owner(jobs, key):
                 return
             preview_sink, preview_state["staged"] = self._make_preview_sink(job.library_id, staging_generation_id)
             prepared = self._prepare_index_units(source, inventory, jobs, job, (Path(tmp), preview_sink))
@@ -802,6 +767,21 @@ def reconcile_interrupted_execution(
 
 
 def _run_personal_desktop_surface(state, service) -> None:
+    from ._query_vector_lru import wrap_session_query_client
+
+    # Cache vectors only. Every search still checks authority and the current publication.
+    original = service.client
+    session = wrap_session_query_client(original, "desktop-" + uuid.uuid4().hex)
+    service.client = session
+    try:
+        _serve_personal_desktop(state, service)
+    finally:
+        service.client = original
+        if session is not None:
+            session.clear_cache()
+
+
+def _serve_personal_desktop(state, service) -> None:
     from .bridge import BridgeServer, run_stdio
     from .collections import CollectionStore
     from .personal_preview_adapter import PersonalPreviewService
@@ -828,45 +808,10 @@ def _run_personal_desktop_surface(state, service) -> None:
         close_personal_desktop_resources(server, collection_store, service)
 
 
-def _sleep_owner_startup_poll(stop_event: threading.Event | None) -> None:
-    import time
-
-    if stop_event is None:
-        time.sleep(0.05)
-        return
-    if stop_event.wait(0.05):
-        raise RuntimeError("OWNER_START_CANCELLED")
-
-
-def _check_owner_startup_abort(
-    process,
-    until: float,
-    stop_event: threading.Event | None,
-) -> None:
-    import time
-
-    if stop_event is not None and stop_event.is_set():
-        raise RuntimeError("OWNER_START_CANCELLED")
-    if process.poll() is not None or time.monotonic() >= until:
-        raise RuntimeError("OWNER_START_FAILED")
-
-
-def _wait_for_personal_owner_socket(
-    sock_path: Path,
-    process,
-    stop_event: threading.Event | None,
-) -> None:
-    import time
-
-    until = time.monotonic() + 130
-    while not _probe_unix_socket(sock_path, timeout=1.0):
-        _check_owner_startup_abort(process, until, stop_event)
-        _sleep_owner_startup_poll(stop_event)
-
-
-def _launch_personal_owner(state, *, stop_event: threading.Event | None = None) -> None:
+def _launch_personal_owner(state) -> None:
     import subprocess
     import sys
+    import time
 
     with open_owner_log(state / "owner.log") as log:
         process = subprocess.Popen(
@@ -877,32 +822,23 @@ def _launch_personal_owner(state, *, stop_event: threading.Event | None = None) 
             stderr=log,
             start_new_session=True,
         )
-    _wait_for_personal_owner_socket(state / "owner.sock", process, stop_event)
+    until = time.monotonic() + 130
+    while True:
+        if _probe_unix_socket(state / "owner.sock", timeout=1.0):
+            return
+        if process.poll() is not None or time.monotonic() >= until:
+            raise RuntimeError("OWNER_START_FAILED")
+        time.sleep(.05)
 
 
-def _start_desktop_owner_thread(
-    state,
-    client,
-    readiness: _OwnerReadiness,
-    stop_event: threading.Event,
-) -> threading.Thread:
+def _connect_surface_owner(state, client) -> None:
     from .personal_model_ipc import Operation
 
-    def _bootstrap() -> None:
-        try:
-            ensure_owner(
-                state,
-                lambda: _launch_personal_owner(state, stop_event=stop_event),
-                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
-            )
-        except Exception as exc:
-            readiness.mark_failed(_bounded_job_error_code(exc, "OWNER_START_FAILED"))
-        else:
-            readiness.mark_ready()
-
-    thread = threading.Thread(target=_bootstrap, name="vip-desktop-owner-startup")
-    thread.start()
-    return thread
+    ensure_owner(
+        state,
+        lambda: _launch_personal_owner(state),
+        lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+    )
 
 
 def run_surface(
@@ -916,7 +852,6 @@ def run_surface(
     moment_opener=None,
 ):
     from .personal_model_client import PersonalModelExecutionClient
-    from .personal_model_ipc import Operation
     from .personal_library_registry import PersonalLibraryRegistry
 
     with attached(state):
@@ -928,25 +863,18 @@ def run_surface(
             state / "owner.sock", production_release(),
             client_id=mode + "-" + uuid.uuid4().hex,
         )
-        startup_stop = threading.Event()
-        startup_thread: threading.Thread | None = None
         try:
             if mode == "desktop":
-                owner_readiness = _OwnerReadiness("WARMING")
-                startup_thread = _start_desktop_owner_thread(
-                    state, client, owner_readiness, startup_stop,
-                )
-                service = DeliveryService(
-                    state, registry, jobs, client, allowed=allowed, desktop=True,
-                    owner_readiness=owner_readiness,
-                )
-                _run_personal_desktop_surface(state, service)
+                # A launched owner may still be binding its socket at EOF. Finish
+                # the serialized handoff before closing the client or detaching.
+                with ThreadPoolExecutor(max_workers=1, thread_name_prefix="vip-owner") as startup:
+                    service = DeliveryService(
+                        state, registry, jobs, client, allowed=allowed,
+                        owner_startup=startup.submit(_connect_surface_owner, state, client),
+                    )
+                    _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
-                ensure_owner(
-                    state,
-                    lambda: _launch_personal_owner(state),
-                    lambda: client._exchange(Operation.HEALTH, (), timeout=5),
-                )
+                _connect_surface_owner(state, client)
                 service = DeliveryService(
                     state, registry, jobs, client, allowed=allowed, desktop=False,
                     session_policy=session_policy,
@@ -956,9 +884,6 @@ def run_surface(
                     moment_opener=moment_opener,
                 )
         finally:
-            startup_stop.set()
-            if startup_thread is not None:
-                startup_thread.join()
             client.close()
             jobs.close()
             registry.close()
@@ -1052,15 +977,17 @@ def _run_personal_mcp_surface(
 
 def _release_moment_opener(workspace, release):
     helper = release / "application" / "bin" / "VIPMomentPlayer"
-    settings = workspace / "config" / "playback.json"
+    config_dir = workspace / "config"
     if not helper.is_file() or helper.resolve() != helper:
         return None
     if not os.access(helper, os.X_OK):
         return None
-    if not settings.is_file() or settings.is_symlink():
+    try:
+        read_private_config_text(config_dir, "playback.json")
+    except ValueError:
         return None
     from .personal_moment import MomentOpener
-    opener = MomentOpener(settings, helper)
+    opener = MomentOpener(config_dir / "playback.json", helper)
     return opener if opener.permitted() else None
 
 

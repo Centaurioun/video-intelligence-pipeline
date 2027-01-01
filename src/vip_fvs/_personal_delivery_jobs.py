@@ -382,11 +382,84 @@ def prepare_private_state_dir(workspace: Path) -> Path:
     return state
 
 
+_MAX_PRIVATE_CONFIG_BYTES = 256 * 1024
+_PRIVATE_CONFIG_ERROR = "PRIVATE_CONFIG_REQUIRED"
+
+
+def _is_owner_private_stat(info: os.stat_result) -> bool:
+    if info.st_uid != os.getuid():
+        return False
+    return (info.st_mode & 0o077) == 0
+
+
+def _verify_private_config_dir(dir_fd: int) -> None:
+    info = os.fstat(dir_fd)
+    if not stat.S_ISDIR(info.st_mode) or not _is_owner_private_stat(info):
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+
+
+def _verify_private_config_file(file_fd: int) -> None:
+    info = os.fstat(file_fd)
+    if not stat.S_ISREG(info.st_mode) or not _is_owner_private_stat(info):
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    if info.st_size > _MAX_PRIVATE_CONFIG_BYTES:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+
+
+def _read_verified_config_fd(file_fd: int) -> str:
+    _verify_private_config_file(file_fd)
+    with os.fdopen(file_fd, "rb", closefd=False) as stream:
+        raw = stream.read(_MAX_PRIVATE_CONFIG_BYTES + 1)
+    if len(raw) > _MAX_PRIVATE_CONFIG_BYTES:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    return raw.decode("utf-8")
+
+
+def _open_private_config_fd(
+    path_or_name: Path | str,
+    flags: int,
+    dir_fd: int | None = None,
+) -> int:
+    try:
+        return os.open(path_or_name, flags, dir_fd=dir_fd)
+    except OSError as exc:
+        raise ValueError(_PRIVATE_CONFIG_ERROR) from exc
+
+
+def read_private_config_text(config_dir: Path, filename: str) -> str:
+    if filename in {"", ".", ".."} or Path(filename).name != filename:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    dir_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    file_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    dir_fd = _open_private_config_fd(config_dir, dir_flags)
+    try:
+        _verify_private_config_dir(dir_fd)
+        file_fd = _open_private_config_fd(filename, file_flags, dir_fd=dir_fd)
+        try:
+            return _read_verified_config_fd(file_fd)
+        finally:
+            os.close(file_fd)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(_PRIVATE_CONFIG_ERROR) from exc
+    finally:
+        os.close(dir_fd)
+
+
 def load_production_config_and_settings(workspace: Path):
     from .eg2_candidate_identity import _PINNED_MODEL
     from .personal_production import ProductionConfig
 
-    settings = json.loads((workspace / "config/runtime.json").read_text())
+    settings = json.loads(read_private_config_text(workspace / "config", "runtime.json"))
     model, = settings["models"]
     if model["revision"] != _PINNED_MODEL["model_revision"]:
         raise ValueError("MODEL_REVISION_MISMATCH")
