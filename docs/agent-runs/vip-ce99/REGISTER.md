@@ -21,13 +21,13 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | C24 | Blocked on C22–C23 | Compute preregistered utility, rank metrics, agreement, errors and uncertainty |
 | D11 | Desktop library components | Exercise filters, revoked permissions and cross-library coverage |
 | D12 | Bounded helper concurrency and cancellation, versioned reader settings | Confirm visibility and offline behavior in the signed GUI |
-| D13 | Saved selections, partial | Check selection identity, conflicting saves, unavailable or ambiguous references and restart |
+| D13 | Real SwiftUI saved rank and window survived process restart | Verify conflicts and ambiguous references on supported release |
 | D21 | Generated warming, tiered timeouts and stale reply decisions | Confirm long jobs, reconnect and shutdown on actual supported build |
 | D22 | Synthetic desktop evidence | Verify portable/live/all scope transitions, return to source and consistent selection |
 | D23 | Generated SwiftUI selection, indexing, automatic gallery sheets, inspector previews and cold reopen observed | Same build as F12. Observe selection, index, previews, scroll, recovery and shutdown |
-| D24 | Real Bridge saved window reopened and two playback bindings verified | Native playback and displayed PTS, reconnect and same-build D23 remain open |
+| D24 | SwiftUI search, previews, original playback and saved seeks observed. Diagnostic AVKit output matched packet times on eight sources | Same-build first use, physical disconnect and reattach, screen presentation and installed sandbox qualification remain open |
 | E11 | Generated independent stdio handshake, discovery, refusal and clean EOF | Verify supported external client and clean installed configuration |
-| E12 | Generated UI evidence. Real isolated Bridge and stdio matched 20/20 ranks | Check installed SwiftUI, CLI and MCP parity with scope changes |
+| E12 | Local SwiftUI names and timing matched 50/50 Bridge rows. Bridge and stdio matched 20/20 ranks | Check installed SwiftUI, CLI and MCP parity with scope changes |
 | E21 | Separate SDK stdio process, real search and scope refusal in isolated harness | Verify ordinary installed client with GUI closed, fallback, preview refusal and cancellation |
 | F11 | Component isolation evidence | Verify launch, helper resources, timeout and shutdown on selected execution path |
 | F12 | Ad hoc sandbox selection, generated CFR and VFR indexing, cold restart, missing path refusal and restoration observed with fixture controller | Same signed build, selected synthetic source, helper/FFmpeg, cache, persisted grant, relink, denial, revocation, unchanged input |

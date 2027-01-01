@@ -138,3 +138,12 @@ Launcher permissions corrected in 7861e52fd (21 tests passed). Indexing now foll
 - MEASURED — 8 included, 0 excluded, 77/77 video windows. English, Turkish, unrelated control and repeated query returned five moments each. Video mode covered eight distinct occurrences. Personal MCP refused an unauthorized library.
 - MATCHED — Bridge and separate SDK stdio results agreed across all 20 ranks, scores, identities, stream and time fields. Packet start PTS and rational timebases checked against original sources. Source hashes unchanged. One saved window reopened after Bridge restart. Two source bindings verified.
 - NOT_OBSERVED for this pilot — installed SwiftUI search, displayed-frame PTS, cold model startup, human relevance and representative performance. The unrelated query still returned ranked candidates. Private receipts remain outside Git.
+
+## Local SwiftUI follow-up
+
+Packaged Python 2272b4faa and SwiftUI 045ffff1b, local ad hoc application, separate workspace launcher, prior generation and shared offline model service. No installed application change or new indexing. The launcher routes the personal desktop protocol through the local adapter. Bridge confinement does not establish native App Sandbox acceptance.
+
+- Reproduced missing source names on generated media. Resolved desktop names against the matching sealed inventory. Verified scope refusal and MCP path omission. Python focused suites passed 82 tests.
+- Reproduced inspected rank 2 becoming rank 1. Preserved displayed rank before narrowing the view. The final GUI saved rank 2, reopened it after restart and sought to the original native timestamp. Swift suite passed 602 tests with seven reservation-dependent skips. Generated edit-list, nonzero origin and variable presentation tests passed after correcting a short generated color fixture.
+- MATCHED on the final build through macOS Accessibility controls — five real searches including repeat and unrelated control, 50 ordered names and rational windows across eight sources. Control still returns candidates. No relevance judgment inferred.
+- Separate earlier observations — original AVKit playback and previews, saved seek refused with Bridge read denial and restored when permitted. A diagnostic SwiftUI build before the rank correction sampled AVPlayerItemVideoOutput on all eight sources. Each sampled presentation timestamp matched a packet within its selected window. One unstable UI automation selection was excluded and repeated with a bound row label. Neither display scanout nor physical drive removal was measured.
