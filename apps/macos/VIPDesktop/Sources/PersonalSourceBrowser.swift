@@ -457,9 +457,7 @@ struct PersonalSourceSamples: View {
 
     private func stepCardScrubSample(at index: Int) {
         guard samples.indices.contains(index) else { return }
-        let sample = samples[index]
-        scrubID = sample.id
-        onVisible(hit(for: sample))
+        scrubID = samples[index].id
     }
 
     private func activateCardScrubSample() {
@@ -470,7 +468,6 @@ struct PersonalSourceSamples: View {
         )
         let sample = samples.indices.contains(currentIndex) ? samples[currentIndex] : first
         scrubID = sample.id
-        onVisible(hit(for: sample))
     }
 
     private var matchingSelection: PersonalSourceSampleSelection.Identity? {
