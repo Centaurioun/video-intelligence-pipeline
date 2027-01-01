@@ -31,15 +31,22 @@ def choose(entries, limit):
 
 
 def _samples(root, public, occurrence, stream):
-    library = ps.verify(root, public)["library"]
+    doc = ps.verify(root, public)
+    library = doc["library"]
+    ps.validate_reader(root, library)
     manifest, identity, _ = ps.inspect(root, library)
     allowed = {(w["window_fingerprint"], b["source_revision_id"])
                for w in identity.expected_coverage if w["stream_index"] == stream
                for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence}
-    entries = [e for _, e, _ in ps.preview_entries(root, library, manifest, identity)
-               if e["profile"] == "CARD" and e["stream_index"] == stream
-               and (e["window_fingerprint"], e["source_revision_id"]) in allowed]
-    if len({e["source_revision_id"] for e in entries}) > 1:
+    entries = {
+        e["derivative_id"]: (e, data)
+        for _, e, data in ps.preview_entries(
+            root, library, manifest, identity, signed_files=doc["files"]
+        )
+        if e["profile"] == "CARD" and e["stream_index"] == stream
+        and (e["window_fingerprint"], e["source_revision_id"]) in allowed
+    }
+    if len({e["source_revision_id"] for e, _ in entries.values()}) > 1:
         raise ValueError("AMBIGUOUS_SOURCE")
     return library, manifest.sha256, entries
 
@@ -64,16 +71,14 @@ figcaption{padding:12px;font:13px ui-monospace,monospace;color:#cad2df}
 
 
 def render(root, public, occurrence, stream, destination, limit=12):
-    from .personal_preview_adapter import PREVIEW_MAX_BYTES
     library, generation, entries = _samples(root, public, occurrence, stream)
-    selected = choose(entries, limit)
+    selected = choose([entry for entry, _ in entries.values()], limit)
     frames = []
     with ps.publish(destination) as stage:
         stage.mkdir(mode=0o700)
         page = [_PAGE]
         for index, entry in enumerate(selected, 1):
-            data = ps.read(root, f"preview-cache/{library}/" + entry["rel_path"], PREVIEW_MAX_BYTES)
-            ps.validate_image(data, entry)
+            _, data = entries[entry["derivative_id"]]
             name = f"{index:02d}.jpg"
             (stage / name).write_bytes(data)
             frame = {k: entry[k] for k in ("pts", "timebase_num", "timebase_den", "render_sha256",

@@ -1994,6 +1994,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_portable_snapshot_inventory.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_portable_storage_errors.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
