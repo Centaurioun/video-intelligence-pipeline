@@ -7,6 +7,7 @@ import json
 
 from . import personal_library_publication as pub
 from . import portable_previews, portable_snapshot as ps
+from ._personal_mcp_errors import PersonalMcpDomainError
 from ._personal_visual_budget import (
     fits_visual_response_budget,
     resolve_visual_response_budget,
@@ -86,7 +87,7 @@ def _fit_filmstrip_page(spec, entries, selected, offset):
         bundle = _build_bundle(spec, cand_frames, columns, next_offset)
         if fits_visual_response_budget(bundle, cand_images, spec.max_bytes):
             return dict(status="OK", bundle=bundle, images=cand_images)
-    raise ValueError("RESPONSE_BUDGET_EXCEEDED")
+    raise PersonalMcpDomainError("RESPONSE_BUDGET_EXCEEDED")
 
 
 def _fit_contact_sheet(spec, entries, selected):
@@ -103,7 +104,7 @@ def _fit_contact_sheet(spec, entries, selected):
         images = [_image_record("image_content[0]", hashlib.sha256(jpeg).hexdigest(), jpeg)]
         if fits_visual_response_budget(bundle, images, spec.max_bytes):
             return dict(status="OK", bundle=bundle, images=images)
-    raise ValueError("RESPONSE_BUDGET_EXCEEDED")
+    raise PersonalMcpDomainError("RESPONSE_BUDGET_EXCEEDED")
 
 
 def _load_generation(view, alias, snapshot):
@@ -123,35 +124,35 @@ def _collect_card_entries(source_ctx, stream, occurrence, exporting):
         for b in w["occurrence_bindings"] if b["occurrence_id"] == occurrence
     }
     if not allowed:
-        raise ValueError("SOURCE_NOT_FOUND")
+        raise PersonalMcpDomainError("SOURCE_NOT_FOUND")
     entries = {}
     for _, entry, data in ps.preview_entries(root, library, manifest, identity, exporting=exporting):
         if (entry["profile"] == "CARD" and entry["stream_index"] == stream
                 and (entry["window_fingerprint"], entry["source_revision_id"]) in allowed):
             entries[entry["derivative_id"]] = (entry, data)
     if len({entry["source_revision_id"] for entry, _ in entries.values()}) > 1:
-        raise ValueError("AMBIGUOUS_SOURCE")
+        raise PersonalMcpDomainError("AMBIGUOUS_SOURCE")
     return entries
 
 
 def overview(view, ids, operation, args, *, snapshot=None, policy=None):
     """Return a page of cached images. Snapshot must already be verified by the caller."""
     if operation not in _LAYOUTS:
-        raise ValueError("INVALID_ARGUMENTS")
+        raise PersonalMcpDomainError("BRIDGE_ARGUMENTS_INVALID")
     alias = args["library_id"]
     if alias not in ids:
-        raise ValueError("LIBRARY_SCOPE_DENIED")
+        raise PersonalMcpDomainError("LIBRARY_SCOPE_DENIED")
     max_bytes = resolve_visual_response_budget(policy)
     source_ctx = _load_generation(view, alias, snapshot)
     manifest = source_ctx[2]
     if args["generation"] != manifest.sha256:
-        raise ValueError("STALE_GENERATION")
+        raise PersonalMcpDomainError("STALE_GENERATION")
     occurrence, stream = args["source_ref"], args["stream_index"]
     entries = _collect_card_entries(source_ctx, stream, occurrence, snapshot is None)
     selected = portable_previews.choose([entry for entry, _ in entries.values()], 12)
     offset = args.get("frame_offset", 0)
     if type(offset) is not int or not 0 <= offset < len(selected):
-        raise ValueError("INVALID_ARGUMENTS")
+        raise PersonalMcpDomainError("BRIDGE_ARGUMENTS_INVALID")
     spec = _OverviewSpec(
         operation=operation,
         layout=_LAYOUTS[operation],

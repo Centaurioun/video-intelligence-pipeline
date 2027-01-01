@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import portable_snapshot as ps
 from . import portable_store as store
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_registry import LibraryId
 
 
@@ -128,7 +129,7 @@ def open_reader(workspace, alias, *, mcp=False, visual=False):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     root, _ = store.current(_base(workspace, alias))
     if root.name != entry.active:
-        raise ValueError("STALE_LIBRARY_GENERATION")
+        raise PersonalMcpDomainError("STALE_LIBRARY_GENERATION")
     return root
 
 
@@ -142,7 +143,8 @@ def search(root, alias, client, query, *, top_k, mode="MOMENT", offset=0, _prefi
     from . import personal_library_publication as pub
     pub.validate_library_query(query, top_k)
     pub._validate_search_options(mode, offset, include_relative_path)
-    manifest, identity, matrix = inspect(root)
+    with pub._publication_read():
+        manifest, identity, matrix = inspect(root)
     pub._validate_search_profile(identity, client)
     return pub.rank_publication(alias, query, manifest, identity, pub._similarities(matrix, client, query),
                                 top_k + _prefix, mode, offset, include_relative_path)

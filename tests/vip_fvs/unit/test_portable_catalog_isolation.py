@@ -223,6 +223,50 @@ def test_healthy_portable_reader_isolated_from_damaged_siblings(tmp_path, monkey
     assert searched["library_id"] == healthy_id
 
 
+@pytest.mark.parametrize("failure", [OSError("reader disconnected"), ValueError("EMPTY_INDEX")])
+def test_portable_inspection_failure_after_open_keeps_live_results(tmp_path, monkeypatch, failure):
+    from test_personal_query_vector_lru import _CountingTextClient, _publish_synthetic_library
+
+    workspace, state, _, _ = _make_workspace(tmp_path)
+    live, _ = _publish_synthetic_library(state, tmp_path / "generated", "clip.mp4", [1.0, 0.0])
+    reader = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    policy = PersonalMcpSessionPolicy("mixed", allowed_library_ids=frozenset({live, reader}))
+
+    def fail_inspection(root):
+        raise failure
+
+    monkeypatch.setattr(pc, "inspect", fail_inspection)
+    result = _invoke_personal_mcp_operation(
+        state, _CountingTextClient(), None, "library_search", {"query": "dance"}, session_policy=policy,
+    )
+    assert result["status"] == "OK"
+    assert result["coverage"] == "PARTIAL"
+    assert result["unavailable"] == {reader: "LIBRARY_INDEX_VERIFICATION_FAILED"}
+    assert [hit["library_id"] for hit in result["hits"]] == [live]
+
+
+def test_portable_profile_and_text_failures_are_not_publication_failures(tmp_path, monkeypatch):
+    workspace, state, _, _ = _make_workspace(tmp_path)
+    reader = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    policy = PersonalMcpSessionPolicy("portable", allowed_library_ids=frozenset({reader}))
+    identity = SimpleNamespace(generation={"qualification_mode": "SYNTHETIC"})
+    monkeypatch.setattr(pc, "inspect", lambda root: (None, identity, SimpleNamespace(shape=(1, 2))))
+
+    def search(client):
+        return _invoke_personal_mcp_operation(
+            state, client, None, "library_search", {"query": "dance"}, session_policy=policy,
+        )
+
+    result = search(SimpleNamespace(_release=SimpleNamespace(production_images=True)))
+    assert result == {"status": "ERROR", "error_code": "LIBRARY_INDEX_PROFILE_MISMATCH", "hits": []}
+
+    def fail_embedding(texts, *, timeout):
+        raise OSError("embedding unavailable")
+
+    with pytest.raises(OSError, match="embedding unavailable"):
+        search(SimpleNamespace(embed_texts=fail_embedding))
+
+
 @pytest.mark.parametrize("damaged_id", [_EMPTY_READER_ID, _CORRUPT_READER_ID, _MISMATCH_READER_ID, _SYMLINK_READER_ID])
 def test_damaged_reader_target_fails_closed_without_disclosure(tmp_path, damaged_id):
     workspace, state, media, live_id = _make_workspace(tmp_path)

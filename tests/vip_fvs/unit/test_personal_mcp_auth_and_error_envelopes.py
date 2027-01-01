@@ -328,18 +328,30 @@ def _healthy_search_result(key, scores, generation="gen-1"):
     )
 
 
+def _search_with_failed_read(monkeypatch, failure, *args, **kwargs):
+    """Inject the fault in generation loading, before client or ranking work."""
+    from vip_fvs import personal_library_publication as publication
+
+    def fail(*_args):
+        raise failure
+
+    with monkeypatch.context() as patch:
+        patch.setattr(publication, "completed_generation", fail)
+        return publication.search(*args, **kwargs)
+
+
 @pytest.mark.parametrize(
     "live_error",
     [ValueError("GENERATION_DIGEST_INVALID"), OSError("disk read failed")],
 )
-def test_all_videos_partial_degradation_on_live_publication_error(tmp_path, live_error):
+def test_all_videos_partial_degradation_on_live_publication_error(tmp_path, monkeypatch, live_error):
     from vip_fvs.personal_mcp_search import mcp_search
 
     ids, service, scope = _cross_library_fixture(tmp_path, count=2)
 
     def search(_index, key, *_args, **_kw):
         if key == ids[1]:
-            raise live_error
+            return _search_with_failed_read(monkeypatch, live_error, _index, key, *_args, **_kw)
         return _healthy_search_result(key, [0.9, 0.7])
 
     result = mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
@@ -351,15 +363,14 @@ def test_all_videos_partial_degradation_on_live_publication_error(tmp_path, live
     assert "secret" not in str(result)
 
 
-def test_all_videos_all_libraries_fail_live_publication_returns_error(tmp_path):
+def test_all_videos_all_libraries_fail_live_publication_returns_error(tmp_path, monkeypatch):
     from vip_fvs.personal_mcp_search import mcp_search
 
     ids, service, scope = _cross_library_fixture(tmp_path, count=2)
 
     def search(_index, key, *_args, **_kw):
-        if key == ids[0]:
-            raise ValueError("GENERATION_DIGEST_INVALID")
-        raise OSError("corrupt publication file")
+        fault = ValueError("GENERATION_DIGEST_INVALID") if key == ids[0] else OSError("corrupt publication file")
+        return _search_with_failed_read(monkeypatch, fault, _index, key, *_args, **_kw)
 
     result = mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
     assert result == {
@@ -395,7 +406,7 @@ def test_all_videos_reraises_fatal_value_errors(tmp_path, fatal_code):
         mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
 
 
-def test_all_videos_missing_publication_revocation_and_cursor_invalidation(tmp_path):
+def test_all_videos_missing_publication_revocation_and_cursor_invalidation(tmp_path, monkeypatch):
     from vip_fvs.personal_library_publication import MissingSearchPublication
     from vip_fvs.personal_mcp_search import McpSessionScope, mcp_search
 
@@ -422,7 +433,9 @@ def test_all_videos_missing_publication_revocation_and_cursor_invalidation(tmp_p
 
     def paged_search(_index, key, *_args, **_kw):
         if fail_second and key == ids[1]:
-            raise ValueError("GENERATION_DIGEST_INVALID")
+            return _search_with_failed_read(
+                monkeypatch, ValueError("GENERATION_DIGEST_INVALID"), _index, key, *_args, **_kw,
+            )
         return _healthy_search_result(key, [0.9, 0.5] if key == ids[0] else [0.8, 0.4])
 
     two_lib_scope = McpSessionScope(frozenset(ids[:2]), "test")

@@ -4,9 +4,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_publication import (
-    PublicationDigestMismatch,
     MissingSearchPublication,
+    PublicationVerificationError,
     validate_library_query,
 )
 from .personal_mcp_cursor import (
@@ -29,13 +30,6 @@ _PUBLIC_HIT_FIELDS = _COMPACT_FIELDS + (
     "expected_ordinal", "vector_row_id", "source_sha256",
 )
 _LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
-_PUBLICATION_ERRORS = frozenset({
-    "GENERATION_DIGEST_INVALID", "GENERATION_DIGEST_MISMATCH", "GENERATION_MISMATCH",
-    "GENERATION_RECORD_INCOMPATIBLE_V1", "GENERATION_RECORD_TOO_LARGE",
-    "GENERATION_AMBIGUOUS", "PUBLICATION_STALE", "PUBLICATION_METADATA",
-    "PUBLICATION_JOB_MISMATCH", "PUBLICATION_IDENTITY_MISMATCH", "PUBLICATION_LINK",
-    "SEALED_SOURCE_MISMATCH", "LIBRARY_VECTOR_INVALID",
-})
 
 
 @dataclass(frozen=True)
@@ -231,11 +225,14 @@ def mcp_search(service, scope, search, arguments):
     try:
         result = search(service.index, request.key, service.jobs, service.client,
                         request.query, top_k=request.top_k, **options)
-    except PublicationDigestMismatch:
-        return {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
+    except PublicationVerificationError:
+        page = {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
     except MissingSearchPublication:
-        return _missing_publication(service.index / request.key / "current")
-    return _format_search_page(result, request, context, decoded)
+        page = _missing_publication(service.index / request.key / "current")
+    else:
+        page = _format_search_page(result, request, context, decoded)
+    _verify_all_authorized(service, (request.key,))
+    return page
 
 
 def _authorized_library_keys(service, authorized):
@@ -258,7 +255,7 @@ def _all_videos_generation(groups, unavailable):
     import hashlib
     import json
     if len({g["compatibility_sha256"] for g in groups.values()}) != 1:
-        raise ValueError("LIBRARY_INDEX_VERIFICATION_FAILED")
+        raise PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")
     generations = {k: g["generation"] for k, g in groups.items()}
     digest = hashlib.sha256(
         json.dumps([generations, unavailable], sort_keys=True).encode()
@@ -284,12 +281,7 @@ def _all_videos(service, scope, search, arguments):
                                  top_k=req.top_k, mode=req.mode, _prefix=offset)
         except MissingSearchPublication:
             unavailable[key] = _missing_publication(service.index / key / "current")["error_code"]
-        except (PublicationDigestMismatch, OSError):
-            unavailable[key] = "LIBRARY_INDEX_VERIFICATION_FAILED"
-        except ValueError as exc:
-            # Only a known local publication fault may degrade to partial coverage.
-            if str(exc) not in _PUBLICATION_ERRORS:
-                raise
+        except PublicationVerificationError:
             unavailable[key] = "LIBRARY_INDEX_VERIFICATION_FAILED"
     _verify_all_authorized(service, keys)
     if not groups:

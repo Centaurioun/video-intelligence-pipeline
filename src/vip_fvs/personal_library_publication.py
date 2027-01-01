@@ -1,11 +1,13 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import stat
 import tempfile
 import threading
@@ -222,7 +224,11 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
     return manifest, identity
 
 
-class PublicationDigestMismatch(ValueError):
+class PublicationVerificationError(ValueError):
+    """A local publication could not be read or verified for search."""
+
+
+class PublicationDigestMismatch(PublicationVerificationError):
     """A different record format or damaged bytes cannot be admitted."""
 
 
@@ -643,6 +649,48 @@ class MissingSearchPublication(FileNotFoundError):
     """A publication file was absent while loading the generation."""
 
 
+_PUBLICATION_READ_ERRORS = frozenset({
+    "GENERATION_DIGEST_INVALID", "GENERATION_DIGEST_MISMATCH", "GENERATION_MISMATCH",
+    "GENERATION_RECORD_INVALID", "GENERATION_RECORD_INCOMPATIBLE_V1", "GENERATION_RECORD_TOO_LARGE",
+    "GENERATION_SCHEMA_UNSUPPORTED", "GENERATION_AMBIGUOUS", "PUBLICATION_STALE",
+    "PUBLICATION_METADATA", "PUBLICATION_CHANGED", "PUBLICATION_JOB_MISMATCH",
+    "PUBLICATION_IDENTITY_MISMATCH", "PUBLICATION_LINK", "SEALED_SOURCE_MISMATCH",
+    "SOURCE_REVISION_DERIVATION_UNSUPPORTED", "SOURCE_REVISION_DERIVATION_MISMATCH",
+    "IDENTITY_INVALID", "IDENTITY_DOMAIN_MISMATCH", "VECTOR_CHANGED", "VECTOR_SHAPE_INVALID",
+    "LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ", "LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH",
+    "LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH", "LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT",
+    "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID", "LIBRARY_GENERATION_INVENTORY_DUPLICATE_ENTRY",
+    "CANONICAL_JSON_PARSE_FAILED", "CANONICAL_JSON_BYTES_MISMATCH", "CANONICAL_JSON_VALUE_INVALID",
+    "DUPLICATE_JSON_KEY", "NONFINITE_JSON_NUMBER", "VIDEO_REVISION_ID_INVALID",
+    "VIDEO_GENERATION_FIELDS_INVALID", "VIDEO_MANIFEST_IDENTITY_INVALID",
+    "VIDEO_MANIFEST_IDENTITY_MISMATCH", "VIDEO_MANIFEST_DIGEST_MISMATCH",
+    "VIDEO_SEAL_RECEIPT_FIELDS_INVALID", "VIDEO_SEAL_RECEIPT_INVALID", "VIDEO_SEAL_IDENTITY_INVALID",
+    "VIDEO_SEAL_RECEIPT_MISMATCH", "VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH",
+    "VIDEO_SEALED_STATE_MISMATCH", "VIDEO_LOGICAL_RECORDS_DIGEST_MISMATCH",
+    "VIDEO_FINALIZATION_INTENT_INVALID", "VIDEO_SQLITE_SIDECAR_REMAINS",
+    "EMPTY_INDEX", "MEMBER_LIMIT", "UNSAFE_MEMBER", "SNAPSHOT_DIGEST_MISMATCH",
+})
+
+
+@contextmanager
+def _publication_read():
+    """Tag known local failures only while reading the generation or its vectors."""
+    try:
+        yield
+    except (MissingSearchPublication, PublicationVerificationError):
+        raise
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise PublicationVerificationError("PUBLICATION_READ_FAILED") from exc
+    except sqlite3.DatabaseError as exc:
+        if getattr(exc, "sqlite_errorcode", None) not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+            raise
+        raise PublicationVerificationError("PUBLICATION_DATABASE_INVALID") from exc
+    except ValueError as exc:
+        if str(exc) not in _PUBLICATION_READ_ERRORS:
+            raise
+        raise PublicationVerificationError(str(exc)) from exc
+
+
 def _search_generation(index, library_id, jobs):
     try:
         return _completed_generation_for_caller(index, library_id, jobs)
@@ -678,7 +726,7 @@ def _similarities(matrix, client, query):
         raise ValueError("QUERY_VECTOR_INVALID")
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
+        raise PublicationVerificationError("LIBRARY_VECTOR_INVALID")
     return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
 
 
@@ -767,9 +815,11 @@ def search(
 
     validate_library_query(query, top_k)
     _validate_search_options(mode, offset, include_relative_path)
-    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    with _publication_read():
+        manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
-    matrix = _matrix(index, manifest, identity, record_token=record_token)
+    with _publication_read():
+        matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)
     return rank_publication(library_id, query, manifest, identity, scores, top_k + _prefix,
                             mode, offset, include_relative_path)

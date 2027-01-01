@@ -2,6 +2,7 @@
 from copy import copy
 
 from . import portable_catalog as catalog
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_publication import PublicationDigestMismatch, completed_generation, search
 from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
 from .personal_overview import overview
@@ -27,7 +28,7 @@ def _live_visual(view, ids, ctx):
     if not view.is_authorized(view.registry.get(key)):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
-        raise ValueError("STALE_GENERATION")
+        raise PersonalMcpDomainError("STALE_GENERATION")
     return result
 
 

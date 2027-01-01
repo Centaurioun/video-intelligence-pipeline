@@ -466,3 +466,112 @@ def test_reader_filmstrip_pages_and_sheet_preserve_native_instants(monkeypatch, 
             (i * 1001, 1, 30000) for i in range(6)]
     with pytest.raises(ValueError, match="STALE_GENERATION"):
         render("library_filmstrip", generation="expired", frame_offset=4)
+
+
+def _assert_domain_error_propagation(exc: Exception, operation: str, expected_code: str) -> None:
+    from vip_fvs import mcp_server
+    from vip_fvs._personal_delivery_mcp import personal_mcp_error_response
+    from vip_fvs._personal_mcp_errors import PersonalMcpDomainError
+
+    assert type(exc) is PersonalMcpDomainError
+    assert exc.code == expected_code
+    assert str(exc) == expected_code
+    assert personal_mcp_error_response(operation, exc)["error_code"] == expected_code
+
+    def _raise(**_kwargs):
+        raise exc
+
+    content, is_error = mcp_server._invoke_handler(_raise, {}, tool_name=operation)
+    assert is_error is True
+    assert json.loads(content[0].text)["error_code"] == expected_code
+
+
+def _overview_case_cards(case: str) -> tuple[list[dict[str, str]], list[tuple[int, dict, bytes]]]:
+    bindings = [dict(occurrence_id="source", source_revision_id="rev-1")]
+    if case == "no_previews":
+        return bindings, []
+    idx0, entry0, data0 = _cached_card(0)
+    card0 = (idx0, {**entry0, "source_revision_id": "rev-1"}, data0)
+    if case == "ambiguous":
+        bindings.append(dict(occurrence_id="source", source_revision_id="rev-2"))
+        idx1, entry1, data1 = _cached_card(1)
+        return bindings, [card0, (idx1, {**entry1, "source_revision_id": "rev-2"}, data1)]
+    return bindings, [card0]
+
+
+_OVERVIEW_REFUSALS = [
+    ("bad_op", "library_unknown", {}, None, "BRIDGE_ARGUMENTS_INVALID"),
+    ("stale", "library_filmstrip", {"generation": "expired"}, None, "STALE_GENERATION"),
+    ("missing_source", "library_filmstrip", {"source_ref": "missing"}, None, "SOURCE_NOT_FOUND"),
+    ("ambiguous", "library_filmstrip", {}, None, "AMBIGUOUS_SOURCE"),
+    ("no_previews", "library_filmstrip", {}, None, "NO_CACHED_PREVIEWS"),
+    ("bad_offset", "library_filmstrip", {"frame_offset": 99}, None, "BRIDGE_ARGUMENTS_INVALID"),
+    ("filmstrip_budget", "library_filmstrip", {}, 10, "RESPONSE_BUDGET_EXCEEDED"),
+    ("sheet_budget", "library_contact_sheet", {}, 10, "RESPONSE_BUDGET_EXCEEDED"),
+]
+
+
+@pytest.mark.parametrize("spec", _OVERVIEW_REFUSALS, ids=[c[0] for c in _OVERVIEW_REFUSALS])
+def test_overview_raises_typed_canonical_refusals(monkeypatch, tmp_path, spec) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import personal_overview
+    from vip_fvs._personal_mcp_errors import PersonalMcpDomainError
+
+    case, op, overrides, budget, expected_code = spec
+
+    bindings, cards = _overview_case_cards(case)
+    window = dict(stream_index=0, window_fingerprint="window", occurrence_bindings=bindings)
+    identity = SimpleNamespace(expected_coverage=[window])
+    manifest = SimpleNamespace(sha256="current")
+    monkeypatch.setattr(ps, "read", lambda *_: b'{"library":"original"}')
+    monkeypatch.setattr(ps, "inspect", lambda *_: (manifest, identity, None))
+    monkeypatch.setattr(ps, "preview_entries", lambda *a, **kw: iter(cards))
+    policy = SimpleNamespace(max_serialized_response_bytes=budget) if budget is not None else None
+
+    args = {
+        "library_id": "reader",
+        "generation": "current",
+        "source_ref": "source",
+        "stream_index": 0,
+        **overrides,
+    }
+    with pytest.raises(PersonalMcpDomainError) as exc_info:
+        personal_overview.overview(None, {"reader"}, op, args, snapshot=tmp_path, policy=policy)
+    tool = "library_filmstrip" if case == "bad_op" else op
+    _assert_domain_error_propagation(exc_info.value, tool, expected_code)
+
+
+def test_live_visual_drift_after_render_is_a_typed_refusal(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs import portable_mcp
+    from vip_fvs._personal_mcp_errors import PersonalMcpDomainError
+
+    key = "lib_" + "a" * 32
+    view = SimpleNamespace(
+        index=tmp_path, jobs=None, registry=SimpleNamespace(get=lambda _k: object()),
+        is_authorized=lambda _r: True,
+    )
+    ctx = SimpleNamespace(
+        operation="library_filmstrip", args={"library_id": key, "generation": "old-gen"},
+        session_policy=None,
+    )
+    monkeypatch.setattr(portable_mcp, "overview", lambda *_a, **_kw: {"status": "OK"})
+    monkeypatch.setattr(
+        portable_mcp, "completed_generation", lambda *_a: (SimpleNamespace(sha256="new-gen"), None),
+    )
+    with pytest.raises(PersonalMcpDomainError) as exc_info:
+        portable_mcp.dispatch(view, [key], ctx)
+    _assert_domain_error_propagation(exc_info.value, ctx.operation, "STALE_GENERATION")
+
+
+def test_selected_reader_generation_drift_is_a_typed_refusal(monkeypatch, tmp_path):
+    from vip_fvs import portable_catalog
+    from vip_fvs._personal_mcp_errors import PersonalMcpDomainError
+
+    key = "lib_" + "a" * 32
+    reader = portable_catalog.Reader(key, "demo", True, True, "gen-a")
+    monkeypatch.setattr(portable_catalog, "get_reader", lambda _w, alias: reader if alias == key else None)
+    monkeypatch.setattr(portable_catalog.store, "current", lambda _b: (tmp_path / "gen-b", None))
+    with pytest.raises(PersonalMcpDomainError) as exc_info:
+        portable_catalog.open_reader(tmp_path, key, mcp=True)
+    _assert_domain_error_propagation(exc_info.value, "library_status", "STALE_LIBRARY_GENERATION")
