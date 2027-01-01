@@ -9,7 +9,12 @@ import sqlite3
 from uuid import UUID, uuid5
 
 from . import portable_catalog as catalog, portable_snapshot as ps
-from .collections import CollectionStore, _title, _validate_window_reference_fields
+from .collections import (
+    CollectionStore,
+    _title,
+    _validate_window_reference_fields,
+    owner_scope_for_libraries,
+)
 from .media_presentation_contracts import HitKey
 from .personal_library_registry import LibraryId, PersonalLibraryRegistry
 
@@ -110,7 +115,9 @@ def export_file(state, key, destination):
     if not (state / "collections.sqlite3").is_file():
         raise ValueError("NO_COLLECTIONS")
     with closing(CollectionStore(state / "collections.sqlite3")) as store, store.atomic_batch():
-        collections = list(store._db.execute("SELECT * FROM collections ORDER BY rowid"))
+        collections = list(store._db.execute(
+            "SELECT collection_id, title, created_at, updated_at FROM collections ORDER BY rowid"
+        ))
         rows = []
         for sid, cid, hit, *rest in _rows(store._db):
             _library(hit)
@@ -151,7 +158,7 @@ def import_file(workspace, public, source):
     doc = json.loads(data[64:])
     namespace = uuid5(UUID(int=0), public.public_bytes_raw().hex())
     ids, collections = _collection_rows(doc, namespace)
-    refs, readers = [], {}
+    refs, readers, col_libs = [], {}, {}
     for sid, cid, record, query, rank, score, evidence, created in doc["references"]:
         hit = HitKey.from_dict(record)
         _validate_window_reference_fields(hit, query, rank, score, evidence)
@@ -163,14 +170,19 @@ def import_file(workspace, public, source):
             readers[alias] = root, manifest.sha256, identity
         _, generation, identity = readers[alias]
         new = rebind(hit, alias, generation, identity)
+        col_libs.setdefault(ids[cid], set()).add(alias)
         refs.append((str(uuid5(namespace, str(UUID(sid)))), ids[cid], _encode(new.to_dict()).decode(),
                      query, rank, score, evidence, created))
+    scoped_collections = [
+        (*row, owner_scope_for_libraries(col_libs.get(row[0], ())))
+        for row in collections
+    ]
     state = workspace / "personal"
     if state.is_symlink():
         raise ValueError("PRIVATE_STATE_REQUIRED")
     state.mkdir(mode=0o700, exist_ok=True)
     with closing(CollectionStore(state / "collections.sqlite3")) as store, store.atomic_batch():
-        added = sum(_insert(store._db, "collections", row) for row in collections)
+        added = sum(_insert(store._db, "collections", row) for row in scoped_collections)
         count = sum(_insert(store._db, "window_references", row) for row in refs)
         if any(catalog.open_reader(workspace, k) != value[0] for k, value in readers.items()):
             raise ValueError("STALE_GENERATION")

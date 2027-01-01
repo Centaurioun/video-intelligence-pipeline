@@ -1,6 +1,7 @@
 """Versioned, local persistence for source-attributed saved selections."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -14,8 +15,10 @@ from uuid import UUID, uuid4
 
 from .media_presentation_contracts import HitKey
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+DEFAULT_OWNER_SCOPE = "desktop"
 MAX_TITLE_CHARS = 200
+MAX_OWNER_SCOPE_CHARS = 4096
 MAX_PAGE_SIZE = 100
 MAX_WINDOW_QUERY_CHARS = 4096
 _INT64_MIN = -(1 << 63)
@@ -103,20 +106,60 @@ def _validate_window_reference_fields(hit_key: object, original_query: object, o
         raise ValueError("COLLECTION_WINDOW_QUERY_DIGEST_MISMATCH")
 
 
+_V1_COLLECTIONS_SQL = (
+    "CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+    "created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+)
+_V3_COLLECTIONS_SQL = (
+    "CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+    "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
+    "owner_scope TEXT NOT NULL DEFAULT 'desktop', UNIQUE(owner_scope, title))"
+)
+_SELECTIONS_SQL = (
+    "CREATE TABLE selections (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL "
+    "REFERENCES collections(collection_id) ON DELETE CASCADE, occurrence_id TEXT NOT NULL, "
+    "revision_id TEXT NOT NULL, source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, "
+    "pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, timebase_den INTEGER NOT NULL, "
+    "generation_id TEXT, semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, "
+    "revision_id, source_sha256, stream_index, pts, timebase_num, timebase_den))"
+)
+_WINDOW_REFERENCES_SQL = (
+    "CREATE TABLE window_references ("
+    "selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL "
+    "REFERENCES collections(collection_id) ON DELETE CASCADE, hit_key_json TEXT NOT NULL, "
+    "original_query TEXT NOT NULL, original_rank INTEGER NOT NULL, score REAL NOT NULL, "
+    "evidence_class TEXT NOT NULL, created_at TEXT NOT NULL, "
+    "UNIQUE(collection_id, hit_key_json, original_query))"
+)
+_RENAME_TABLE_QUOTES = re.compile(r'\bcreate\s+table\s+"([a-z_]+)"')
+
+
+def owner_scope_for_libraries(library_ids: Iterable[str]) -> str:
+    """Derive canonical owner_scope from a collection's personal library set."""
+    unique = sorted({lib for lib in library_ids if isinstance(lib, str) and lib})
+    return f"personal:{','.join(unique)}" if unique else DEFAULT_OWNER_SCOPE
+
+
+def _owner_scope(value: object) -> str:
+    if (type(value) is not str or not value.strip()
+            or len(value) > MAX_OWNER_SCOPE_CHARS or "\x00" in value):
+        raise ValueError("COLLECTION_OWNER_SCOPE_INVALID")
+    return value.strip()
+
+
 def _create_v1_tables(db: sqlite3.Connection) -> None:
-    db.execute("CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
-    db.execute("CREATE TABLE selections (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, occurrence_id TEXT NOT NULL, revision_id TEXT NOT NULL, source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, timebase_den INTEGER NOT NULL, generation_id TEXT, semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, revision_id, source_sha256, stream_index, pts, timebase_num, timebase_den))")
+    db.execute(_V1_COLLECTIONS_SQL)
+    db.execute(_SELECTIONS_SQL)
+
+
+def _create_v3_tables(db: sqlite3.Connection) -> None:
+    db.execute(_V3_COLLECTIONS_SQL)
+    db.execute(_SELECTIONS_SQL)
+    db.execute(_WINDOW_REFERENCES_SQL)
 
 
 def _create_window_references_table(db: sqlite3.Connection) -> None:
-    db.execute(
-        "CREATE TABLE window_references ("
-        "selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL "
-        "REFERENCES collections(collection_id) ON DELETE CASCADE, hit_key_json TEXT NOT NULL, "
-        "original_query TEXT NOT NULL, original_rank INTEGER NOT NULL, score REAL NOT NULL, "
-        "evidence_class TEXT NOT NULL, created_at TEXT NOT NULL, "
-        "UNIQUE(collection_id, hit_key_json, original_query))"
-    )
+    db.execute(_WINDOW_REFERENCES_SQL)
 
 
 def _table_names(db: sqlite3.Connection) -> set[str]:
@@ -130,29 +173,104 @@ def _validate_table_columns(db: sqlite3.Connection, table: str, expected: tuple[
         raise ValueError("COLLECTION_SCHEMA_INVALID")
 
 
+def _normalize_ddl(value: str) -> str:
+    unquoted = _RENAME_TABLE_QUOTES.sub(r"create table \1", value.lower())
+    return "".join(unquoted.split())
+
+
+def _expected_schema_for_version(version: int) -> tuple[set[str], dict[str, str], tuple[str, ...]]:
+    tables = {"collections", "selections"} | ({"window_references"} if version >= 2 else set())
+    collections_sql = _V3_COLLECTIONS_SQL if version >= 3 else _V1_COLLECTIONS_SQL
+    collections_cols = (
+        ("collection_id", "title", "created_at", "updated_at", "owner_scope")
+        if version >= 3
+        else ("collection_id", "title", "created_at", "updated_at")
+    )
+    expected_sql = {
+        "collections": collections_sql,
+        "selections": _SELECTIONS_SQL,
+        "window_references": _WINDOW_REFERENCES_SQL,
+    }
+    return tables, expected_sql, collections_cols
+
+
 def _validate_store_schema(db: sqlite3.Connection, version: int) -> None:
-    expected_tables = {"collections", "selections"} | ({"window_references"} if version == 2 else set())
+    expected_tables, expected_sql, collections_cols = _expected_schema_for_version(version)
     objects = db.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
     if (_table_names(db) != expected_tables
             or any(kind != "table" and not (kind == "index" and sql is None)
                    for kind, _name, sql in objects)):
         raise ValueError("COLLECTION_SCHEMA_INVALID")
-    expected_sql = {
-        "collections": "CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
-        "selections": "CREATE TABLE selections (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, occurrence_id TEXT NOT NULL, revision_id TEXT NOT NULL, source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, timebase_den INTEGER NOT NULL, generation_id TEXT, semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, revision_id, source_sha256, stream_index, pts, timebase_num, timebase_den))",
-        "window_references": "CREATE TABLE window_references (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, hit_key_json TEXT NOT NULL, original_query TEXT NOT NULL, original_rank INTEGER NOT NULL, score REAL NOT NULL, evidence_class TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(collection_id, hit_key_json, original_query))",
-    }
     actual_sql = {name: sql for kind, name, sql in objects if kind == "table"}
-    normalize = lambda value: "".join(value.lower().split())
     for table in expected_tables:
-        if actual_sql.get(table) is None or normalize(actual_sql[table]) != normalize(expected_sql[table]):
+        if actual_sql.get(table) is None or _normalize_ddl(actual_sql[table]) != _normalize_ddl(expected_sql[table]):
             raise ValueError("COLLECTION_SCHEMA_INVALID")
-    _validate_table_columns(db, "collections", ("collection_id", "title", "created_at", "updated_at"))
+    _validate_table_columns(db, "collections", collections_cols)
     _validate_table_columns(db, "selections", ("selection_id", "collection_id", "occurrence_id", "revision_id", "source_sha256", "stream_index", "pts", "timebase_num", "timebase_den", "generation_id", "semantic_space_id"))
-    if version == 2:
+    if version >= 2:
         _validate_table_columns(db, "window_references", ("selection_id", "collection_id", "hit_key_json", "original_query", "original_rank", "score", "evidence_class", "created_at"))
     if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
         raise ValueError("COLLECTION_DATABASE_CORRUPT")
+
+
+def _personal_library_from_hit_json(hit_json: object) -> str | None:
+    try:
+        record = json.loads(hit_json) if isinstance(hit_json, str) else None
+    except json.JSONDecodeError:
+        raise ValueError("COLLECTION_DATABASE_CORRUPT") from None
+    if not isinstance(record, dict):
+        raise ValueError("COLLECTION_DATABASE_CORRUPT")
+    query_id = record.get("query_id")
+    if isinstance(query_id, str) and query_id.startswith("personal:"):
+        return query_id.removeprefix("personal:") or None
+    return None
+
+
+def _collection_personal_libraries(db: sqlite3.Connection, collection_id: str) -> set[str]:
+    rows = db.execute(
+        "SELECT hit_key_json FROM window_references WHERE collection_id=? ORDER BY rowid",
+        (collection_id,),
+    ).fetchall()
+    return {lib for (hit_json,) in rows if (lib := _personal_library_from_hit_json(hit_json))}
+
+
+def _candidate_titles(title: str, collection_id: str) -> Iterable[str]:
+    yield title
+    suffixes = [f" ({collection_id[:8]})", f" ({collection_id})"]
+    for suffix in suffixes:
+        yield f"{title[:MAX_TITLE_CHARS - len(suffix)].rstrip()}{suffix}"
+    counter = 2
+    while True:
+        suffix = f" ({counter})"
+        yield f"{title[:MAX_TITLE_CHARS - len(suffix)].rstrip()}{suffix}"
+        counter += 1
+
+
+def _disambiguate_title(
+    title: str, collection_id: str, owner_scope: str, seen: set[tuple[str, str]],
+) -> str:
+    for candidate in _candidate_titles(title, collection_id):
+        if (owner_scope, candidate) not in seen:
+            return candidate
+    raise AssertionError("unreachable")
+
+
+def _backfill_v3_collections(db: sqlite3.Connection) -> None:
+    db.execute(_V3_COLLECTIONS_SQL.replace("CREATE TABLE collections ", "CREATE TABLE collections_v3 ", 1))
+    rows = db.execute(
+        "SELECT collection_id, title, created_at, updated_at "
+        "FROM collections ORDER BY created_at, collection_id"
+    ).fetchall()
+    seen: set[tuple[str, str]] = set()
+    for collection_id, title, created_at, updated_at in rows:
+        scope = owner_scope_for_libraries(_collection_personal_libraries(db, collection_id))
+        unique_title = _disambiguate_title(title, collection_id, scope, seen)
+        seen.add((scope, unique_title))
+        db.execute(
+            "INSERT INTO collections_v3 (collection_id, title, created_at, updated_at, owner_scope) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (collection_id, unique_title, created_at, updated_at, scope),
+        )
 
 
 def _now() -> str:
@@ -197,38 +315,35 @@ class CollectionStore:
                 if result != ("ok",):
                     raise ValueError("COLLECTION_DATABASE_CORRUPT")
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1, SCHEMA_VERSION):
+            if version not in (0, 1, 2, SCHEMA_VERSION):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
             if (version == 0 and existed
                     and self._db.execute(
                         "SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1"
                     ).fetchone() is not None):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
-            if version == 1:
-                _validate_store_schema(self._db, 1)
-                self._migrate_v1_to_v2()
-            elif version == 0:
-                self._db.execute("BEGIN IMMEDIATE")
-                try:
-                    _create_v1_tables(self._db)
-                    _create_window_references_table(self._db)
-                    self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
-                    _validate_store_schema(self._db, SCHEMA_VERSION)
-                    self._db.execute("COMMIT")
-                except Exception:
-                    if self._db.in_transaction:
-                        self._db.execute("ROLLBACK")
-                    raise
-            else:
-                _validate_store_schema(self._db, SCHEMA_VERSION)
+            self._initialize_schema(version)
         except Exception:
             self._db.close()
             raise
 
-    def _migrate_v1_to_v2(self) -> None:
+    def _initialize_schema(self, version: int) -> None:
+        if version == 0:
+            self._create_fresh_v3()
+        elif version == 1:
+            _validate_store_schema(self._db, 1)
+            self._migrate_v1_to_v2()
+            self._migrate_v2_to_v3()
+        elif version == 2:
+            _validate_store_schema(self._db, 2)
+            self._migrate_v2_to_v3()
+        else:
+            _validate_store_schema(self._db, SCHEMA_VERSION)
+
+    def _create_fresh_v3(self) -> None:
         self._db.execute("BEGIN IMMEDIATE")
         try:
-            _create_window_references_table(self._db)
+            _create_v3_tables(self._db)
             self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             _validate_store_schema(self._db, SCHEMA_VERSION)
             self._db.execute("COMMIT")
@@ -236,6 +351,36 @@ class CollectionStore:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
+
+    def _migrate_v1_to_v2(self) -> None:
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            _create_window_references_table(self._db)
+            self._db.execute("PRAGMA user_version=2")
+            _validate_store_schema(self._db, 2)
+            self._db.execute("COMMIT")
+        except Exception:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
+
+    def _migrate_v2_to_v3(self) -> None:
+        self._db.execute("PRAGMA foreign_keys=OFF")
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                _backfill_v3_collections(self._db)
+                self._db.execute("DROP TABLE collections")
+                self._db.execute("ALTER TABLE collections_v3 RENAME TO collections")
+                self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+                _validate_store_schema(self._db, SCHEMA_VERSION)
+                self._db.execute("COMMIT")
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
+        finally:
+            self._db.execute("PRAGMA foreign_keys=ON")
 
     def close(self) -> None:
         self._db.close()
@@ -267,14 +412,28 @@ class CollectionStore:
                 self._db.execute("ROLLBACK")
             raise
 
-    def create(self, title: str) -> Collection:
-        name, now = _title(title), _now()
+    def create(self, title: str, owner_scope: str = DEFAULT_OWNER_SCOPE) -> Collection:
+        name, scope, now = _title(title), _owner_scope(owner_scope), _now()
         row_id = str(uuid4())
-        with self._transaction():
-            self._db.execute(
-                "INSERT INTO collections VALUES (?, ?, ?, ?)", (row_id, name, now, now)
-            )
+        try:
+            with self._transaction():
+                self._db.execute(
+                    "INSERT INTO collections (collection_id, title, created_at, updated_at, owner_scope) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (row_id, name, now, now, scope),
+                )
+        except sqlite3.IntegrityError:
+            raise ValueError("COLLECTION_NAME_IN_USE") from None
         return Collection(row_id, name, now, now)
+
+    def find_by_scope_title(self, owner_scope: str, title: str) -> Collection | None:
+        scope, name = _owner_scope(owner_scope), _title(title)
+        row = self._db.execute(
+            "SELECT collection_id,title,created_at,updated_at FROM collections "
+            "WHERE owner_scope=? AND title=?",
+            (scope, name),
+        ).fetchone()
+        return Collection(*row) if row is not None else None
 
     def get(self, collection_id: str) -> Collection:
         key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
@@ -297,12 +456,15 @@ class CollectionStore:
 
     def rename(self, collection_id: str, title: str) -> Collection:
         key, name, now = _uuid(collection_id, "COLLECTION_NOT_FOUND"), _title(title), _now()
-        with self._transaction():
-            cursor = self._db.execute(
-                "UPDATE collections SET title=?,updated_at=? WHERE collection_id=?", (name, now, key)
-            )
-            if cursor.rowcount != 1:
-                raise ValueError("COLLECTION_NOT_FOUND")
+        try:
+            with self._transaction():
+                cursor = self._db.execute(
+                    "UPDATE collections SET title=?,updated_at=? WHERE collection_id=?", (name, now, key)
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("COLLECTION_NOT_FOUND")
+        except sqlite3.IntegrityError:
+            raise ValueError("COLLECTION_NAME_IN_USE") from None
         return self.get(key)
 
     def add_selection(self, collection_id: str, evidence: dict) -> SavedSelection:

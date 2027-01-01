@@ -1427,6 +1427,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_collection_owner_scope.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_coordinator.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
