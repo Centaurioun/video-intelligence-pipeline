@@ -118,12 +118,17 @@ def test_option_not_valid_for_other_desktop_actions(service, tmp_path, monkeypat
 
 @pytest.mark.parametrize("damage,code", [
     ("missing", "LIBRARY_NOT_INDEXED"),
+    ("dangling", "LIBRARY_GENERATION_INVALID"),
     ("invalid", "LIBRARY_INDEX_VERIFICATION_FAILED"),
 ])
 def test_assisted_desktop_reports_typed_publication_errors(service, monkeypatch, damage, code):
     from vip_fvs.personal_library_publication import MissingSearchPublication, PublicationVerificationError
 
-    failure = MissingSearchPublication() if damage == "missing" else PublicationVerificationError("inner detail")
+    if damage == "dangling":
+        directory = service.index / _LIBRARY
+        directory.mkdir()
+        (directory / "current").write_text("a" * 64)
+    failure = PublicationVerificationError("inner detail") if damage == "invalid" else MissingSearchPublication()
 
     def damaged(*args, **kwargs):
         raise failure
@@ -133,6 +138,9 @@ def test_assisted_desktop_reports_typed_publication_errors(service, monkeypatch,
     assert response["status"] == "ERROR"
     assert response["error_code"] == code
     assert "inner detail" not in json.dumps(response)
+    with pytest.raises(type(failure)) as direct:
+        service.desktop("library_search", dict(library_id=_LIBRARY, query=_QUERY))
+    assert direct.value is failure
 
 
 def test_assisted_failure_never_retries_direct(tmp_path, service, reader, monkeypatch):
