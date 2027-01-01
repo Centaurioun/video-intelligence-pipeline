@@ -403,8 +403,11 @@ def test_launcher_routes_only_installed_personal_surface(tmp_path, monkeypatch):
              "manifest": launch.parent.parent.parent / "release-manifest.json"}
     pins = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in paths.items() if k != "manifest"}
     pins["manifest"] = "a"*64
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config/runtime.json").write_text(json.dumps({"delivery_pins": pins}))
+    (tmp_path / "config").mkdir(mode=0o700)
+    (tmp_path / "config").chmod(0o700)
+    runtime_cfg = tmp_path / "config/runtime.json"
+    runtime_cfg.write_text(json.dumps({"delivery_pins": pins}))
+    runtime_cfg.chmod(0o600)
     monkeypatch.setattr(module, "manifest_digest", lambda path: "a"*64, raising=False)
     monkeypatch.setattr(module, "resolve_release", lambda *a, **kw:
                         SimpleNamespace(python_executable=Path(sys.executable), ffmpeg_path=tool, ffprobe_path=tool, child_environment=dict(PYTORCH_ENABLE_MPS_FALLBACK="1")))
@@ -445,8 +448,11 @@ def test_launcher_requires_kernel_sandbox_check_and_rejects_spoofed_env(tmp_path
     paths = {"python": Path(sys.executable), "ffmpeg": tool, "ffprobe": tool}
     pins = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in paths.items()}
     pins["manifest"] = "a" * 64
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config/runtime.json").write_text(json.dumps({"delivery_pins": pins}))
+    (tmp_path / "config").mkdir(mode=0o700)
+    (tmp_path / "config").chmod(0o700)
+    runtime_cfg = tmp_path / "config/runtime.json"
+    runtime_cfg.write_text(json.dumps({"delivery_pins": pins}))
+    runtime_cfg.chmod(0o600)
     monkeypatch.setattr(module, "manifest_digest", lambda _path: "a" * 64, raising=False)
     monkeypatch.setattr(
         module,

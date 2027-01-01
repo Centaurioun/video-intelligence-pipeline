@@ -72,7 +72,8 @@ def _make_release(workspace: Path, release_id: str, *, staged: bool = False, com
         ),
         encoding="utf-8",
     )
-    os.chmod(manifest, 0o644)
+    os.chmod(manifest, 0o600)
+    os.chmod(release, 0o700)
     return release
 
 
@@ -104,7 +105,9 @@ def _setup_workspace(tmp_path: Path, *, with_pins: bool = True, personal: bool =
         }
     config_path = tmp_path / "config/runtime.json"
     config_path.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(config_path.parent, 0o700)
     config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    os.chmod(config_path, 0o600)
     if personal:
         (tmp_path / "personal").mkdir(parents=True, exist_ok=True)
     return r1, config_path

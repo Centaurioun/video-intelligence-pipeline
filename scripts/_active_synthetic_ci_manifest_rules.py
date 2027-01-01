@@ -37,6 +37,7 @@ def is_nonempty_str(value: Any) -> bool:
 ACTIVE_TEST_ROOTS = (
     "tests",
     "experiments/persistent_local_index/tests",
+    "apps/macos/VIPModelGroup/Tools",
 )
 VALID_TEST_PATH_PREFIXES = tuple(f"{root}/" for root in ACTIVE_TEST_ROOTS)
 

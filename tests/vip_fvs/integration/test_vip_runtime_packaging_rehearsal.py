@@ -129,7 +129,9 @@ def _setup_isolated_workspace(tmp_path: Path) -> dict[str, Path]:
     fake_home = tmp_path / "fake_home"
     fake_home.mkdir(parents=True, exist_ok=True)
     (workspace / "runtime/releases").mkdir(parents=True, exist_ok=True)
-    (workspace / "config").mkdir(parents=True, exist_ok=True)
+    config_dir = workspace / "config"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(config_dir, 0o700)
     (workspace / "personal").mkdir(parents=True, exist_ok=True)
     (workspace / "indexes").mkdir(parents=True, exist_ok=True)
 
@@ -193,9 +195,11 @@ def _setup_isolated_workspace(tmp_path: Path) -> dict[str, Path]:
             "ffprobe": _sha256_bytes(ffprobe.read_bytes()),
         },
     }
-    (workspace / "config/runtime.json").write_text(
+    runtime_json = workspace / "config/runtime.json"
+    runtime_json.write_text(
         json.dumps(runtime_config, indent=2) + "\n", encoding="utf-8"
     )
+    os.chmod(runtime_json, 0o600)
 
     return {
         "workspace": workspace,
@@ -322,6 +326,7 @@ def test_full_packaging_install_restart_and_rollback_rehearsal(tmp_path: Path) -
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config["delivery_pins"]["python"] = "0" * 64
     config_path.write_text(json.dumps(config), encoding="utf-8")
+    os.chmod(config_path, 0o600)
     with pytest.raises(ValueError, match="qualified python executable"):
         launch.verify_delivery(workspace, r1, resolved_back)
 

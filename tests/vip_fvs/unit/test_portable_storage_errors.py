@@ -56,20 +56,33 @@ def _stage_start_workspace(tmp_path, *, mismatch_hash=False, wrong_interpreter=F
     release_dir = tmp_path / "runtime/releases/rel-1"
     launchers = release_dir / "launchers/vip_runtime"
     launchers.mkdir(parents=True)
-    manifest_bytes = b'{"release":"rel-1"}\n'
-    (release_dir / "release-manifest.json").write_bytes(manifest_bytes)
-    digest = hashlib.sha256(manifest_bytes).hexdigest()
-    if mismatch_hash:
-        digest = "0" * 64
-    (storage_dir / "release.json").write_text(json.dumps({"directory": "rel-1", "sha256": digest}))
-
     python_path = "/nonexistent/other/python" if wrong_interpreter else sys.executable
-    (launchers / "runtime_release.py").write_text(
+    runtime_release_py = launchers / "runtime_release.py"
+    runtime_release_py.write_text(
         "from pathlib import Path\n"
         "from types import SimpleNamespace\n"
         "def resolve_release(workspace, release):\n"
         f"    return SimpleNamespace(python_executable=Path({python_path!r}), application_path=workspace)\n"
     )
+    runtime_release_py.chmod(0o600)
+    manifest_payload = {
+        "release": "rel-1",
+        "files": {
+            "launchers/vip_runtime/runtime_release.py": hashlib.sha256(
+                runtime_release_py.read_bytes()
+            ).hexdigest(),
+        },
+    }
+    manifest_bytes = (json.dumps(manifest_payload) + "\n").encode("utf-8")
+    manifest_path = release_dir / "release-manifest.json"
+    manifest_path.write_bytes(manifest_bytes)
+    manifest_path.chmod(0o600)
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if mismatch_hash:
+        digest = "0" * 64
+    pin_path = storage_dir / "release.json"
+    pin_path.write_text(json.dumps({"directory": "rel-1", "sha256": digest}))
+    pin_path.chmod(0o600)
     return script
 
 

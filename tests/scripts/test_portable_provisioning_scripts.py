@@ -6,6 +6,7 @@ import json
 import os
 import plistlib
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -306,14 +307,40 @@ def _load_copied_storage_start(workspace: Path, release_dir: str, sha256: str):
     storage.mkdir(parents=True, exist_ok=True)
     start_py = storage / "start.py"
     shutil.copyfile(REPO_ROOT / "scripts/vip_storage_start.py", start_py)
-    (storage / "release.json").write_text(
+    pin_path = storage / "release.json"
+    pin_path.write_text(
         json.dumps({"directory": release_dir, "sha256": sha256}), encoding="utf-8"
     )
+    pin_path.chmod(0o600)
     spec = importlib.util.spec_from_file_location("vip_storage_start_test", start_py)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _stage_pinned_storage_release(workspace: Path, release_name: str = "rel-1"):
+    rel = workspace / "runtime/releases" / release_name
+    pkg = rel / "launchers/vip_runtime"
+    pkg.mkdir(parents=True, exist_ok=True)
+    runtime_py = pkg / "runtime_release.py"
+    runtime_py.write_text("def resolve_release(ws, rel):\n    raise AssertionError\n", encoding="utf-8")
+    runtime_py.chmod(0o600)
+    manifest = json.dumps(
+        {
+            "release": release_name,
+            "files": {
+                "launchers/vip_runtime/runtime_release.py": hashlib.sha256(
+                    runtime_py.read_bytes()
+                ).hexdigest(),
+            },
+        }
+    ).encode("utf-8")
+    manifest_path = rel / "release-manifest.json"
+    manifest_path.write_bytes(manifest)
+    manifest_path.chmod(0o600)
+    rel.chmod(0o700)
+    return rel, hashlib.sha256(manifest).hexdigest()
 
 
 def _assert_storage_refusal(module, capsys, code):
@@ -332,7 +359,9 @@ def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path, capsys):
     escaped = workspace / "runtime/escaped"
     escaped.mkdir()
     manifest = b'{"release": "escaped"}'
-    (escaped / "release-manifest.json").write_bytes(manifest)
+    escaped_manifest = escaped / "release-manifest.json"
+    escaped_manifest.write_bytes(manifest)
+    escaped_manifest.chmod(0o600)
     good_sha = hashlib.sha256(manifest).hexdigest()
 
     escape_mod = _load_copied_storage_start(workspace, "../escaped", good_sha)
@@ -340,20 +369,17 @@ def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path, capsys):
 
     rel = releases / "rel-1"
     rel.mkdir()
-    (rel / "release-manifest.json").write_bytes(manifest)
+    rel_manifest = rel / "release-manifest.json"
+    rel_manifest.write_bytes(manifest)
+    rel_manifest.chmod(0o600)
     bad_sha_mod = _load_copied_storage_start(workspace, "rel-1", "0" * 64)
     _assert_storage_refusal(bad_sha_mod, capsys, "STORAGE_RELEASE_MISMATCH")
 
 
 def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path, capsys):
     workspace = tmp_path.resolve()
-    rel = workspace / "runtime/releases/rel-1"
-    (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
-    mod = _load_copied_storage_start(
-        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
-    )
+    rel, manifest_sha = _stage_pinned_storage_release(workspace)
+    mod = _load_copied_storage_start(workspace, "rel-1", manifest_sha)
     server = SimpleNamespace(
         python_executable=Path("/nonexistent/python3"),
         application_path=rel / "application",
@@ -364,13 +390,8 @@ def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path, capsy
 
 def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path):
     workspace = tmp_path.resolve()
-    rel = workspace / "runtime/releases/rel-1"
-    (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
-    mod = _load_copied_storage_start(
-        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
-    )
+    rel, manifest_sha = _stage_pinned_storage_release(workspace)
+    mod = _load_copied_storage_start(workspace, "rel-1", manifest_sha)
     app_path = rel / "application"
     server = SimpleNamespace(
         python_executable=Path(sys.executable), application_path=app_path
@@ -399,6 +420,130 @@ def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path)
         str(app_path / "src"),
         str(app_path / "experiments"),
     ]
+
+
+def _run_isolated_storage_start(start_py: Path):
+    return subprocess.run(
+        [sys.executable, "-I", "-B", str(start_py)],
+        input="{}",
+        text=True,
+        capture_output=True,
+        timeout=15,
+    )
+
+
+def test_storage_start_blocks_tampered_launcher_before_import(tmp_path):
+    workspace = tmp_path.resolve()
+    rel, manifest_sha = _stage_pinned_storage_release(workspace)
+    _load_copied_storage_start(workspace, "rel-1", manifest_sha)
+    sentinel = workspace / "tamper-sentinel.txt"
+    launcher = rel / "launchers/vip_runtime/runtime_release.py"
+    launcher.write_text(
+        f"from pathlib import Path\nPath({str(sentinel)!r}).write_text('pwned')\n",
+        encoding="utf-8",
+    )
+    launcher.chmod(0o600)
+
+    result = _run_isolated_storage_start(workspace / "storage/start.py")
+    assert result.returncode == 1
+    assert json.loads(result.stderr) == {"error_code": "STORAGE_RELEASE_MISMATCH"}
+    assert not sentinel.exists()
+
+
+def _replace_with_symlink(path: Path, target_name: str) -> None:
+    target = path.with_name(target_name)
+    path.rename(target)
+    path.symlink_to(target)
+
+
+def _tamper_storage_pre_import(workspace: Path, rel: Path, tamper_kind: str) -> None:
+    pin_path = workspace / "storage/release.json"
+    manifest_path = rel / "release-manifest.json"
+    launcher_path = rel / "launchers/vip_runtime/runtime_release.py"
+    actions = {
+        "unlisted_py": lambda: (
+            (rel / "launchers/vip_runtime/unlisted.py").write_text("X = 1\n", encoding="utf-8"),
+            (rel / "launchers/vip_runtime/unlisted.py").chmod(0o600),
+        ),
+        "symlink_pin": lambda: _replace_with_symlink(pin_path, "real_release.json"),
+        "symlink_manifest": lambda: _replace_with_symlink(manifest_path, "real-manifest.json"),
+        "group_writable_pin": lambda: pin_path.chmod(0o660),
+        "group_writable_manifest": lambda: manifest_path.chmod(0o660),
+        "group_writable_launcher": lambda: launcher_path.chmod(0o660),
+        "hardlinked_launcher": lambda: os.link(launcher_path, workspace / "launcher-hardlink.py"),
+    }
+    actions[tamper_kind]()
+
+
+@pytest.mark.parametrize("tamper_kind", [
+    "unlisted_py",
+    "symlink_pin",
+    "symlink_manifest",
+    "group_writable_pin",
+    "group_writable_manifest",
+    "group_writable_launcher",
+    "hardlinked_launcher",
+])
+def test_storage_start_rejects_unsafe_pre_import_states(tmp_path, capsys, tamper_kind):
+    workspace = tmp_path.resolve()
+    rel, manifest_sha = _stage_pinned_storage_release(workspace)
+    mod = _load_copied_storage_start(workspace, "rel-1", manifest_sha)
+    _tamper_storage_pre_import(workspace, rel, tamper_kind)
+
+    before_path = list(sys.path)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert sys.path == before_path
+
+
+def _tamper_delivery_inputs(rel: Path, cfg: Path, bad_case: str) -> None:
+    manifest_path = rel / "release-manifest.json"
+    actions = {
+        "symlink_config": lambda: _replace_with_symlink(cfg, "real-runtime.json"),
+        "group_writable_config": lambda: cfg.chmod(0o660),
+        "non_regular_config": lambda: (cfg.unlink(), cfg.mkdir(mode=0o700)),
+        "symlink_manifest": lambda: _replace_with_symlink(manifest_path, "real-manifest.json"),
+        "group_writable_manifest": lambda: manifest_path.chmod(0o660),
+    }
+    actions[bad_case]()
+
+
+@pytest.mark.parametrize("bad_case", [
+    "symlink_config",
+    "group_writable_config",
+    "non_regular_config",
+    "symlink_manifest",
+    "group_writable_manifest",
+])
+def test_launch_verify_delivery_rejects_unsafe_config_and_manifest(tmp_path, bad_case):
+    workspace = tmp_path.resolve()
+    rel, manifest_sha = _stage_pinned_storage_release(workspace)
+    tool = workspace / "tool"
+    tool.write_bytes(b"bin")
+    tool_sha = hashlib.sha256(tool.read_bytes()).hexdigest()
+    config_dir = workspace / "config"
+    config_dir.mkdir(mode=0o700)
+    config_dir.chmod(0o700)
+    cfg = config_dir / "runtime.json"
+    cfg.write_text(
+        json.dumps(
+            {
+                "delivery_pins": {
+                    "manifest": manifest_sha,
+                    "python": tool_sha,
+                    "ffmpeg": tool_sha,
+                    "ffprobe": tool_sha,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg.chmod(0o600)
+    runtime = SimpleNamespace(python_executable=tool, ffmpeg_path=tool, ffprobe_path=tool)
+    launch_mod.verify_delivery(workspace, rel, runtime)
+    _tamper_delivery_inputs(rel, cfg, bad_case)
+
+    with pytest.raises(ValueError, match="PRIVATE_CONFIG_REQUIRED"):
+        launch_mod.verify_delivery(workspace, rel, runtime)
 
 
 def _make_backup_agent_inputs(tmp_path: Path):

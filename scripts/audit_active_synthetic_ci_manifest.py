@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from _active_synthetic_ci_manifest_rules import (
+    ACTIVE_TEST_ROOTS,
     VALID_TIERS,
     check_coverage_and_shards,
     check_header,
@@ -53,10 +54,11 @@ def discover_active_test_modules(
     if not tests_dir.is_dir():
         raise FileNotFoundError(f"tests directory not found: {tests_dir}")
 
-    search_dirs = [tests_dir]
-    persistent_index_tests_dir = repo_root / "experiments" / "persistent_local_index" / "tests"
-    if persistent_index_tests_dir.is_dir():
-        search_dirs.append(persistent_index_tests_dir)
+    search_dirs = [
+        candidate
+        for root in ACTIVE_TEST_ROOTS
+        if (candidate := repo_root / root).is_dir()
+    ]
 
     discovered = [
         rel
