@@ -30,6 +30,42 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(LibraryPageFilter().isEmpty)
     }
 
+    func testLibraryCatalogFilterStateTracksDraftAndAppliedIndependently() {
+        var state = LibraryCatalogFilterState()
+        XCTAssertTrue(state.draft.isEmpty)
+        XCTAssertTrue(state.applied.isEmpty)
+        XCTAssertFalse(state.canClear)
+
+        state.draft = LibraryPageFilter(text: "clip-7", sourceAvailability: "PRESENT")
+        XCTAssertFalse(state.draft.isEmpty)
+        XCTAssertTrue(state.applied.isEmpty)
+        XCTAssertTrue(state.canClear)
+
+        state.draft = LibraryPageFilter()
+        state.applied = LibraryPageFilter(indexEvidenceState: "INDEXED")
+        XCTAssertTrue(state.draft.isEmpty)
+        XCTAssertFalse(state.applied.isEmpty)
+        XCTAssertTrue(state.canClear)
+
+        state.applied = LibraryPageFilter()
+        XCTAssertFalse(state.canClear)
+    }
+
+    func testStartupSettingsChangeResetsLibraryCatalogFilterState() {
+        let model = DiscoveryModel()
+        let draft = LibraryPageFilter(text: "draft-clip", sourceAvailability: "PRESENT")
+        let applied = LibraryPageFilter(text: "applied-clip", indexEvidenceState: "INDEXED")
+        model.libraryCatalogFilterState = LibraryCatalogFilterState(draft: draft, applied: applied)
+        XCTAssertEqual(model.libraryCatalogFilter, applied)
+        XCTAssertTrue(model.libraryCatalogFilterState.canClear)
+
+        model.manifestPath = "/tmp/updated-catalog-manifest.json"
+
+        XCTAssertEqual(model.libraryCatalogFilterState, LibraryCatalogFilterState())
+        XCTAssertEqual(model.libraryCatalogFilter, LibraryPageFilter())
+        XCTAssertFalse(model.libraryCatalogFilterState.canClear)
+    }
+
     func testPersonalSourceMetadataFilterUsesOnlyPathAndIndexState() {
         XCTAssertTrue(PersonalSourceCatalogProjection.matches(
             relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .all))
