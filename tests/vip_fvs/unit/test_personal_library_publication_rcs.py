@@ -365,3 +365,107 @@ def test_library_management_dispatch_desktop_and_mcp_path_gating(path_gate_servi
         "private/family/clip-b.mp4",
     ]
     _assert_hits_omit_relative_path(mcp_allowed_compact)
+
+
+_EXPECTED_HIT_KEYS = frozenset({
+    "score",
+    "generation_id",
+    "revision_id",
+    "video_space_id",
+    "window_fingerprint",
+    "expected_ordinal",
+    "vector_row_id",
+    "stream_index",
+    "start_pts",
+    "end_pts_exclusive",
+    "timebase_num",
+    "timebase_den",
+    "occurrence_id",
+    "source_revision_id",
+    "source_sha256",
+    "evidence_class",
+    "binding_eligible",
+    "rank",
+})
+
+
+def _duplicate_clip_identity():
+    from types import SimpleNamespace
+
+    dup_sha, distinct_sha = "1" * 64, "2" * 64
+    manifest = SimpleNamespace(sha256="d" * 64, coverage_state="COMPLETE", excluded_occurrences=())
+    inv_rows = (
+        ("occ-c", "srev-3", "copies/c.mp4", dup_sha),
+        ("occ-a", "srev-2", "copies/a2.mp4", dup_sha),
+        ("occ-a", "srev-1", "copies/a1.mp4", dup_sha),
+        ("occ-d", "srev-4", "distinct/d.mp4", distinct_sha),
+    )
+    declared_inventory = tuple(
+        {"occurrence_id": occ, "source_revision_id": rev, "relative_path": rel, "source_sha256": sha}
+        for occ, rev, rel, sha in inv_rows
+    )
+    dup_bindings = tuple(
+        {"occurrence_id": occ, "source_revision_id": rev}
+        for occ, rev, _, _ in inv_rows[:3]
+    )
+    win_specs = (
+        ("wf-dup", 0, 0, 90, dup_bindings),
+        ("wf-distinct", 1, 90, 180, ({"occurrence_id": "occ-d", "source_revision_id": "srev-4"},)),
+        ("wf-empty", 2, 180, 270, ()),
+    )
+    expected_coverage = tuple(
+        {
+            "window_fingerprint": wf, "expected_ordinal": ordinal, "stream_index": 0,
+            "start_pts": start, "end_pts_exclusive": end, "timebase_num": 1, "timebase_den": 30,
+            "occurrence_bindings": bindings,
+        }
+        for wf, ordinal, start, end, bindings in win_specs
+    )
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-dup-1", video_revision_id="rev-dup-1",
+        video_space_id="space-dup-1", video_policy_id="policy-dup-1", runtime_identity="rt-dup-1",
+        declared_inventory=declared_inventory, expected_coverage=expected_coverage,
+    )
+    return manifest, identity
+
+
+@pytest.mark.parametrize("mode", ["MOMENT", "VIDEO"])
+def test_duplicate_copies_emit_one_primary_occurrence_without_new_hit_keys(mode):
+    manifest, identity = _duplicate_clip_identity()
+    scores = np.array([0.95, 0.70, 0.50], dtype=np.float64)
+
+    res = pub.rank_publication("lib-dup", "sunset", manifest, identity, scores, 2, mode, 0, False)
+
+    assert res["total"] == 2
+    assert len(res["hits"]) == 2
+    first, second = res["hits"]
+    assert first["window_fingerprint"] == "wf-dup"
+    assert (first["occurrence_id"], first["source_revision_id"]) == ("occ-a", "srev-1")
+    assert first["source_sha256"] == "1" * 64
+    assert first["binding_eligible"] is False
+    assert first["rank"] == 1
+    assert second["window_fingerprint"] == "wf-distinct"
+    assert (second["occurrence_id"], second["source_revision_id"]) == ("occ-d", "srev-4")
+    assert second["source_sha256"] == "2" * 64
+    assert second["binding_eligible"] is True
+    assert second["rank"] == 2
+    assert set(first.keys()) == _EXPECTED_HIT_KEYS
+    assert set(second.keys()) == _EXPECTED_HIT_KEYS
+
+
+def test_best_per_video_deduplicates_by_source_sha256_and_falls_back_when_empty():
+    ranked = [
+        {"window_fingerprint": "w1", "occurrence_id": "occ-1", "source_revision_id": "r1", "source_sha256": "a" * 64},
+        {"window_fingerprint": "w2", "occurrence_id": "occ-2", "source_revision_id": "r2", "source_sha256": "a" * 64},
+        {"window_fingerprint": "w3", "occurrence_id": "occ-3", "source_revision_id": "r3", "source_sha256": "b" * 64},
+        {"window_fingerprint": "w4", "occurrence_id": "occ-4", "source_revision_id": "r4", "source_sha256": ""},
+        {"window_fingerprint": "w5", "occurrence_id": "occ-4", "source_revision_id": "r4", "source_sha256": ""},
+        {"window_fingerprint": "w6", "occurrence_id": "occ-5", "source_revision_id": "r5", "source_sha256": ""},
+    ]
+
+    deduped = pub._best_per_video(ranked)
+
+    assert [h["window_fingerprint"] for h in deduped] == ["w1", "w3", "w4", "w6"]
+    assert [h["window_fingerprint"] for h in pub._best_per_video(ranked, limit=2)] == ["w1", "w3"]
+

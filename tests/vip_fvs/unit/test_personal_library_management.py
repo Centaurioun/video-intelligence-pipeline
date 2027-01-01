@@ -289,7 +289,7 @@ def _setup_video_mode_search(management, monkeypatch):
         generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
         video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
         declared_inventory=[
-            dict(occurrence_id=o, source_sha256="b"*64, relative_path=f"private/folder/{o}.mov")
+            dict(occurrence_id=o, source_sha256=o.lower() * 64, relative_path=f"private/folder/{o}.mov")
             for o in "ABC"
         ],
         expected_coverage=windows)
@@ -354,7 +354,7 @@ def _setup_cursor_search_fixture(management, monkeypatch):
     identity = SimpleNamespace(
         generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
         video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
-        declared_inventory=[dict(occurrence_id=o, source_sha256="b" * 64) for o in "ABC"],
+        declared_inventory=[dict(occurrence_id=o, source_sha256=o.lower() * 64) for o in "ABC"],
         expected_coverage=windows,
     )
     monkeypatch.setattr(

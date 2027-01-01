@@ -629,10 +629,13 @@ def validate_library_query(query, top_k):
 
 
 def _best_per_video(ranked, limit: int | None = None):
-    """Keep the first ranked window for each occurrence and revision."""
+    """Keep the first ranked window per video digest, falling back to occurrence."""
     best = {}
     for hit in ranked:
-        key = (hit["occurrence_id"], hit["source_revision_id"])
+        key = hit.get("source_sha256") or (
+            hit["occurrence_id"],
+            hit["source_revision_id"],
+        )
         best.setdefault(key, hit)
         if limit is not None and len(best) == limit:
             break
@@ -708,31 +711,36 @@ def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
+        if not bindings:
+            continue
         binding_eligible = (len(bindings) == 1)
-        for binding in bindings:
-            occ_id = binding["occurrence_id"]
-            src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
-            hit = {
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
-                "occurrence_id": occ_id,
-                "source_revision_id": src_rev_id,
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
-            }
-            raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
+        binding = min(
+            bindings,
+            key=lambda b: (b["occurrence_id"], b["source_revision_id"]),
+        )
+        occ_id = binding["occurrence_id"]
+        src_rev_id = binding["source_revision_id"]
+        inv = inventory_by_occ.get(occ_id, {})
+        hit = {
+            "score": score_val,
+            "generation_id": identity.video_generation_id,
+            "revision_id": identity.video_revision_id,
+            "video_space_id": identity.video_space_id,
+            "window_fingerprint": window["window_fingerprint"],
+            "expected_ordinal": window.get("expected_ordinal", row),
+            "vector_row_id": row,
+            "stream_index": window["stream_index"],
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+            "occurrence_id": occ_id,
+            "source_revision_id": src_rev_id,
+            "source_sha256": inv.get("source_sha256", ""),
+            "evidence_class": "MATCHED",
+            "binding_eligible": binding_eligible,
+        }
+        raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
     raw_hits.sort(key=lambda h: (
         -h["score"],
         h["window_fingerprint"],
