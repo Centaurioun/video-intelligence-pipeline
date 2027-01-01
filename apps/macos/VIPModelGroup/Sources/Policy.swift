@@ -15,3 +15,18 @@ func authorized(_ message: [String: Any]) -> [String: Any]? {
     scoped["client_id"] = "group-" + client
     return scoped
 }
+
+func connectBeforeSend(deadline: UInt64, pause: () -> Void = { Thread.sleep(forTimeInterval: 0.1) },
+                       connect: () throws -> Int32) throws -> Int32 {
+    // Never replay an inference after writing any request bytes.
+    let limit = min(deadline, DispatchTime.now().uptimeNanoseconds + 15_000_000_000)
+    while DispatchTime.now().uptimeNanoseconds < limit {
+        do { return try connect() }
+        catch Failure.restarting {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard now < limit, limit - now > 100_000_000 else { break }
+            pause()
+        }
+    }
+    throw Failure.owner
+}

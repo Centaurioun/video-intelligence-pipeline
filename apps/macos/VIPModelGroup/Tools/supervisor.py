@@ -60,7 +60,7 @@ def main():
             client.close()
 
     with pd.attached(state):
-        supervise(check, lambda: bool(select.select([sys.stdin], [], [], 15)[0]),
+        supervise(check, lambda: bool(select.select([sys.stdin], [], [], 2)[0]),
                   lambda: print("READY", flush=True))
 
 

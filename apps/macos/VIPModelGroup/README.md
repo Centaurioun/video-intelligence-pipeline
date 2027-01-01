@@ -2,7 +2,7 @@
 
 For an assembled development pair, run `bash Tools/install-local.sh <pair-directory> <installed-python> <development-identity>` once from this package. Use absolute paths. Open **VIP Discovery Local.app** in your Applications folder. The installer requires an existing verified local runtime, media tools and model. It refuses to replace existing installations.
 
-The launcher verifies both signatures. The offline supervisor checks the pinned installed release, takes a shared attachment and uses the installed startup lock to connect or start the owner. It checks health every 15 seconds and reports sustained failures. Exiting closes the private endpoint and releases the attachment. Other clients retain their shared owner. A changed runtime manifest requires a reviewed new pin. The standalone sandbox bundle still needs the launcher.
+The launcher verifies both signatures. The offline supervisor checks the pinned installed release, takes a shared attachment and uses the installed startup lock to connect or start the owner. It checks health every two seconds and reports sustained failures. Exiting closes the private endpoint and releases the attachment. Other clients retain their shared owner. A changed runtime manifest requires a reviewed new pin. The standalone sandbox bundle still needs the launcher.
 
 ## Boundary
 
