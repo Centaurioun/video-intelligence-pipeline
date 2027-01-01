@@ -402,13 +402,28 @@ def _register_video_search(handlers, video_config, session_history):
         admission_receipt_sha256=str(video_config["admission_receipt_sha256"]),
         runtime=video_config["runtime"],
     )
+    pending_record: tuple[str, dict[str, object]] | None = None
 
     def search_video_tracked(query: str, top_k: int = 10) -> dict[str, object]:
+        nonlocal pending_record
+        pending_record = None
         res = raw_video(query=query, top_k=top_k)
-        if session_history is not None:
-            _record_session_retrieval_hits(session_history, query=query, response=res)
+        pending_record = (query, res)
         return res
 
+    def discard_session_history() -> None:
+        nonlocal pending_record
+        pending_record = None
+
+    def commit_session_history() -> None:
+        nonlocal pending_record
+        pending, pending_record = pending_record, None
+        if pending is not None and session_history is not None:
+            query, res = pending
+            _record_session_retrieval_hits(session_history, query=query, response=res)
+
+    setattr(search_video_tracked, "discard_session_history", discard_session_history)
+    setattr(search_video_tracked, "commit_session_history", commit_session_history)
     handlers["search_video"] = search_video_tracked if session_history is not None else raw_video
 
 
@@ -431,10 +446,24 @@ def _register_hybrid_search(handlers, hybrid_context, session_history):
     pt_scope = getattr(pt_snap, "scope", None)
     pt_gen_id = getattr(pt_scope, "generation_id", None)
     pt_space_id = getattr(pt_scope, "semantic_space_id", None)
+    pending_record: tuple[str, dict[str, object]] | None = None
 
     def search_hybrid_tracked(query: str, top_k: int = 10, per_query_top_k: int = 10) -> dict[str, object]:
+        nonlocal pending_record
+        pending_record = None
         res = raw_hybrid(query=query, top_k=top_k, per_query_top_k=per_query_top_k)
-        if session_history is not None:
+        pending_record = (query, res)
+        return res
+
+    def discard_session_history() -> None:
+        nonlocal pending_record
+        pending_record = None
+
+    def commit_session_history() -> None:
+        nonlocal pending_record
+        pending, pending_record = pending_record, None
+        if pending is not None and session_history is not None:
+            query, res = pending
             _record_session_retrieval_hits(
                 session_history,
                 query=query,
@@ -442,8 +471,9 @@ def _register_hybrid_search(handlers, hybrid_context, session_history):
                 point_generation_id=pt_gen_id,
                 point_semantic_space_id=pt_space_id,
             )
-        return res
 
+    setattr(search_hybrid_tracked, "discard_session_history", discard_session_history)
+    setattr(search_hybrid_tracked, "commit_session_history", commit_session_history)
     handlers["search_hybrid"] = search_hybrid_tracked if session_history is not None else raw_hybrid
 
 

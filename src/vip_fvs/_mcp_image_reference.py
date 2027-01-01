@@ -24,7 +24,11 @@ def build_search_by_image_tool(
     if session_history is None:
         session_history = getattr(context, "session_history", None)
 
+    pending_records: list[tuple[str, dict[str, object]]] = []
+
     def search_by_image(reference_id: str, top_k: int = 10) -> dict[str, object]:
+        nonlocal pending_records
+        pending_records = []
         if type(reference_id) is not str or not reference_id:
             raise ValueError("REFERENCE_IDENTITY_INVALID")
         if type(top_k) is not int or not 1 <= top_k <= 100:
@@ -73,6 +77,7 @@ def build_search_by_image_tool(
             raise ValueError(public["error_code"]) from None
 
         hits: list[dict[str, object]] = []
+        staged_records: list[tuple[str, dict[str, object]]] = []
         for item in result.candidates:
             identity = None
             point_key = None
@@ -110,7 +115,7 @@ def build_search_by_image_tool(
                     "coordinate_domain": "SYNTHETIC_PTS",
                 }
                 if session_history is not None:
-                    _store_session_retrieval_history(session_history, point_key, {
+                    staged_records.append((point_key, {
                         "query_modality": "IMAGE_REFERENCE",
                         "reference_id": result.reference_id,
                         "query_media_sha256": result.reference_media_sha256,
@@ -136,7 +141,7 @@ def build_search_by_image_tool(
                         "rrf_score": None,
                         "dense_score": float(item.similarity_score),
                         "original_query": None,
-                    })
+                    }))
             hits.append({
                 "rank": item.rank,
                 "row_id": item.row_id,
@@ -155,6 +160,7 @@ def build_search_by_image_tool(
                 "provenance_ref": item.provenance_ref,
                 "candidate_identity": identity,
             })
+        pending_records = staged_records
         return {
             "status": "OK" if hits else "NO_MATCH",
             "operation": "search-by-image",
@@ -175,4 +181,18 @@ def build_search_by_image_tool(
             "hits": hits,
         }
 
+    def discard_session_history() -> None:
+        nonlocal pending_records
+        pending_records = []
+
+    def commit_session_history() -> None:
+        nonlocal pending_records
+        records, pending_records = pending_records, []
+        if session_history is None:
+            return
+        for point_key, record in records:
+            _store_session_retrieval_history(session_history, point_key, record)
+
+    setattr(search_by_image, "discard_session_history", discard_session_history)
+    setattr(search_by_image, "commit_session_history", commit_session_history)
     return search_by_image
