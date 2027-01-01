@@ -3,12 +3,15 @@ import errno
 import hashlib
 import io
 import json
+import os
+import plistlib
 import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import vip_runtime.runtime_release as runtime_release
 
 from vip_fvs import portable_catalog as catalog
 from vip_fvs import portable_settings as settings
@@ -202,6 +205,35 @@ def test_preview_stale_generation_and_no_preview(tmp_path, monkeypatch, capsys):
     assert code == "NO_PREVIEW"
 
 
+def _stage_automatic_workspace(
+    tmp_path, monkeypatch, *, mismatch_hash=False, wrong_interpreter=False
+):
+    fake_home = tmp_path / "home"
+    fake_home.mkdir(exist_ok=True)
+    monkeypatch.setenv("HOME", str(fake_home))
+    workspace = tmp_path / "workspace"
+    base = workspace / "backups/lib_demo"
+    base.mkdir(parents=True, exist_ok=True)
+    state = workspace / "personal"
+    state.mkdir(parents=True, exist_ok=True)
+    rel = workspace / "runtime/releases/rel-1"
+    app_path = rel / "application"
+    (rel / "launchers").mkdir(parents=True, exist_ok=True)
+    (app_path / "src").mkdir(parents=True, exist_ok=True)
+    (app_path / "experiments").mkdir(parents=True, exist_ok=True)
+    manifest = b'{"release":"rel-1"}\n'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    digest = "0" * 64 if mismatch_hash else hashlib.sha256(manifest).hexdigest()
+    (workspace / "storage").mkdir(parents=True, exist_ok=True)
+    (workspace / "storage/release.json").write_text(
+        json.dumps({"directory": "rel-1", "sha256": digest})
+    )
+    python_path = Path("/nonexistent/other/python") if wrong_interpreter else Path(sys.executable)
+    server = SimpleNamespace(python_executable=python_path, application_path=app_path)
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    return workspace, base, state, fake_home, server
+
+
 @pytest.mark.parametrize(
     "launchctl_exc",
     [
@@ -212,22 +244,136 @@ def test_preview_stale_generation_and_no_preview(tmp_path, monkeypatch, capsys):
 def test_launchctl_failure_emits_launch_agent_failed_and_cleans_plist(
     tmp_path, monkeypatch, capsys, launchctl_exc
 ):
-    fake_home = tmp_path / "home"
-    fake_home.mkdir()
-    monkeypatch.setenv("HOME", str(fake_home))
-    base = tmp_path / "backups/lib_demo"
-    base.mkdir(parents=True)
+    workspace, base, state, fake_home, _ = _stage_automatic_workspace(tmp_path, monkeypatch)
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: (_ for _ in ()).throw(launchctl_exc))
     monkeypatch.setattr(
         settings,
         "request",
-        lambda workspace, args: settings._automatic(base, tmp_path / "personal", True),
+        lambda ws, args: settings._automatic(base, state, True, workspace=workspace),
     )
 
-    code, raw_stderr = _invoke_main(tmp_path, {"action": "automatic"}, monkeypatch, capsys)
+    code, raw_stderr = _invoke_main(workspace, {"action": "automatic"}, monkeypatch, capsys)
     assert code == "LAUNCH_AGENT_FAILED"
     assert str(fake_home) not in raw_stderr
     assert not settings._agent(base).exists()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (True, False, "STORAGE_RELEASE_MISMATCH"),
+        (False, True, "STORAGE_INTERPRETER_MISMATCH"),
+    ],
+)
+def test_automatic_rejects_unverified_release_or_interpreter(
+    tmp_path, monkeypatch, capsys, case
+):
+    mismatch_hash, wrong_interpreter, expected_code = case
+    workspace, base, state, _, _ = _stage_automatic_workspace(
+        tmp_path, monkeypatch, mismatch_hash=mismatch_hash, wrong_interpreter=wrong_interpreter
+    )
+    monkeypatch.setattr(
+        settings,
+        "request",
+        lambda ws, args: settings._automatic(base, state, True, workspace=workspace),
+    )
+    code, raw_stderr = _invoke_main(workspace, {"action": "automatic"}, monkeypatch, capsys)
+    assert code == expected_code
+    assert str(tmp_path) not in raw_stderr
+    assert not settings._agent(base).exists()
+
+
+def test_automatic_writes_pinned_0600_plist_and_disables_cleanly(tmp_path, monkeypatch):
+    workspace, base, state, _, server = _stage_automatic_workspace(tmp_path, monkeypatch)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv))
+
+    settings._automatic(base, state, True, workspace=workspace)
+    agent_path = settings._agent(base)
+    assert agent_path.stat().st_mode & 0o777 == 0o600
+    plist = plistlib.loads(agent_path.read_bytes())
+    assert plist["WorkingDirectory"] == str(server.application_path)
+    assert plist["ProgramArguments"][:5] == [sys.executable, "-I", "-B", "-u", "-c"]
+    assert "PYTHONPATH" not in plist["EnvironmentVariables"]
+    assert calls == [["/bin/launchctl", "bootstrap", f"gui/{os.getuid()}", str(agent_path)]]
+
+    settings._automatic(base, state, False, workspace=workspace)
+    assert not agent_path.exists()
+    assert calls[-1] == ["/bin/launchctl", "bootout", f"gui/{os.getuid()}", str(agent_path)]
+
+
+def _symlink_agent(agent_path, tmp_path):
+    target = tmp_path / "other.plist"
+    target.write_bytes(agent_path.read_bytes())
+    agent_path.unlink()
+    agent_path.symlink_to(target)
+
+
+def _fake_wrong_owner(agent_path, monkeypatch):
+    agent_inode = agent_path.stat().st_ino
+    real_fstat = os.fstat
+
+    def patched_fstat(fd):
+        info = real_fstat(fd)
+        if info.st_ino == agent_inode:
+            return SimpleNamespace(st_mode=info.st_mode, st_uid=os.getuid() + 1)
+        return info
+
+    monkeypatch.setattr(os, "fstat", patched_fstat)
+
+
+def _mutate_plist_field(agent_path, key, updater):
+    config = plistlib.loads(agent_path.read_bytes())
+    config[key] = updater(config[key])
+    agent_path.write_bytes(plistlib.dumps(config))
+
+
+def _tamper_agent(agent_path, tamper_kind, monkeypatch, tmp_path):
+    actions = {
+        "symlink": lambda: _symlink_agent(agent_path, tmp_path),
+        "group_readable": lambda: agent_path.chmod(0o640),
+        "world_readable": lambda: agent_path.chmod(0o604),
+        "wrong_owner": lambda: _fake_wrong_owner(agent_path, monkeypatch),
+        "label": lambda: _mutate_plist_field(agent_path, "Label", lambda _: "local.vip.backup.x"),
+        "program_arguments": lambda: _mutate_plist_field(
+            agent_path, "ProgramArguments", lambda args: [*args, "--extra"]
+        ),
+        "environment_variables": lambda: _mutate_plist_field(
+            agent_path, "EnvironmentVariables", lambda env: {**env, "PYTHONPATH": "/evil"}
+        ),
+    }
+    actions[tamper_kind]()
+
+
+@pytest.mark.parametrize(
+    "tamper_kind",
+    [
+        "symlink",
+        "group_readable",
+        "world_readable",
+        "wrong_owner",
+        "label",
+        "program_arguments",
+        "environment_variables",
+    ],
+)
+def test_automatic_rejects_tampered_or_unsafe_existing_plist(
+    tmp_path, monkeypatch, capsys, tamper_kind
+):
+    workspace, base, state, _, _ = _stage_automatic_workspace(tmp_path, monkeypatch)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: None)
+    settings._automatic(base, state, True, workspace=workspace)
+    agent_path = settings._agent(base)
+    _tamper_agent(agent_path, tamper_kind, monkeypatch, tmp_path)
+
+    monkeypatch.setattr(
+        settings,
+        "request",
+        lambda ws, args: settings._automatic(base, state, False, workspace=workspace),
+    )
+    code, raw_stderr = _invoke_main(workspace, {"action": "automatic"}, monkeypatch, capsys)
+    assert code == "INVALID_AGENT"
+    assert str(tmp_path) not in raw_stderr
 
 
 @pytest.mark.parametrize(

@@ -401,16 +401,45 @@ def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path)
     ]
 
 
+def _stage_backup_agent_release(
+    monkeypatch,
+    workspace: Path,
+    *,
+    sha_override: str | None = None,
+    python_path: Path | None = None,
+):
+    rel = workspace / "runtime/releases/rel-1"
+    app_path = rel / "application"
+    (rel / "launchers").mkdir(parents=True, exist_ok=True)
+    (app_path / "src").mkdir(parents=True, exist_ok=True)
+    (app_path / "experiments").mkdir(parents=True, exist_ok=True)
+    manifest = b'{"release": "rel-1"}'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    digest = hashlib.sha256(manifest).hexdigest() if sha_override is None else sha_override
+    storage = workspace / "storage"
+    storage.mkdir(parents=True, exist_ok=True)
+    pin_path = storage / "release.json"
+    pin_path.write_text(json.dumps({"directory": "rel-1", "sha256": digest}), encoding="utf-8")
+    server = SimpleNamespace(
+        python_executable=Path(sys.executable) if python_path is None else python_path,
+        application_path=app_path,
+    )
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    return server, pin_path
+
+
 def _make_backup_agent_inputs(tmp_path: Path):
-    vault = tmp_path / "vault_dir"
-    vault.mkdir()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir(mode=0o700)
+    vault = workspace / "vault_dir"
+    vault.mkdir(mode=0o700)
     (vault / "vault").write_bytes(b"sqlite-placeholder")
-    state = tmp_path / "state"
-    state.mkdir()
-    key = tmp_path / "publisher.key"
+    state = workspace / "personal"
+    state.mkdir(mode=0o700)
+    key = workspace / "publisher.key"
     key.write_bytes(b"k" * 32)
     output = tmp_path / "local.vip.backup.home.plist"
-    return vault, state, key, output
+    return workspace, vault, state, key, output
 
 
 def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> list[str]:
@@ -427,10 +456,43 @@ def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> lis
     ]
 
 
-def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
-    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+def _make_open_tracer(real_open, ops: list[str]):
+    def trace_open(path, flags, mode=0o777, *args, **kwargs):
+        if flags & os.O_CREAT:
+            expected_flags = os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW
+            assert flags & expected_flags == expected_flags
+            assert mode == 0o600
+            ops.append("open_excl_0600")
+        return real_open(path, flags, mode, *args, **kwargs)
+
+    return trace_open
+
+
+def _trace_atomic_write(monkeypatch) -> list[str]:
+    ops: list[str] = []
+    real_open, real_fsync, real_replace = os.open, os.fsync, os.replace
+    monkeypatch.setattr(os, "open", _make_open_tracer(real_open, ops))
+    monkeypatch.setattr(os, "fsync", lambda fd: (ops.append("fsync"), real_fsync(fd))[1])
+    monkeypatch.setattr(
+        os, "replace", lambda src, dst: (ops.append("replace"), real_replace(src, dst))[1]
+    )
+    return ops
+
+
+def test_backup_agent_generates_pinned_isolated_0600_plist(monkeypatch, tmp_path):
+    workspace, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    server, pin_path = _stage_backup_agent_release(monkeypatch, workspace)
+    ops = _trace_atomic_write(monkeypatch)
+    argv = [
+        *_backup_agent_argv(vault, state, key, output),
+        "--release-pin",
+        str(pin_path),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
     vip_backup_agent.main()
+
+    assert output.stat().st_mode & 0o777 == 0o600
+    assert ops[:3] == ["open_excl_0600", "fsync", "replace"]
     plist = plistlib.loads(output.read_bytes())
     assert plist["Label"] == "local.vip.backup.home"
     assert plist["RunAtLoad"] is True
@@ -438,14 +500,11 @@ def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
     assert plist["ThrottleInterval"] == 60
     assert plist["ProcessType"] == "Background"
     assert plist["Umask"] == 0o077
-    assert plist["WorkingDirectory"] == str(REPO_ROOT)
-    assert plist["ProgramArguments"] == [
-        sys.executable,
-        "-B",
-        "-s",
-        "-u",
-        "-m",
-        "vip_fvs.portable_backup",
+    assert plist["WorkingDirectory"] == str(server.application_path)
+    assert plist["ProgramArguments"][:5] == [sys.executable, "-I", "-B", "-u", "-c"]
+    assert plist["ProgramArguments"][6:] == [
+        str(server.application_path / "src"),
+        str(server.application_path / "experiments"),
         "--vault",
         str(vault.absolute()),
         "watch",
@@ -454,16 +513,41 @@ def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
         "--key",
         str(key.absolute()),
     ]
-    assert plist["EnvironmentVariables"]["PYTHONPATH"] == ":".join(
-        str(REPO_ROOT / folder) for folder in ("src", "experiments", "scripts")
+    assert "PYTHONPATH" not in plist["EnvironmentVariables"]
+    assert plist["EnvironmentVariables"] == {
+        "VIP_WORKSPACE": str(workspace.absolute()),
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "HF_HUB_DISABLE_TELEMETRY": "1",
+        "DO_NOT_TRACK": "1",
+        "TOKENIZERS_PARALLELISM": "false",
+    }
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("0" * 64, None, "STORAGE_RELEASE_MISMATCH"),
+        (None, Path("/nonexistent/other/python"), "STORAGE_INTERPRETER_MISMATCH"),
+    ],
+)
+def test_backup_agent_rejects_unverified_release_or_interpreter(monkeypatch, tmp_path, case):
+    sha_override, python_path, expected_error = case
+    workspace, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    _stage_backup_agent_release(
+        monkeypatch, workspace, sha_override=sha_override, python_path=python_path
     )
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(RuntimeError, match=expected_error):
+        vip_backup_agent.main()
+    assert not output.exists()
 
 
 @pytest.mark.parametrize(
     "bad_name", ["wrong.prefix.home.plist", "local.vip.backup.home.xml"]
 )
 def test_backup_agent_rejects_bad_plist_name(monkeypatch, tmp_path, bad_name, capsys):
-    vault, state, key, _ = _make_backup_agent_inputs(tmp_path)
+    _, vault, state, key, _ = _make_backup_agent_inputs(tmp_path)
     argv = _backup_agent_argv(vault, state, key, tmp_path / bad_name)
     monkeypatch.setattr(sys, "argv", argv)
     with pytest.raises(SystemExit) as exc:
@@ -474,7 +558,7 @@ def test_backup_agent_rejects_bad_plist_name(monkeypatch, tmp_path, bad_name, ca
 
 @pytest.mark.parametrize("missing", ["vault", "state", "key"])
 def test_backup_agent_rejects_missing_paths(monkeypatch, tmp_path, missing, capsys):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    _, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
     removals = {
         "vault": lambda: (vault / "vault").unlink(),
         "state": state.rmdir,
@@ -488,8 +572,74 @@ def test_backup_agent_rejects_missing_paths(monkeypatch, tmp_path, missing, caps
     assert "Missing vault, state or signing key" in capsys.readouterr().err
 
 
+def _make_symlink(link: Path, target: Path) -> Path:
+    link.symlink_to(target)
+    return link
+
+
+def _symlink_vault_db(vault: Path, tmp_path: Path) -> Path:
+    real_db = tmp_path / "real_vault_db"
+    real_db.write_bytes(b"db")
+    (vault / "vault").unlink()
+    (vault / "vault").symlink_to(real_db)
+    return vault
+
+
+@pytest.mark.parametrize(
+    "target", ["vault", "vault_db", "state", "key", "output", "output_parent"]
+)
+def test_backup_agent_rejects_symlinked_paths(monkeypatch, tmp_path, target):
+    workspace, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    _stage_backup_agent_release(monkeypatch, workspace)
+    mutators = {
+        "vault": lambda: (_make_symlink(tmp_path / "vault_link", vault), state, key, output),
+        "vault_db": lambda: (_symlink_vault_db(vault, tmp_path), state, key, output),
+        "state": lambda: (vault, _make_symlink(tmp_path / "state_link", state), key, output),
+        "key": lambda: (vault, state, _make_symlink(tmp_path / "key_link", key), output),
+        "output": lambda: (
+            vault,
+            state,
+            key,
+            _make_symlink(output, tmp_path / "redirected.plist"),
+        ),
+        "output_parent": lambda: (
+            vault,
+            state,
+            key,
+            _make_symlink(tmp_path / "out_dir_link", tmp_path) / "local.vip.backup.home.plist",
+        ),
+    }
+    vault, state, key, output = mutators[target]()
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
+
+
+def _replace_with_dir(path: Path) -> None:
+    path.unlink()
+    path.mkdir(mode=0o700)
+
+
+@pytest.mark.parametrize("kind", ["non_regular_key", "non_regular_vault_db", "public_key"])
+def test_backup_agent_rejects_non_regular_or_non_private_inputs(monkeypatch, tmp_path, kind):
+    workspace, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    _stage_backup_agent_release(monkeypatch, workspace)
+    mutators = {
+        "non_regular_key": lambda: _replace_with_dir(key),
+        "non_regular_vault_db": lambda: _replace_with_dir(vault / "vault"),
+        "public_key": lambda: key.chmod(0o644),
+    }
+    mutators[kind]()
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
+
+
 def test_backup_agent_rejects_existing_output(monkeypatch, tmp_path):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    workspace, vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    _stage_backup_agent_release(monkeypatch, workspace)
     output.write_bytes(b"existing")
     monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
     with pytest.raises(FileExistsError):
