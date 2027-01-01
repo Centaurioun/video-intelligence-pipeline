@@ -2,6 +2,7 @@
 from copy import copy
 
 from . import portable_catalog as catalog
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_publication import PublicationDigestMismatch, completed_generation, search
 from .personal_mcp_search import McpSessionScope, mcp_list_libraries, mcp_search
 from .personal_overview import overview
@@ -20,21 +21,24 @@ class _ReadRegistry:
         return self.readers.get(key) or self.live.get(key)
 
 
-def _live_visual(view, ids, op, args):
+def _live_visual(view, ids, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
-    result = overview(view, ids, op, args)
+    result = overview(view, ids, op, args, policy=getattr(ctx, "effective_policy", None))
+    generation = completed_generation(view.index, key, view.jobs)[0].sha256
     if not view.is_authorized(view.registry.get(key)):
         raise ValueError("LIBRARY_SCOPE_DENIED")
-    if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
-        raise ValueError("STALE_GENERATION")
+    if generation != args["generation"]:
+        raise PersonalMcpDomainError("STALE_GENERATION")
     return result
 
 
-def _reader_detail(view, readers, op, args):
+def _reader_detail(view, readers, ctx):
+    op, args = ctx.operation, ctx.args
     key = args["library_id"]
     root = catalog.open_reader(view.state.parent, key, mcp=True, visual=op in _VISUAL)
     if op in _VISUAL:
-        result = overview(view, readers, op, args, snapshot=root)
+        result = overview(view, readers, op, args, snapshot=root, policy=getattr(ctx, "effective_policy", None))
     else:
         manifest, identity, _ = catalog.inspect(root)
         result = dict(status="OK", library_id=key, state="COMPLETE", can_index=False,
@@ -55,13 +59,29 @@ def _combined_search(workspace, readers, policy):
     return combined
 
 
+def _single_reader(workspace, key, policy):
+    if not isinstance(key, str) or not policy.allows_library(key):
+        return {}
+    item = catalog.get_reader(workspace, key)
+    if item is not None and item.search:
+        return {key: item}
+    return {}
+
+
+def _authorized_readers(workspace, key, policy):
+    if key is not None:
+        return _single_reader(workspace, key, policy)
+    return {k: v for k, v in catalog.listing(workspace).items()
+            if v.search and policy.allows_library(k)}
+
+
 def _run_reader_dispatch(view, ids, readers, ctx):
     op, args, policy = ctx.operation, ctx.args, ctx.session_policy
     workspace = view.state.parent
 
     def authorized(item):
         if isinstance(item, catalog.Reader):
-            return catalog.listing(workspace).get(item.library_id) == item
+            return catalog.get_reader(workspace, item.library_id) == item
         return view.is_authorized(item)
 
     service = copy(view)
@@ -73,7 +93,7 @@ def _run_reader_dispatch(view, ids, readers, ctx):
     elif op == "library_search":
         result = mcp_search(service, scope, _combined_search(workspace, readers, policy), args)
     else:
-        result = _reader_detail(view, readers, op, args)
+        result = _reader_detail(view, readers, ctx)
     if not all(authorized(item) for item in readers.values()):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     return result
@@ -84,11 +104,15 @@ def dispatch(view, ids, ctx):
     if op not in (*_VISUAL, "library_list", "library_status", "library_search"):
         return None
     key = args.get("library_id")
-    if key is not None and key in ids:
-        return _live_visual(view, ids, op, args) if op in _VISUAL else None
-    readers = {k: v for k, v in catalog.listing(view.state.parent).items()
-               if v.search and policy.allows_library(k)}
-    if not readers or (key is not None and key not in readers):
+    if isinstance(key, str) and key in ids:
+        return _live_visual(view, ids, ctx) if op in _VISUAL else None
+    # A root-scoped client must not enumerate or route through imported readers.
+    if getattr(view, "allowed", None) is not None:
+        if key is not None or op in _VISUAL:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        return None
+    readers = _authorized_readers(view.state.parent, key, policy)
+    if not readers:
         if op in _VISUAL:
             raise ValueError("LIBRARY_SCOPE_DENIED")
         return None

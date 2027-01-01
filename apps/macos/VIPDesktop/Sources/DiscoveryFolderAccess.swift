@@ -60,8 +60,9 @@ extension DiscoveryModel {
         libraryID: String? = nil,
         advancePromptQueue: Bool = true
     ) -> Bool {
-        let key = (libraryID?.isEmpty == false ? libraryID! : url.standardizedFileURL.path)
+        let key = libraryID ?? url.standardizedFileURL.path
         let slot = SecurityScopedBookmarkSlot.personalLibrary(key)
+        guard libraryID == nil || !slot.isTemporaryLibrarySlot else { return false }
         do {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
@@ -72,23 +73,23 @@ extension DiscoveryModel {
             ensureBridgeAccessLease()
             return true
         } catch {
+            if slot.isTemporaryLibrarySlot {
+                removePersonalLibraryBookmark(forKey: key)
+                return false
+            }
             bookmarkStore.markReauthorizationRequired(
                 for: slot,
                 reason: "Could not persist access for \(url.lastPathComponent)."
             )
-            slotStates[slot] = bookmarkStore.state(for: slot)
+            syncSlotStateAndPromptIfNeeded(slot)
             return false
         }
     }
 
     func rekeyPersonalLibraryBookmark(for url: URL, to libraryID: String) {
+        defer { removePersonalLibraryBookmark(forKey: url.standardizedFileURL.path) }
         let trimmedID = libraryID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedID.isEmpty else { return }
-        let tempKey = url.standardizedFileURL.path
-        guard authorizePersonalLibraryURL(url, libraryID: trimmedID) else { return }
-        if tempKey != trimmedID {
-            removePersonalLibraryBookmark(forKey: tempKey)
-        }
+        authorizePersonalLibraryURL(url, libraryID: trimmedID)
     }
 
     func removePersonalLibraryBookmark(forKey key: String) {
@@ -104,62 +105,116 @@ extension DiscoveryModel {
     func reauthorizePersonalLibrary(
         _ id: String,
         url: URL,
-        onRelinked: (@MainActor (ManagedLibraryReply) -> Void)? = nil
+        enqueuePromptOnFailure: Bool = true,
+        onRelinked: (@MainActor (ManagedLibraryReply?) -> Void)? = nil
     ) async -> Bool {
         guard !isReauthorizing else { return false }
         let slot = SecurityScopedBookmarkSlot.personalLibrary(id)
         isReauthorizing = true
         defer { isReauthorizing = false }
 
-        let stagedBookmarkData: Data
-        do {
-            stagedBookmarkData = try bookmarkStore.createStagedBookmarkData(for: url)
-        } catch {
-            let reason = "Could not persist access for \(slot.displayName)."
-            enqueueReauthorizationPrompt(slot: slot, message: reason)
-            status = reason
+        guard let stagedBookmarkData = stagePersonalLibraryBookmark(
+            for: url,
+            slot: slot,
+            enqueuePromptOnFailure: enqueuePromptOnFailure
+        ) else {
             return false
         }
 
-        let stagedAccessLease = accessManager.acquire(url: url, requireAccess: false)
-        defer { stagedAccessLease?.release() }
+        guard let stagedAccessLease = accessManager.acquire(
+            url: url, requireAccess: isCurrentProcessKernelSandboxed()
+        ) else {
+            recordReauthorizationFailure(
+                slot: slot, message: "Could not access the selected library folder.",
+                enqueuePrompt: enqueuePromptOnFailure
+            )
+            return false
+        }
+        defer { stagedAccessLease.release() }
 
         do {
-            _ = try await manageLibrary(.library_relink, [
+            let relinked = try await manageLibrary(.library_relink, [
                 "library_id": id,
                 "path": url.path,
             ])
+            guard relinked.library_id == id else { throw BridgeError.invalidPayload }
         } catch {
-            let failureMessage = personalLibraryErrorMessage(error)
-            enqueueReauthorizationPrompt(slot: slot, message: failureMessage)
-            status = failureMessage
+            recordReauthorizationFailure(
+                slot: slot,
+                message: personalLibraryErrorMessage(error),
+                enqueuePrompt: enqueuePromptOnFailure
+            )
             return false
         }
 
+        commitRelinkedPersonalLibrary(stagedBookmarkData, for: url, slot: slot)
+        await refreshRelinkedPersonalLibraryStatus(id, url: url, slot: slot, onRelinked: onRelinked)
+        return true
+    }
+
+    private func stagePersonalLibraryBookmark(
+        for url: URL,
+        slot: SecurityScopedBookmarkSlot,
+        enqueuePromptOnFailure: Bool
+    ) -> Data? {
+        do {
+            return try bookmarkStore.createStagedBookmarkData(for: url)
+        } catch {
+            recordReauthorizationFailure(
+                slot: slot,
+                message: "Could not persist access for \(slot.displayName).",
+                enqueuePrompt: enqueuePromptOnFailure
+            )
+            return nil
+        }
+    }
+
+    private func recordReauthorizationFailure(
+        slot: SecurityScopedBookmarkSlot,
+        message: String,
+        enqueuePrompt: Bool
+    ) {
+        if enqueuePrompt {
+            enqueueReauthorizationPrompt(slot: slot, message: message)
+        }
+        status = message
+    }
+
+    private func commitRelinkedPersonalLibrary(
+        _ stagedBookmarkData: Data,
+        for url: URL,
+        slot: SecurityScopedBookmarkSlot
+    ) {
         bookmarkStore.commitStagedBookmarkData(stagedBookmarkData, for: url, slot: slot)
         resolvedBookmarkURLs[slot] = url
         slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
         ensureBridgeAccessLease()
         completeReauthorizationPrompt(for: slot)
+    }
 
+    private func refreshRelinkedPersonalLibraryStatus(
+        _ id: String,
+        url: URL,
+        slot: SecurityScopedBookmarkSlot,
+        onRelinked: (@MainActor (ManagedLibraryReply?) -> Void)?
+    ) async {
         do {
             let refreshedStatus = try await manageLibrary(.library_status, [
                 "library_id": id,
             ])
             try refreshedStatus.validateStatus(for: id)
-            onRelinked?(refreshedStatus)
             status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
-            return true
+            onRelinked?(refreshedStatus)
         } catch {
             let refreshMessage = personalLibraryErrorMessage(error)
             status = "Reauthorized and relinked \(slot.displayName), but status refresh failed: \(refreshMessage)"
-            return true
+            onRelinked?(nil)
         }
     }
 
     func reauthorizeSlot(
         _ slot: SecurityScopedBookmarkSlot,
-        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)? = nil
+        onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)? = nil
     ) {
         if let choose = startupPicker(for: slot) {
             choose()
@@ -212,7 +267,7 @@ extension DiscoveryModel {
     }
 
     private func promptForLibraryAccess(
-        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply) -> Void)?
+        _ id: String, _ onPersonalLibraryRelinked: (@MainActor (String, ManagedLibraryReply?) -> Void)?
     ) {
         if let url = presentOpenPanel(
             title: "Reauthorize Personal Library Folder",

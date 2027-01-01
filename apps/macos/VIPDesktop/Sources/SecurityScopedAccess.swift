@@ -23,6 +23,13 @@ enum SecurityScopedBookmarkSlot: Hashable, Sendable {
     case projectRoot
     case personalLibrary(String)
 
+    // A folder selected for creation has no library ID until the bridge replies.
+    // Its path is only a lookup key for this process, never a recovery identity.
+    var isTemporaryLibrarySlot: Bool {
+        guard case .personalLibrary(let id) = self else { return false }
+        return id.contains("/") || id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var storageKey: String {
         switch self {
         case .workspaceRoot: "workspaceRoot"
@@ -38,6 +45,10 @@ enum SecurityScopedBookmarkSlot: Hashable, Sendable {
 
     var defaultsKey: String {
         "vip.desktop.security-bookmarks.v1.\(storageKey)"
+    }
+
+    var reauthorizationReasonDefaultsKey: String {
+        "vip.desktop.security-bookmarks.v1.reauth.\(storageKey)"
     }
 
     var displayName: String {
@@ -171,7 +182,8 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         writeDataLocked(data, for: slot)
-        if case .personalLibrary(let id) = slot {
+        defaults?.removeObject(forKey: slot.reauthorizationReasonDefaultsKey)
+        if case .personalLibrary(let id) = slot, !slot.isTemporaryLibrarySlot {
             registerPersonalLibraryIDLocked(id)
         }
         states[slot] = .authorized(path: url.standardizedFileURL.path)
@@ -203,7 +215,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
             try recordResolution(resolved, for: slot)
             return resolved.url
         } catch {
-            clearBookmarkOnFailure(
+            markReauthorizationRequired(
                 for: slot,
                 reason: "\(slot.displayName) access expired or target moved; reselect via Open Panel."
             )
@@ -222,6 +234,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
             }
             writeDataLocked(refreshed, for: slot)
         }
+        defaults?.removeObject(forKey: slot.reauthorizationReasonDefaultsKey)
         states[slot] = .authorized(path: resolved.url.standardizedFileURL.path)
     }
 
@@ -229,6 +242,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         deleteDataLocked(for: slot)
+        defaults?.removeObject(forKey: slot.reauthorizationReasonDefaultsKey)
         if case .personalLibrary(let id) = slot {
             unregisterPersonalLibraryIDLocked(id)
         }
@@ -241,13 +255,27 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         if let state = states[slot] {
             return state
         }
-        return readDataLocked(for: slot) == nil ? .notConfigured : .persistedUnresolved
+        if readDataLocked(for: slot) != nil {
+            return .persistedUnresolved
+        }
+        if let reason = defaults?.string(forKey: slot.reauthorizationReasonDefaultsKey) {
+            return .reauthorizationRequired(reason: reason)
+        }
+        return .notConfigured
     }
 
     func markReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {
+        guard !slot.isTemporaryLibrarySlot else {
+            removeBookmark(for: slot)
+            return
+        }
         lock.lock()
         defer { lock.unlock() }
         deleteDataLocked(for: slot)
+        defaults?.set(reason, forKey: slot.reauthorizationReasonDefaultsKey)
+        if case .personalLibrary(let id) = slot {
+            registerPersonalLibraryIDLocked(id)
+        }
         states[slot] = .reauthorizationRequired(reason: reason)
     }
 
@@ -260,22 +288,15 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         return transientPersonalIDs
     }
 
-    private func clearBookmarkOnFailure(for slot: SecurityScopedBookmarkSlot, reason: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        deleteDataLocked(for: slot)
-        states[slot] = .reauthorizationRequired(reason: reason)
-    }
-
     private func readDataLocked(for slot: SecurityScopedBookmarkSlot) -> Data? {
-        if let defaults {
+        if let defaults, !slot.isTemporaryLibrarySlot {
             return defaults.data(forKey: slot.defaultsKey)
         }
         return transientData[slot.defaultsKey]
     }
 
     private func writeDataLocked(_ data: Data, for slot: SecurityScopedBookmarkSlot) {
-        if let defaults {
+        if let defaults, !slot.isTemporaryLibrarySlot {
             defaults.set(data, forKey: slot.defaultsKey)
         } else {
             transientData[slot.defaultsKey] = data
@@ -283,11 +304,8 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
     }
 
     private func deleteDataLocked(for slot: SecurityScopedBookmarkSlot) {
-        if let defaults {
-            defaults.removeObject(forKey: slot.defaultsKey)
-        } else {
-            transientData.removeValue(forKey: slot.defaultsKey)
-        }
+        defaults?.removeObject(forKey: slot.defaultsKey)
+        transientData.removeValue(forKey: slot.defaultsKey)
     }
 
     private func registerPersonalLibraryIDLocked(_ id: String) {

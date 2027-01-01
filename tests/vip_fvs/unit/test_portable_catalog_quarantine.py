@@ -220,7 +220,10 @@ def test_legacy_workspace_without_catalog_scans_and_writes_on_next_mutation(tmp_
     catalog_file.unlink()
 
     assert list(pc.listing(tmp_path)) == [alias]
-    pc.set_permissions(tmp_path, alias, True, False)
+    pc.set_permissions(
+        tmp_path, alias, True, False,
+        expected_revision=pc.get_reader(tmp_path, alias).revision,
+    )
     assert catalog_file.is_file()
     doc = json.loads(catalog_file.read_text())
     assert doc["readers"][alias]["visual"] is False
@@ -234,7 +237,11 @@ def test_authoritative_control_revocation_overrides_stale_catalog(tmp_path, monk
     catalog_file = tmp_path / "readers" / "catalog.json"
     stale_manifest = catalog_file.read_bytes()
 
-    pc.set_permissions(tmp_path, alias, False, False, remove=remove)
+    pc.set_permissions(
+        tmp_path, alias, False, False,
+        expected_revision=pc.get_reader(tmp_path, alias).revision,
+        remove=remove,
+    )
     catalog_file.write_bytes(stale_manifest)
 
     assert alias not in pc.grants(tmp_path)
@@ -258,7 +265,11 @@ def test_desktop_status_reports_healthy_and_quarantined_readers(tmp_path, monkey
     healthy = _seed_reader(tmp_path, monkeypatch, name="Healthy", lib_char="1")
     damaged = _seed_reader(tmp_path, monkeypatch, name="Damaged", lib_char="2")
     removed = _seed_reader(tmp_path, monkeypatch, name="Removed", lib_char="3")
-    pc.set_permissions(tmp_path, removed, False, False, remove=True)
+    pc.set_permissions(
+        tmp_path, removed, False, False,
+        expected_revision=pc.get_reader(tmp_path, removed).revision,
+        remove=True,
+    )
 
     (tmp_path / "readers" / damaged / "control").write_text("{broken")
     (tmp_path / "readers" / _STRAY_ID).mkdir()
