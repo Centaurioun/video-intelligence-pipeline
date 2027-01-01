@@ -215,7 +215,9 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
             client = PersonalModelExecutionClient(socket, release, client_id="query")
             try:
                 result = search(index, key, jobs, client, "example", top_k=5)
-                assert len({h["occurrence_id"] for h in result["hits"]}) == 2
+                assert len(result["hits"]) == 1
+                hit = result["hits"][0]
+                assert len({hit["occurrence_id"], *hit["duplicate_occurrence_ids"]}) == 2
             finally:
                 client.close()
         finally:
