@@ -1029,6 +1029,92 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testCatalogPaginationWithoutExplicitFilterPreservesActiveFilter() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, offset: 0, labelPrefix: "ballet-p1-")],
+            [try mediaCatalogFrame(itemCount: 10, declaredCount: 60, offset: 50, labelPrefix: "ballet-p2-")],
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, offset: 0, labelPrefix: "ballet-p1-again-")],
+        ])
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+
+        var filter = LibraryPageFilter()
+        filter.text = "ballet"
+        filter.sourceAvailability = "PRESENT"
+        filter.indexEvidenceState = "INDEXED"
+        filter.contactSheetAvailability = "READY"
+        let expectedFilterArgs = [
+            "text": "ballet",
+            "presence": "PRESENT",
+            "index_state": "INDEXED",
+            "preview_state": "READY",
+        ]
+
+        model.loadLibraryCatalog(filter: filter)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilter, filter)
+        XCTAssertEqual(model.libraryCatalogPage.offset, 0)
+
+        model.loadLibraryCatalog(direction: .next)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilter, filter)
+        XCTAssertEqual(model.libraryCatalogPage.offset, 50)
+        XCTAssertEqual(model.libraryCatalogItems.first?.label, "ballet-p2-0.mov")
+        let nextRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual(nextRequest["operation"] as? String, "media_catalog")
+        XCTAssertEqual((nextRequest["arguments"] as? [String: Any])?["offset"] as? Int, 50)
+        XCTAssertEqual((nextRequest["arguments"] as? [String: Any])?["filter"] as? [String: String], expectedFilterArgs)
+
+        model.loadLibraryCatalog(direction: .previous)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilter, filter)
+        XCTAssertEqual(model.libraryCatalogPage.offset, 0)
+        XCTAssertEqual(model.libraryCatalogItems.first?.label, "ballet-p1-again-0.mov")
+        let previousRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual(previousRequest["operation"] as? String, "media_catalog")
+        XCTAssertEqual((previousRequest["arguments"] as? [String: Any])?["offset"] as? Int, 0)
+        XCTAssertEqual((previousRequest["arguments"] as? [String: Any])?["filter"] as? [String: String], expectedFilterArgs)
+        XCTAssertEqual(child.requests.count, 3)
+    }
+
+    @MainActor
+    func testStartupSettingsChangeClearsLibraryCatalogFilter() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, labelPrefix: "filtered-")],
+            [try mediaCatalogFrame(itemCount: 2, declaredCount: 2, labelPrefix: "unfiltered-")],
+        ])
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
+
+        var filter = LibraryPageFilter()
+        filter.text = "filtered"
+        filter.sourceAvailability = "PRESENT"
+        filter.indexEvidenceState = "INDEXED"
+        filter.contactSheetAvailability = "READY"
+        model.loadLibraryCatalog(filter: filter)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilter, filter)
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["filtered-0.mov"])
+
+        model.projectRoot = "/replacement-startup-context"
+
+        XCTAssertEqual(model.libraryCatalogFilter, LibraryPageFilter())
+        XCTAssertTrue(model.libraryCatalogFilter.isEmpty)
+        XCTAssertTrue(model.libraryCatalogItems.isEmpty)
+        XCTAssertEqual(model.libraryCatalogPage, .initial)
+        XCTAssertNil(model.libraryCatalogDeclaredCount)
+        XCTAssertNil(model.libraryCatalogFilteredCount)
+
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+        let reloadRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual(reloadRequest["operation"] as? String, "media_catalog")
+        XCTAssertEqual((reloadRequest["arguments"] as? [String: Any])?["offset"] as? Int, 0)
+        XCTAssertEqual((reloadRequest["arguments"] as? [String: Any])?["filter"] as? [String: String], [:])
+        XCTAssertEqual(model.libraryCatalogFilter, LibraryPageFilter())
+    }
+
+    @MainActor
     func testCatalogFailureDoesNotFallBackToLegacyLibrary() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try wireFrame(

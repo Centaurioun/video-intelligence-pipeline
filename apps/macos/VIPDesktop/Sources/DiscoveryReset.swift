@@ -26,6 +26,7 @@ extension DiscoveryModel {
         libraryCatalogPage = .initial
         libraryCatalogDeclaredCount = nil
         libraryCatalogFilteredCount = nil
+        libraryCatalogFilter = LibraryPageFilter()
         libraryCatalogNextOffset = nil
         libraryCatalogScope = .unobserved
         selectedLibraryCatalogKey = nil

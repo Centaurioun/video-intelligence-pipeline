@@ -62,14 +62,18 @@ struct LibraryWorkspaceView: View {
                         availabilityMenu("Presence", selection: $filter.sourceAvailability, values: ["PRESENT", "MISSING", "UNKNOWN"])
                         availabilityMenu("Index", selection: $filter.indexEvidenceState, values: ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"])
                         availabilityMenu("Preview metadata", selection: $filter.contactSheetAvailability, values: ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"])
-                        Button("Clear filters") { filter = LibraryPageFilter() }.disabled(filter.isEmpty)
+                        Button("Clear filters") {
+                            filter = LibraryPageFilter()
+                            model.loadLibraryCatalog(filter: LibraryPageFilter())
+                        }
+                        .disabled(filter.isEmpty && model.libraryCatalogFilter.isEmpty)
                         Spacer()
                         Text("\(filteredCatalogRows.count) shown · \(model.libraryCatalogFilteredCount.map(String.init) ?? "unknown") filtered · \(model.libraryCatalogDeclaredCount.map(String.init) ?? "unknown") declared")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if filteredCatalogRows.isEmpty {
                         ContentUnavailableView(
-                            filter.isEmpty ? "No catalog entries on this page" : "No catalog entries match the filter",
+                            model.libraryCatalogFilter.isEmpty ? "No catalog entries on this page" : "No catalog entries match the filter",
                             systemImage: "line.3.horizontal.decrease.circle",
                             description: Text("Text filtering matches catalog display names only. Counts describe the declared current manifest, not archive coverage.")
                         )
@@ -83,9 +87,9 @@ struct LibraryWorkspaceView: View {
                         )
                     }
                     HStack {
-                        Button("Previous") { model.loadLibraryCatalog(filter: filter, direction: .previous) }
+                        Button("Previous") { model.loadLibraryCatalog(direction: .previous) }
                             .disabled(model.libraryCatalogPage.requestedOffset(.previous) == nil || model.isWorking)
-                        Button("Next") { model.loadLibraryCatalog(filter: filter, direction: .next) }
+                        Button("Next") { model.loadLibraryCatalog(direction: .next) }
                             .disabled(model.libraryCatalogPage.requestedOffset(.next) == nil || model.isWorking)
                         Text(model.libraryCatalogPage.rangeLabel)
                             .font(.caption).foregroundStyle(.secondary)
@@ -121,9 +125,20 @@ struct LibraryWorkspaceView: View {
             }
         }
         .onAppear {
+            if filter != model.libraryCatalogFilter {
+                filter = model.libraryCatalogFilter
+            }
             if model.libraryCatalogDeclaredCount == nil { model.loadLibraryCatalog(filter: filter) }
         }
-        .onChange(of: filter) { _, value in model.loadLibraryCatalog(filter: value) }
+        .onChange(of: filter) { _, value in
+            guard value != model.libraryCatalogFilter else { return }
+            model.loadLibraryCatalog(filter: value)
+        }
+        .onChange(of: model.libraryCatalogFilter) { _, value in
+            if filter != value {
+                filter = value
+            }
+        }
     }
 
     private func catalogRowPresentation(_ row: LibraryCatalogRow) -> some View {
