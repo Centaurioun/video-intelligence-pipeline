@@ -37,14 +37,28 @@ private struct AllVideosThumbnail: View {
     }
 }
 
+struct LocalTermToggle: View {
+    @Binding var enabled: Bool
+
+    var body: some View {
+        Toggle("Related terms", isOn: $enabled)
+            .toggleStyle(.checkbox)
+            .help("Also search local variants for a single unambiguous ballet term. Longer descriptions stay unchanged.")
+    }
+}
+
 struct DiscoveryReturn {
     let query: String
     let scope: [String]
     let results: [AllVideosMatch]
     let message: String
 
-    func matches(_ text: String, _ currentScope: [String]) -> Bool {
-        query == text && scope == currentScope
+    var expandTerms = false
+    var catalogVersion: String? = nil
+
+    func matches(_ text: String, _ currentScope: [String], expandTerms requested: Bool = false) -> Bool {
+        query == text && scope == currentScope && requested == expandTerms
+            && (!requested || catalogVersion == ManagedLibraryReply.Terms.catalogVersion)
     }
 }
 
@@ -56,6 +70,7 @@ struct AllVideosView: View {
     @Binding var query: String
     let scope: [String]
     @Binding var saved: DiscoveryReturn?
+    @Binding var expandTerms: Bool
     let inspect: (AllVideosMatch) -> Void
     @State private var portableDetail: AllVideosMatch?
     @State private var overviewID: String?
@@ -72,6 +87,7 @@ struct AllVideosView: View {
                 Image(systemName: "magnifyingglass")
                 TextField("Describe a scene, action or subject", text: $query)
                     .textFieldStyle(.roundedBorder).onSubmit { submit() }
+                LocalTermToggle(enabled: $expandTerms)
                 Button("Find moments") { submit() }
                     .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if searching { ProgressView().controlSize(.small) }
@@ -107,11 +123,12 @@ struct AllVideosView: View {
             PortableMomentDetail(match: match, model: model)
         }
         .onAppear {
-            guard let saved, saved.matches(query, scope) else { return }
+            guard let saved, saved.matches(query, scope, expandTerms: expandTerms) else { return }
             results = saved.results
             message = saved.message
         }
         .onChange(of: query) { reset() }
+        .onChange(of: expandTerms) { reset() }
         .task(id: request) {
             guard let token = request else { return }
             await run(token)
@@ -141,6 +158,8 @@ struct AllVideosView: View {
 
     private func run(_ token: UUID) async {
         let text = query
+        let requested = expandTerms
+        var plan: ManagedLibraryReply.Terms?
         var found: [AllVideosMatch] = []
         var missing = 0
         for (library, location) in libraries.map({ ($0, Optional<URL>.none) })
@@ -151,26 +170,33 @@ struct AllVideosView: View {
                 if let location {
                     reply = try await AllVideosMatch.portableReply(location, [
                         "action": "search", "library_id": library.id, "query": text
-                    ])
+                    ], expandTerms: requested)
                 } else {
-                    reply = try await model.manageLibrary(.library_search,
-                        ["library_id": library.id, "query": text, "top_k": 10])
+                    var args: [String: Any] = ["library_id": library.id, "query": text, "top_k": 10]
+                    if requested { args["expand_terms"] = true }
+                    reply = try await model.manageLibrary(.library_search, args)
                 }
                 guard reply.library_id == library.id else { missing += 1; continue }
+                let terms = try reply.verifiedTerms(for: text, requested: requested)
+                if let plan, plan != terms { missing += 1; continue }
+                plan = terms
                 guard let generation = reply.generation, let hits = reply.hits else {
                     missing += 1
                     continue
                 }
                 if reply.coverage == "PARTIAL" { missing += 1 }
                 found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
-            } catch { missing += 1 }
+            } catch is CancellationError { return }
+            catch { missing += 1 }
         }
-        guard !Task.isCancelled, token == request, text == query else { return }
+        guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
         results = AllVideosMatch.ranked(found)
         searching = false
         message = "\(results.count) moments across \(libraries.count + portable.count) folders"
         if missing > 0 { message += " · \(missing) incomplete or unavailable" }
-        saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message)
+        if let plan { message += " · " + plan.summary }
+        saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message,
+                                expandTerms: requested, catalogVersion: plan?.catalog_version)
     }
 }
 
@@ -264,13 +290,15 @@ private struct AllVideosOverview: View {
                 if item.stream_index == match.hit.stream_index { found.append(match.sample(item)) }
             }
             if !Task.isCancelled { samples = found }
-        } catch { samples = [] }
+        } catch is CancellationError { return }
+        catch { samples = [] }
     }
 }
 
 extension AllVideosMatch {
-    static func portableReply(_ workspace: URL, _ arguments: [String: String]) async throws -> ManagedLibraryReply {
-        let data = try await VIPStorage.request(workspace, arguments)
+    static func portableReply(_ workspace: URL, _ arguments: [String: String],
+                              expandTerms: Bool = false) async throws -> ManagedLibraryReply {
+        let data = try await VIPStorage.request(workspace, arguments, expandTerms: expandTerms)
         try Task.checkCancellation()
         return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
     }
