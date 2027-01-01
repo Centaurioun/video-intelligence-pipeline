@@ -21,6 +21,9 @@ def live_collection(tmp_path, monkeypatch):
     manifest, identity, snapshot = make_fake_frame_generation(fx)
     identity.video_generation_id = "c" * 64
     identity.video_revision_id = "d" * 64
+    identity.video_space_id = "space-synthetic-v1"
+    identity.video_policy_id = "policy-synthetic-v1"
+    identity.runtime_identity = "synthetic"
     monkeypatch.setattr(personal_library_publication, "completed_generation_with_inventory",
                         lambda *_: (manifest, identity, snapshot))
     monkeypatch.setattr(personal_library_publication, "completed_generation", lambda *_: (manifest, identity))
