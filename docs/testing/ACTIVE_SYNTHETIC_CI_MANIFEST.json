@@ -887,6 +887,11 @@
       "rationale": "Synthetic resource-monitor tests use mocked metrics and bounded local child processes; no media, model, or MPS workload."
     },
     {
+      "test_path": "tests/scripts/test_portable_backup_launcher.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/scripts/test_portable_provisioning_scripts.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
