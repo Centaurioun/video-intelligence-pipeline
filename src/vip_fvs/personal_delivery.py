@@ -767,6 +767,21 @@ def reconcile_interrupted_execution(
 
 
 def _run_personal_desktop_surface(state, service) -> None:
+    from ._query_vector_lru import wrap_session_query_client
+
+    # Cache vectors only. Every search still checks authority and the current publication.
+    original = service.client
+    session = wrap_session_query_client(original, "desktop-" + uuid.uuid4().hex)
+    service.client = session
+    try:
+        _serve_personal_desktop(state, service)
+    finally:
+        service.client = original
+        if session is not None:
+            session.clear_cache()
+
+
+def _serve_personal_desktop(state, service) -> None:
     from .bridge import BridgeServer, run_stdio
     from .collections import CollectionStore
     from .personal_preview_adapter import PersonalPreviewService
