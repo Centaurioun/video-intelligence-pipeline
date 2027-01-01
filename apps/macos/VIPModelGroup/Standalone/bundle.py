@@ -1,5 +1,5 @@
 """Prepare the staged app from a verified local signed sandbox template."""
-import json, plistlib, shutil, sys
+import json, plistlib, shutil, subprocess, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent
 tools = here.parent / "Tools"
@@ -17,6 +17,17 @@ for f in (resources/"application").rglob("*.py"):
     source = repo/f.relative_to(resources/"application")
     if source.is_file():
         shutil.copyfile(source,f)
+# A signed template may predate Python modules imported by the new release.
+modules = subprocess.check_output(
+    ["git", "ls-files", "-z", "src/vip_fvs/*.py"], cwd=repo
+).decode().split("\0")
+for module in filter(None, modules):
+    dest = resources / "application" / module
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(repo / module, dest)
+
+
 def render(name,target,edits):
     s=(tools/name).read_text()
     for old,new in edits:
