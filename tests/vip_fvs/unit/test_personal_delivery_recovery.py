@@ -765,6 +765,7 @@ def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
             rev_id = by_name[name]["source_revision_id"]
             hit = next(h for h in search_res["hits"] if h["occurrence_id"] == occ_id)
 
+            assert hit["relative_path"] == name
             # library_playback succeeds for SYNTHETIC identity
             pb = service.desktop("library_playback", {
                 "library_id": lib_id,
@@ -1044,3 +1045,65 @@ def test_delivery_service_library_status_reads_latest_job_once_and_preserves_err
     finally:
         jobs.close()
         registry.close()
+
+
+def test_index_uses_same_owner_as_search_with_separate_state(tmp_path, monkeypatch):
+    from vip_fvs import personal_delivery as delivery
+    from vip_fvs.personal_model_client import PersonalModelExecutionClient
+    from vip_fvs.personal_production import production_release
+    from types import SimpleNamespace
+
+    path = tmp_path / "shared" / "owner.sock"
+    client = PersonalModelExecutionClient(path, production_release(), client_id="desktop")
+    service = delivery.DeliveryService(tmp_path / "private", SimpleNamespace(libraries=lambda: []),
+                                       object(), client, allowed=tmp_path / "videos")
+
+    class ReachedOwner(Exception):
+        pass
+
+    def capture(jobs, key, socket_path, release):
+        assert socket_path == path
+        assert release == production_release()
+        raise ReachedOwner
+
+    monkeypatch.setattr(delivery, "live_index_execution", capture)
+    with pytest.raises(ReachedOwner):
+        service._run_live_index_execution(service.jobs, "job", (None,) * 6)
+
+
+@pytest.mark.parametrize("change", ["generation", "revision", "digest", "path"])
+def test_desktop_search_paths_reject_mixed_identities(monkeypatch, change):
+    from types import SimpleNamespace
+    from vip_fvs import personal_library_publication as publication
+    from vip_fvs.personal_delivery import DeliveryService
+
+    entry = SimpleNamespace(occurrence_id="occ", source_revision_id="rev",
+                            sha256="a" * 64, relative_path="selected.mp4")
+    sealed = SimpleNamespace(sha256="gen"), None, SimpleNamespace(entries=[entry])
+    monkeypatch.setattr(publication, "completed_generation_with_inventory", lambda *_: sealed)
+    service = SimpleNamespace(index=None, jobs=None)
+    hit = dict(occurrence_id="occ", source_revision_id="rev", source_sha256=entry.sha256, relative_path="")
+    result = dict(generation="gen", hits=[hit])
+    if change == "generation":
+        result["generation"] = "old"
+    else:
+        hit[{"revision": "source_revision_id", "digest": "source_sha256", "path": "relative_path"}[change]] = "other"
+    with pytest.raises(ValueError, match="STALE_GENERATION" if change == "generation" else "SOURCE_REVISION_CHANGED"):
+        DeliveryService._desktop_search_paths(service, "library", result)
+    assert hit["relative_path"] != entry.relative_path
+
+
+@pytest.mark.parametrize("cause,expected", [
+    (PermissionError(1, "denied"), "OWNER_ACCESS_DENIED"),
+    (ConnectionRefusedError(), "OWNER_UNAVAILABLE"),
+])
+def test_owner_startup_preserves_permission_denial(cause, expected):
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+    from vip_fvs.personal_delivery import DeliveryService
+
+    startup = Future()
+    error = RuntimeError("OWNER_UNAVAILABLE")
+    error.__cause__ = cause
+    startup.set_exception(error)
+    assert DeliveryService._owner_startup_error(SimpleNamespace(_owner_startup=startup)) == expected
