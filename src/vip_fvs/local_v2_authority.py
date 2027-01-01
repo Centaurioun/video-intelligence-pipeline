@@ -170,6 +170,7 @@ class LocalV2StartupConfig:
     output_trust_status_sha256: str
     config_sha256: str
     canonical_bytes: bytes = field(repr=False, compare=False)
+    release_manifest_sha256: str | None = None
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -185,8 +186,15 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
     expected = _check_digest(expected_config_sha256, "expected startup config digest")
     if type(raw_config) is not bytes or hashlib.sha256(raw_config).hexdigest() != expected:
         raise LocalV2AuthorityDenied("startup config digest mismatch")
-    doc = _canonical_document(raw_config, _STARTUP_CONFIG_FIELDS, "startup config")
-    if doc["schema_id"] != _STARTUP_CONFIG_SCHEMA:
+    fields = _STARTUP_CONFIG_FIELDS
+    try:
+        doc = _canonical_document(raw_config, fields, "startup config")
+    except LocalV2AuthorityDenied:
+        fields = fields | {"release_manifest_sha256"}
+        doc = _canonical_document(raw_config, fields, "startup config")
+    schema = ("vip_fvs.local_v2_startup_config.v2" if "release_manifest_sha256" in fields
+              else _STARTUP_CONFIG_SCHEMA)
+    if doc["schema_id"] != schema:
         raise LocalV2AuthorityDenied("unsupported local V2 startup config schema")
     if type(doc["config_id"]) is not str or not doc["config_id"].strip():
         raise LocalV2AuthorityDenied("startup config id is invalid")
@@ -204,7 +212,7 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
         if not path.is_absolute() or str(path) != value or any(part in {".", ".."} for part in path.parts):
             raise LocalV2AuthorityDenied(f"startup config {name} must be an absolute normalized path")
         paths[name] = path
-    digests = {name: _check_digest(doc[name], f"startup config {name}") for name in _STARTUP_CONFIG_FIELDS if name.endswith("sha256")}
+    digests = {name: _check_digest(doc[name], f"startup config {name}") for name in fields if name.endswith("sha256")}
     if (paths["model_root"] == paths["reservation_root"] or paths["reservation_root"].is_relative_to(paths["model_root"])
             or paths["index_root_path"] in (paths["model_root"], paths["reservation_root"])):
         raise LocalV2AuthorityDenied("reservation root must be separate from the model root")

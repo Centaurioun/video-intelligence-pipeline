@@ -641,3 +641,50 @@ def test_desktop_and_mcp_launch_harden_chdir_safe_path_no_bytecode_and_env_isola
         assert cmd == [str(python_exe), "-P", "-B", "-m", expected_module, "--sample", "arg"]
         assert str(poison_pythonpath) not in child_env.get("PYTHONPATH", "")
         assert child_env.get("PYTHONDONTWRITEBYTECODE") == "1"
+
+
+def test_local_v2_release_requires_independent_pin_and_intact_files(tmp_path):
+    from vip_fvs import local_v2_session as session
+
+    repo = tmp_path / "repo"
+    (commit, tree), _ = _create_rehearsal_repo(repo)
+    release = tmp_path / "release"
+    builder.build_release(repo, commit, tree, release)
+    manifest = release / "release-manifest.json"
+    pin = _sha256_bytes(manifest.read_bytes())
+    root = release / "application"
+    assert session._release_identity(root, pin) == (commit, tree)
+    with pytest.raises(session.LocalV2SessionError):
+        session._release_identity(root, "0" * 64)
+    (root / "src/vip_fvs/bridge.py").write_text("changed")
+    with pytest.raises(session.LocalV2SessionError):
+        session._release_identity(root, pin)
+
+
+def test_local_v2_startup_pin_is_versioned_and_closed():
+    from vip_fvs import local_v2_authority as authority
+
+    doc = {field: ("a" * 64 if field.endswith("sha256") else "/fixture/" + field)
+           for field in authority._STARTUP_CONFIG_FIELDS}
+    doc.update(schema_id=authority._STARTUP_CONFIG_SCHEMA,
+               reservation_root=str(authority._RESERVATION_ROOT))
+    doc["reservation_root_sha256"] = _sha256_bytes(
+        authority._RESERVATION_ROOT_DOMAIN + authority.canonical_bytes(doc["reservation_root"])
+    )
+
+    def load():
+        raw = authority.canonical_bytes(doc)
+        return authority.load_local_v2_startup_config(raw, expected_config_sha256=_sha256_bytes(raw))
+
+    assert load().release_manifest_sha256 is None
+    doc["release_manifest_sha256"] = "b" * 64
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
+    doc["schema_id"] = "vip_fvs.local_v2_startup_config.v2"
+    assert load().release_manifest_sha256 == "b" * 64
+    doc["release_manifest_sha256"] = "invalid"
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
+    del doc["release_manifest_sha256"]
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
