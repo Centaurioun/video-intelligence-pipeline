@@ -387,6 +387,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @Published var detail: ManagedLibraryReply?
     @Published var busy = false
     @Published var message = ""
+    @Published var playbackPermissionDenied = false
 
     private var statusObservation = PersonalStatusObservation()
     private let manageHandler: ManageHandler?
@@ -414,6 +415,51 @@ final class PersonalLibraryManagementModel: ObservableObject {
     @discardableResult
     func reconcileInterruptedJob(using handler: ManageHandler? = nil) async -> Bool {
         await perform(.library_reconcile, using: handler)
+    }
+
+    @discardableResult
+    func handleRelinkedLibrary(
+        _ relinkedID: String,
+        refreshedStatus: ManagedLibraryReply?,
+        statusMessage: String
+    ) -> Bool {
+        guard selection == relinkedID else { return false }
+        if let refreshedStatus {
+            detail = refreshedStatus
+            message = ""
+        } else if !statusMessage.isEmpty {
+            message = statusMessage
+        }
+        playbackPermissionDenied = false
+        return true
+    }
+
+    @discardableResult
+    func relinkSelectedLibrary(
+        to url: URL,
+        using model: DiscoveryModel
+    ) async -> Bool {
+        guard !busy, !selection.isEmpty else { return false }
+        let targetID = selection
+        busy = true
+        defer { busy = false }
+        invalidateStatusObservation()
+        message = ""
+        let succeeded = await model.reauthorizePersonalLibrary(
+            targetID,
+            url: url,
+            enqueuePromptOnFailure: false
+        ) { [weak self] refreshedStatus in
+            self?.handleRelinkedLibrary(
+                targetID,
+                refreshedStatus: refreshedStatus,
+                statusMessage: model.status
+            )
+        }
+        if !succeeded {
+            message = model.status
+        }
+        return succeeded
     }
 
     @discardableResult
@@ -514,6 +560,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @StateObject private var libraryModel = PersonalLibraryManagementModel()
+    @StateObject private var storageBackupModel = StorageBackupModel()
     @State private var presentationState = PersonalDiscoveryState()
     @State private var player: AVPlayer?
     @State private var playbackAccessLease: SecurityScopedAccessLease?
@@ -528,7 +575,6 @@ struct PersonalLibraryManagementView: View {
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
-    @State private var playbackPermissionDenied = false
 
     nonisolated static func shouldEagerlyLoadPersonalLibraries(
         bundleWorkspace: String?,
@@ -647,26 +693,7 @@ struct PersonalLibraryManagementView: View {
                         .frame(maxWidth: .infinity)
                 }
                 if destination == .settings {
-                    VStack(alignment: .leading, spacing: 4) {
-                        PersonalSettingsContent(presentation: $model.workspacePresentation,
-                            runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
-                            registeredLibraryCount: libraryModel.libraries.count,
-                            selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
-                            coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
-                            totalWindows: libraryModel.detail?.total)
-                        if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
-                        if let url = storageURL {
-                            StorageBackupView(workspace: url, libraries: libraryModel.libraries) { storageRevision += 1 }
-                        }
-                        DisclosureGroup("Advanced settings file") {
-                            DesktopSettingsFileControls(model: model)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .disabled(libraryModel.busy)
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                    .frame(maxWidth: 840)
-                    .frame(maxWidth: .infinity)
+                    settingsContent
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
@@ -824,7 +851,7 @@ struct PersonalLibraryManagementView: View {
                     if destination == .discover,
                        PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
                            detail: detail,
-                           playbackPermissionDenied: playbackPermissionDenied
+                           playbackPermissionDenied: libraryModel.playbackPermissionDenied
                        ) {
                         HStack(spacing: 10) {
                             Image(systemName: "folder.badge.questionmark")
@@ -978,10 +1005,13 @@ struct PersonalLibraryManagementView: View {
                 isReauthorizing: model.isReauthorizing,
                 onReauthorize: {
                     model.reauthorizeSlot(prompt.slot) { relinkedID, refreshedStatus in
-                        if libraryModel.selection == relinkedID {
-                            libraryModel.detail = refreshedStatus
-                            playbackPermissionDenied = false
-                        } else if !libraryModel.busy {
+                        savedDiscovery = nil
+                        let handledSelected = libraryModel.handleRelinkedLibrary(
+                            relinkedID,
+                            refreshedStatus: refreshedStatus,
+                            statusMessage: model.status
+                        )
+                        if !handledSelected, !libraryModel.busy {
                             request(.library_list)
                         }
                     }
@@ -1035,6 +1065,37 @@ struct PersonalLibraryManagementView: View {
             stopPlayback()
             previewCache.clear(); previewStates = [:]
         }
+    }
+
+    @ViewBuilder
+    private var settingsContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PersonalSettingsContent(
+                presentation: $model.workspacePresentation,
+                runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                registeredLibraryCount: libraryModel.libraries.count,
+                selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
+                coverage: libraryModel.detail?.coverage,
+                completedWindows: libraryModel.detail?.completed,
+                totalWindows: libraryModel.detail?.total
+            )
+            if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
+            if let url = storageURL {
+                StorageBackupView(
+                    workspace: url,
+                    libraries: libraryModel.libraries,
+                    backupModel: storageBackupModel
+                ) { storageRevision += 1 }
+            }
+            DisclosureGroup("Advanced settings file") {
+                DesktopSettingsFileControls(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .disabled(libraryModel.busy)
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
     }
 
     private var activeReauthorizationPrompt: Binding<ReauthorizationPrompt?> {
@@ -1314,7 +1375,7 @@ struct PersonalLibraryManagementView: View {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 if PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(error) {
-                    playbackPermissionDenied = true
+                    libraryModel.playbackPermissionDenied = true
                 }
                 libraryModel.message = personalPlaybackErrorMessage(error)
             }
@@ -1322,7 +1383,7 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func stopPlayback() {
-        playbackPermissionDenied = false
+        libraryModel.playbackPermissionDenied = false
         model.clearPlayer()
         player?.pause()
         player = nil
@@ -1355,10 +1416,17 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        model.authorizePersonalLibraryURL(
-            url,
-            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
-        )
+        if operation == .library_relink {
+            guard !libraryModel.busy, !model.isReauthorizing else { return }
+            savedDiscovery = nil
+            let targetID = libraryModel.selection
+            presentationState.selectLibrary(targetID)
+            Task { @MainActor in
+                guard targetID == libraryModel.selection else { return }
+                _ = await libraryModel.relinkSelectedLibrary(to: url, using: model)
+            }
+            return
+        }
         request(operation, path: url.path, authorizedURL: url)
     }
 
@@ -1394,7 +1462,14 @@ struct PersonalLibraryManagementView: View {
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
         Task { @MainActor in
-            var rekeyedCreatedBookmark = false
+            guard !libraryModel.busy else { return }
+            if let authorizedURL { model.authorizePersonalLibraryURL(authorizedURL) }
+            var pendingFolder = authorizedURL
+            defer {
+                if let pendingFolder {
+                    model.removePersonalLibraryBookmark(forKey: pendingFolder.standardizedFileURL.path)
+                }
+            }
             let succeeded = await libraryModel.perform(
                 operation,
                 path: path,
@@ -1403,7 +1478,7 @@ struct PersonalLibraryManagementView: View {
                 onLibraryCreated: { createdID in
                     if let authorizedURL {
                         model.rekeyPersonalLibraryBookmark(for: authorizedURL, to: createdID)
-                        rekeyedCreatedBookmark = true
+                        pendingFolder = nil
                     }
                 }
             ) { result in
@@ -1414,13 +1489,7 @@ struct PersonalLibraryManagementView: View {
                     }
                 }
             }
-            if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
-                model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
-            }
             if operation == .library_status { finishInspection(succeeded) }
-            if succeeded, operation == .library_relink {
-                playbackPermissionDenied = false
-            }
         }
     }
 }
