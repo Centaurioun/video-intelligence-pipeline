@@ -1066,9 +1066,11 @@ struct PersonalLibraryManagementView: View {
                                     }
                                 }
                                 .onChange(of: selectedCollectionID) { _, newValue in
-                                    if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
-                                        model.openCollection(collection)
+                                    guard newValue != model.selectedCollection?.collection_id,
+                                          let collection = model.collections.first(where: { $0.collection_id == newValue }) else {
+                                        return
                                     }
+                                    model.openCollection(collection)
                                 }
                             }
                             if let error = model.personalCollectionError, !error.isEmpty {
@@ -1180,8 +1182,12 @@ struct PersonalLibraryManagementView: View {
             if target != .settings && target != .discover { savedDiscovery = nil }
             if target == .collections { model.loadCollections() }
         }
+        .onChange(of: model.selectedCollection?.collection_id) { _, newID in
+            selectedCollectionID = newID ?? ""
+        }
         .task(id: storageRevision) { await refreshReaders() }
         .onAppear {
+            selectedCollectionID = model.selectedCollection?.collection_id ?? ""
             model.restorePersonalLibraryBookmarks()
             if Self.shouldEagerlyLoadPersonalLibraries(
                 bundleWorkspace: discoveryWorkspace,
