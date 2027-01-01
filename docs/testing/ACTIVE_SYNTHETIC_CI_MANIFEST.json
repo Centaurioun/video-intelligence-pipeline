@@ -150,6 +150,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_search_query_norm.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_search_score_memory.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"

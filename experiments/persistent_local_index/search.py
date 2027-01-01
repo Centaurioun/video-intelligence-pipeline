@@ -277,6 +277,13 @@ def _validate_query_arguments(
     return matrix, query_vector
 
 
+def _validate_query_unit_norm(query_f32: np.ndarray) -> None:
+    """Fail closed when a query vector is zero or not L2 unit-normalized."""
+    norm = float(np.linalg.norm(query_f32.astype(np.float64)))
+    if not np.isfinite(norm) or abs(norm - 1.0) > _UNIT_NORM_TOLERANCE:
+        raise ValueError("QUERY_NOT_NORMALIZED")
+
+
 def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Validate score geometry and convert the query to float32."""
     matrix = np.asarray(matrix)
@@ -290,9 +297,7 @@ def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndar
     query_f32 = np.asarray(query_vector, dtype=np.float32)
     if not np.isfinite(query_f32).all():
         raise ValueError("QUERY_NONFINITE")
-    norm = float(np.linalg.norm(query_f32.astype(np.float64)))
-    if not np.isfinite(norm) or abs(norm - 1.0) > _UNIT_NORM_TOLERANCE:
-        raise ValueError("QUERY_NOT_NORMALIZED")
+    _validate_query_unit_norm(query_f32)
     return matrix, query_f32
 
 
