@@ -1,6 +1,8 @@
 """Validation rules for docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json."""
 from __future__ import annotations
 
+import operator
+import re
 from pathlib import Path
 from typing import Any
 
@@ -182,15 +184,130 @@ def _validate_dedicated_entry(
         errors.append(f"{test_path}: linux-dedicated-workflow requires a non-empty rationale")
 
 
-def _validate_non_linux_entry(entry: dict[str, Any], errors: list[str]) -> None:
+DEFAULT_LOCKFILE_REL = "requirements/ci-synthetic.lock"
+_LOCKFILE_PIN_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*[A-Za-z0-9]")
+# The audit job runs before dependency installation. Model the workflow targets,
+# independently of the host running the audit or a manifest-supplied override.
+_LINUX_PYTHONS = frozenset({(3, 11), (3, 14)})
+_LINUX_MARKERS = {
+    "sys_platform": "linux",
+    "platform_system": "Linux",
+    "platform_python_implementation": "CPython",
+    "implementation_name": "cpython",
+}
+_MARKER_OPS = {
+    "<": operator.lt, "<=": operator.le, "==": operator.eq,
+    "!=": operator.ne, ">=": operator.ge, ">": operator.gt,
+}
+_MISSING_PACKAGE_PATTERNS = (
+    re.compile(
+        r"\b(?:missing|lacks|without)\s+"
+        r"(?:optional\s+)?(?:package|module|dependency)?\s*"
+        r"['\"`]([A-Za-z0-9][A-Za-z0-9._-]*)['\"`]",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:package|module|dependency)\s+"
+        r"['\"`]([A-Za-z0-9][A-Za-z0-9._-]*)['\"`]\s+"
+        r"(?:is\s+)?(?:missing|unavailable|absent|not\s+installed|outside\b)",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _normalize_package_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
+def _clause_versions(clause: str) -> frozenset[tuple[int, int]]:
+    """Evaluate the lock generator's marker subset with no optional imports."""
+    match = re.fullmatch(r"(\w+)\s*(==|!=|<=|>=|<|>)\s*(['\"])([\w.]+)\3", clause)
+    if not match:
+        raise ValueError(f"unsupported lock marker: {clause!r}")
+    field, op, _, value = match.groups()
+    compare = _MARKER_OPS[op]
+    if field in _LINUX_MARKERS and op in {"==", "!="}:
+        return _LINUX_PYTHONS if compare(_LINUX_MARKERS[field], value) else frozenset()
+    # The workflow fixes only the minor version. Full-version bounds must
+    # apply identically to every patch release of that minor.
+    boundary = re.fullmatch(r"(\d+)\.(\d+)(?:\.0)?", value)
+    if boundary and (field == "python_version" or (field == "python_full_version" and op in {"<", ">="})):
+        target = tuple(map(int, boundary.groups()))
+        return frozenset(v for v in _LINUX_PYTHONS if compare(v, target))
+    raise ValueError(f"unsupported lock marker: {clause!r}")
+
+
+def _pin_versions(line: str) -> frozenset[tuple[int, int]]:
+    _, separator, marker = line.partition("#")[0].rstrip(" \t\\").partition(";")
+    versions = _LINUX_PYTHONS
+    if separator:
+        for clause in re.split(r"\s+and\s+", marker.strip()):
+            versions &= _clause_versions(clause)
+    return versions
+
+
+def _linux_pins(lines: list[str], errors: list[str]) -> frozenset[str]:
+    coverage: dict[str, set[tuple[int, int]]] = {}
+    for number, line in enumerate(lines, 1):
+        if not (match := _LOCKFILE_PIN_RE.match(line)):
+            continue
+        try:
+            versions = _pin_versions(line)
+        except ValueError as exc:
+            errors.append(f"{DEFAULT_LOCKFILE_REL}:{number}: {exc}")
+            continue
+        coverage.setdefault(_normalize_package_name(match.group(1)), set()).update(versions)
+    return frozenset(name for name, versions in coverage.items() if versions == _LINUX_PYTHONS)
+
+
+def parse_lockfile_packages(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> frozenset[str]:
+    """Check the lockfile installed by CI, without following manifest-supplied paths."""
+    policy = payload.get("dependency_policy", {})
+    if not isinstance(policy, dict) or policy.get("python_lockfile", DEFAULT_LOCKFILE_REL) != DEFAULT_LOCKFILE_REL:
+        errors.append(f"dependency_policy.python_lockfile must match {DEFAULT_LOCKFILE_REL}")
+        return frozenset()
+    lockfile = repo_root / DEFAULT_LOCKFILE_REL
+    try:
+        lines = lockfile.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        errors.append(f"cannot read {DEFAULT_LOCKFILE_REL}: {exc}")
+        return frozenset()
+    packages = _linux_pins(lines, errors)
+    if not packages:
+        errors.append(f"no package pins cover all Linux Python versions in {DEFAULT_LOCKFILE_REL}")
+    return packages
+
+
+def _extract_claimed_missing_packages(rationale: str) -> list[str]:
+    return sorted({match.group(1) for pattern in _MISSING_PACKAGE_PATTERNS for match in pattern.finditer(rationale)})
+
+
+def _validate_non_linux_entry(
+    entry: dict[str, Any],
+    errors: list[str],
+    pinned_packages: frozenset[str],
+) -> None:
     test_path = entry["test_path"]
     tier = entry["tier"]
     if entry.get("shard") is not None:
         errors.append(f"{test_path}: non-Linux tier {tier!r} must have shard=null (got {entry.get('shard')!r})")
     if entry.get("workflow") is not None:
         errors.append(f"{test_path}: non-Linux tier {tier!r} must not declare workflow")
-    if not is_nonempty_str(entry.get("rationale")):
+    rationale = entry.get("rationale")
+    if not is_nonempty_str(rationale):
         errors.append(f"{test_path}: non-Linux tier {tier!r} requires a non-empty rationale")
+        return
+    if tier == "manual-qualification" and pinned_packages:
+        for pkg in _extract_claimed_missing_packages(rationale):
+            if _normalize_package_name(pkg) in pinned_packages:
+                errors.append(
+                    f"{test_path}: manual-qualification rationale claims package {pkg!r} is missing, "
+                    f"but it is already pinned in {DEFAULT_LOCKFILE_REL}"
+                )
 
 
 def _dispatch_tier_validation(
@@ -204,7 +321,7 @@ def _dispatch_tier_validation(
     elif tier == "linux-dedicated-workflow":
         _validate_dedicated_entry(entry, context["valid_workflows"], errors)
     else:
-        _validate_non_linux_entry(entry, errors)
+        _validate_non_linux_entry(entry, errors, context["pinned_packages"])
 
 
 def _validate_module_entry(

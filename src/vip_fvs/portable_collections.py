@@ -11,6 +11,7 @@ from uuid import UUID, uuid5
 from . import portable_catalog as catalog, portable_snapshot as ps
 from .collections import CollectionStore, _title, _validate_window_reference_fields
 from .media_presentation_contracts import HitKey
+from .personal_library_publication import identity_compatibility_sha256
 from .personal_library_registry import LibraryId, PersonalLibraryRegistry
 
 DOMAIN = b"vip.personal.collections.v1\0"
@@ -28,8 +29,8 @@ def rebind(hit, library, generation, identity):
         raise ValueError("WINDOW_NOT_UNIQUE")
     row, window, binding = matches[0]
     return replace(hit, query_id="personal:" + library, snapshot_sha256=generation,
-                   generation_id=generation, revision_id=identity.video_revision_id,
-                   compatibility_sha256=identity.video_generation_id, row_id=row,
+                   generation_id=identity.video_generation_id, revision_id=identity.video_revision_id,
+                   compatibility_sha256=identity_compatibility_sha256(identity), row_id=row,
                    expected_ordinal=window["expected_ordinal"],
                    source_revision_id=binding["source_revision_id"])
 
