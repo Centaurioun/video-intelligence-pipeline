@@ -527,17 +527,17 @@ def require_local_policy_resource_and_budget(
         raise ValueError("LOCAL_POLICY_VERIFIED_AUTHORITY_REQUIRED")
     ceilings = policy.payload["resource_ceilings"]
     budget = policy.payload["attempt_budget"]
-    int_ceilings = (
-        (model_loads, ceilings["max_model_loads"]),
-        (encoded_inputs, ceilings["max_encoded_inputs"]),
+    memory_and_storage = (
         (peak_rss_bytes, ceilings["max_rss_bytes"]),
         (mps_driver_bytes, ceilings["max_mps_driver_bytes"]),
         (temp_bytes, ceilings["max_temp_bytes"]),
         (cumulative_derived_bytes, ceilings["max_cumulative_derived_bytes"]),
     )
     if (
-        not all(_is_bounded_nonneg_int(val, lim) for val, lim in int_ceilings)
+        not _is_bounded_nonneg_int(model_loads, ceilings["max_model_loads"])
+        or not _is_bounded_nonneg_int(encoded_inputs, ceilings["max_encoded_inputs"])
         or not _is_bounded_nonneg_float(elapsed_seconds, ceilings["max_wall_clock_seconds"])
+        or not all(_is_bounded_nonneg_int(val, lim) for val, lim in memory_and_storage)
     ):
         raise ValueError("LOCAL_POLICY_RESOURCE_CEILING_EXCEEDED")
     if (

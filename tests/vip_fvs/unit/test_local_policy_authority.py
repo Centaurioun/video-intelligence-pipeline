@@ -182,6 +182,17 @@ def test_load_pinned_local_policy_validation_errors_and_precedence(
         lpa.load_pinned_local_policy_authority(path, digest, now_utc=_NOW)
 
 
+@pytest.mark.parametrize("peak_rss_bytes", [0, -1])
+def test_elapsed_validation_precedes_memory_ceiling(tmp_path: Path, peak_rss_bytes: int) -> None:
+    path, digest = _write_policy(tmp_path, _valid_policy_doc(tmp_path))
+    policy = lpa.load_pinned_local_policy_authority(path, digest, now_utc=_NOW)
+    # The deployed validator converts elapsed time before examining memory.
+    with pytest.raises(OverflowError):
+        lpa.require_local_policy_resource_and_budget(
+            policy, elapsed_seconds=10**400, peak_rss_bytes=peak_rss_bytes,
+        )
+
+
 def test_require_resource_and_budget_accepts_boundary_values(tmp_path: Path) -> None:
     path, digest = _write_policy(tmp_path, _valid_policy_doc(tmp_path))
     policy = lpa.load_pinned_local_policy_authority(path, digest, now_utc=_NOW)
