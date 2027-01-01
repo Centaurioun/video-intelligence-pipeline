@@ -120,6 +120,12 @@ struct AllVideosBatch {
 }
 
 struct AllVideosView: View {
+    nonisolated static func countText(moments: Int?, folders: Int) -> String {
+        let prefix = moments.map { $0 == 1 ? "1 moment" : "\($0) moments" } ?? "Search"
+        let scope = folders == 1 ? "1 folder" : "\(folders) folders"
+        return "\(prefix) across \(scope)"
+    }
+
     @ObservedObject var model: DiscoveryModel
     let libraries: [ManagedLibraryReply.Item]
     var workspace: URL? = nil
@@ -149,7 +155,7 @@ struct AllVideosView: View {
                     .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if searching { ProgressView().controlSize(.small) }
             }
-            Text(message.isEmpty ? "Search across \(libraries.count + portable.count) folders" : message)
+            Text(message.isEmpty ? Self.countText(moments: nil, folders: libraries.count + portable.count) : message)
                 .font(.callout).foregroundStyle(.secondary)
             if showOverview, let selected = results.first(where: { $0.id == overviewID }) ?? results.first {
                 AllVideosOverview(model: model, match: selected, display: display, inspect: openMatch)
@@ -241,7 +247,7 @@ struct AllVideosView: View {
         guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
         results = AllVideosMatch.ranked(found)
         searching = false
-        message = "\(results.count) moments across \(libraries.count + portable.count) folders"
+        message = Self.countText(moments: results.count, folders: libraries.count + portable.count)
         if missing > 0 { message += " · \(missing) incomplete or unavailable" }
         if let plan { message += " · " + plan.summary }
         saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message,

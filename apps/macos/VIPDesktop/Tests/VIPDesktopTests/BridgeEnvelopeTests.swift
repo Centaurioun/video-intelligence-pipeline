@@ -1252,6 +1252,10 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(response.result?.requested_sample_offsets_seconds, [0, 1, 2, 3, 4, 5])
         XCTAssertEqual(Data(base64Encoded: try XCTUnwrap(response.result?.preview_bytes_base64)), Data([0xff, 0xd8, 0xff, 0xd9]))
         XCTAssertNil(response.result?.source_locator)
+        XCTAssertTrue(response.admitsCachedPreview(kind: "FILMSTRIP", stream: 0))
+        XCTAssertFalse(response.admitsCachedPreview(kind: "CONTACT_SHEET", stream: 0))
+        XCTAssertFalse(response.admitsCachedPreview(kind: "FILMSTRIP", stream: 1))
+        XCTAssertFalse(response.admitsCachedPreview(kind: "FILMSTRIP", stream: nil))
     }
 
     func testLibraryAndCollectionResponsesKeepAvailabilitySeparateFromSavedIdentity() throws {

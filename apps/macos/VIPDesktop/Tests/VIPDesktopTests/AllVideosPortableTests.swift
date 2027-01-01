@@ -2,6 +2,12 @@ import XCTest
 @testable import VIPDesktop
 
 final class AllVideosPortableTests: XCTestCase {
+    func testAllVideosCountsUseSingularOnlyForOne() {
+        XCTAssertEqual(AllVideosView.countText(moments: 1, folders: 1), "1 moment across 1 folder")
+        XCTAssertEqual(AllVideosView.countText(moments: 0, folders: 2), "0 moments across 2 folders")
+        XCTAssertEqual(AllVideosView.countText(moments: nil, folders: 1), "Search across 1 folder")
+    }
+
     func testSampleRetainsPortableRoutingAndIdentity() throws {
         let hit = ManagedLibraryReply.Hit(
             occurrence_id: "occ", window_fingerprint: "old", score: 0.8,
