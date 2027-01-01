@@ -4176,6 +4176,33 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNoThrow(try BridgeResponseContract.validate(generationBoundCatalogEnvelope, operation: .library_catalog))
     }
 
+    func testLibraryCatalogOccurrenceFilterContracts() throws {
+        let catalogFilteredOcc = try BridgeRequestContract.encode(
+            requestID: "req-catalog-occ", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "occ-850", "limit": 1, "offset": 0]
+        )
+        XCTAssertFalse(catalogFilteredOcc.isEmpty)
+        let catalogFilteredOccRev = try BridgeRequestContract.encode(
+            requestID: "req-catalog-occ-rev", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "occ-850", "source_revision_id": "rev-850", "limit": 1]
+        )
+        XCTAssertFalse(catalogFilteredOccRev.isEmpty)
+        for badArguments: [String: Any] in [
+            ["library_id": "lib-1", "source_revision_id": "rev-850"],
+            ["library_id": "lib-1", "occurrence_id": ""],
+            ["library_id": "lib-1", "occurrence_id": "   "],
+            ["library_id": "lib-1", "occurrence_id": 850],
+            ["library_id": "lib-1", "occurrence_id": "occ-850", "source_revision_id": ""],
+            ["library_id": "lib-1", "occurrence_id": "occ-850", "source_revision_id": "  "],
+            ["library_id": "lib-1", "occurrence_id": "occ-850", "source_revision_id": 12],
+        ] {
+            XCTAssertThrowsError(try BridgeRequestContract.encode(
+                requestID: "req-catalog-bad-filter", operation: "library_catalog",
+                arguments: badArguments
+            ))
+        }
+    }
+
     func testTopLevelErrorCodeValidationWithOptionalResult() throws {
         let validOmitted = RawBridgeTransportEnvelope(
             protocol_version: 1, request_id: "req-err-1", status: "ERROR",

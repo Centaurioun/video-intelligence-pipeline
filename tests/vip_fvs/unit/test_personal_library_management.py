@@ -121,6 +121,124 @@ def test_library_catalog_binds_published_generation(management, monkeypatch):
     assert catalog["generation"] == generation
 
 
+def test_library_catalog_occurrence_and_revision_filters(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    generation = "b" * 64
+    entries = tuple(
+        SimpleNamespace(
+            occurrence_id=f"occ-{i:03}",
+            source_revision_id=f"rev-{i:03}",
+            relative_path=f"clips/video-{i:03}.mov",
+            sha256=f"{i + 1:064x}",
+        )
+        for i in range(80)
+    ) + (
+        SimpleNamespace(
+            occurrence_id="occ-075",
+            source_revision_id="rev-075-alt",
+            relative_path="clips/video-075-alt.mov",
+            sha256="f" * 64,
+        ),
+    )
+    manifest = SimpleNamespace(
+        sha256=generation,
+        included_occurrence_ids=tuple(entry.occurrence_id for entry in entries),
+    )
+    inventory = SimpleNamespace(entries=entries)
+    monkeypatch.setattr(
+        management_module,
+        "completed_generation_with_inventory",
+        lambda *_args: (manifest, object(), inventory),
+    )
+
+    # Matching entry beyond index 50 resolves in one targeted call.
+    by_occ = service.desktop(
+        "library_catalog",
+        {"library_id": key, "occurrence_id": "occ-075", "limit": 1, "offset": 0},
+    )
+    assert by_occ["status"] == "OK"
+    assert by_occ["generation"] == generation
+    assert by_occ["total"] == 2
+    assert by_occ["offset"] == 0
+    assert len(by_occ["items"]) == 1
+    assert by_occ["items"][0]["occurrence_id"] == "occ-075"
+    assert by_occ["items"][0]["source_revision_id"] == "rev-075"
+
+    # Narrowing with source_revision_id selects only the matching revision.
+    by_occ_rev = service.desktop(
+        "library_catalog",
+        {
+            "library_id": key,
+            "occurrence_id": "occ-075",
+            "source_revision_id": "rev-075-alt",
+            "limit": 1,
+            "offset": 0,
+        },
+    )
+    assert by_occ_rev["total"] == 1
+    assert len(by_occ_rev["items"]) == 1
+    assert by_occ_rev["items"][0]["source_revision_id"] == "rev-075-alt"
+    assert by_occ_rev["items"][0]["relative_path"] == "clips/video-075-alt.mov"
+
+    # Non-matching filter returns empty items and total == 0 with active generation.
+    missing = service.desktop(
+        "library_catalog",
+        {"library_id": key, "occurrence_id": "occ-999", "limit": 1, "offset": 0},
+    )
+    assert missing["generation"] == generation
+    assert missing["items"] == []
+    assert missing["total"] == 0
+
+    wrong_rev = service.desktop(
+        "library_catalog",
+        {
+            "library_id": key,
+            "occurrence_id": "occ-075",
+            "source_revision_id": "rev-missing",
+            "limit": 1,
+            "offset": 0,
+        },
+    )
+    assert wrong_rev["items"] == []
+    assert wrong_rev["total"] == 0
+
+    # Unfiltered pagination remains unchanged.
+    page1 = service.desktop("library_catalog", {"library_id": key, "limit": 50, "offset": 0})
+    page2 = service.desktop("library_catalog", {"library_id": key, "limit": 50, "offset": 50})
+    assert page1["total"] == 81 and len(page1["items"]) == 50
+    assert page2["total"] == 81 and len(page2["items"]) == 31
+
+
+@pytest.mark.parametrize(
+    "bad_args",
+    [
+        {"occurrence_id": ""},
+        {"occurrence_id": "   "},
+        {"occurrence_id": 123},
+        {"occurrence_id": None},
+        {"occurrence_id": ["occ-1"]},
+        {"source_revision_id": "rev-1"},
+        {"occurrence_id": "occ-1", "source_revision_id": ""},
+        {"occurrence_id": "occ-1", "source_revision_id": "  "},
+        {"occurrence_id": "occ-1", "source_revision_id": 42},
+        {"occurrence_id": "occ-1", "source_revision_id": None},
+    ],
+)
+def test_library_catalog_rejects_invalid_filter_arguments(management, bad_args):
+    from vip_fvs.personal_library_management import LibraryManagement
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    args = {"library_id": key, **bad_args}
+    with pytest.raises(ValueError, match="BRIDGE_ARGUMENTS_INVALID"):
+        LibraryManagement.validate_arguments("library_catalog", args, values=True)
+    with pytest.raises(ValueError, match="BRIDGE_ARGUMENTS_INVALID"):
+        service.desktop("library_catalog", args)
+
+
 def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     from vip_fvs import mcp_server
     import vip_fvs.personal_library_management as management_module

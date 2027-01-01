@@ -136,7 +136,7 @@ struct ManagedLibraryReply: Decodable {
             evidence_class = decodedEvidence
         }
     }
-    struct CatalogSource: Decodable, Identifiable {
+    struct CatalogSource: Decodable, Equatable, Identifiable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
         var id: String { occurrence_id }
     }
