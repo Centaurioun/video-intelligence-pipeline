@@ -566,7 +566,27 @@ class TestE12McpParityAndRefusalContracts:
             mcp_payload["hits"][0]["timebase_num"],
             mcp_payload["hits"][0]["timebase_den"],
         ) == (1, -1001, 1001, 1001, 30000)
-        assert all(h["evidence_class"] == "MATCHED" and h["binding_eligible"] is True for h in mcp_payload["hits"])
+        assert all(h["evidence_class"] == "MATCHED" and h["binding_eligible"] is False for h in mcp_payload["hits"])
+
+        # Multi-binding window also emits evidence_class == "MATCHED" and binding_eligible is False
+        multi_identity = type("I", (type(identity),), {
+            "expected_coverage": (
+                {
+                    **identity.expected_coverage[0],
+                    "occurrence_bindings": (
+                        {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+                        {"occurrence_id": "occ-2", "source_revision_id": "srev-2"},
+                    ),
+                },
+                identity.expected_coverage[1],
+            ),
+        })()
+        monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *_a: (manifest, multi_identity, "b" * 64))
+        multi_mcp_res = self._call_tool(mcp_srv, "library_search", {"library_id": "lib_1", "query": "arabesque", "top_k": 3})
+        assert multi_mcp_res.is_error is False
+        multi_mcp_payload = json.loads(multi_mcp_res.content[0].text)
+        assert len(multi_mcp_payload["hits"]) == 3
+        assert all(h["evidence_class"] == "MATCHED" and h["binding_eligible"] is False for h in multi_mcp_payload["hits"])
 
         # 2) PersonalLocalLibrarySearchResult (B22) thawing + refusal parity without personal_local_search_transport
         class _DummySession(PersonalLocalLibrarySearchSession):

@@ -176,7 +176,11 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert "relative_path" not in res["hits"][1]
         assert hit["source_sha256"] == "2" * 64
         assert hit["evidence_class"] == "MATCHED"
-        assert hit["binding_eligible"] is True
+        assert hit["binding_eligible"] is False
+        assert all(
+            h["evidence_class"] == "MATCHED" and h["binding_eligible"] is False
+            for h in res["hits"]
+        )
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
 
@@ -184,6 +188,54 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
             tmp_path, "lib-1", None, TieClient(), "hello", top_k=2, include_relative_path=True
         )
         assert [h["relative_path"] for h in res_with_paths["hits"]] == ["b.mp4", "a.mp4"]
+
+
+def test_ranked_windows_matched_hits_are_never_binding_eligible():
+    """Both single-binding and multi-binding MATCHED hits must emit binding_eligible=False."""
+    from types import SimpleNamespace
+
+    identity = SimpleNamespace(
+        video_generation_id="gen-bind-1",
+        video_revision_id="rev-bind-1",
+        video_space_id="space-bind-1",
+        declared_inventory=(
+            {"occurrence_id": "occ-1", "source_revision_id": "srev-1", "source_sha256": "1" * 64},
+            {"occurrence_id": "occ-2", "source_revision_id": "srev-2", "source_sha256": "2" * 64},
+            {"occurrence_id": "occ-3", "source_revision_id": "srev-3", "source_sha256": "3" * 64},
+        ),
+        expected_coverage=(
+            {
+                "window_fingerprint": "wf-single",
+                "expected_ordinal": 0,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 100,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": (
+                    {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+                ),
+            },
+            {
+                "window_fingerprint": "wf-multi",
+                "expected_ordinal": 1,
+                "stream_index": 0,
+                "start_pts": 100,
+                "end_pts_exclusive": 200,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": (
+                    {"occurrence_id": "occ-2", "source_revision_id": "srev-2"},
+                    {"occurrence_id": "occ-3", "source_revision_id": "srev-3"},
+                ),
+            },
+        ),
+    )
+
+    hits = pub._ranked_windows(identity, [0.9, 0.8])
+    assert len(hits) == 3
+    assert [h["window_fingerprint"] for h in hits] == ["wf-single", "wf-multi", "wf-multi"]
+    assert all(h["evidence_class"] == "MATCHED" and h["binding_eligible"] is False for h in hits)
 
 
 class _ScopePolicy:
