@@ -63,7 +63,7 @@ def _visible(store, col, allowed):
         library = key.query_id.removeprefix("personal:")
         if not key.query_id.startswith("personal:") or library not in allowed:
             return None
-        hits.append(dict(library_id=library, generation=key.generation_id,
+        hits.append(dict(library_id=library, generation=key.snapshot_sha256,
                          occurrence_id=key.occurrence_id, window_fingerprint=key.window_fingerprint,
                          stream_index=key.stream_index,
                          start_pts=key.start_pts, end_pts_exclusive=key.end_pts_exclusive,
