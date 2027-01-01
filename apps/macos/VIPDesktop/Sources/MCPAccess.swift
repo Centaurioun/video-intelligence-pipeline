@@ -91,16 +91,58 @@ struct MCPAccess {
     }
 }
 
+struct MCPAccessPanelState {
+    private(set) var workspace: String = ""
+    var access: MCPAccess?
+    private(set) var message: String = ""
+    private(set) var edited: Bool = false
+
+    mutating func syncWorkspace(_ nextWorkspace: String) {
+        guard workspace != nextWorkspace || (access == nil && message.isEmpty) else { return }
+        reload(for: nextWorkspace)
+    }
+
+    mutating func reload(for nextWorkspace: String? = nil) {
+        if let nextWorkspace { workspace = nextWorkspace }
+        edited = false
+        access = nil
+        let trimmed = workspace.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            message = "A private, valid management.json is required."
+            return
+        }
+        let url = URL(fileURLWithPath: trimmed).appendingPathComponent("config/management.json")
+        access = try? MCPAccess(file: url)
+        message = access == nil ? "A private, valid management.json is required." : ""
+    }
+
+    mutating func update(_ key: WritableKeyPath<MCPAccess, Bool>, to value: Bool) {
+        guard access != nil else { return }
+        access?[keyPath: key] = value
+        edited = true
+        message = "Unsaved changes"
+    }
+
+    mutating func apply() {
+        guard let current = access else { return }
+        do {
+            try current.save()
+            reload()
+            if access != nil { message = "Saved." }
+        } catch {
+            message = "Could not save. Reload and check the private settings file."
+        }
+    }
+}
+
 struct MCPAccessPanel: View {
     let workspace: String
-    @State private var access: MCPAccess?
-    @State private var message = ""
-    @State private var edited = false
+    @State private var state = MCPAccessPanelState()
 
     var body: some View {
         GroupBox("MCP access on this Mac") {
             VStack(alignment: .leading, spacing: 8) {
-                if let current = access {
+                if let current = state.access {
                     control("Manage folders and indexes", key: \.folders).disabled(!current.hasFolders)
                     Text(current.hasFolders ? "Approved folders: \(current.folderCount). Only approved locations can be managed." :
                          "No approved folders. Add a library and configure folder access first.")
@@ -110,38 +152,25 @@ struct MCPAccessPanel: View {
                     control("Save to collections", key: \.write)
                 }
                 HStack {
-                    Button("Apply access", action: apply).disabled(!edited)
-                    Button(edited ? "Discard changes" : "Reload", action: reload)
-                    Text(message).font(.caption).foregroundStyle(.secondary)
+                    Button("Apply access") { state.apply() }.disabled(!state.edited)
+                    Button(state.edited ? "Discard changes" : "Reload") { state.reload(for: workspace) }
+                    Text(state.message).font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Reconnect MCP after applying changes. Video and frame sharing are configured separately.")
                     .font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
-        }.padding(.horizontal, 16).onAppear(perform: reload)
+        }
+        .padding(.horizontal, 16)
+        .onAppear { state.reload(for: workspace) }
+        .onChange(of: workspace) { _, nextWorkspace in
+            state.syncWorkspace(nextWorkspace)
+        }
     }
 
     private func control(_ title: String, key: WritableKeyPath<MCPAccess, Bool>) -> some View {
-        Toggle(title, isOn: Binding(get: { access?[keyPath: key] ?? false }, set: {
-            access?[keyPath: key] = $0
-            edited = true
-            message = "Unsaved changes"
-        })).toggleStyle(.switch)
-    }
-
-    private func reload() {
-        edited = false
-        let url = URL(fileURLWithPath: workspace).appendingPathComponent("config/management.json")
-        access = try? MCPAccess(file: url)
-        message = access == nil ? "A private, valid management.json is required." : ""
-    }
-
-    private func apply() {
-        do {
-            try access?.save()
-            reload()
-            if access != nil { message = "Saved." }
-        } catch {
-            message = "Could not save. Reload and check the private settings file."
-        }
+        Toggle(title, isOn: Binding(
+            get: { state.access?[keyPath: key] ?? false },
+            set: { state.update(key, to: $0) }
+        )).toggleStyle(.switch)
     }
 }

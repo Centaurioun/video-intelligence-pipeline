@@ -389,3 +389,363 @@ def test_d11_bridge_over_50_row_paging_and_missing_index_vs_zero_state(tmp_path)
         assert z_mgr["source_count"] == 0 and z_mgr["index_evidence_state"] == "NOT_VERIFIED"
     finally:
         zero_srv.close()
+
+
+def test_bridge_request_envelope_and_stdio_framing_characterization(tmp_path):
+    import io
+    from vip_fvs.bridge import MAX_LINE_BYTES, PROTOCOL_VERSION, run_stdio
+
+    context = _manifest_context(tmp_path, count=1)
+    workspace = _workspace(context, tmp_path)
+    server = _server(context, workspace)
+    try:
+        # Non-bytes or overlong line
+        overlong = json.loads(server.handle_line(b"x" * (MAX_LINE_BYTES + 1)))
+        assert overlong == {
+            "protocol_version": PROTOCOL_VERSION,
+            "request_id": None,
+            "status": "ERROR",
+            "error_code": "BRIDGE_REQUEST_TOO_LARGE",
+        }
+        assert json.loads(server.handle_line("not-bytes"))["error_code"] == "BRIDGE_REQUEST_TOO_LARGE"
+
+        # Invalid UTF-8, invalid JSON, duplicate JSON keys, wrong envelope keys
+        for bad_line in (
+            b"\xff\xfe",
+            b"{bad",
+            b'{"protocol_version":1,"protocol_version":1,"request_id":"r1","operation":"library","arguments":{}}',
+            b'[]',
+            b'{"protocol_version":1,"request_id":"r1","operation":"library"}',
+            b'{"protocol_version":1,"request_id":"r1","operation":"library","arguments":{},"extra":1}',
+        ):
+            err = json.loads(server.handle_line(bad_line))
+            assert err["status"] == "ERROR"
+            assert err["request_id"] is None
+            assert err["error_code"] == "BRIDGE_REQUEST_INVALID"
+
+        # Invalid request_id values
+        for bad_id in ("", 123, "bad id", "a" * 65):
+            err = json.loads(server.handle_line(json.dumps({
+                "protocol_version": PROTOCOL_VERSION,
+                "request_id": bad_id,
+                "operation": "library",
+                "arguments": {},
+            }).encode()))
+            assert err["request_id"] is None
+            assert err["error_code"] == "BRIDGE_REQUEST_ID_INVALID"
+
+        # Unsupported protocol_version preserves valid request_id
+        for bad_ver in (True, 2, "1", None):
+            err = json.loads(server.handle_line(json.dumps({
+                "protocol_version": bad_ver,
+                "request_id": "ver-1",
+                "operation": "library",
+                "arguments": {},
+            }).encode()))
+            assert err["request_id"] == "ver-1"
+            assert err["error_code"] == "BRIDGE_PROTOCOL_VERSION_UNSUPPORTED"
+
+        # Unsupported operation or non-dict arguments
+        for op, args in (("nope", {}), (123, {}), ("library", [])):
+            err = json.loads(server.handle_line(json.dumps({
+                "protocol_version": PROTOCOL_VERSION,
+                "request_id": "op-1",
+                "operation": op,
+                "arguments": args,
+            }).encode()))
+            assert err["request_id"] == "op-1"
+            assert err["error_code"] == "BRIDGE_OPERATION_UNSUPPORTED"
+
+        # run_stdio: CRLF request, overlong line draining, and EOF without newline
+        valid_req = json.dumps({
+            "protocol_version": PROTOCOL_VERSION,
+            "request_id": "stdio-1",
+            "operation": "library",
+            "arguments": {},
+        }, separators=(",", ":")).encode() + b"\r\n"
+        too_large_req = (b"z" * (MAX_LINE_BYTES + 25)) + b"\n"
+        unterminated_req = b'{"protocol_version":1'
+        stdin = io.BytesIO(valid_req + too_large_req + unterminated_req)
+        stdout = io.BytesIO()
+        run_stdio(server, stdin=stdin, stdout=stdout)
+        lines = [json.loads(raw) for raw in stdout.getvalue().splitlines()]
+        assert len(lines) == 3
+        assert lines[0]["request_id"] == "stdio-1" and lines[0]["status"] == "OK"
+        assert lines[1]["request_id"] is None and lines[1]["error_code"] == "BRIDGE_REQUEST_TOO_LARGE"
+        assert lines[2]["request_id"] is None and lines[2]["error_code"] == "BRIDGE_REQUEST_INVALID"
+    finally:
+        server.close()
+
+
+def test_bridge_dispatch_validation_and_status_normalization_characterization(tmp_path):
+    from vip_fvs.bridge import BridgeServer, MAX_LINE_BYTES
+
+    context = _manifest_context(tmp_path, count=1)
+    workspace = _workspace(context, tmp_path)
+    server = _server(context, workspace)
+    try:
+        # Unconfigured operations return explicit UNAVAILABLE codes
+        assert _request(server, "search_hybrid", {"query": "q"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "HYBRID_SEARCH_UNCONFIGURED", "candidates": [],
+        }
+        assert _request(server, "search_video", {"query": "q"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "VIDEO_SEARCH_UNCONFIGURED", "hits": [],
+        }
+        assert _request(server, "search_by_image", {"reference_id": "ref"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": [],
+        }
+        assert _request(server, "inspect_visual_evidence", {"candidates": [{"a": 1}]})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "VISUAL_RAG_UNCONFIGURED",
+        }
+        assert _request(server, "search_personal_local", {"query": "q"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "PERSONAL_LOCAL_SESSION_UNAVAILABLE", "hits": [],
+        }
+        assert "search_video_v2" not in server.operations
+        assert _request(server, "search_video_v2", {"query": "q"})["error_code"] == "BRIDGE_OPERATION_UNSUPPORTED"
+        assert "search_personal_local_library" in server.operations
+        assert _request(server, "search_personal_local_library", {"query": "q"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE", "hits": [],
+        }
+
+        # Argument validation errors across operations
+        bad_cases = (
+            ("search", {}),
+            ("search", {"query": "q", "extra": 1}),
+            ("search_hybrid", {"query": 123}),
+            ("search_hybrid", {"query": "q", "top_k": True}),
+            ("search_hybrid", {"query": "q", "per_query_top_k": "2"}),
+            ("search_video", {"query": 1}),
+            ("search_video", {"query": "q", "top_k": False}),
+            ("search_personal_local", {"query": "q", "top_k": 0}),
+            ("search_personal_local", {"query": "q", "top_k": 101}),
+            ("search_by_image", {"reference_id": 123}),
+            ("search_by_image", {"reference_id": "r", "top_k": 0}),
+            ("inspect_visual_evidence", {"candidates": []}),
+            ("inspect_visual_evidence", {"candidates": [{"a": 1}] * 5}),
+            ("inspect_visual_evidence", {"candidates": ["not-dict"]}),
+            ("inspect_visual_evidence", {"candidates": [{"a": 1}], "include_images": "yes"}),
+            ("inspect_visual_evidence", {"candidates": [{"a": 1}], "request_source_context_preview": 1}),
+            ("collection_seek_request", {"collection_id": "", "selection_id": "s1"}),
+            ("collection_seek_request", {"collection_id": "c1", "selection_id": 2}),
+            ("source_identity_playback", {"occurrence_id": "occ", "source_revision_id": ""}),
+            ("similarity", {"candidate_ref": "ref"}),
+        )
+        for op, args in bad_cases:
+            resp = _request(server, op, args)
+            assert resp["status"] == "ERROR", (op, args, resp)
+            assert resp["error_code"] == "BRIDGE_ARGUMENTS_INVALID", (op, args, resp)
+
+        for op, args in (("library", {"limit": True}), ("collection_list", {"offset": "0"})):
+            resp = _request(server, op, args)
+            assert resp["status"] == "ERROR", (op, args, resp)
+            assert resp["result"] == {"status": "ERROR", "error_code": "BRIDGE_ARGUMENTS_INVALID"}
+
+        # Status normalization for HYBRID/DENSE_ONLY/SPARSE_ONLY/ABSTAIN and invalid handler status
+        for raw_status, outer_status in (
+            ("HYBRID", "OK"), ("DENSE_ONLY", "OK"), ("SPARSE_ONLY", "OK"), ("ABSTAIN", "NO_MATCH"),
+        ):
+            server._search = lambda *_a, s=raw_status: {"status": s, "candidates": []}
+            resp = _request(server, "search", {"query": "q"})
+            assert resp["status"] == outer_status
+            assert resp["result"]["status"] == raw_status
+
+        server._search = lambda *_a: {"status": "BOGUS"}
+        assert _request(server, "search", {"query": "q"})["error_code"] == "BRIDGE_HANDLER_RESPONSE_INVALID"
+
+        # Response encoding limits & non-serializable fallback
+        server._search = lambda *_a: {"status": "OK", "blob": "x" * MAX_LINE_BYTES}
+        assert _request(server, "search", {"query": "q"})["error_code"] == "BRIDGE_RESPONSE_TOO_LARGE"
+        server._search = lambda *_a: {"status": "OK", "bad": object()}
+        assert _request(server, "search", {"query": "q"})["error_code"] == "BRIDGE_INTERNAL_ERROR"
+
+        server._visual_rag_max_serialized_bytes = 256
+        server._inspect_visual_evidence = lambda **_kw: {"status": "OK", "blob": "x" * 300}
+        assert _request(server, "inspect_visual_evidence", {"candidates": [{"a": 1}]})["error_code"] == "VISUAL_RAG_BUDGET_EXCEEDED"
+
+        # _desktop exception mapping
+        workspace.collection_detail = lambda _cid: (_ for _ in ()).throw(ValueError("CUSTOM_ERR:detail"))
+        assert _request(server, "collection_detail", {"collection_id": "c1"})["result"] == {
+            "status": "ERROR", "error_code": "CUSTOM_ERR",
+        }
+        workspace.collection_detail = lambda _cid: (_ for _ in ()).throw(ValueError("freeform lowercase"))
+        assert _request(server, "collection_detail", {"collection_id": "c1"})["result"] == {
+            "status": "ERROR", "error_code": "BRIDGE_REQUEST_INVALID",
+        }
+        workspace.collection_detail = lambda _cid: (_ for _ in ()).throw(RuntimeError("db gone"))
+        assert _request(server, "collection_detail", {"collection_id": "c1"})["result"] == {
+            "status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE",
+        }
+
+        # source_playback / cached_preview error mapping
+        server._source_playback = lambda ref: __import__("vip_fvs.bridge", fromlist=["_source_playback_response"])._source_playback_response(
+            lambda _ctx, _ref: (_ for _ in ()).throw(ValueError("DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED:stale")),
+            context, ref,
+        )
+        pb_err = _request(server, "source_playback", {"candidate_ref": "c"})
+        assert pb_err["status"] == "ERROR" and pb_err["result"]["error_code"] == "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"
+
+        pv_err = _request(server, "cached_preview", {"candidate_ref": "c", "preview_kind": "CONTACT_SHEET"})
+        assert pv_err["status"] == "UNAVAILABLE" and pv_err["result"]["error_code"] == "CACHED_PREVIEW_UNAVAILABLE"
+
+        # local_v2_session enablement + search_video_v2
+        class V2Session:
+            def __init__(self):
+                self.closed = False
+            def search(self, query, *, top_k=10):
+                return {"status": "OK", "query": query, "top_k": top_k, "hits": []}
+            def close(self):
+                self.closed = True
+
+        v2 = V2Session()
+        v2_srv = BridgeServer(context, local_v2_session=v2)
+        try:
+            assert "search_video_v2" in v2_srv.operations
+            v2_resp = _request(v2_srv, "search_video_v2", {"query": "dance", "top_k": 3})
+            assert v2_resp["status"] == "OK"
+            assert v2_resp["result"] == {"status": "OK", "query": "dance", "top_k": 3, "hits": []}
+        finally:
+            v2_srv.close()
+        assert v2.closed is True
+    finally:
+        server.close()
+
+
+def test_media_dispatch_and_registry_characterization(tmp_path):
+    import base64
+    from vip_fvs.bridge import BridgeServer, MAX_LINE_BYTES, PROTOCOL_VERSION
+    from vip_fvs.media_presentation_contracts import HitKey
+
+    context = _manifest_context(tmp_path, count=1)
+    workspace = _workspace(context, tmp_path)
+    service, *_ = _media_fixtures._fixture(tmp_path / "authority")
+    server = BridgeServer(context, media_presentation_service=service)
+    server._workspace = workspace
+
+    class DummyPersonalLibSession:
+        def close(self):
+            pass
+
+    server._personal_local_library_search_session = DummyPersonalLibSession()
+    try:
+        query = "ballet jump"
+        query_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        snapshot_sha = "b" * 64
+        compat_sha = "c" * 64
+        hit_key = HitKey(
+            query_id="q-1", query_sha256=query_sha, snapshot_sha256=snapshot_sha,
+            compatibility_sha256=compat_sha, generation_id="gen-1", revision_id="rev-1",
+            row_id=0, expected_ordinal=0, window_fingerprint="d" * 64,
+            occurrence_id="occ-000", source_revision_id="rev-000",
+            source_sha256=f"{1:064x}", stream_index=0, start_pts=0,
+            end_pts_exclusive=100, timebase_num=1, timebase_den=30,
+        )
+        hit_row = {
+            **{k: v for k, v in hit_key.to_dict().items()
+               if k not in {"query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"}},
+            "rank": 1,
+            "score": 0.9,
+            "processor_receipt": {"id": "p"},
+            "policy": {"id": "pol"},
+            "evidence_class": "MATCHED",
+            "binding_eligible": False,
+        }
+        staged_response = {
+            "protocol_version": PROTOCOL_VERSION,
+            "request_id": "lib-1",
+            "status": "OK",
+            "result": {
+                "query_id": "q-1",
+                "snapshot_sha256": snapshot_sha,
+                "query_sha256": query_sha,
+                "compatibility_sha256": compat_sha,
+                "hits": [hit_row],
+            },
+        }
+        encoded = json.dumps(staged_response, separators=(",", ":")).encode("utf-8") + b"\n"
+        # Mismatched query digest does not stage
+        server._accepted_media_hits.stage_response(staged_response, encoded, query="wrong query")
+        assert server._accepted_media_hits._staged == {}
+
+        # Invalid ack format vs unstaged ack
+        bad_ack = _request(server, "media_accept_snapshot", {
+            "query_id": "", "query_sha256": query_sha,
+            "snapshot_sha256": snapshot_sha, "compatibility_sha256": compat_sha,
+        })
+        assert bad_ack["result"] == {"status": "ERROR", "error_code": "MEDIA_ACK_INVALID"}
+
+        unstaged_ack = _request(server, "media_accept_snapshot", {
+            "query_id": "q-1", "query_sha256": query_sha,
+            "snapshot_sha256": snapshot_sha, "compatibility_sha256": compat_sha,
+        })
+        assert unstaged_ack["result"] == {"status": "ERROR", "error_code": "MEDIA_ACK_NOT_STAGED"}
+
+        # Valid stage + ack + resolve_hit + verify
+        server._accepted_media_hits.stage_response(staged_response, encoded, query=query)
+        ack = _request(server, "media_accept_snapshot", {
+            "query_id": "q-1", "query_sha256": query_sha,
+            "snapshot_sha256": snapshot_sha, "compatibility_sha256": compat_sha,
+        })
+        assert ack["result"] == {"status": "OK", "query_id": "q-1", "accepted_hit_count": 1}
+        assert server._accepted_media_hits.resolve_hit(hit_key) is True
+        candidate = server._accepted_media_hits.resolve_window_reference(hit_key)
+        verified = server._accepted_media_hits.verify(candidate)
+        assert verified.hit_key == hit_key
+
+        # Unacknowledged WINDOW hit refused by media_manifest
+        other_hit = hit_key.to_dict()
+        other_hit["row_id"] = 99
+        unack_manifest = _request(server, "media_manifest", {
+            "scope": {"kind": "WINDOW", "hit": other_hit}, "limit": 8, "offset": 0,
+        })
+        assert unack_manifest["result"] == {"status": "ERROR", "error_code": "MEDIA_HIT_UNACKNOWLEDGED"}
+
+        # media_image paging, commitment mismatch, rendition unavailable, too large, and success
+        source_scope = {"kind": "SOURCE", "source": {
+            "catalog_sha256": context.manifest.manifest_digest,
+            "occurrence_id": "occ-000", "source_revision_id": "rev-000",
+            "source_sha256": f"{1:064x}", "stream_index": 0,
+        }}
+        bad_deriv = _request(server, "media_image", {"scope": source_scope, "derivative_id": ""})
+        assert bad_deriv["result"] == {"status": "ERROR", "error_code": "MEDIA_DERIVATIVE_ID_INVALID"}
+
+        pages = [
+            {
+                "manifest_commitment_sha256": "e" * 64,
+                "samples": [{"derivative_id": "d1", "sample_id": "s1", "profile": "thumb", "media_state": "READY"}],
+                "next_offset": 8,
+            },
+            {
+                "manifest_commitment_sha256": "f" * 64,
+                "samples": [],
+                "next_offset": None,
+            },
+        ]
+        server._media_presentation = type("StubMedia", (), {
+            "manifest": lambda _self, _scope, _limit, offset: pages[0 if offset == 0 else 1],
+            "image": lambda _self, _scope, _sid, _prof, _comm: {"image_bytes": b"jpeg-bytes"},
+        })()
+        changed = _request(server, "media_image", {"scope": source_scope, "derivative_id": "d1"})
+        assert changed["result"] == {"status": "ERROR", "error_code": "MEDIA_MANIFEST_CHANGED"}
+
+        pages[1]["manifest_commitment_sha256"] = "e" * 64
+        missing_rendition = _request(server, "media_image", {"scope": source_scope, "derivative_id": "missing"})
+        assert missing_rendition["result"] == {"status": "ERROR", "error_code": "MEDIA_RENDITION_UNAVAILABLE"}
+
+        ok_img = _request(server, "media_image", {"scope": source_scope, "derivative_id": "d1"})
+        assert ok_img["status"] == "OK"
+        assert base64.b64decode(ok_img["result"]["image_bytes_base64"]) == b"jpeg-bytes"
+        assert ok_img["result"]["image_byte_length"] == 10
+
+        server._media_presentation = type("LargeMedia", (), {
+            "manifest": lambda _self, _scope, _limit, _offset: {
+                "manifest_commitment_sha256": "e" * 64,
+                "samples": [{"derivative_id": "d1", "sample_id": "s1", "profile": "thumb", "media_state": "READY"}],
+                "next_offset": None,
+            },
+            "image": lambda _self, _scope, _sid, _prof, _comm: {"image_bytes": b"x" * (40 * 1024 + 1)},
+        })()
+        too_large = _request(server, "media_image", {"scope": source_scope, "derivative_id": "d1"})
+        assert too_large["result"] == {"status": "ERROR", "error_code": "MEDIA_IMAGE_TOO_LARGE"}
+        assert MAX_LINE_BYTES == 65_536
+    finally:
+        server.close()

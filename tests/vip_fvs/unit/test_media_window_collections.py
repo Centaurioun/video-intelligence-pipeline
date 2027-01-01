@@ -599,6 +599,8 @@ def test_personal_collection_workspace_requires_provenance_and_approved_evidence
             generation={"qualification_mode": "SYNTHETIC"},
             video_generation_id=gen_sha,
             video_revision_id="rev-gen-1",
+            video_space_id="space-synthetic-v1",
+            video_policy_id="policy-synthetic-v1",
             space={"synthetic": True},
             policy={},
             runtime_identity="synthetic",
@@ -728,3 +730,80 @@ def test_personal_collection_workspace_requires_provenance_and_approved_evidence
     finally:
         jobs.close()
         registry.close()
+
+
+def test_portable_rebind_requires_exact_unique_window():
+    from types import SimpleNamespace
+    from vip_fvs.portable_collections import rebind
+    hit = _hit()
+    window = hit.to_dict()
+    window["occurrence_bindings"] = [{"occurrence_id": hit.occurrence_id, "source_revision_id": "new"}]
+    identity = SimpleNamespace(
+        expected_coverage=[window],
+        video_generation_id="a" * 64,
+        video_revision_id="updated",
+        video_space_id="space-rebind-v1",
+        video_policy_id="policy-rebind-v1",
+        runtime_identity="runtime-rebind-v1",
+    )
+    current = rebind(hit, "lib_" + "f"*32, "b"*64, identity)
+    assert current.source_revision_id == "new" and current.snapshot_sha256 == "b"*64
+    for changed in (dict(source_sha256="e"*64), dict(stream_index=1), dict(start_pts=301),
+                    dict(end_pts_exclusive=902), dict(timebase_den=30001), dict(occurrence_id="other"),
+                    dict(window_fingerprint="c"*64)):
+        with pytest.raises(ValueError, match="WINDOW_NOT_UNIQUE"):
+            rebind(_hit(**changed), "lib_" + "f"*32, "b"*64, identity)
+    identity.expected_coverage.append(window)
+    with pytest.raises(ValueError, match="WINDOW_NOT_UNIQUE"):
+        rebind(hit, "lib_" + "f"*32, "b"*64, identity)
+
+
+def test_signed_collection_import_safely_replays_and_rejects_conflicts(tmp_path, monkeypatch):
+    from contextlib import closing
+    from types import SimpleNamespace
+    from vip_fvs import portable_collections as pc
+
+    class Verifier:
+        def verify(self, candidate):
+            return VerifiedWindowReference(**vars(candidate))
+
+    lib = "lib_" + "1"*32
+    candidate = _reference()
+    hit = replace(candidate.hit_key, query_id="personal:" + lib)
+    key = pc.ps.new_key(tmp_path / "publisher")
+    public = key.public_key()
+    package = tmp_path / "package"
+    with closing(CollectionStore(tmp_path / "collections.sqlite3", window_reference_verifier=Verifier())) as db:
+        for title in ("First", "Second"):
+            db.add_window_reference(db.create(title).collection_id, replace(candidate, hit_key=hit))
+    pc.export_file(tmp_path, key, package)
+    receiver = tmp_path / "receiver"
+    with pytest.raises(pc.ps.InvalidSignature):
+        pc.import_file(receiver, pc.ps.new_key(tmp_path / "wrong").public_key(), package)
+    with pytest.raises(ValueError):
+        pc.import_file(receiver, public, package)
+    assert not receiver.exists()
+    receiver.mkdir(mode=0o700)  # The installer creates the workspace before reader registration.
+    window = dict(hit.to_dict(), occurrence_bindings=[
+        dict(occurrence_id=hit.occurrence_id, source_revision_id="current")])
+    identity = SimpleNamespace(
+        expected_coverage=[window],
+        video_generation_id="a" * 64,
+        video_revision_id="v",
+        video_space_id="space-import-v1",
+        video_policy_id="policy-import-v1",
+        runtime_identity="runtime-import-v1",
+    )
+    monkeypatch.setattr(pc.catalog, "open_reader", lambda *args: tmp_path)
+    monkeypatch.setattr(pc.catalog, "inspect", lambda root: (SimpleNamespace(sha256="b"*64), identity, None))
+    assert pc.import_file(receiver, public, package) == dict(added=2, references=2)
+    assert pc.import_file(receiver, public, package) == dict(added=0, references=0)
+    with closing(CollectionStore(receiver / "personal/collections.sqlite3")) as db:
+        col = db.list_collections()[0]
+        ref, = db.list_window_references(col.collection_id)
+        assert ref.hit_key.source_revision_id == "current"
+        assert ref.hit_key.query_id == "personal:" + pc.catalog._alias(public, lib)
+        db.rename(col.collection_id, "Local")
+        with pytest.raises(ValueError, match="CONFLICT"):
+            pc.import_file(receiver, public, package)
+        assert db.get(col.collection_id).title == "Local"
