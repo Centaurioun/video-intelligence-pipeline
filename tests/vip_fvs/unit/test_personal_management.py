@@ -375,3 +375,195 @@ def test_index_does_not_start_while_previous_writer_is_draining(tmp_path):
         fcntl.flock(lock, fcntl.LOCK_EX)
         assert writer_busy(tmp_path)
     assert not writer_busy(tmp_path)
+
+
+def _make_save_hit(library_id: str, idx: int) -> dict[str, object]:
+    return {
+        "library_id": library_id,
+        "generation": "a" * 64,
+        "occurrence_id": f"occ-{idx}",
+        "window_fingerprint": f"{idx:064x}",
+        "stream_index": 0,
+        "start_pts": 0,
+        "end_pts_exclusive": 30,
+        "timebase_num": 1,
+        "timebase_den": 30,
+        "score": 0.9,
+        "rank": 1,
+        "evidence_class": "MATCHED",
+    }
+
+
+class _SyntheticSaveWorkspace:
+    """Minimal workspace adapter backed by a real CollectionStore for save() tests."""
+
+    def __init__(self, store: CollectionStore) -> None:
+        self.store = store
+
+    def add_window_reference(self, collection_id: str, hit: dict[str, object]) -> None:
+        import hashlib
+
+        from vip_fvs.collections import WindowReferenceCandidate
+        from vip_fvs.media_presentation_contracts import HitKey
+
+        query = str(hit["query"])
+        occ = str(hit["occurrence_id"])
+        idx = int(occ.split("-")[-1])
+        key = HitKey(
+            query_id=f"personal:{hit['library_id']}",
+            query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+            snapshot_sha256="b" * 64,
+            compatibility_sha256="c" * 64,
+            generation_id=str(hit["generation"]),
+            revision_id="d" * 64,
+            row_id=idx,
+            expected_ordinal=idx,
+            source_sha256=f"{idx:064x}",
+            occurrence_id=occ,
+            source_revision_id=f"rev-{idx}",
+            stream_index=int(hit["stream_index"]),
+            window_fingerprint=str(hit["window_fingerprint"]),
+            start_pts=int(hit["start_pts"]),
+            end_pts_exclusive=int(hit["end_pts_exclusive"]),
+            timebase_num=int(hit["timebase_num"]),
+            timebase_den=int(hit["timebase_den"]),
+        )
+        cand = WindowReferenceCandidate(
+            hit_key=key,
+            original_query=query,
+            original_rank=int(hit["rank"]),
+            score=float(hit["score"]),
+            evidence_class=str(hit["evidence_class"]),
+        )
+        self.store.add_window_reference(collection_id, cand)
+
+
+def _open_save_workspace(tmp_path):
+    from types import SimpleNamespace
+
+    store = CollectionStore(
+        tmp_path / "collections.sqlite3",
+        window_reference_verifier=SimpleNamespace(verify=_verify_window_candidate),
+    )
+    return store, _SyntheticSaveWorkspace(store)
+
+
+def test_collection_save_hidden_title_non_disclosure(tmp_path):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        hidden = _seed_collection(store, "Confidential Board Review", "lib_secret", 1)
+        hit = _make_save_hit("lib_a", 2)
+
+        result = save((ws, {"lib_a"}), "Confidential Board Review", "board review", [hit])
+        assert result["status"] == "OK"
+        assert result["created"] is True
+        assert result["count"] == 1
+        assert result["collection_id"] != hidden.collection_id
+    finally:
+        store.close()
+
+
+def test_collection_save_revoked_library_non_disclosure(tmp_path):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        first = save((ws, {"lib_a", "lib_revoked"}), "Quarterly Sync", "sync", [_make_save_hit("lib_revoked", 1)])
+        assert first["status"] == "OK"
+        assert first["created"] is True
+
+        # Revoke lib_revoked from the session policy and save under the same title in lib_a.
+        second = save((ws, {"lib_a"}), "Quarterly Sync", "sync", [_make_save_hit("lib_a", 2)])
+        assert second["status"] == "OK"
+        assert second["created"] is True
+        assert second["count"] == 1
+        assert second["collection_id"] != first["collection_id"]
+    finally:
+        store.close()
+
+
+def test_collection_save_idempotency_with_hidden_same_title_collision(tmp_path):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        _seed_collection(store, "Shared Title", "lib_secret", 1)
+        visible_hit = _make_save_hit("lib_a", 2)
+
+        created = save((ws, {"lib_a"}), "Shared Title", "barre", [visible_hit])
+        assert created["status"] == "OK"
+        assert created["created"] is True
+
+        retried = save((ws, {"lib_a"}), "  Shared Title  ", "barre", [visible_hit])
+        assert retried == {
+            "status": "OK",
+            "collection_id": created["collection_id"],
+            "count": 1,
+            "created": False,
+        }
+    finally:
+        store.close()
+
+
+def test_collection_save_visible_title_conflict(tmp_path):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        created = save((ws, {"lib_a"}), "Practice", "barre", [_make_save_hit("lib_a", 1)])
+        assert created["status"] == "OK"
+        assert created["created"] is True
+
+        conflict = save((ws, {"lib_a"}), "Practice", "barre", [_make_save_hit("lib_a", 2)])
+        assert conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
+    finally:
+        store.close()
+
+
+def test_collection_save_multi_visible_conflict(tmp_path):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        first = save((ws, {"lib_a"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
+        second = save((ws, {"lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_b", 2)])
+        assert first["created"] is True
+        assert second["created"] is True
+        assert first["collection_id"] != second["collection_id"]
+
+        # Once a session sees both libraries, saving under the shared title fails closed.
+        conflict = save((ws, {"lib_a", "lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
+        assert conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
+    finally:
+        store.close()
+
+
+def test_collection_save_prefilters_title_before_visibility_queries(tmp_path, monkeypatch):
+    from vip_fvs.personal_management import save
+
+    store, ws = _open_save_workspace(tmp_path)
+    try:
+        other_a = _seed_collection(store, "Unrelated One", "lib_a", 1)
+        other_b = _seed_collection(store, "Unrelated Two", "lib_secret", 2)
+        matching = _seed_collection(store, "Target Title", "lib_secret", 3)
+
+        queried_ids = []
+        original_list = store.list_window_references
+
+        def tracked_list(collection_id, *args, **kwargs):
+            queried_ids.append(collection_id)
+            return original_list(collection_id, *args, **kwargs)
+
+        monkeypatch.setattr(store, "list_window_references", tracked_list)
+
+        result = save((ws, {"lib_a"}), "Target Title", "query", [_make_save_hit("lib_a", 4)])
+        assert result["status"] == "OK"
+        assert result["created"] is True
+        assert matching.collection_id in queried_ids
+        assert other_a.collection_id not in queried_ids
+        assert other_b.collection_id not in queried_ids
+    finally:
+        store.close()
+

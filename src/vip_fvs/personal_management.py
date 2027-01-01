@@ -76,13 +76,13 @@ def _key(hit):
     return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
 
 
-def existing_collection(store, matches, allowed, hits):
-    if len(matches) != 1:
+def existing_collection(visible_matches, hits):
+    if len(visible_matches) != 1:
         return error("COLLECTION_NAME_IN_USE")
-    prior = _visible(store, matches[0], allowed)
-    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+    prior = visible_matches[0]
+    if list(map(_key, prior["hits"])) != list(map(_key, hits)):
         return error("COLLECTION_NAME_IN_USE")
-    return dict(status="OK", collection_id=matches[0].collection_id, count=len(hits), created=False)
+    return dict(status="OK", collection_id=prior["collection_id"], count=len(hits), created=False)
 
 
 def save(workspace_scope, title, query, hits):
@@ -90,9 +90,14 @@ def save(workspace_scope, title, query, hits):
     if not hits or any(h["library_id"] not in allowed for h in hits):
         return error("LIBRARY_SCOPE_DENIED")
     with ws.store.atomic_batch():
-        existing = [c for c in _collections(ws.store) if c.title == title.strip()]
-        if existing:
-            return existing_collection(ws.store, existing, allowed, hits)
+        visible_matches = [
+            summary
+            for col in _collections(ws.store)
+            if col.title == title.strip()
+            and (summary := _visible(ws.store, col, allowed))
+        ]
+        if visible_matches:
+            return existing_collection(visible_matches, hits)
         col = ws.store.create(title)
         for hit in hits:
             ws.add_window_reference(col.collection_id, dict(hit, query=query))
