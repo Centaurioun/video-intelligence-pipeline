@@ -8,11 +8,21 @@ import sqlite3
 import uuid
 from typing import Protocol
 
+from ._private_sqlite_store import (
+    PrivateSqliteErrors,
+    PrivateSqliteSpec,
+    open_private_sqlite_store,
+)
 from .personal_library_registry import LibraryId
 
 SCHEMA_VERSION = 1
 _STATES = frozenset({"PREPARING", "QUEUED", "RUNNING", "CANCELLING", "INTERRUPTED_UNCERTAIN",
                      "COMPLETE", "CANCELLED", "FAILED"})
+_EXECUTION_ID_REQUIRED_STATES = frozenset({
+    "PREPARING", "RUNNING", "CANCELLING", "INTERRUPTED_UNCERTAIN",
+})
+_UNIT_REQUIRED_STATES = frozenset({"QUEUED", "RUNNING", "CANCELLING", "COMPLETE"})
+_NO_CHECKPOINT_STATES = frozenset({"PREPARING", "QUEUED"})
 _TRANSITIONS = {
     "PREPARING": frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"}),
     "QUEUED": frozenset({"RUNNING", "CANCELLED"}),
@@ -27,6 +37,139 @@ _TRANSITIONS = {
 
 class JobError(RuntimeError):
     """Job state or persistence cannot be trusted or safely changed."""
+
+
+def _is_non_empty_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _is_optional_non_empty_str(value: object) -> bool:
+    return value is None or _is_non_empty_str(value)
+
+
+def _require_job_data(condition: bool) -> None:
+    if not condition:
+        raise JobError("JOB_STORE_DATA_INVALID")
+
+
+def _create_job_schema(db: sqlite3.Connection) -> None:
+    db.execute("CREATE TABLE job_store_meta (schema_version INTEGER NOT NULL)")
+    db.execute("INSERT INTO job_store_meta VALUES (?)", (SCHEMA_VERSION,))
+    db.execute("""CREATE TABLE jobs (
+                job_id TEXT PRIMARY KEY,
+                library_id TEXT NOT NULL,
+                state TEXT NOT NULL,
+                total_units INTEGER NOT NULL CHECK(total_units > 0),
+                execution_id TEXT,
+                error_code TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""")
+    db.execute("""CREATE TABLE job_checkpoints (
+                job_id TEXT NOT NULL,
+                unit_id TEXT NOT NULL,
+                artifact_ref TEXT NOT NULL,
+                completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(job_id, unit_id),
+                FOREIGN KEY(job_id, unit_id) REFERENCES job_units(job_id, unit_id) ON DELETE CASCADE
+            )""")
+    db.execute("""CREATE TABLE job_units (
+                job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
+                unit_id TEXT NOT NULL,
+                PRIMARY KEY(job_id, unit_id)
+            )""")
+
+
+def _validate_job_unit_rows(db: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for job_id, unit_id in db.execute("SELECT job_id,unit_id FROM job_units"):
+        _require_job_data(_is_non_empty_str(job_id) and _is_non_empty_str(unit_id))
+        counts[job_id] = counts.get(job_id, 0) + 1
+    return counts
+
+
+def _validate_job_checkpoint_rows(db: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    rows = db.execute(
+        "SELECT job_id,unit_id,artifact_ref,completed_at FROM job_checkpoints"
+    )
+    for row in rows:
+        _require_job_data(all(_is_non_empty_str(value) for value in row))
+        counts[row[0]] = counts.get(row[0], 0) + 1
+    return counts
+
+
+def _validate_library_id(library_id: object) -> None:
+    if not isinstance(library_id, str):
+        raise JobError("JOB_STORE_DATA_INVALID")
+    try:
+        LibraryId(library_id)
+    except ValueError as exc:
+        raise JobError("JOB_STORE_DATA_INVALID") from exc
+
+
+def _allowed_unit_counts(state: str, total_units: int) -> tuple[int, ...]:
+    if state == "PREPARING":
+        return (0,)
+    if state in _UNIT_REQUIRED_STATES:
+        return (total_units,)
+    return (0, total_units)
+
+
+def _validate_job_counts(state: str, total_units: int, counts: tuple[int, int]) -> None:
+    unit_count, checkpoint_count = counts
+    _require_job_data(checkpoint_count <= unit_count)
+    _require_job_data(unit_count in _allowed_unit_counts(state, total_units))
+    if state == "COMPLETE":
+        _require_job_data(checkpoint_count == total_units)
+    if state in _NO_CHECKPOINT_STATES:
+        _require_job_data(checkpoint_count == 0)
+
+
+def _validate_job_row(row: tuple, counts: tuple[int, int]) -> None:
+    job_id, library_id, state, total_units, execution_id, error_code, created_at, updated_at = row
+    _require_job_data(_is_non_empty_str(job_id))
+    _validate_library_id(library_id)
+    _require_job_data(isinstance(state, str) and state in _STATES)
+    _require_job_data(type(total_units) is int and total_units > 0)
+    _require_job_data(_is_optional_non_empty_str(execution_id))
+    _require_job_data(_is_optional_non_empty_str(error_code))
+    _require_job_data(_is_non_empty_str(created_at) and _is_non_empty_str(updated_at))
+    if state in _EXECUTION_ID_REQUIRED_STATES:
+        _require_job_data(_is_non_empty_str(execution_id))
+    _validate_job_counts(state, total_units, counts)
+
+
+def _validate_job_rows(db: sqlite3.Connection) -> None:
+    unit_counts = _validate_job_unit_rows(db)
+    checkpoint_counts = _validate_job_checkpoint_rows(db)
+    rows = db.execute(
+        "SELECT job_id,library_id,state,total_units,execution_id,error_code,"
+        "created_at,updated_at FROM jobs"
+    )
+    for row in rows:
+        counts = (unit_counts.get(row[0], 0), checkpoint_counts.get(row[0], 0))
+        _validate_job_row(row, counts)
+
+
+_JOB_STORE_SPEC = PrivateSqliteSpec(
+    meta_table="job_store_meta",
+    required_tables=frozenset({"job_store_meta", "jobs", "job_checkpoints", "job_units"}),
+    schema_version=SCHEMA_VERSION,
+    create_schema=_create_job_schema,
+    validate_rows=_validate_job_rows,
+    errors=PrivateSqliteErrors(
+        error_type=JobError,
+        path_unsafe="JOB_STORE_PATH_UNSAFE",
+        owner_mismatch="JOB_STORE_OWNER_MISMATCH",
+        permissions_too_open="JOB_STORE_PERMISSIONS_TOO_OPEN",
+        integrity_failed="JOB_STORE_CORRUPT",
+        foreign_key_failed="JOB_STORE_CORRUPT",
+        schema_corrupt="JOB_STORE_SCHEMA_UNSUPPORTED",
+        schema_version_unsupported="JOB_STORE_SCHEMA_UNSUPPORTED",
+        data_invalid="JOB_STORE_DATA_INVALID",
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -66,20 +209,9 @@ class JobStore:
 
     def __init__(self, database: str | Path):
         self.database = str(database)
-        existed = Path(self.database).exists() and Path(self.database).stat().st_size > 0
         try:
-            self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
-            self._db.execute("PRAGMA foreign_keys=ON")
-            self._db.execute("PRAGMA busy_timeout=5000")
-            if existed:
-                self._validate_existing()
-            else:
-                self._create()
-        except (sqlite3.DatabaseError, OSError, JobError) as exc:
-            if hasattr(self, "_db"):
-                self._db.close()
-            if isinstance(exc, JobError):
-                raise
+            self._db = open_private_sqlite_store(self.database, _JOB_STORE_SPEC)
+        except (OSError, sqlite3.DatabaseError) as exc:
             raise JobError("JOB_STORE_CORRUPT") from exc
 
     def close(self) -> None:
@@ -95,50 +227,6 @@ class JobStore:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
-
-    def _create(self) -> None:
-        with self._transaction():
-            self._db.execute("CREATE TABLE job_store_meta (schema_version INTEGER NOT NULL)")
-            self._db.execute("INSERT INTO job_store_meta VALUES (?)", (SCHEMA_VERSION,))
-            self._db.execute("""CREATE TABLE jobs (
-                job_id TEXT PRIMARY KEY,
-                library_id TEXT NOT NULL,
-                state TEXT NOT NULL,
-                total_units INTEGER NOT NULL CHECK(total_units > 0),
-                execution_id TEXT,
-                error_code TEXT,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )""")
-            self._db.execute("""CREATE TABLE job_checkpoints (
-                job_id TEXT NOT NULL,
-                unit_id TEXT NOT NULL,
-                artifact_ref TEXT NOT NULL,
-                completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY(job_id, unit_id),
-                FOREIGN KEY(job_id, unit_id) REFERENCES job_units(job_id, unit_id) ON DELETE CASCADE
-            )""")
-            self._db.execute("""CREATE TABLE job_units (
-                job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
-                unit_id TEXT NOT NULL,
-                PRIMARY KEY(job_id, unit_id)
-            )""")
-        self._validate_existing()
-
-    def _validate_existing(self) -> None:
-        if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-            raise JobError("JOB_STORE_CORRUPT")
-        objects = {(row[0], row[1]) for row in self._db.execute(
-            "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
-        expected = {("table", "job_store_meta"), ("table", "jobs"),
-                    ("table", "job_checkpoints"), ("table", "job_units")}
-        if objects != expected:
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
-        version = self._db.execute("SELECT schema_version,typeof(schema_version) FROM job_store_meta").fetchall()
-        if version != [(SCHEMA_VERSION, "integer")]:
-            raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
-        if self._db.execute("PRAGMA foreign_key_check").fetchall():
-            raise JobError("JOB_STORE_CORRUPT")
 
     @contextmanager
     def publication_guard(self, library_id: str):
@@ -173,6 +261,9 @@ class JobStore:
             if (not references or pending.state != "PREPARING" or not pending.execution_id
                     or self.get(pending.job_id) != pending):
                 raise JobError("PREPARATION_NOT_ACTIVE")
+            if any(not _is_non_empty_str(unit) or not _is_non_empty_str(ref)
+                   for unit, ref in references.items()):
+                raise JobError("JOB_CHECKPOINT_INVALID")
             self._db.executemany("INSERT INTO job_units(job_id,unit_id) VALUES(?,?)",
                                  ((pending.job_id, unit) for unit in references))
             self._db.executemany("INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES(?,?,?)",
@@ -252,6 +343,8 @@ class JobStore:
                    error_code: str | None = None) -> JobRecord:
         if state not in _STATES:
             raise ValueError("JOB_STATE_INVALID")
+        if not _is_optional_non_empty_str(error_code):
+            raise JobError("JOB_ERROR_CODE_INVALID")
         with self._transaction():
             row = self._db.execute("SELECT state,execution_id FROM jobs WHERE job_id=?", (job_id,)).fetchone()
             if row is None:

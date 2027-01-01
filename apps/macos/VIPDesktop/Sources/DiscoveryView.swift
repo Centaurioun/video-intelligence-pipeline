@@ -421,6 +421,8 @@ struct DiscoveryView: View {
 
     private func candidatePresentation(_ item: BridgeCandidate) -> CandidatePresentation {
         CandidatePresentation(
+            context: model.startupContextID,
+            loadPreview: { await model.galleryPreview(for: item, context: $0) },
             candidate: item,
             isSelected: model.selectedCandidate?.id == item.id,
             display: model.workspacePresentation.display,
@@ -541,7 +543,7 @@ struct CandidateRow: View {
             }
             Text("Revision \(candidate.source_revision_ref ?? "unavailable")")
                 .font(.subheadline)
-            Text("PTS \(candidate.source_sample_pts.map(String.init) ?? "—") · \(candidate.preview_availability ?? "preview not observed")")
+            Text("PTS \(candidate.source_sample_pts.map(String.init) ?? "—") · indexed thumbnail: \(candidate.preview_availability ?? "not observed")")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 5)

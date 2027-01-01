@@ -10,9 +10,10 @@ from mcp.client.session import ClientSession
 from mcp.shared.message import SessionMessage
 import pytest
 
-from vip_fvs import mcp_server
+from vip_fvs import _personal_delivery_mcp, mcp_server
 from vip_fvs import personal_delivery
 from vip_fvs import personal_library_management as management_module
+from vip_fvs._personal_mcp_errors import PERSONAL_MCP_ERROR_CODES, PersonalMcpDomainError
 from vip_fvs.mcp_tools import build_search_by_image_tool
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_management import LibraryManagement
@@ -61,6 +62,7 @@ _PERSONAL_UNEXPECTED_ENVELOPES: dict[str, dict[str, object]] = {
     "library_search": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []},
     "library_list": {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": []},
     "library_status": {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
+    "library_filmstrip": {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
 }
 
 
@@ -403,12 +405,13 @@ def test_library_search_rejects_invalid_top_k_values_across_transport_and_runtim
 def test_library_search_missing_unknown_and_limit_bounds() -> None:
     lib_id = "lib_" + "a" * 32
     schema = next(t for t in mcp_server._TOOLS if t.name == "library_search").inputSchema
-    assert schema["required"] == ["library_id", "query"]
+    assert schema["required"] == ["query"]
+    assert mcp_server._valid_arguments("library_search", {"query": "sunset"})
+    jsonschema.validate(instance={"query": "sunset"}, schema=schema)
 
     for bad_args in (
         {},
         {"library_id": lib_id},
-        {"query": "sunset"},
         {"library_id": lib_id, "query": "sunset", "unknown_arg": True},
         {"library_id": lib_id, "query": None},
         {"library_id": None, "query": "sunset"},
@@ -539,13 +542,13 @@ def _assert_strict_schema_node(node: object, path: str) -> None:
 
 
 def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
-    assert len(mcp_server._TOOLS) == 27
+    assert len(mcp_server._TOOLS) == 29
     for tool in mcp_server._TOOLS:
         _assert_strict_schema_node(tool.inputSchema, tool.name)
 
 
 def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() -> None:
-    assert len(mcp_server._TOOLS) == 27
+    assert len(mcp_server._TOOLS) == 29
     minimal_valid_args = {
         "library_folders": {},
         "library_register": dict(folder="studio"),
@@ -562,6 +565,8 @@ def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() 
         "library_status": {"library_id": "lib_" + "a" * 32},
         "library_search": {"library_id": "lib_" + "a" * 32, "query": "sunset"},
         "library_inspect_frame": {"library_id": "lib_" + "a" * 32, "source_ref": "occ-1"},
+        **{op: dict(library_id="lib_" + "a" * 32, source_ref="occ-1", generation="g", stream_index=0)
+           for op in ("library_filmstrip", "library_contact_sheet")},
         "search": {"query": "sunset"},
         "search_intelligence": {"query": "sunset"},
         "similarity": {"candidate_ref": "cand-1", "mode": "MOMENT"},
@@ -877,3 +882,210 @@ def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
     finally:
         registry.close()
         jobs.close()
+
+
+class _DomainErrorSubclass(PersonalMcpDomainError):
+    pass
+
+
+class _KeyErrorSubclass(KeyError):
+    pass
+
+
+class _CodeSubclass(str):
+    pass
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ValueError("UNSAFE_STORE"),
+        ValueError("WRONG_LIBRARY"),
+        ValueError("LIBRARY_GENERATION_INVALID"),
+        ValueError("LIBRARY_SCOPE_DENIED: detail"),
+        ValueError(" LIBRARY_SCOPE_DENIED "),
+        ValueError("LIBRARY_SCOPE_DENIED", "detail"),
+        ValueError(_CodeSubclass("LIBRARY_SCOPE_DENIED")),
+        ValueError("LIBRARY_NOT_FOUND"),
+        _ValueErrorSubclass("LIBRARY_SCOPE_DENIED"),
+        _DomainErrorSubclass("LIBRARY_SCOPE_DENIED"),
+        RuntimeError("LIBRARY_SCOPE_DENIED"),
+        KeyError("LIBRARY_SCOPE_DENIED"),
+        KeyError("LIBRARY_NOT_FOUND: detail"),
+        KeyError("LIBRARY_NOT_FOUND", "detail"),
+        KeyError(_CodeSubclass("LIBRARY_NOT_FOUND")),
+        _KeyErrorSubclass("LIBRARY_NOT_FOUND"),
+    ],
+)
+def test_personal_refusals_reject_private_or_inexact_exceptions_at_both_boundaries(exc):
+    operation = "library_search"
+    content, is_error = _invoke_raising(exc, tool_name=operation)
+    _assert_unexpected_error(content, is_error, tool_name=operation)
+    assert personal_delivery.personal_mcp_error_response(operation, exc) == {
+        "status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": [],
+    }
+
+
+@pytest.mark.parametrize("operation,field", [("library_list", "libraries"), ("library_search", "hits")])
+@pytest.mark.parametrize(
+    "exc,code",
+    [
+        (KeyError("LIBRARY_NOT_FOUND"), "LIBRARY_NOT_FOUND"),
+        (ValueError("LIBRARY_INDEX_VERIFICATION_FAILED"), "LIBRARY_INDEX_VERIFICATION_FAILED"),
+    ],
+)
+def test_direct_refusal_and_delivery_collection_envelopes(operation, field, exc, code):
+    content, is_error = _invoke_raising(exc, tool_name=operation)
+    _assert_refusal_result(content, is_error, code)
+
+    def delivered():
+        return personal_delivery.personal_mcp_error_response(operation, exc)
+
+    content, is_error = mcp_server._invoke_handler(delivered, {}, tool_name=operation)
+    assert is_error
+    assert json.loads(content[0].text) == {"status": "ERROR", "error_code": code, field: []}
+
+
+def test_multi_library_search_compatibility_mismatch_preserved_over_mcp(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    compatibility = {}
+    try:
+        desktop = personal_delivery.DeliveryService(
+            state, registry, jobs, client=None, allowed=None, desktop=True,
+        )
+        for letter in ("a", "b"):
+            folder = tmp_path / letter
+            folder.mkdir()
+            library = desktop.desktop("library_create", {"path": str(folder)})
+            compatibility[library["library_id"]] = letter * 64
+    finally:
+        jobs.close()
+        registry.close()
+
+    def fake_search(_index, key, *_args, **_kwargs):
+        return {
+            "library_id": key, "generation": "c" * 64,
+            "compatibility_sha256": compatibility[key],
+            "coverage": "COMPLETE", "total": 0, "hits": [],
+        }
+
+    monkeypatch.setattr(management_module, "search", fake_search)
+    policy = personal_delivery.PersonalMcpSessionPolicy(
+        session_id="compat-mismatch", allowed_library_ids=frozenset(compatibility),
+    )
+    client = SimpleNamespace(client_id="mcp-compat")
+
+    def invoke(**args):
+        return personal_delivery._invoke_personal_mcp_operation(
+            state, client, None, "library_search", args, session_policy=policy,
+        )
+
+    server = mcp_server._make_server({"library_search": invoke}, session_policy=policy)
+    result = _call_server_tool(server, "library_search", {"query": "sunset"})
+    assert result.is_error
+    assert json.loads(result.content[0].text) == {
+        "status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": [],
+    }
+
+
+def test_personal_mcp_error_registry_is_single_source_without_fallback() -> None:
+    expected_refusals = {
+        "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "STALE_GENERATION",
+        "STALE_LIBRARY_GENERATION",
+        "SOURCE_NOT_FOUND",
+        "AMBIGUOUS_SOURCE",
+        "NO_CACHED_PREVIEWS",
+        "BRIDGE_ARGUMENTS_INVALID",
+        "RESPONSE_BUDGET_EXCEEDED",
+    }
+    assert _personal_delivery_mcp.PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert personal_delivery._PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert mcp_server.PERSONAL_MCP_ERROR_CODES is PERSONAL_MCP_ERROR_CODES
+    assert not hasattr(mcp_server, "_PERSONAL_MCP_ERROR_CODES_FALLBACK")
+    assert expected_refusals <= PERSONAL_MCP_ERROR_CODES
+    assert PERSONAL_MCP_ERROR_CODES.isdisjoint({"UNSAFE_STORE", "WRONG_LIBRARY", "LIBRARY_GENERATION_INVALID"})
+
+
+@pytest.mark.parametrize("code", sorted(PERSONAL_MCP_ERROR_CODES))
+def test_personal_mcp_domain_error_propagates_registered_codes(code: str) -> None:
+    exc = PersonalMcpDomainError(code)
+    assert isinstance(exc, ValueError)
+    assert exc.code == code
+    assert str(exc) == code
+    assert exc.args == (code,)
+    content, is_error = _invoke_raising(exc, tool_name="library_status")
+    _assert_refusal_result(content, is_error, code)
+    assert personal_delivery.personal_mcp_error_response("library_status", exc) == {
+        "status": "ERROR",
+        "error_code": code,
+    }
+
+
+@pytest.mark.parametrize(
+    "bad_code",
+    [
+        "UNREGISTERED_CODE",
+        _CodeSubclass("LIBRARY_SCOPE_DENIED"),
+        "INVALID_ARGUMENTS",
+        "VISUAL_RAG_BUDGET_EXCEEDED",
+        "",
+        "LIBRARY_SCOPE_DENIED: detail",
+        123,
+        None,
+    ],
+)
+def test_personal_mcp_domain_error_rejects_unregistered_codes(bad_code: object) -> None:
+    with pytest.raises(ValueError, match="Unregistered personal MCP error code"):
+        PersonalMcpDomainError(bad_code)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "tool_name,exc",
+    [
+        ("library_status", _DomainErrorSubclass("STALE_GENERATION")),
+        ("library_filmstrip", _ValueErrorSubclass("STALE_GENERATION")),
+        ("library_filmstrip", json.JSONDecodeError("STALE_GENERATION", "", 0)),
+        ("search", PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")),
+        (None, PersonalMcpDomainError("LIBRARY_INDEX_VERIFICATION_FAILED")),
+    ],
+)
+def test_personal_mcp_domain_error_exact_type_and_tool_scope_guards(
+    tool_name: str | None, exc: Exception,
+) -> None:
+    content, is_error = _invoke_raising(exc, tool_name=tool_name)
+    _assert_unexpected_error(content, is_error, tool_name=tool_name)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(), ("UNSAFE_STORE",), ("STALE_GENERATION: detail",), ("STALE_GENERATION", "detail"),
+     (_CodeSubclass("STALE_GENERATION"),), ([],)],
+)
+def test_typed_refusals_revalidate_exact_args_at_both_boundaries(args):
+    exc = PersonalMcpDomainError("STALE_GENERATION")
+    exc.args = args
+    operation = "library_list"
+    content, is_error = _invoke_raising(exc, tool_name=operation)
+    _assert_unexpected_error(content, is_error, tool_name=operation)
+    assert personal_delivery.personal_mcp_error_response(operation, exc) == {
+        "status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": [],
+    }
+
+
+def test_typed_refusal_code_cannot_be_replaced_independently_of_args():
+    exc = PersonalMcpDomainError("STALE_GENERATION")
+    with pytest.raises(AttributeError):
+        exc.code = "UNSAFE_STORE"
+    assert exc.code == "STALE_GENERATION"
+
+
+def test_multi_library_mismatch_is_a_typed_refusal():
+    from vip_fvs.personal_mcp_search import _all_videos_generation
+
+    groups = {k: {"compatibility_sha256": k * 64} for k in ("a", "b")}
+    with pytest.raises(PersonalMcpDomainError, match="^LIBRARY_INDEX_VERIFICATION_FAILED$"):
+        _all_videos_generation(groups, {})

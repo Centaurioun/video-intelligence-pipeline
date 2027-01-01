@@ -664,7 +664,9 @@ def _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity
     return result
 
 
-def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(monkeypatch, tmp_path):
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
+    from vip_fvs import eg2_candidate_identity
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
@@ -675,7 +677,18 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
         resume_video_finalization, video_revision_paths,
     )
 
-    record, model_root, identity, profiles, ordered_window, video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    record, model_root, identity, _, ordered_window, _ = _fixed_fake_runtime_inputs(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(model_root, identity, monkeypatch)
+    # Pin the generated inventory in this test's validator and signed release alike.
+    pins = {
+        "weights_sha256": identity.weights_sha256,
+        "processor_digest": identity.processor_digest,
+        "model_inventory_sha256": identity.model_inventory_sha256,
+    }
+    monkeypatch.setattr(eg2_candidate_identity, "_PINNED_MODEL", {**eg2_candidate_identity._PINNED_MODEL, **pins})
+    record.update(pins, tokenizer_inventory_sha256=identity.tokenizer_inventory_sha256,
+                  point_profile_fingerprint=profiles[0].profile_fingerprint,
+                  video_profile_fingerprint=profiles[1].profile_fingerprint)
     record["operational_execution"]["source_workload"]["evidence_namespace"] = str(tmp_path / "r234-evidence")
     record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
     reservation_dir = _reserve_attempt(record, tmp_path)

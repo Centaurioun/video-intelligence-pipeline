@@ -97,7 +97,10 @@ def _register_helper_streams(
 
 
 def _read_bounded_stream(stream, output: bytearray) -> bool:
-    chunk = os.read(stream.fileno(), _MAX_STREAM_BYTES + 1)
+    try:
+        chunk = os.read(stream.fileno(), _MAX_STREAM_BYTES + 1)
+    except BlockingIOError:
+        return True
     if not chunk:
         return False
     output.extend(chunk)
@@ -110,6 +113,9 @@ def _write_stdin_chunk(stream, pending: memoryview) -> memoryview:
     try:
         written = os.write(stream.fileno(), pending[:4096])
         return pending[written:]
+    except BlockingIOError:
+        # Readiness can change before the nonblocking write.
+        return pending
     except BrokenPipeError:
         return pending[len(pending):]
 
