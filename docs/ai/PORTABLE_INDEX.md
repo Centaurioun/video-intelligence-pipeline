@@ -70,13 +70,13 @@ VAULT="$WORK/$LIB"
 AGENT="$HOME/Library/LaunchAgents/local.vip.backup.$LIB.plist"
 backup() { "$PY" -m vip_fvs.portable_backup --vault "$VAULT" "$@"; }
 backup init --public "$PUBLIC" --library "$LIB"
-"$PY" scripts/vip_backup_agent.py --vault "$VAULT" --state "$HOME/VIP-Discovery/personal" --key "$WORK/publisher.key" --output "$AGENT"
+"$PY" scripts/vip_backup_agent.py --vault "$VAULT" --state "$HOME/VIP-Discovery/personal" --key "$WORK/publisher.key" --launcher "$HOME/VIP-Discovery/storage/backup_start.py" --output "$AGENT"
 launchctl bootstrap "gui/$(id -u)" "$AGENT"
 backup status --public "$PUBLIC"
 cat "$VAULT/watch.json"
 ```
 
-The agent checks immediately and every 60 seconds while logged in. It retries incomplete publications, skips access-time changes and can coalesce rapid updates. Check watch.json for the last saved sequence or retry class. Stop with `launchctl bootout "gui/$(id -u)" "$AGENT"` and move that plist outside LaunchAgents to disable at next login. Use `backup save --key "$WORK/publisher.key" --state "$HOME/VIP-Discovery/personal"` for a manual check.
+The LaunchAgent runs the verified `WORKSPACE/storage/backup_start.py` launcher with `-I -B -u`, no `PYTHONPATH`, and `0o600` plist permissions; `storage/backup_start.py` and `storage/release.json` must be installed under `WORKSPACE/storage/` first (omit `--launcher` to default to `<state-parent>/storage/backup_start.py`). The agent checks immediately and every 60 seconds while logged in. It retries incomplete publications, skips access-time changes and can coalesce rapid updates. Check watch.json for the last saved sequence or retry class. Stop with `launchctl bootout "gui/$(id -u)" "$AGENT"` and move that plist outside LaunchAgents to disable at next login. Use `backup save --key "$WORK/publisher.key" --state "$HOME/VIP-Discovery/personal"` for a manual check.
 
 Each changed package gets a signed sequence. Three versions share identical file contents, including JPEGs. The transaction verifies signed references and object hashes before deleting expired internal records and unreferenced objects. Corruption blocks rotation. Extract surviving versions into fresh destinations. Never copy a running vault database as a transfer. Allow space for a staged export and SQLite journal. Existing standalone exports and managed reader directories remain independent.
 
@@ -110,7 +110,7 @@ Import library creates a managed copy. Updates from the same key and library mus
 
 Grant search per reader and optionally visual access. Reconnect the MCP client after grants. Global visual disclosure must also be enabled. Restricted launchers may include explicitly approved reader IDs from portable_catalog.grants(workspace) in their session allowlist. Each call rechecks reader permissions. Never add readers to the writable registry. Use library_list, then library_search without library_id for all permitted libraries or with one ID to filter. For library_filmstrip and library_contact_sheet pass library_id, generation, source_ref (occurrence_id), and stream_index from the hit. In a scoped search take generation from the response. Filmstrip returns up to four JPEGs per page. Pass next_offset as frame_offset until null. Contact Sheet without frame_offset returns a single labeled-by-metadata grid of up to twelve samples. Explicit frame_offset requests individual images. Native PTS and timebase belong to cached samples. Missing preview data does not authorize reading originals.
 
-For a verified release under WORKSPACE/runtime/releases, install scripts/vip_storage_start.py as WORKSPACE/storage/start.py. Beside it write release.json containing directory (one release basename) and sha256 (independently verified release-manifest.json hash). Keep this folder private. Test with the configured interpreter before opening Settings.
+For a verified release under WORKSPACE/runtime/releases, install scripts/vip_storage_start.py as WORKSPACE/storage/start.py and scripts/vip_backup_start.py as WORKSPACE/storage/backup_start.py (both private, mode 0600). Beside them write release.json containing directory (one release basename) and sha256 (independently verified release-manifest.json hash). Keep this folder private. Test with the configured interpreter before opening Settings.
 
 ```sh
 printf '%s\n' '{"action":"status"}' | "$(cat "$WORKSPACE/config/python-executable")" -I -B "$WORKSPACE/storage/start.py"

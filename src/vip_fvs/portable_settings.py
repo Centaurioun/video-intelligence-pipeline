@@ -5,6 +5,7 @@ import json
 import os
 import plistlib
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,7 @@ _TOKEN_ERROR_CODES = {
     "LIBRARY_SCOPE_DENIED": "LIBRARY_SCOPE_DENIED",
     "INVALID_PUBLIC_KEY": "INVALID_PUBLIC_KEY",
     "LAUNCH_AGENT_FAILED": "LAUNCH_AGENT_FAILED",
+    "BACKUP_LAUNCHER_UNAVAILABLE": "BACKUP_LAUNCHER_UNAVAILABLE",
 }
 
 _EXCEPTION_TYPE_CODES = (
@@ -109,36 +111,131 @@ def _agent(base):
     return Path.home() / "Library/LaunchAgents" / f"local.vip.backup.{base.name}.plist"
 
 
+def _backup_launcher_path(workspace):
+    return workspace / "storage/backup_start.py"
+
+
+def _verify_backup_launcher(launcher):
+    try:
+        fd = os.open(launcher, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ValueError("BACKUP_LAUNCHER_UNAVAILABLE") from exc
+    try:
+        info = os.fstat(fd)
+    finally:
+        os.close(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or (info.st_mode & 0o077) != 0:
+        raise ValueError("BACKUP_LAUNCHER_UNAVAILABLE")
+
+
+def _expected_agent_config(workspace, base, state, label):
+    launcher = _backup_launcher_path(workspace)
+    return {
+        "Label": label,
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ThrottleInterval": 60,
+        "WorkingDirectory": str(workspace),
+        "ProcessType": "Background",
+        "Umask": 0o077,
+        "ProgramArguments": [
+            sys.executable, "-I", "-B", "-u", str(launcher),
+            "--vault", str(base), "watch", "--state", str(state),
+            "--key", str(base.parent / "publisher.key"),
+        ],
+        "EnvironmentVariables": {},
+    }
+
+
+def _read_verified_agent(path):
+    try:
+        dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ValueError("INVALID_AGENT") from exc
+    os.close(dir_fd)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError("INVALID_AGENT") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or (info.st_mode & 0o077) != 0:
+            raise ValueError("INVALID_AGENT")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            raw = stream.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    try:
+        return plistlib.loads(raw)
+    except (plistlib.InvalidFileException, ValueError, TypeError) as exc:
+        raise ValueError("INVALID_AGENT") from exc
+
+
+def _validate_agent_config(config, expected):
+    env = config.get("EnvironmentVariables") if isinstance(config, dict) else None
+    if (
+        not isinstance(config, dict)
+        or config.get("Label") != expected["Label"]
+        or config.get("ProgramArguments") != expected["ProgramArguments"]
+        or not isinstance(env, dict)
+        or "PYTHONPATH" in env
+        or env != expected["EnvironmentVariables"]
+    ):
+        raise ValueError("INVALID_AGENT")
+
+
+def _write_plist_atomic(path, config):
+    payload = plistlib.dumps(config)
+    tmp_path = path.parent / f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW
+    fd = os.open(tmp_path, flags, 0o600)
+    try:
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                fd = -1
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
 def _automatic(base, state, enabled):
+    workspace = base.parents[1]
     path = _agent(base)
     domain = f"gui/{os.getuid()}"
     path.parent.mkdir(exist_ok=True, parents=True)
-    if path.is_symlink():
-        raise ValueError("INVALID_AGENT")
-    if path.exists():
-        config = plistlib.loads(path.read_bytes())
-        if config["Label"] != path.stem or str(base) not in config["ProgramArguments"]:
-            raise ValueError("INVALID_AGENT")
+    expected = _expected_agent_config(workspace, base, state, path.stem)
+    existing = _read_verified_agent(path)
+    if existing is not None:
+        _validate_agent_config(existing, expected)
         if not enabled:
             _run_launchctl("bootout", domain, path)
             path.unlink()
+            return
+        _verify_backup_launcher(_backup_launcher_path(workspace))
         return
     if not enabled:
         return
-    root = Path(__file__).resolve().parents[2]
-    config = dict(Label=path.stem, RunAtLoad=True, KeepAlive=True, ThrottleInterval=60,
-                  WorkingDirectory=str(root), ProcessType="Background", Umask=0o077,
-                  ProgramArguments=[sys.executable, "-B", "-s", "-u", "-m", "vip_fvs.portable_backup",
-                                    "--vault", str(base), "watch", "--state", str(state),
-                                    "--key", str(base.parent / "publisher.key")],
-                  EnvironmentVariables={"PYTHONPATH": os.pathsep.join(str(root / f)
-                                                                     for f in ("src", "experiments", "scripts"))})
-    with path.open("xb") as stream:
-        plistlib.dump(config, stream)
+    _verify_backup_launcher(_backup_launcher_path(workspace))
+    _write_plist_atomic(path, expected)
     try:
         _run_launchctl("bootstrap", domain, path)
     except Exception:
-        path.unlink()
+        path.unlink(missing_ok=True)
         raise
 
 

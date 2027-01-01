@@ -21,6 +21,7 @@ import vip_runtime.runtime_release as runtime_release
 import vip_fvs.eg2_candidate_identity as eg2_identity
 import vip_fvs.eg2_model_loader as eg2_loader
 import vip_fvs.portable_settings as portable_settings
+from vip_fvs import portable_backup
 
 # The installer prepends its checkout paths at import time.
 with patch.object(sys, "path", sys.path.copy()):
@@ -246,6 +247,11 @@ def test_install_creates_workspace_files_and_permissions(
     assert (workspace / "storage/start.py").read_bytes() == (
         REPO_ROOT / "scripts/vip_storage_start.py"
     ).read_bytes()
+    backup_start = workspace / "storage/backup_start.py"
+    assert backup_start.read_bytes() == (
+        REPO_ROOT / "scripts/vip_backup_start.py"
+    ).read_bytes()
+    assert backup_start.stat().st_mode & 0o777 == 0o600
     assert json.loads((workspace / "storage/release.json").read_text()) == {
         "directory": "rel-001",
         "sha256": manifest_sha,
@@ -401,6 +407,98 @@ def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path)
     ]
 
 
+def _load_copied_backup_start(workspace: Path, release_dir: str, sha256: str):
+    storage = workspace / "storage"
+    storage.mkdir(parents=True, exist_ok=True)
+    backup_start = storage / "backup_start.py"
+    shutil.copyfile(REPO_ROOT / "scripts/vip_backup_start.py", backup_start)
+    backup_start.chmod(0o600)
+    (storage / "release.json").write_text(
+        json.dumps({"directory": release_dir, "sha256": sha256}), encoding="utf-8"
+    )
+    spec = importlib.util.spec_from_file_location("vip_backup_start_test", backup_start)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_backup_start_rejects_path_escape_and_bad_sha(tmp_path, capsys):
+    workspace = tmp_path.resolve()
+    releases = workspace / "runtime/releases"
+    releases.mkdir(parents=True)
+    escaped = workspace / "runtime/escaped"
+    escaped.mkdir()
+    manifest = b'{"release": "escaped"}'
+    (escaped / "release-manifest.json").write_bytes(manifest)
+    good_sha = hashlib.sha256(manifest).hexdigest()
+
+    escape_mod = _load_copied_backup_start(workspace, "../escaped", good_sha)
+    _assert_storage_refusal(escape_mod, capsys, "STORAGE_RELEASE_MISMATCH")
+
+    rel = releases / "rel-1"
+    rel.mkdir()
+    (rel / "release-manifest.json").write_bytes(manifest)
+    bad_sha_mod = _load_copied_backup_start(workspace, "rel-1", "0" * 64)
+    _assert_storage_refusal(bad_sha_mod, capsys, "STORAGE_RELEASE_MISMATCH")
+
+
+def test_backup_start_rejects_interpreter_mismatch(monkeypatch, tmp_path, capsys):
+    workspace = tmp_path.resolve()
+    rel = workspace / "runtime/releases/rel-1"
+    (rel / "launchers").mkdir(parents=True)
+    manifest = b'{"release": "rel-1"}'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    mod = _load_copied_backup_start(
+        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
+    )
+    server = SimpleNamespace(
+        python_executable=Path("/nonexistent/python3"),
+        application_path=rel / "application",
+    )
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    _assert_storage_refusal(mod, capsys, "STORAGE_INTERPRETER_MISMATCH")
+
+
+def test_backup_start_sets_env_and_invokes_backup_main(monkeypatch, tmp_path):
+    workspace = tmp_path.resolve()
+    rel = workspace / "runtime/releases/rel-1"
+    (rel / "launchers").mkdir(parents=True)
+    manifest = b'{"release": "rel-1"}'
+    (rel / "release-manifest.json").write_bytes(manifest)
+    mod = _load_copied_backup_start(
+        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
+    )
+    app_path = rel / "application"
+    server = SimpleNamespace(
+        python_executable=Path(sys.executable), application_path=app_path
+    )
+    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    captured: dict[str, object] = {}
+
+    def fake_backup_main():
+        captured["called"] = True
+        captured["env"] = {
+            k: os.environ.get(k)
+            for k in ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
+        }
+        captured["sys_path_head"] = sys.path[:2]
+
+    monkeypatch.setattr(portable_backup, "main", fake_backup_main)
+    mod.main()
+
+    assert captured["called"] is True
+    assert captured["env"] == {
+        "VIP_WORKSPACE": str(workspace),
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+    }
+    assert captured["sys_path_head"] == [
+        str(app_path / "src"),
+        str(app_path / "experiments"),
+    ]
+
+
 def _make_backup_agent_inputs(tmp_path: Path):
     vault = tmp_path / "vault_dir"
     vault.mkdir()
@@ -409,12 +507,19 @@ def _make_backup_agent_inputs(tmp_path: Path):
     state.mkdir()
     key = tmp_path / "publisher.key"
     key.write_bytes(b"k" * 32)
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    launcher = storage / "backup_start.py"
+    shutil.copyfile(REPO_ROOT / "scripts/vip_backup_start.py", launcher)
+    launcher.chmod(0o600)
     output = tmp_path / "local.vip.backup.home.plist"
     return vault, state, key, output
 
 
-def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> list[str]:
-    return [
+def _backup_agent_argv(
+    vault: Path, state: Path, key: Path, output: Path, *, launcher: Path | None = None
+) -> list[str]:
+    argv = [
         "vip_backup_agent.py",
         "--vault",
         str(vault),
@@ -425,12 +530,18 @@ def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> lis
         "--output",
         str(output),
     ]
+    if launcher is not None:
+        argv.extend(["--launcher", str(launcher)])
+    return argv
 
 
 def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
     vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    launcher = (tmp_path / "storage/backup_start.py").absolute()
     monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    os.umask(0o022)  # Autouse fixture restores the caller's mask after the test.
     vip_backup_agent.main()
+    assert output.stat().st_mode & 0o777 == 0o600
     plist = plistlib.loads(output.read_bytes())
     assert plist["Label"] == "local.vip.backup.home"
     assert plist["RunAtLoad"] is True
@@ -438,14 +549,13 @@ def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
     assert plist["ThrottleInterval"] == 60
     assert plist["ProcessType"] == "Background"
     assert plist["Umask"] == 0o077
-    assert plist["WorkingDirectory"] == str(REPO_ROOT)
+    assert plist["WorkingDirectory"] == str(tmp_path.absolute())
     assert plist["ProgramArguments"] == [
         sys.executable,
+        "-I",
         "-B",
-        "-s",
         "-u",
-        "-m",
-        "vip_fvs.portable_backup",
+        str(launcher),
         "--vault",
         str(vault.absolute()),
         "watch",
@@ -454,9 +564,25 @@ def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
         "--key",
         str(key.absolute()),
     ]
-    assert plist["EnvironmentVariables"]["PYTHONPATH"] == ":".join(
-        str(REPO_ROOT / folder) for folder in ("src", "experiments", "scripts")
+    assert plist["EnvironmentVariables"] == {}
+    assert "PYTHONPATH" not in plist["EnvironmentVariables"]
+
+
+def test_backup_agent_accepts_explicit_launcher_flag(monkeypatch, tmp_path):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    custom_ws = tmp_path / "custom_ws"
+    (custom_ws / "storage").mkdir(parents=True)
+    custom_launcher = custom_ws / "storage/backup_start.py"
+    shutil.copyfile(REPO_ROOT / "scripts/vip_backup_start.py", custom_launcher)
+    custom_launcher.chmod(0o600)
+    monkeypatch.setattr(
+        sys, "argv", _backup_agent_argv(vault, state, key, output, launcher=custom_launcher)
     )
+    vip_backup_agent.main()
+    plist = plistlib.loads(output.read_bytes())
+    assert plist["ProgramArguments"][4] == str(custom_launcher.absolute())
+    assert plist["WorkingDirectory"] == str(custom_ws.absolute())
+    assert "PYTHONPATH" not in plist["EnvironmentVariables"]
 
 
 @pytest.mark.parametrize(
@@ -486,6 +612,66 @@ def test_backup_agent_rejects_missing_paths(monkeypatch, tmp_path, missing, caps
         vip_backup_agent.main()
     assert exc.value.code == 2
     assert "Missing vault, state or signing key" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("mode", ["missing", "world_readable"])
+def test_backup_agent_rejects_missing_or_non_private_launcher(
+    monkeypatch, tmp_path, mode, capsys
+):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    launcher = tmp_path / "storage/backup_start.py"
+    if mode == "missing":
+        launcher.unlink()
+    else:
+        launcher.chmod(0o644)
+    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
+    assert "Missing or invalid backup launcher" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "target",
+    ["vault", "vault_db", "state", "key", "output", "output_parent", "launcher"],
+)
+def test_backup_agent_rejects_symlinked_paths(monkeypatch, tmp_path, target):
+    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
+    launcher = tmp_path / "storage/backup_start.py"
+    if target == "vault":
+        link = tmp_path / "vault_link"
+        link.symlink_to(vault)
+        vault = link
+    elif target == "vault_db":
+        real_db = tmp_path / "real_vault_db"
+        (vault / "vault").rename(real_db)
+        (vault / "vault").symlink_to(real_db)
+    elif target == "state":
+        link = tmp_path / "state_link"
+        link.symlink_to(state)
+        state = link
+    elif target == "key":
+        link = tmp_path / "key_link"
+        link.symlink_to(key)
+        key = link
+    elif target == "output":
+        output.symlink_to(tmp_path / "redirected.plist")
+    elif target == "output_parent":
+        out_dir = tmp_path / "real_out"
+        out_dir.mkdir()
+        link_dir = tmp_path / "link_out"
+        link_dir.symlink_to(out_dir)
+        output = link_dir / "local.vip.backup.home.plist"
+    elif target == "launcher":
+        real_launcher = tmp_path / "real_launcher.py"
+        launcher.rename(real_launcher)
+        launcher.symlink_to(real_launcher)
+    monkeypatch.setattr(
+        sys, "argv", _backup_agent_argv(vault, state, key, output, launcher=launcher)
+    )
+    with pytest.raises(SystemExit) as exc:
+        vip_backup_agent.main()
+    assert exc.value.code == 2
 
 
 def test_backup_agent_rejects_existing_output(monkeypatch, tmp_path):

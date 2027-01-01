@@ -77,6 +77,9 @@ def install(args, tools, revision):
     storage = root / "storage"
     storage.mkdir()
     shutil.copyfile(REPO / "scripts/vip_storage_start.py", storage / "start.py")
+    backup_start = storage / "backup_start.py"
+    shutil.copyfile(REPO / "scripts/vip_backup_start.py", backup_start)
+    backup_start.chmod(0o600)
     (storage / "release.json").write_text(json.dumps(dict(directory=release.name,
                                                         sha256=digest(release / "release-manifest.json"))))
     launcher = root / "vip-mcp.sh"
