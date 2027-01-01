@@ -872,6 +872,11 @@
       "rationale": "Synthetic resource-monitor tests use mocked metrics and bounded local child processes; no media, model, or MPS workload."
     },
     {
+      "test_path": "tests/scripts/test_portable_provisioning_scripts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/scripts/test_preflight_remaining_work_launch.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
@@ -1697,6 +1702,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_jobs_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_management.py",
       "tier": "manual-qualification",
       "shard": null,
@@ -1912,6 +1922,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_portable_cli_entrypoints.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_portable_snapshot.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1923,6 +1938,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_private_config_paths.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_private_sqlite_store.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

@@ -169,6 +169,7 @@ def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=N
             "application/config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
             "application/schemas/gate0/config.json", "application/requirements/vip04-mcp.in",
             "application/requirements/vip04-mcp.lock",
+            "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
             "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
             "launchers/vip_runtime/runtime_release.py", "launchers/vip_runtime/launch.py", "launchers/vip-runtime.sh",
         }

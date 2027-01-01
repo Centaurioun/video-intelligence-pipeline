@@ -8,7 +8,7 @@ Use a clean clone at an independently confirmed full commit containing this guid
 
 Use Apple silicon, native Python 3.13, Git, FFmpeg and ffprobe, codesign and an Xcode toolchain supporting the Swift tools version in apps/macos/VIPDesktop/Package.swift. Verify xcrun swift --version and both media tools. Obtain system prerequisites through approved channels with host permission. Follow [model setup](MODEL_SETUP.md) for the exact authorized model directory. Keep model assets and Python outside the checkout and outside synced folders.
 
-Prefer an existing dedicated compatible environment. Otherwise, with network and installation permission, run from the checkout root with uv. Use a new ENVROOT. The EG2 lock takes precedence over overlapping MCP transitive packages. The separate MCP additions are version pinned without package hashes.
+Prefer an existing dedicated compatible environment. Otherwise, with network and installation permission, run from the checkout root with uv. Use a new ENVROOT. The EG2 lock takes precedence for shared packages. The helper keeps the full SHA-256 hash lists for the remaining MCP pins. Both install steps require matching hashes.
 
 ```sh
 set -eu
@@ -18,20 +18,8 @@ mkdir -m 700 "$ENVROOT"
 uv venv --python 3.13 "$ENVROOT/venv"
 PY="$ENVROOT/venv/bin/python"
 uv pip install --python "$PY" --require-hashes -r requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock
-"$PY" -I -B - <<'PYCODE' > "$ENVROOT/mcp-additions.txt"
-import pathlib, re
-def pins(name):
-    text = pathlib.Path("requirements", name).read_text()
-    for line in text.splitlines():
-        if "==" in line and not line.startswith((" ", "#")):
-            pin = line.split()[0]
-            yield re.sub(r"[-_.]+", "-", pin.split("==")[0].lower()), pin
-eg2 = dict(pins("vip-eg2-mps-py313-darwin-arm64-v2.lock"))
-for name, pin in pins("vip04-mcp.lock"):
-    if name not in eg2:
-        print(pin)
-PYCODE
-uv pip install --python "$PY" --no-deps -r "$ENVROOT/mcp-additions.txt"
+"$PY" -I -B scripts/vip_mcp_additions.py > "$ENVROOT/mcp-additions.txt"
+uv pip install --python "$PY" --require-hashes --no-deps -r "$ENVROOT/mcp-additions.txt"
 uv pip check --python "$PY"
 ```
 
