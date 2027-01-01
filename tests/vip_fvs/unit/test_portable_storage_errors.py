@@ -48,7 +48,8 @@ def _run_storage_start(script_path, env=None):
 
 def _stage_start_workspace(tmp_path, *, mismatch_hash=False, wrong_interpreter=False):
     storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True)
+    storage_dir.mkdir(mode=0o700, parents=True)
+    storage_dir.chmod(0o700)
     script = storage_dir / "start.py"
     repo_script = Path(__file__).resolve().parents[3] / "scripts/vip_storage_start.py"
     script.write_text(repo_script.read_text())
@@ -56,20 +57,43 @@ def _stage_start_workspace(tmp_path, *, mismatch_hash=False, wrong_interpreter=F
     release_dir = tmp_path / "runtime/releases/rel-1"
     launchers = release_dir / "launchers/vip_runtime"
     launchers.mkdir(parents=True)
-    manifest_bytes = b'{"release":"rel-1"}\n'
-    (release_dir / "release-manifest.json").write_bytes(manifest_bytes)
-    digest = hashlib.sha256(manifest_bytes).hexdigest()
-    if mismatch_hash:
-        digest = "0" * 64
-    (storage_dir / "release.json").write_text(json.dumps({"directory": "rel-1", "sha256": digest}))
+    release_dir.chmod(0o700)
+    (release_dir / "launchers").chmod(0o700)
+    launchers.chmod(0o700)
 
     python_path = "/nonexistent/other/python" if wrong_interpreter else sys.executable
-    (launchers / "runtime_release.py").write_text(
+    runtime_release_bytes = (
         "from pathlib import Path\n"
         "from types import SimpleNamespace\n"
         "def resolve_release(workspace, release):\n"
         f"    return SimpleNamespace(python_executable=Path({python_path!r}), application_path=workspace)\n"
-    )
+    ).encode()
+    runtime_release_path = launchers / "runtime_release.py"
+    runtime_release_path.write_bytes(runtime_release_bytes)
+    runtime_release_path.chmod(0o600)
+
+    manifest_bytes = (
+        json.dumps(
+            {
+                "release": "rel-1",
+                "files": {
+                    "launchers/vip_runtime/runtime_release.py": hashlib.sha256(
+                        runtime_release_bytes
+                    ).hexdigest()
+                },
+            }
+        )
+        + "\n"
+    ).encode("utf-8")
+    manifest_path = release_dir / "release-manifest.json"
+    manifest_path.write_bytes(manifest_bytes)
+    manifest_path.chmod(0o600)
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if mismatch_hash:
+        digest = "0" * 64
+    pin_path = storage_dir / "release.json"
+    pin_path.write_text(json.dumps({"directory": "rel-1", "sha256": digest}))
+    pin_path.chmod(0o600)
     return script
 
 

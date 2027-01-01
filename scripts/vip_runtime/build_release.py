@@ -202,9 +202,12 @@ def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=N
             del manifest["source_commit"]
             manifest.update(schema=GENERATED_SCHEMA, base_commit=resolved_commit,
                             inventory_sha256=inventory_sha256, release_id="generated-" + tree)
-        (destination / "release-manifest.json").write_text(
+        manifest_path = destination / "release-manifest.json"
+        manifest_path.write_text(
             json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8",
         )
+        manifest_path.chmod(0o600)
+        destination.chmod(0o700)
         return manifest
     except BaseException:
         # Do not recursively remove caller-owned staging state. Preserve partial

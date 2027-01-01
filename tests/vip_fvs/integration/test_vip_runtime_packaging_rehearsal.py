@@ -193,9 +193,13 @@ def _setup_isolated_workspace(tmp_path: Path) -> dict[str, Path]:
             "ffprobe": _sha256_bytes(ffprobe.read_bytes()),
         },
     }
-    (workspace / "config/runtime.json").write_text(
+    config_dir = workspace / "config"
+    config_dir.chmod(0o700)
+    runtime_json = config_dir / "runtime.json"
+    runtime_json.write_text(
         json.dumps(runtime_config, indent=2) + "\n", encoding="utf-8"
     )
+    runtime_json.chmod(0o600)
 
     return {
         "workspace": workspace,

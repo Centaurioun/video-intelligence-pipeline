@@ -70,6 +70,12 @@
   },
   "modules": [
     {
+      "test_path": "apps/macos/VIPModelGroup/Tools/test_supervisor.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python synthetic unit tests for supervisor bootstrap verification and supervision loop; no macOS native binaries or live IPC."
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_atomic_commit_and_provenance.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"

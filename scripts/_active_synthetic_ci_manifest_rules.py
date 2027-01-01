@@ -35,6 +35,7 @@ def is_nonempty_str(value: Any) -> bool:
 
 
 ACTIVE_TEST_ROOTS = (
+    "apps/macos/VIPModelGroup/Tools",
     "tests",
     "experiments/persistent_local_index/tests",
 )

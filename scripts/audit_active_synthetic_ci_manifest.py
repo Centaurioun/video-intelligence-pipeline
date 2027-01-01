@@ -54,9 +54,13 @@ def discover_active_test_modules(
         raise FileNotFoundError(f"tests directory not found: {tests_dir}")
 
     search_dirs = [tests_dir]
-    persistent_index_tests_dir = repo_root / "experiments" / "persistent_local_index" / "tests"
-    if persistent_index_tests_dir.is_dir():
-        search_dirs.append(persistent_index_tests_dir)
+    for extra_rel in (
+        Path("experiments") / "persistent_local_index" / "tests",
+        Path("apps") / "macos" / "VIPModelGroup" / "Tools",
+    ):
+        extra_dir = repo_root / extra_rel
+        if extra_dir.is_dir():
+            search_dirs.append(extra_dir)
 
     discovered = [
         rel

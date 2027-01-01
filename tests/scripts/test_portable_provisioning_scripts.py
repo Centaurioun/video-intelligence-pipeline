@@ -35,6 +35,9 @@ MANIFEST_BYTES = json.dumps({"release": "rel-001"}).encode("utf-8")
 @pytest.fixture(autouse=True)
 def _restore_process_state(monkeypatch):
     saved_path = list(sys.path)
+    saved_vip_runtime = {
+        k: v for k, v in sys.modules.items() if k == "vip_runtime" or k.startswith("vip_runtime.")
+    }
     for key in ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
         monkeypatch.setenv(key, "")
     # install() is called directly, bypassing the umask set by main().
@@ -43,6 +46,9 @@ def _restore_process_state(monkeypatch):
         yield
     finally:
         sys.path[:] = saved_path
+        for key in [k for k in sys.modules if k == "vip_runtime" or k.startswith("vip_runtime.")]:
+            sys.modules.pop(key, None)
+        sys.modules.update(saved_vip_runtime)
         os.umask(saved_umask)
 
 
@@ -345,37 +351,71 @@ def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path, capsys):
     _assert_storage_refusal(bad_sha_mod, capsys, "STORAGE_RELEASE_MISMATCH")
 
 
-def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path, capsys):
+def _stage_verified_storage_release(
+    workspace: Path,
+    release_name: str,
+    runtime_release_source: str,
+) -> tuple[Path, bytes]:
+    rel = workspace / "runtime/releases" / release_name
+    launchers = rel / "launchers/vip_runtime"
+    launchers.mkdir(parents=True, exist_ok=True)
+    rel.chmod(0o700)
+    (rel / "launchers").chmod(0o700)
+    launchers.chmod(0o700)
+    runtime_bytes = runtime_release_source.encode("utf-8")
+    init_path = launchers / "__init__.py"
+    init_path.write_bytes(b"")
+    init_path.chmod(0o600)
+    runtime_path = launchers / "runtime_release.py"
+    runtime_path.write_bytes(runtime_bytes)
+    runtime_path.chmod(0o600)
+    manifest = json.dumps(
+        {
+            "release": release_name,
+            "files": {
+                "launchers/vip_runtime/__init__.py": hashlib.sha256(b"").hexdigest(),
+                "launchers/vip_runtime/runtime_release.py": hashlib.sha256(runtime_bytes).hexdigest(),
+            },
+        }
+    ).encode("utf-8")
+    manifest_path = rel / "release-manifest.json"
+    manifest_path.write_bytes(manifest)
+    manifest_path.chmod(0o600)
+    return rel, manifest
+
+
+def test_storage_start_rejects_interpreter_mismatch(tmp_path, capsys):
     workspace = tmp_path.resolve()
-    rel = workspace / "runtime/releases/rel-1"
-    (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
+    rel, manifest = _stage_verified_storage_release(
+        workspace,
+        "rel-1",
+        "from pathlib import Path\n"
+        "from types import SimpleNamespace\n"
+        "def resolve_release(ws, r):\n"
+        "    return SimpleNamespace(python_executable=Path('/nonexistent/python3'), application_path=r / 'application')\n",
+    )
     mod = _load_copied_storage_start(
         workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
     )
-    server = SimpleNamespace(
-        python_executable=Path("/nonexistent/python3"),
-        application_path=rel / "application",
-    )
-    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
     _assert_storage_refusal(mod, capsys, "STORAGE_INTERPRETER_MISMATCH")
+    assert str(rel / "launchers") not in sys.path
 
 
 def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path):
     workspace = tmp_path.resolve()
-    rel = workspace / "runtime/releases/rel-1"
-    (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
+    rel, manifest = _stage_verified_storage_release(
+        workspace,
+        "rel-1",
+        "from pathlib import Path\n"
+        "from types import SimpleNamespace\n"
+        "import sys\n"
+        "def resolve_release(ws, r):\n"
+        "    return SimpleNamespace(python_executable=Path(sys.executable), application_path=r / 'application')\n",
+    )
     mod = _load_copied_storage_start(
         workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
     )
     app_path = rel / "application"
-    server = SimpleNamespace(
-        python_executable=Path(sys.executable), application_path=app_path
-    )
-    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
     captured: dict[str, object] = {}
 
     def fake_storage_main(ws):
@@ -385,6 +425,7 @@ def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path)
             for k in ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
         }
         captured["sys_path_head"] = sys.path[:2]
+        captured["launchers_on_sys_path"] = str(rel / "launchers") in sys.path
 
     monkeypatch.setattr(portable_settings, "main", fake_storage_main)
     mod.main()
@@ -399,6 +440,138 @@ def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path)
         str(app_path / "src"),
         str(app_path / "experiments"),
     ]
+    assert captured["launchers_on_sys_path"] is False
+
+
+def test_storage_start_rejects_shadow_module_tamper_symlink_and_non_private_pin(tmp_path, capsys):
+    workspace = tmp_path.resolve()
+    sentinel = workspace / "ran.marker"
+    rel, manifest = _stage_verified_storage_release(
+        workspace,
+        "rel-1",
+        f"from pathlib import Path\nPath({str(sentinel)!r}).write_text('ran')\n"
+        "def resolve_release(ws, r):\n    raise RuntimeError('STORAGE_INTERPRETER_MISMATCH')\n",
+    )
+    good_sha = hashlib.sha256(manifest).hexdigest()
+    mod = _load_copied_storage_start(workspace, "rel-1", good_sha)
+
+    # Shadow module launchers/json.py must fail closed before any launcher code runs.
+    shadow = rel / "launchers/json.py"
+    shadow.write_text("raise AssertionError('shadow')\n", encoding="utf-8")
+    shadow.chmod(0o600)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert not sentinel.exists()
+    shadow.unlink()
+
+    # Group-writable launcher file must fail closed.
+    runtime_file = rel / "launchers/vip_runtime/runtime_release.py"
+    runtime_file.chmod(0o664)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert not sentinel.exists()
+    runtime_file.chmod(0o600)
+
+    # Symlink inside launchers/ must fail closed.
+    link_path = rel / "launchers/evil.py"
+    link_path.symlink_to(runtime_file)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert not sentinel.exists()
+    link_path.unlink()
+
+    # Group-readable release.json must fail closed.
+    pin_path = workspace / "storage/release.json"
+    pin_path.chmod(0o644)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert not sentinel.exists()
+    pin_path.chmod(0o600)
+
+    # Symlinked release.json must fail closed.
+    real_pin = workspace / "real_release.json"
+    real_pin.write_bytes(pin_path.read_bytes())
+    real_pin.chmod(0o600)
+    pin_path.unlink()
+    pin_path.symlink_to(real_pin)
+    _assert_storage_refusal(mod, capsys, "STORAGE_RELEASE_MISMATCH")
+    assert not sentinel.exists()
+
+
+def test_storage_start_executes_verified_descriptor_bytes_after_disk_swap(tmp_path):
+    workspace = tmp_path.resolve()
+    rel, manifest = _stage_verified_storage_release(
+        workspace,
+        "rel-1",
+        "PROVENANCE = 'from-verified-descriptor'\n",
+    )
+    mod = _load_copied_storage_start(
+        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
+    )
+    verified_rel, verified_bytes = mod._verify_pinned_release(workspace / "storage", workspace)
+    assert verified_rel == rel
+    # Mutate file on disk after descriptor verification to prove loader uses verified bytes.
+    (rel / "launchers/vip_runtime/runtime_release.py").write_text(
+        "PROVENANCE = 'mutated-on-disk'\n", encoding="utf-8"
+    )
+    loaded = mod._load_verified_runtime_release(verified_rel, verified_bytes)
+    assert loaded.PROVENANCE == "from-verified-descriptor"
+    assert str(rel / "launchers") not in sys.path
+
+
+def test_launch_private_config_checks_reject_symlinks_wide_modes_and_oversized_files(tmp_path):
+    workspace = tmp_path.resolve()
+    config_dir = workspace / "config"
+    config_dir.mkdir(mode=0o700)
+    release = workspace / "runtime/releases/rel-1"
+    release.mkdir(mode=0o700, parents=True)
+    manifest = release / "release-manifest.json"
+    manifest.write_bytes(b'{"release_id":"rel-1"}\n')
+    manifest.chmod(0o600)
+
+    tool = workspace / "tool"
+    tool.write_bytes(b"#!/bin/sh\n")
+    tool.chmod(0o700)
+    tool_sha = hashlib.sha256(tool.read_bytes()).hexdigest()
+    runtime = SimpleNamespace(python_executable=tool, ffmpeg_path=tool, ffprobe_path=tool)
+
+    cfg = config_dir / "runtime.json"
+    cfg_payload = json.dumps(
+        {
+            "delivery_pins": {
+                "manifest": launch_mod.manifest_digest(release),
+                "python": tool_sha,
+                "ffmpeg": tool_sha,
+                "ffprobe": tool_sha,
+            }
+        }
+    )
+    cfg.write_text(cfg_payload, encoding="utf-8")
+    cfg.chmod(0o600)
+    launch_mod.verify_delivery(workspace, release, runtime)
+
+    # Group-readable config/runtime.json must fail closed.
+    cfg.chmod(0o644)
+    with pytest.raises(ValueError, match="PRIVATE_CONFIG_REQUIRED"):
+        launch_mod.verify_delivery(workspace, release, runtime)
+    cfg.chmod(0o600)
+
+    # Group-readable release-manifest.json must fail closed.
+    manifest.chmod(0o644)
+    with pytest.raises(ValueError, match="PRIVATE_CONFIG_REQUIRED"):
+        launch_mod.manifest_digest(release)
+    manifest.chmod(0o600)
+
+    # Oversized config/runtime.json must fail closed.
+    cfg.write_bytes(b" " * (256 * 1024 + 10))
+    with pytest.raises(ValueError, match="PRIVATE_CONFIG_REQUIRED"):
+        launch_mod.verify_delivery(workspace, release, runtime)
+    cfg.write_text(cfg_payload, encoding="utf-8")
+
+    # Symlinked config/runtime.json must fail closed.
+    real_cfg = workspace / "real_runtime.json"
+    real_cfg.write_text(cfg_payload, encoding="utf-8")
+    real_cfg.chmod(0o600)
+    cfg.unlink()
+    cfg.symlink_to(real_cfg)
+    with pytest.raises(ValueError, match="PRIVATE_CONFIG_REQUIRED"):
+        launch_mod.verify_delivery(workspace, release, runtime)
 
 
 def _make_backup_agent_inputs(tmp_path: Path):

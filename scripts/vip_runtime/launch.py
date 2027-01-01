@@ -7,6 +7,7 @@ import ctypes
 import hashlib
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -21,6 +22,62 @@ OFFLINE_PROFILE = """(version 1)
 (deny network-outbound (remote ip "*:*"))
 (deny network-inbound (local ip "*:*"))
 """
+_MAX_PRIVATE_CONFIG_BYTES = 256 * 1024
+_MAX_MANIFEST_BYTES = 4 * 1024 * 1024
+_PRIVATE_CONFIG_ERROR = "PRIVATE_CONFIG_REQUIRED"
+_DIR_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_DIRECTORY", 0)
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+)
+_FILE_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+    | getattr(os, "O_NONBLOCK", 0)
+)
+
+
+def _is_owner_private_stat(info: os.stat_result) -> bool:
+    return info.st_uid == os.getuid() and (info.st_mode & 0o077) == 0
+
+
+def _open_private_fd(path_or_name: Path | str, flags: int, dir_fd: int | None = None) -> int:
+    try:
+        return os.open(path_or_name, flags, dir_fd=dir_fd)
+    except OSError as exc:
+        raise ValueError(_PRIVATE_CONFIG_ERROR) from exc
+
+
+def _read_verified_private_fd(file_fd: int, max_bytes: int) -> bytes:
+    info = os.fstat(file_fd)
+    if not stat.S_ISREG(info.st_mode) or not _is_owner_private_stat(info) or info.st_size > max_bytes:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    with os.fdopen(file_fd, "rb", closefd=False) as stream:
+        raw = stream.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    return raw
+
+
+def _read_private_file_bytes(directory: Path, filename: str, max_bytes: int) -> bytes:
+    if filename in {"", ".", ".."} or Path(filename).name != filename:
+        raise ValueError(_PRIVATE_CONFIG_ERROR)
+    dir_fd = _open_private_fd(directory, _DIR_FLAGS)
+    try:
+        dir_info = os.fstat(dir_fd)
+        if not stat.S_ISDIR(dir_info.st_mode) or not _is_owner_private_stat(dir_info):
+            raise ValueError(_PRIVATE_CONFIG_ERROR)
+        file_fd = _open_private_fd(filename, _FILE_FLAGS, dir_fd=dir_fd)
+        try:
+            return _read_verified_private_fd(file_fd, max_bytes)
+        finally:
+            os.close(file_fd)
+    except OSError as exc:
+        raise ValueError(_PRIVATE_CONFIG_ERROR) from exc
+    finally:
+        os.close(dir_fd)
 
 
 def _is_kernel_sandboxed() -> bool:
@@ -38,11 +95,17 @@ def _is_kernel_sandboxed() -> bool:
 
 
 def manifest_digest(release):
-    return hashlib.sha256((release / "release-manifest.json").read_bytes()).hexdigest()
+    raw = _read_private_file_bytes(Path(release), "release-manifest.json", _MAX_MANIFEST_BYTES)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def verify_delivery(workspace, release, runtime):
-    pins = json.loads((workspace / "config/runtime.json").read_text()).get("delivery_pins")
+    raw = _read_private_file_bytes(Path(workspace) / "config", "runtime.json", _MAX_PRIVATE_CONFIG_BYTES)
+    try:
+        config = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(_PRIVATE_CONFIG_ERROR) from exc
+    pins = config.get("delivery_pins") if isinstance(config, dict) else None
     if not isinstance(pins, dict) or pins.get("manifest") != manifest_digest(release):
         raise ValueError("Restore the pinned Discovery release and configuration before relaunching.")
     for name, path in (("python", runtime.python_executable), ("ffmpeg", runtime.ffmpeg_path),
