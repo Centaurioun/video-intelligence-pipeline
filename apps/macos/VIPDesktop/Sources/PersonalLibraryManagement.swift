@@ -155,6 +155,7 @@ struct ManagedLibraryReply: Decodable {
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
+    let compatibility_sha256: String?
     let source_pts, stream_start_pts: Int64?
     let relative_pts, timebase_num, timebase_den: Int64?
 
@@ -612,7 +613,7 @@ struct PersonalLibraryManagementView: View {
     @State private var showCollectionActions = false
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
-    @State private var visiblePreviewIDs: Set<String> = []
+    @State private var previewVisibility = PersonalPreviewVisibilityTracker()
     @State private var pendingPreviewIDs: [String] = []
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
@@ -882,7 +883,8 @@ struct PersonalLibraryManagementView: View {
                                     onSelectHit: selectResearchHit,
                                     onTogglePin: togglePin,
                                     onClearPin: { presentationState.clearPinnedHit() },
-                                    onPreviewVisible: enqueuePreviewIfNeeded
+                                    onPreviewVisible: enqueuePreviewIfNeeded,
+                                    onPreviewHidden: previewDidDisappear
                                 )
                             }
                             .containerRelativeFrame(.vertical) { height, _ in max(320, height - 220) }
@@ -1010,6 +1012,7 @@ struct PersonalLibraryManagementView: View {
                     previewStates: previewStates,
                     onSelectHit: selectResearchHit,
                     onPreviewVisible: enqueuePreviewIfNeeded,
+                    onPreviewHidden: previewDidDisappear,
                     onPlay: { hit in
                         showsFocus = false
                         play(hit)
@@ -1194,14 +1197,40 @@ struct PersonalLibraryManagementView: View {
         browsingSourceWindows ? libraryModel.detail?.generation : presentationState.generation
     }
 
-    private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
+    private struct PersonalPreviewScope {
+        let library: String
+        let generation: String
+    }
+
+    private func enqueuePreviewIfNeeded(_ event: PersonalPreviewVisibilityEvent) {
+        let hit = event.hit
         let id = hit.id
         guard let generation = previewGeneration, !libraryModel.selection.isEmpty else { return }
         if previewCache.sync(library: libraryModel.selection, generation: generation) {
             previewStates = [:]
             cancelPreviewWork()
         }
-        visiblePreviewIDs.insert(id)
+        switch event.trigger {
+        case .appearance:
+            _ = previewVisibility.markVisible(hitID: id, consumer: event.consumer)
+        case .evictionRecovery:
+            let hasImage = previewCache.images[id] != nil
+            let observation = PersonalPreviewObservation(
+                hitID: id,
+                hasCachedImage: hasImage,
+                state: PersonalPreviewCardState.resolved(
+                    hasCachedImage: hasImage,
+                    recordedState: previewStates[id]
+                )
+            )
+            guard previewVisibility.canAutoReloadEvictedPreview(for: observation) else { return }
+            previewVisibility.recordEvictionReloadAttempt(for: id)
+        }
+        schedulePreviewFetchIfNeeded(hit)
+    }
+
+    private func schedulePreviewFetchIfNeeded(_ hit: ManagedLibraryReply.Hit) {
+        let id = hit.id
         if previewCache.images[id] != nil {
             previewStates[id] = .available
             return
@@ -1217,8 +1246,10 @@ struct PersonalLibraryManagementView: View {
         drainPreviewQueue()
     }
 
-    private func previewDidDisappear(_ id: String) {
-        visiblePreviewIDs.remove(id)
+    private func previewDidDisappear(_ event: PersonalPreviewHiddenEvent) {
+        let id = event.hitID
+        _ = previewVisibility.markHidden(hitID: id, consumer: event.consumer)
+        guard !previewVisibility.isVisible(id) else { return }
         pendingPreviewHits[id] = nil
         pendingPreviewIDs.removeAll { $0 == id }
         previewTasks[id]?.cancel()
@@ -1229,39 +1260,53 @@ struct PersonalLibraryManagementView: View {
     private func drainPreviewQueue() {
         while previewInFlightCount < PersonalPreviewCache.maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
             let id = pendingPreviewIDs.removeFirst()
-            guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+            guard previewVisibility.isVisible(id), let hit = pendingPreviewHits.removeValue(forKey: id),
                   let generation = previewGeneration else { continue }
-            let library = libraryModel.selection
+            let scope = PersonalPreviewScope(library: libraryModel.selection, generation: generation)
             previewInFlightCount += 1
             previewTasks[id] = Task { @MainActor in
                 let result = await model.fetchPersonalPreviewImage(
-                    libraryID: library, generationID: generation, hit: hit, profile: "CARD"
+                    libraryID: scope.library, generationID: scope.generation, hit: hit, profile: "CARD"
                 )
                 let cancelled = Task.isCancelled
                 previewTasks[id] = nil
                 previewInFlightCount = max(0, previewInFlightCount - 1)
-                let current = libraryModel.selection == library && previewGeneration == generation
-                if !cancelled && current && visiblePreviewIDs.contains(id) {
-                    switch result {
-                    case .available(let image):
-                        previewCache.store(
-                            image,
-                            for: id,
-                            library: library,
-                            generation: generation,
-                            updating: &previewStates
-                        )
-                    case .unavailable:
-                        previewStates[id] = .unavailable
-                    case .failed(let code):
-                        previewStates[id] = .failed(code)
-                    }
-                } else if visiblePreviewIDs.contains(id) {
+                let current = libraryModel.selection == scope.library && previewGeneration == scope.generation
+                if !cancelled && current && previewVisibility.isVisible(id) {
+                    applyPreviewResult(result, for: id, in: scope)
+                } else if previewVisibility.isVisible(id) {
                     previewStates[id] = .notRequested
-                    if current { enqueuePreviewIfNeeded(hit) }
+                    if current { schedulePreviewFetchIfNeeded(hit) }
                 }
                 drainPreviewQueue()
             }
+        }
+    }
+
+    private func applyPreviewResult(
+        _ result: PersonalPreviewImageResult,
+        for id: String,
+        in scope: PersonalPreviewScope
+    ) {
+        switch result {
+        case .available(let image):
+            let stored = previewCache.store(
+                image,
+                for: id,
+                library: scope.library,
+                generation: scope.generation,
+                updating: &previewStates
+            )
+            if !stored.evictedIDs.isEmpty {
+                previewVisibility.recordCacheEvictions(
+                    stored.evictedIDs,
+                    cachedImageCount: previewCache.images.count
+                )
+            }
+        case .unavailable:
+            previewStates[id] = .unavailable
+        case .failed(let code):
+            previewStates[id] = .failed(code)
         }
     }
 
@@ -1269,7 +1314,7 @@ struct PersonalLibraryManagementView: View {
         previewTasks.values.forEach { $0.cancel() }
         pendingPreviewIDs = []
         pendingPreviewHits = [:]
-        visiblePreviewIDs = []
+        previewVisibility.reset()
     }
 
     private func createCollection() {
@@ -1484,12 +1529,15 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
-        let previouslyVisible = visiblePreviewIDs
-        cancelPreviewWork()
+        let retainedIDs = Set(found.map(\.id))
+        previewTasks.values.forEach { $0.cancel() }
+        pendingPreviewIDs = []
+        pendingPreviewHits = [:]
+        previewVisibility.retainOnly(hitIDs: retainedIDs)
         previewStates = [:]
         _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
-        for hit in found where previouslyVisible.contains(hit.id) {
-            enqueuePreviewIfNeeded(hit)
+        for hit in found where previewVisibility.isVisible(hit.id) {
+            schedulePreviewFetchIfNeeded(hit)
         }
     }
 

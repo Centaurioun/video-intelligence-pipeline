@@ -222,6 +222,31 @@ extension VIPStorageTests {
         }
     }
 
+    func testPortableReplyPreservesSamplesAndDirectSearchWireFormat() async throws {
+        let workspace = try makeSyntheticWorkspace(scriptBody: """
+        cat > "$0.request"
+        echo '{"status":"OK","library_id":"generated","samples":[]}'
+        """)
+        let request = workspace.appendingPathComponent("shim.sh.request")
+        for args in [["action": "samples", "offset": "0", "limit": "32"],
+                     ["action": "search", "query": "piruet"]] {
+            let reply = try await AllVideosMatch.portableReply(workspace, args)
+            XCTAssertEqual(reply.library_id, "generated")
+            XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: Data(contentsOf: request)), args)
+        }
+        _ = try await AllVideosMatch.portableReply(
+            workspace, ["action": "search", "query": "piruet"], expandTerms: true
+        )
+        let assisted = try JSONSerialization.jsonObject(with: Data(contentsOf: request)) as? [String: Any]
+        XCTAssertEqual(assisted?["expand_terms"] as? Bool, true)
+        do {
+            _ = try await AllVideosMatch.portableReply(workspace, ["action": "samples"], expandTerms: true)
+            XCTFail("Sampling must never expand a query")
+        } catch let error as VIPStorage.Failure {
+            XCTAssertEqual(error, .invalidAction)
+        }
+    }
+
     func testSearchExpansionIsBooleanAndLegacyFieldsStayStrings() async throws {
         let workspace = try makeSyntheticWorkspace(scriptBody: "cat")
         let args = ["action": "search", "query": "true", "limit": "10"]

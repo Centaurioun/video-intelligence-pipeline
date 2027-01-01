@@ -3,6 +3,64 @@ import XCTest
 @testable import VIPDesktop
 
 final class LocalTermSearchTests: XCTestCase {
+    private func reply(_ id: String, variant: String = "pirouette", profile: String = "profile") throws -> ManagedLibraryReply {
+        try JSONDecoder().decode(ManagedLibraryReply.self, from: Data("""
+        {"status":"OK","library_id":"\(id)","generation":"g","compatibility_sha256":"\(profile)",
+         "hits":[{"occurrence_id":"occ","window_fingerprint":"fp","score":0.4,"source_revision_id":"r",
+                  "stream_index":0,"start_pts":0,"end_pts_exclusive":5,"timebase_num":1,"timebase_den":30}],
+         "query_assistance":{"catalog_version":"ballet-ontology-v2-exploratory-1","mode":"LOCAL_TERMS",
+          "variants":[{"role":"original","text":"piruet"},{"role":"canonical_fr","text":"\(variant)"}]}}
+        """.utf8))
+    }
+
+    @MainActor
+    private func twoFolders(_ second: () throws -> ManagedLibraryReply) async throws -> AllVideosBatch {
+        let first = try reply("one")
+        return try await AllVideosBatch.collect(
+            [(.init(library_id: "one", name: "One"), nil), (.init(library_id: "two", name: "Two"), nil)],
+            text: "piruet", expandTerms: true
+        ) { item, _ in
+            if item.library_id == "one" { return first }
+            return try second()
+        }
+    }
+
+    @MainActor
+    func testAssistedSearchNeverReturnsAnEarlierHitOnClientOrIdentityFailure() async throws {
+        let failures: [BridgeError] = [.operationFailure("MODEL_WARMING"), .operationFailure("QUERY_VECTOR_INVALID"),
+                                       .transportUncertain("pipe_read_timeout"), .operationFailure("LIBRARY_SCOPE_DENIED")]
+        for error in failures {
+            do {
+                _ = try await twoFolders { throw error }
+                XCTFail("Client failure was converted to partial success")
+            } catch let received as BridgeError {
+                XCTAssertEqual(received.localizedDescription, error.localizedDescription)
+            }
+        }
+        for invalid in [try reply("two", variant: "other"), try reply("wrong"), try reply("two", profile: "different")] {
+            do {
+                _ = try await twoFolders { invalid }
+                XCTFail("Inconsistent search provenance was accepted")
+            } catch BridgeError.invalidPayload {}
+        }
+    }
+
+    @MainActor
+    func testAssistedSearchRetainsHealthySiblingOnlyForKnownPublicationFailures() async throws {
+        for code in ["LIBRARY_INDEX_VERIFICATION_FAILED", "LIBRARY_NOT_INDEXED", "LIBRARY_GENERATION_INVALID"] {
+            let batch = try await twoFolders { throw BridgeError.operationFailure(code) }
+            XCTAssertEqual(batch.found.map { $0.library.id }, ["one"])
+            XCTAssertEqual(batch.missing, 1)
+        }
+        do {
+            _ = try await AllVideosBatch.collect([(.init(library_id: "one", name: "One"), nil)],
+                                                  text: "piruet", expandTerms: true) { _, _ in
+                throw BridgeError.operationFailure("LIBRARY_NOT_INDEXED")
+            }
+            XCTFail("No verified folder cannot constitute a successful search")
+        } catch BridgeError.operationFailure("LIBRARY_NOT_INDEXED") {}
+    }
+
     func testModeSwitchDropsStaleResultsAndReturnState() {
         var state = PersonalDiscoveryState()
         state.selectLibrary("L")

@@ -116,6 +116,25 @@ def test_option_not_valid_for_other_desktop_actions(service, tmp_path, monkeypat
         portable_settings.request(tmp_path, dict(action="samples", library_id=_LIBRARY, expand_terms=False))
 
 
+@pytest.mark.parametrize("damage,code", [
+    ("missing", "LIBRARY_NOT_INDEXED"),
+    ("invalid", "LIBRARY_INDEX_VERIFICATION_FAILED"),
+])
+def test_assisted_desktop_reports_typed_publication_errors(service, monkeypatch, damage, code):
+    from vip_fvs.personal_library_publication import MissingSearchPublication, PublicationVerificationError
+
+    failure = MissingSearchPublication() if damage == "missing" else PublicationVerificationError("inner detail")
+
+    def damaged(*args, **kwargs):
+        raise failure
+
+    monkeypatch.setattr(managed, "search", damaged)
+    response = _managed_request(service, expand_terms=True)
+    assert response["status"] == "ERROR"
+    assert response["error_code"] == code
+    assert "inner detail" not in json.dumps(response)
+
+
 def test_assisted_failure_never_retries_direct(tmp_path, service, reader, monkeypatch):
     def failing_search(*args, **kwargs):
         assert kwargs["expand_terms"] is True

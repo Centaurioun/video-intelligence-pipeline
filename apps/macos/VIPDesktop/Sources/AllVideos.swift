@@ -62,6 +62,63 @@ struct DiscoveryReturn {
     }
 }
 
+struct AllVideosBatch {
+    typealias Item = ManagedLibraryReply.Item
+
+    let found: [AllVideosMatch]
+    let missing: Int
+    let plan: ManagedLibraryReply.Terms?
+
+    private static func publicationUnavailable(_ error: Error) -> Bool {
+        guard let bridge = error as? BridgeError else { return false }
+        switch bridge {
+        case .operationFailure("LIBRARY_NOT_INDEXED"), .operationFailure("LIBRARY_GENERATION_INVALID"),
+             .operationFailure("LIBRARY_INDEX_VERIFICATION_FAILED"):
+            return true
+        default:
+            return false
+        }
+    }
+
+    @MainActor
+    static func collect(_ sources: [(Item, URL?)], text: String, expandTerms requested: Bool,
+                        fetch: (Item, URL?) async throws -> ManagedLibraryReply) async throws -> Self {
+        var plan: ManagedLibraryReply.Terms?
+        var found: [AllVideosMatch] = []
+        var missing = 0
+        var profile: String?
+        var firstUnavailable: Error?
+        for (library, location) in sources {
+            try Task.checkCancellation()
+            do {
+                let reply = try await fetch(library, location)
+                guard reply.status == "OK", reply.library_id == library.id,
+                      let generation = reply.generation, !generation.isEmpty, let hits = reply.hits
+                else { throw BridgeError.invalidPayload }
+                let terms = try reply.verifiedTerms(for: text, requested: requested)
+                if requested {
+                    guard let digest = reply.compatibility_sha256, !digest.isEmpty,
+                          profile == nil || profile == digest,
+                          plan == nil || plan == terms else { throw BridgeError.invalidPayload }
+                    profile = digest
+                    plan = terms
+                }
+                if reply.coverage == "PARTIAL" { missing += 1 }
+                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
+            } catch {
+                if error is CancellationError { throw error }
+                // A known unavailable publication can leave other folders usable.
+                // A failed assisted query cannot establish comparable scores.
+                if requested && !publicationUnavailable(error) { throw error }
+                if firstUnavailable == nil { firstUnavailable = error }
+                missing += 1
+            }
+        }
+        if requested, plan == nil, let firstUnavailable { throw firstUnavailable }
+        return Self(found: found, missing: missing, plan: plan)
+    }
+}
+
 struct AllVideosView: View {
     @ObservedObject var model: DiscoveryModel
     let libraries: [ManagedLibraryReply.Item]
@@ -159,36 +216,28 @@ struct AllVideosView: View {
     private func run(_ token: UUID) async {
         let text = query
         let requested = expandTerms
-        var plan: ManagedLibraryReply.Terms?
-        var found: [AllVideosMatch] = []
-        var missing = 0
-        for (library, location) in libraries.map({ ($0, Optional<URL>.none) })
-            + portable.compactMap({ library in workspace.map { (library, Optional($0)) } }) {
-            guard !Task.isCancelled, token == request else { return }
-            do {
-                let reply: ManagedLibraryReply
+        let sources = libraries.map({ ($0, Optional<URL>.none) })
+            + portable.compactMap({ library in workspace.map { (library, Optional($0)) } })
+        let batch: AllVideosBatch
+        do {
+            batch = try await AllVideosBatch.collect(sources, text: text, expandTerms: requested) { library, location in
+                guard token == request else { throw CancellationError() }
                 if let location {
-                    reply = try await AllVideosMatch.portableReply(location, [
+                    return try await AllVideosMatch.portableReply(location, [
                         "action": "search", "library_id": library.id, "query": text
                     ], expandTerms: requested)
-                } else {
-                    var args: [String: Any] = ["library_id": library.id, "query": text, "top_k": 10]
-                    if requested { args["expand_terms"] = true }
-                    reply = try await model.manageLibrary(.library_search, args)
                 }
-                guard reply.library_id == library.id else { missing += 1; continue }
-                let terms = try reply.verifiedTerms(for: text, requested: requested)
-                if let plan, plan != terms { missing += 1; continue }
-                plan = terms
-                guard let generation = reply.generation, let hits = reply.hits else {
-                    missing += 1
-                    continue
-                }
-                if reply.coverage == "PARTIAL" { missing += 1 }
-                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
-            } catch is CancellationError { return }
-            catch { missing += 1 }
+                var args: [String: Any] = ["library_id": library.id, "query": text, "top_k": 10]
+                if requested { args["expand_terms"] = true }
+                return try await model.manageLibrary(.library_search, args)
+            }
+        } catch {
+            guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
+            reset()
+            message = personalLibraryErrorMessage(error)
+            return
         }
+        let (found, missing, plan) = (batch.found, batch.missing, batch.plan)
         guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
         results = AllVideosMatch.ranked(found)
         searching = false
@@ -298,7 +347,12 @@ private struct AllVideosOverview: View {
 extension AllVideosMatch {
     static func portableReply(_ workspace: URL, _ arguments: [String: String],
                               expandTerms: Bool = false) async throws -> ManagedLibraryReply {
-        let data = try await VIPStorage.request(workspace, arguments, expandTerms: expandTerms)
+        let data: Data
+        if expandTerms {
+            data = try await VIPStorage.request(workspace, arguments, expandTerms: true)
+        } else {
+            data = try await VIPStorage.request(workspace, arguments)
+        }
         try Task.checkCancellation()
         return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
     }
