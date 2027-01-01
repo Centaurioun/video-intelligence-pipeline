@@ -1,6 +1,6 @@
 # VIP Stitch Loop operating handbook
 
-Status: proposed governance documentation. This document grants no product execution, integration, deployment or Gate promotion authority. The [portfolio snapshot](VIP_PR_PORTFOLIO_20261225.md) records the observed PR heads and routing decisions. The [campaign ledger](../agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md) preserves historical technical dispositions and evidence boundaries.
+Status: proposed governance documentation. This document grants no product execution, integration, deployment or Gate promotion authority. The [portfolio snapshot](VIP_PR_PORTFOLIO_20261225.md) records the observed PR heads and routing decisions. The [campaign ledger](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md) preserves historical technical dispositions and evidence boundaries.
 
 ## Authority and attribution
 

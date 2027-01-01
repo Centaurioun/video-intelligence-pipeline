@@ -8,7 +8,7 @@
 **Doğrulanmış canonical main:** 21a4fbb9283f420d50d0e67f5e9d1956af9607b5 (protected).  
 **Figma dosyası:** https://www.figma.com/design/u5VhqlWLxFtkC5CTK7bm50  
 **Figma v1.3 başlangıç ekranı:** https://www.figma.com/design/u5VhqlWLxFtkC5CTK7bm50?node-id=27-3  
-**v1.3 kaynak raporu:** [2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md](../agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md)  
+**v1.3 kaynak raporu:** [2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md)<br>
 **GitHub görsel kayıt:** https://github.com/Centaurioun/video-intelligence-pipeline/issues/261#issuecomment-7095015117
 
 > **Yeni ChatGPT için:** Kullanıcı eski sohbeti maksimum uzunluk uyarısı yüzünden sürdüremiyor. Onunla aynı bağlamdan devam et. Eski kararları tekrar tartışma, tasarımı sıfırdan yapma. Bu belgeyi ve v1.3 raporunu bütünüyle oku; GitHub main ve Figma'yı tekrar doğrula. İlk iş, Figma v1.3 sentetik prototipinin gerçek Present/Oynat akışını ve erişilebilirlik risklerini kontrol etmektir. Yeni frontend/backend geliştirmesi, model/medya deneyi, Gate promotion veya prod işlem başlatma. Gereksiz kullanıcı sorularını azalt; gerektiğinde yalnız maddi Owner kararını iste.
@@ -82,7 +82,7 @@ Hepsi aynı Figma dosyasında düzenlenebilir. Ancak önceki oturumlarda isimli 
 
 ## 5. BİREBİR DEVAM NOKTASI — Figma v1.3
 
-**Yüklenen özgün v1.3 Markdown raporu bu dalda ayrıca korunmuştur:** [v1.3 source report](../agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md).
+**Yüklenen özgün v1.3 Markdown raporu bu dalda ayrıca korunmuştur:** [v1.3 source report](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md).
 
 Yeni geçiş sırasında Figma MCP'den **bağımsız read-only doğrulama** yapıldı:
 - **8 frame**, **35 native ON_CLICK/BACK interactions**, **345 editable text layers**, **32 explicit destination ID**, **0 invalid destination IDs**.
@@ -176,6 +176,6 @@ Yeni ChatGPT:
 - [Owner ürün yönü](../superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), [PRODUCT.md](../../PRODUCT.md), [ADR-0004](../decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
 - [GitHub GUI issue #261 v1.3 teslim yorumu](https://github.com/Centaurioun/video-intelligence-pipeline/issues/261#issuecomment-7095015117)
 - [Figma v1.3 başlangıç](https://www.figma.com/design/u5VhqlWLxFtkC5CTK7bm50?node-id=27-3) ve [prototip altı döngü panosu](https://www.figma.com/design/u5VhqlWLxFtkC5CTK7bm50?node-id=35-97)
-- [Kaynak v1.3 Markdown](../agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md)
+- [Kaynak v1.3 Markdown](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-gui/2026-11-23_FIGMA_CLICKABLE_PROTOTYPE_V1_3_HANDOFF.md)
 - [Yedi bloklu yol haritası](16_2026-11-23_PROJECT_COMPLETION_GAP_ANALYSIS_AND_ROADMAP.md), [CodeScene borcu #312](https://github.com/Centaurioun/video-intelligence-pipeline/issues/312)
 
