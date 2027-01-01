@@ -79,6 +79,47 @@ def test_all_videos_keeps_verified_sibling_when_publication_is_malformed(librari
     _assert_partial(service, good, damaged)
 
 
+@pytest.mark.parametrize("payload", [b"null", b"[{}]", b"bad-digest"])
+def test_seal_must_be_an_object_before_reading_fields(libraries, payload):
+    service, (good, damaged) = libraries
+    directory = service.index / damaged
+    record = json.loads((directory / (directory / "current").read_text()).read_bytes())
+    seal = next(a for a in record["manifest"]["artifacts"] if a["kind"] == "seal_receipt")
+    path = service.index / seal["relative_path"]
+    if payload == b"bad-digest":
+        payload = canonical_bytes(json.loads(path.read_bytes()) | {"sqlite_file_sha256": "invalid"})
+    path.write_bytes(payload)
+    _assert_partial(service, good, damaged)
+    result = service.mcp_handlers([damaged])["library_search"](library_id=damaged, query="dance")
+    assert result == {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
+
+
+@pytest.mark.parametrize("operation", ["library_list", "library_status", "library_filmstrip"])
+def test_late_withdrawal_suppresses_metadata_and_preview(libraries, operation, monkeypatch):
+    from vip_fvs import portable_mcp
+    from vip_fvs._personal_delivery_mcp import McpDispatchContext, dispatch_personal_mcp_view
+    from vip_fvs.personal_frame_evidence import FrameDisclosurePolicy
+    service, ids = libraries
+    key = ids[0]
+    args = {} if operation == "library_list" else {"library_id": key}
+    policy = PersonalMcpSessionPolicy("live", allow_all_registered=True, allow_frame_bytes=True)
+    def revoke(**kw):
+        (service.state / key).unlink()
+        return {"status": "OK", "name": "private"}
+    if operation == "library_filmstrip":
+        args["generation"] = "a" * 64
+        monkeypatch.setattr(portable_mcp, "overview", lambda *a, **kw: {"status": "OK", "bytes": "private"})
+        def final_generation(*_):
+            revoke()
+            return (SimpleNamespace(sha256=args["generation"]),)
+        monkeypatch.setattr(portable_mcp, "completed_generation", final_generation)
+    else:
+        monkeypatch.setattr(service, "mcp_handlers", lambda *a, **kw: {operation: revoke})
+    ctx = McpDispatchContext(operation, args, policy, FrameDisclosurePolicy(allow_frame_disclosure=True), None)
+    with pytest.raises(ValueError, match="^LIBRARY_SCOPE_DENIED$"):
+        dispatch_personal_mcp_view(service, ids, ctx)
+
+
 def test_all_videos_isolates_disk_error_while_reading_verified_matrix(libraries, monkeypatch):
     service, (good, damaged) = libraries
     read_matrix = publication._matrix

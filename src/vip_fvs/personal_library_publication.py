@@ -190,7 +190,10 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
         validate_identity(identity)
-    _validate_seal_payload(paths, identity, json.loads(_read(paths.seal_receipt)))
+    seal = json.loads(_read(paths.seal_receipt))
+    if type(seal) is not dict:
+        raise ValueError("VIDEO_SEAL_RECEIPT_FIELDS_INVALID")
+    _validate_seal_payload(paths, identity, seal)
     members = {
         m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
         for m in identity.declared_inventory
@@ -660,6 +663,9 @@ _PUBLICATION_READ_ERRORS = frozenset({
     "LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ", "LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH",
     "LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH", "LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT",
     "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID", "LIBRARY_GENERATION_INVENTORY_DUPLICATE_ENTRY",
+    "LIBRARY_GENERATION_INVENTORY_ISSUE_PATH_INVALID",
+    "SEAL_SQLITE_FILE_SHA256_INVALID", "SEAL_VECTOR_FILE_SHA256_INVALID",
+    "SEAL_LOGICAL_RECORDS_SHA256_INVALID",
     "CANONICAL_JSON_PARSE_FAILED", "CANONICAL_JSON_BYTES_MISMATCH", "CANONICAL_JSON_VALUE_INVALID",
     "DUPLICATE_JSON_KEY", "NONFINITE_JSON_NUMBER", "VIDEO_REVISION_ID_INVALID",
     "VIDEO_GENERATION_FIELDS_INVALID", "VIDEO_MANIFEST_IDENTITY_INVALID",

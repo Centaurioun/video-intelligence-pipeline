@@ -103,14 +103,22 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
     if ctx.operation == "library_inspect_frame":
         return inspect_personal_frame_evidence(view, ids, ctx.args, ctx.effective_policy)
     result = _portable_result(view, ids, ctx)
-    if result is not None:
-        return result
-    result = view.mcp_handlers(
-        ids,
-        client_id=ctx.session_policy.session_id,
-        allow_relative_path=ctx.session_policy.allow_relative_path,
-    )[ctx.operation](**ctx.args)
-    return apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    if result is None:
+        result = view.mcp_handlers(
+            ids,
+            client_id=ctx.session_policy.session_id,
+            allow_relative_path=ctx.session_policy.allow_relative_path,
+        )[ctx.operation](**ctx.args)
+        result = apply_personal_mcp_disclosure(ctx.session_policy, ctx.operation, result)
+    if ctx.operation in ("library_list", "library_status"):
+        from .personal_mcp_search import _verify_all_authorized
+
+        live_ids = ids
+        if ctx.operation == "library_status":
+            key = ctx.args.get("library_id")
+            live_ids = [key] if key in ids else []
+        _verify_all_authorized(view, live_ids)
+    return result
 
 
 def effective_personal_mcp_policy(service, session_policy):
@@ -162,6 +170,50 @@ def _attach_management_if_allowed(handlers, service, policy) -> None:
     attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
 
 
+def _shortlist_bindings(service, policy, keys):
+    """Snapshot only the requested grants, using a connection local to this call."""
+    from contextlib import closing
+    from .personal_library_registry import PersonalLibraryRegistry
+    from .portable_catalog import get_reader
+
+    selected = {key for key in keys if policy.allows_library(key)}
+    bindings = {}
+    with closing(PersonalLibraryRegistry(service.state / "registry")) as registry:
+        for item in registry.libraries():
+            key = item.library_id
+            if key in selected:
+                selected.remove(key)
+                binding = service._read_authorization_binding(item)
+                if binding is not None:
+                    bindings[key] = tuple(binding)
+    if service.allowed is None:
+        for key in selected:
+            reader = get_reader(service.state.parent, key)
+            if reader is not None and reader.search:
+                bindings[key] = reader
+    return bindings
+
+
+def _checked_shortlist(handlers, service, policy, args):
+    from .personal_shortlist import shortlist
+
+    keys = args["library_ids"]
+    before = _shortlist_bindings(service, policy, keys)
+    contributors = set()
+
+    def search(**request):
+        page = handlers["library_search"](**request)
+        if page.get("status") == "OK":
+            contributors.add(request["library_id"])
+        return page
+
+    result = shortlist(search, inspect=handlers.get("library_inspect_frame"), **args)
+    # A later page or a visual comparison can outlive a grant used by an earlier page.
+    if not contributors.issubset(before) or before != _shortlist_bindings(service, policy, keys):
+        return {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+    return result
+
+
 def attach_personal_mcp_search_extensions(handlers, service, policy, session_client) -> None:
     if "library_search" not in handlers:
         return
@@ -169,11 +221,7 @@ def attach_personal_mcp_search_extensions(handlers, service, policy, session_cli
         handlers["library_search"].clear_session_cache = session_client.clear_cache
     if not policy.has_any_library_access():
         return
-    from .personal_shortlist import shortlist
-
-    handlers["library_shortlist"] = lambda **kw: shortlist(
-        handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw,
-    )
+    handlers["library_shortlist"] = lambda **kw: _checked_shortlist(handlers, service, policy, kw)
     _attach_management_if_allowed(handlers, service, policy)
 
 

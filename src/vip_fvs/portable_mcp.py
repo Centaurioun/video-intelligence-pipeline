@@ -25,9 +25,10 @@ def _live_visual(view, ids, ctx):
     op, args = ctx.operation, ctx.args
     key = args["library_id"]
     result = overview(view, ids, op, args, policy=getattr(ctx, "effective_policy", None))
+    generation = completed_generation(view.index, key, view.jobs)[0].sha256
     if not view.is_authorized(view.registry.get(key)):
         raise ValueError("LIBRARY_SCOPE_DENIED")
-    if completed_generation(view.index, key, view.jobs)[0].sha256 != args["generation"]:
+    if generation != args["generation"]:
         raise PersonalMcpDomainError("STALE_GENERATION")
     return result
 
