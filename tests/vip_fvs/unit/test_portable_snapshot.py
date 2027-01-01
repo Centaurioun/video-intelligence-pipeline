@@ -406,11 +406,12 @@ def test_portable_model_location(tmp_path, monkeypatch, path):
     if path == "wrong-revision":
         revision, path = "other", str(model)
     config = tmp_path / "config"
-    config.mkdir()
+    config.mkdir(mode=0o700)
     (config / "runtime.json").write_text(json.dumps({
         "models": [{"path": str(model) if path == "absolute" else path, "revision": revision}],
         "authority": "PERSONAL_LOCAL", "allowed_root": None,
     }))
+    (config / "runtime.json").chmod(0o600)
     if revision == "other":
         with pytest.raises(ValueError, match="MODEL_REVISION_MISMATCH"):
             load_production_config_and_settings(tmp_path)
