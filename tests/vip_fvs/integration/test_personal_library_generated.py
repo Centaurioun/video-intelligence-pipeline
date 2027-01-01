@@ -14,7 +14,9 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 
 @pytest.fixture
 def short_root():
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as folder:
+    from personal_library_fixture import portable_temp_root
+
+    with tempfile.TemporaryDirectory(dir=portable_temp_root()) as folder:
         yield Path(folder)
 
 
