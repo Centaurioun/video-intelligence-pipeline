@@ -130,6 +130,139 @@ enum ResearchResultProjection {
                 (hit.source_revision_id == nil || source.source_revision_id == hit.source_revision_id)
         }
     }
+
+    static let sourceCatalogPageLimit = 100
+    static let automaticSourceCatalogPageCap = 5
+
+    static func shouldLoadNextCatalogPage(_ input: ResearchSourceCatalogPaginationInput) -> Bool {
+        guard input.pageCap > 0, input.pagesFetched >= 0, input.pagesFetched < input.pageCap else {
+            return false
+        }
+        guard input.state.failure == nil, input.state.loadedCount >= 0 else {
+            return false
+        }
+        if !input.state.hasLoadedFirstPage {
+            return input.state.loadedCount == 0
+        }
+        guard input.hasSelectedHit, !input.hasSelectedSource else {
+            return false
+        }
+        return input.state.loadedCount < input.state.totalCount
+    }
+
+    static func validateCatalogPage(
+        context: PersonalSourceRequestContext,
+        expectedOffset: Int,
+        pageLimit: Int,
+        reply: ResearchSourceCatalogPageReply
+    ) -> ResearchSourceCatalogPageValidation {
+        guard context.acceptsCatalogGeneration(reply.generation) else {
+            return .generationMismatch
+        }
+        guard reply.libraryID == context.libraryID,
+              reply.offset == expectedOffset,
+              let itemCount = reply.itemCount,
+              let total = reply.total else {
+            return .invalidResponse
+        }
+        let validCount = itemCount >= 0 && itemCount <= pageLimit
+        let validTotal = total >= expectedOffset + itemCount && (total == expectedOffset || itemCount > 0)
+        return validCount && validTotal ? .accept(totalCount: total) : .invalidResponse
+    }
+
+    static func canLoadMoreCatalogSources(_ state: ResearchSourceCatalogPageState) -> Bool {
+        state.hasMoreSources && !state.isLoading && state.failure != .generationChanged
+    }
+
+    static func missingSourceCatalogStatus(for state: ResearchSourceCatalogPageState) -> String {
+        if let failure = state.failure {
+            return failureStatus(for: failure, state: state)
+        }
+        if state.isLoading || !state.hasLoadedFirstPage {
+            return state.hasLoadedFirstPage
+                ? "Loading more sources (\(state.loadedCount) of \(state.totalCount) loaded)…"
+                : "Loading source catalog…"
+        }
+        if state.hasMoreSources {
+            return "Loaded \(state.loadedCount) of \(state.totalCount) sources; selected source context is not in the loaded pages yet."
+        }
+        return state.totalCount == 0
+            ? "No indexed source context is available."
+            : "Source context for the selected moment was not found in \(state.totalCount) catalog sources."
+    }
+
+    static func loadMoreCatalogSourcesAccessibilityLabel(loadedCount: Int, totalCount: Int) -> String {
+        "Load more sources, \(loadedCount) of \(totalCount) loaded"
+    }
+
+    private static func failureStatus(
+        for failure: ResearchSourceCatalogFailure,
+        state: ResearchSourceCatalogPageState
+    ) -> String {
+        switch failure {
+        case .generationChanged:
+            return "Source catalog generation changed; refresh the library."
+        case .unavailable:
+            return state.hasMoreSources
+                ? "Source catalog unavailable after loading \(state.loadedCount) of \(state.totalCount) sources."
+                : "Source catalog unavailable."
+        }
+    }
+}
+
+enum ResearchSourceCatalogFailure: Equatable, Sendable {
+    case generationChanged
+    case unavailable
+}
+
+struct ResearchSourceCatalogPageState: Equatable, Sendable {
+    var loadedCount: Int = 0
+    var totalCount: Int = 0
+    var hasLoadedFirstPage: Bool = false
+    var isLoading: Bool = false
+    var failure: ResearchSourceCatalogFailure? = nil
+
+    var hasMoreSources: Bool {
+        hasLoadedFirstPage && loadedCount < totalCount
+    }
+
+    var isExhausted: Bool {
+        hasLoadedFirstPage && loadedCount >= totalCount
+    }
+}
+
+struct ResearchSourceCatalogPaginationInput: Equatable, Sendable {
+    let state: ResearchSourceCatalogPageState
+    let hasSelectedHit: Bool
+    let hasSelectedSource: Bool
+    let pagesFetched: Int
+    var pageCap: Int = ResearchResultProjection.automaticSourceCatalogPageCap
+}
+
+struct ResearchSourceCatalogPageReply: Equatable, Sendable {
+    let libraryID: String?
+    let generation: String?
+    let offset: Int?
+    let itemCount: Int?
+    let total: Int?
+}
+
+extension ResearchSourceCatalogPageReply {
+    init(_ reply: ManagedLibraryReply) {
+        self.init(
+            libraryID: reply.library_id,
+            generation: reply.generation,
+            offset: reply.offset,
+            itemCount: reply.items?.count,
+            total: reply.total
+        )
+    }
+}
+
+enum ResearchSourceCatalogPageValidation: Equatable, Sendable {
+    case accept(totalCount: Int)
+    case generationMismatch
+    case invalidResponse
 }
 
 struct ResearchFocusControl: View {

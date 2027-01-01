@@ -348,12 +348,19 @@ struct PersonalResearchResults: View {
         self.onSave = onSave
     }
 
+    private enum CatalogControlFocus: Hashable { case loadMoreSources }
+
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
-    @State private var sourceCatalogStatus = "Loading source catalog…"
+    @State private var catalogState = ResearchSourceCatalogPageState()
+    @State private var catalogContext: PersonalSourceRequestContext?
+    @State private var catalogLoadToken: UUID?
+    @State private var automaticPagesLoaded = 0
+    @State private var manualCatalogTask: Task<Void, Never>?
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
     @FocusState private var focusedRowID: String?
     @FocusState private var focusedLocalHitID: String?
+    @FocusState private var focusedCatalogControl: CatalogControlFocus?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -449,7 +456,7 @@ struct PersonalResearchResults: View {
                                 })
                                 .id(source.id + generation).frame(maxHeight: 250)
                         } else {
-                            Text(sourceCatalogStatus).font(.caption).foregroundStyle(.secondary)
+                            wholeSourceContextFallback
                         }
                     } else {
                         ContentUnavailableView("No research result", systemImage: "magnifyingglass",
@@ -459,10 +466,68 @@ struct PersonalResearchResults: View {
             }
         }
         .task(id: libraryID + "|" + generation) {
+            manualCatalogTask?.cancel()
+            manualCatalogTask = nil
             sources = []
-            sourceCatalogStatus = "Loading source catalog…"
+            automaticPagesLoaded = 0
             sampleSelection.reset()
-            await loadSourceCatalog()
+            guard !libraryID.isEmpty, !generation.isEmpty else {
+                catalogContext = nil
+                catalogState = ResearchSourceCatalogPageState(hasLoadedFirstPage: true)
+                return
+            }
+            let context = PersonalSourceRequestContext(
+                requestID: UUID(),
+                libraryID: libraryID,
+                generation: generation,
+                occurrenceID: nil,
+                sourceRevisionID: nil
+            )
+            catalogContext = context
+            catalogState = ResearchSourceCatalogPageState(isLoading: true)
+            await loadSourceCatalogPages(context: context, manualBatch: false)
+        }
+        .task(id: selectedHit?.id) {
+            guard !libraryID.isEmpty, !generation.isEmpty, selectedHit != nil else { return }
+            guard let context = catalogContext,
+                  context.libraryID == libraryID,
+                  context.generation == generation else { return }
+            await loadSourceCatalogPages(context: context, manualBatch: false)
+        }
+        .onDisappear {
+            manualCatalogTask?.cancel()
+            manualCatalogTask = nil
+            catalogContext = nil
+        }
+    }
+
+    @ViewBuilder
+    private var wholeSourceContextFallback: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if catalogState.isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Text(ResearchResultProjection.missingSourceCatalogStatus(for: catalogState))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if ResearchResultProjection.canLoadMoreCatalogSources(catalogState) {
+                Button("Load more sources") {
+                    requestMoreSourceCatalogPages()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .focused($focusedCatalogControl, equals: .loadMoreSources)
+                .accessibilityLabel(
+                    ResearchResultProjection.loadMoreCatalogSourcesAccessibilityLabel(
+                        loadedCount: catalogState.loadedCount,
+                        totalCount: catalogState.totalCount
+                    )
+                )
+                .accessibilityHint("Fetches additional source catalog pages to locate indexed samples for the selected moment.")
+            }
         }
     }
 
@@ -543,21 +608,109 @@ struct PersonalResearchResults: View {
     }
 
     @MainActor
-    private func loadSourceCatalog() async {
-        guard !libraryID.isEmpty, !generation.isEmpty else { return }
-        do {
-            let reply = try await model.manageLibrary(.library_catalog,
-                ["library_id": libraryID, "limit": 50, "offset": 0])
-            guard !Task.isCancelled else { return }
-            guard reply.library_id == libraryID, reply.generation == generation else {
-                sourceCatalogStatus = "Source catalog generation changed; refresh the library."
-                return
+    private func requestMoreSourceCatalogPages() {
+        guard let context = catalogContext,
+              context.libraryID == libraryID,
+              context.generation == generation else { return }
+        manualCatalogTask?.cancel()
+        manualCatalogTask = Task {
+            await loadSourceCatalogPages(context: context, manualBatch: true)
+        }
+    }
+
+    @MainActor
+    private func waitForCatalogLoadTurn(context: PersonalSourceRequestContext) async -> Bool {
+        while catalogLoadToken != nil {
+            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return context.isCurrent(catalogContext, taskCancelled: Task.isCancelled)
+    }
+
+    @MainActor
+    private func loadSourceCatalogPages(
+        context: PersonalSourceRequestContext,
+        manualBatch: Bool
+    ) async {
+        guard await waitForCatalogLoadTurn(context: context) else { return }
+        if manualBatch && catalogState.failure == .unavailable {
+            catalogState.failure = nil
+        }
+        let token = UUID()
+        catalogLoadToken = token
+        defer {
+            if catalogLoadToken == token {
+                catalogLoadToken = nil
+                if context.isCurrent(catalogContext, taskCancelled: false) {
+                    catalogState.isLoading = false
+                }
             }
-            guard reply.offset == 0, let page = reply.items else { return }
-            sources = page
-            sourceCatalogStatus = page.isEmpty ? "No indexed source context is available." : "Source context loaded."
+        }
+
+        var manualPagesFetched = 0
+        while context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) {
+            let pagesFetched = manualBatch ? manualPagesFetched : automaticPagesLoaded
+            let input = ResearchSourceCatalogPaginationInput(
+                state: catalogState,
+                hasSelectedHit: selectedHit != nil,
+                hasSelectedSource: selectedSource != nil,
+                pagesFetched: pagesFetched
+            )
+            guard ResearchResultProjection.shouldLoadNextCatalogPage(input) else { return }
+            catalogState.isLoading = true
+            let priorCount = sources.count
+            let accepted = await fetchNextCatalogPage(context: context)
+            guard accepted else { return }
+            if manualBatch {
+                manualPagesFetched += 1
+            } else {
+                automaticPagesLoaded += 1
+            }
+            if sources.count <= priorCount { return }
+        }
+    }
+
+    @MainActor
+    private func fetchNextCatalogPage(context: PersonalSourceRequestContext) async -> Bool {
+        let offset = sources.count
+        let limit = ResearchResultProjection.sourceCatalogPageLimit
+        do {
+            let reply = try await model.manageLibrary(
+                .library_catalog,
+                ["library_id": context.libraryID, "limit": limit, "offset": offset]
+            )
+            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled),
+                  sources.count == offset else { return false }
+            let validation = ResearchResultProjection.validateCatalogPage(
+                context: context,
+                expectedOffset: offset,
+                pageLimit: limit,
+                reply: ResearchSourceCatalogPageReply(reply)
+            )
+            switch validation {
+            case .accept(let totalCount):
+                guard let page = reply.items else {
+                    catalogState.failure = .unavailable
+                    return false
+                }
+                sources.append(contentsOf: page)
+                catalogState.loadedCount = sources.count
+                catalogState.totalCount = totalCount
+                catalogState.hasLoadedFirstPage = true
+                catalogState.failure = nil
+                return true
+            case .generationMismatch:
+                catalogState.failure = .generationChanged
+                return false
+            case .invalidResponse:
+                catalogState.failure = .unavailable
+                return false
+            }
         } catch {
-            if !Task.isCancelled { sourceCatalogStatus = "Source catalog unavailable." }
+            if context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) {
+                catalogState.failure = .unavailable
+            }
+            return false
         }
     }
 }
