@@ -141,35 +141,64 @@ def validate_image(data, entry):
         image.load()
 
 
-def preview_entries(root, library, manifest, identity, *, exporting=False):
-    from .personal_preview_adapter import PREVIEW_MAX_BYTES, compute_derivative_id
-    directory = f"preview-cache/{library}"
+_DERIVATIVE_ID_FIELDS = (
+    "library_id", "generation_id", "source_revision_id", "source_sha256",
+    "stream_index", "window_fingerprint", "sample_id", "pts", "timebase_num",
+    "timebase_den", "profile", "render_sha256",
+)
+
+
+def _require_signed_member(member_name, signed_files, exporting):
+    if exporting or signed_files is None:
+        return
+    if member_name not in signed_files:
+        raise ValueError("UNEXPECTED_PAYLOAD")
+
+
+def _load_preview_manifest(root, manifest_path, exporting):
     try:
-        entries = json.loads(read(root, directory + "/manifest.json"))
+        return json.loads(read(root, manifest_path))
     except FileNotFoundError:
         if exporting:
-            return
+            return None
         raise
+
+
+def _validate_preview_entry(key, entry, manifest_ctx, windows):
+    from .personal_preview_adapter import compute_derivative_id
+    library, generation_id = manifest_ctx
+    if (entry["library_id"] != library or entry["generation_id"] != generation_id
+            or entry["derivative_id"] != key or entry["rel_path"] != key + ".jpg"
+            or len(parts(key)) != 1):
+        raise ValueError("PREVIEW_BINDING")
+    window = windows[entry["window_fingerprint"]]
+    if any(entry[field] != window[field] for field in
+           ("source_sha256", "stream_index", "timebase_num", "timebase_den")):
+        raise ValueError("PREVIEW_SOURCE")
+    if compute_derivative_id(**{f: entry[f] for f in _DERIVATIVE_ID_FIELDS}) != key:
+        raise ValueError("PREVIEW_ID")
+    revisions = {b["source_revision_id"] for b in window["occurrence_bindings"]}
+    if entry["source_revision_id"] not in revisions:
+        raise ValueError("PREVIEW_REVISION")
+
+
+def preview_entries(root, library, manifest, identity, *, exporting=False, signed_files=None):
+    from .personal_preview_adapter import PREVIEW_MAX_BYTES
+    directory = f"preview-cache/{library}"
+    manifest_path = directory + "/manifest.json"
+    _require_signed_member(manifest_path, signed_files, exporting)
+    entries = _load_preview_manifest(root, manifest_path, exporting)
+    if entries is None:
+        return
     windows = {w["window_fingerprint"]: w for w in identity.expected_coverage}
+    manifest_ctx = (library, manifest.sha256)
     for key, entry in entries.items():
         if exporting and entry["generation_id"] != manifest.sha256:
             continue
-        if (entry["library_id"] != library or entry["generation_id"] != manifest.sha256
-                or entry["derivative_id"] != key or entry["rel_path"] != key + ".jpg"
-                or len(parts(key)) != 1):
-            raise ValueError("PREVIEW_BINDING")
-        window = windows[entry["window_fingerprint"]]
-        if any(entry[field] != window[field] for field in
-               ("source_sha256", "stream_index", "timebase_num", "timebase_den")):
-            raise ValueError("PREVIEW_SOURCE")
-        fields = ("library_id", "generation_id", "source_revision_id", "source_sha256",
-                  "stream_index", "window_fingerprint", "sample_id", "pts", "timebase_num",
-                  "timebase_den", "profile", "render_sha256")
-        if compute_derivative_id(**{f: entry[f] for f in fields}) != key:
-            raise ValueError("PREVIEW_ID")
-        if entry["source_revision_id"] not in {b["source_revision_id"] for b in window["occurrence_bindings"]}:
-            raise ValueError("PREVIEW_REVISION")
-        data = read(root, directory + "/" + entry["rel_path"], PREVIEW_MAX_BYTES)
+        _validate_preview_entry(key, entry, manifest_ctx, windows)
+        image_path = directory + "/" + entry["rel_path"]
+        _require_signed_member(image_path, signed_files, exporting)
+        data = read(root, image_path, PREVIEW_MAX_BYTES)
         validate_image(data, entry)
         yield key, entry, data
 
@@ -234,11 +263,14 @@ def validate_reader(root, library):
     token = read(root, f"index/{library}/current", 128).decode().strip()
     expected = payloads(library, token, manifest)
     expected.add(f"preview-cache/{library}/manifest.json")
+    signed_files = json.loads(read(root, "snapshot.json"))["files"]
     count = 0
-    for _, entry, _ in preview_entries(root, library, manifest, identity):
+    for _, entry, _ in preview_entries(
+        root, library, manifest, identity, signed_files=signed_files
+    ):
         expected.add(f"preview-cache/{library}/" + entry["rel_path"])
         count += 1
-    if expected != set(json.loads(read(root, "snapshot.json"))["files"]):
+    if expected != set(signed_files):
         raise ValueError("UNEXPECTED_PAYLOAD")
     return dict(library=library, generation=manifest.sha256, windows=len(matrix),
                 previews=count, sources=len(identity.declared_inventory))
