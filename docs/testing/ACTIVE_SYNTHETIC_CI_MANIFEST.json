@@ -1505,6 +1505,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_hit_key_compatibility_parity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_human_decision.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

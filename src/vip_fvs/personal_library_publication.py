@@ -775,6 +775,17 @@ def search(
                             mode, offset, include_relative_path)
 
 
+def identity_compatibility_sha256(identity: Any) -> str:
+    """Return the canonical compatibility SHA-256 digest for a sealed video identity."""
+    return hashlib.sha256(
+        canonical_bytes({
+            "video_space_id": identity.video_space_id,
+            "video_policy_id": identity.video_policy_id,
+            "runtime_identity": identity.runtime_identity,
+        })
+    ).hexdigest()
+
+
 def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
     raw_hits = _ranked_windows(
         identity, scores, include_relative_path=include_relative_path
@@ -782,13 +793,7 @@ def rank_publication(library_id, query, manifest, identity, scores, top_k, mode,
     hits, total = _select_hits(raw_hits, top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
-    compatibility_sha256 = hashlib.sha256(
-        canonical_bytes({
-            "video_space_id": identity.video_space_id,
-            "video_policy_id": identity.video_policy_id,
-            "runtime_identity": identity.runtime_identity,
-        })
-    ).hexdigest()
+    compatibility_sha256 = identity_compatibility_sha256(identity)
     return {
         "generation": manifest.sha256,
         "generation_id": identity.video_generation_id,
