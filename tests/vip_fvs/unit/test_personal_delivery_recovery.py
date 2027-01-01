@@ -765,6 +765,7 @@ def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
             rev_id = by_name[name]["source_revision_id"]
             hit = next(h for h in search_res["hits"] if h["occurrence_id"] == occ_id)
 
+            assert hit["relative_path"] == name
             # library_playback succeeds for SYNTHETIC identity
             pb = service.desktop("library_playback", {
                 "library_id": lib_id,
@@ -1068,3 +1069,25 @@ def test_index_uses_same_owner_as_search_with_separate_state(tmp_path, monkeypat
     monkeypatch.setattr(delivery, "live_index_execution", capture)
     with pytest.raises(ReachedOwner):
         service._run_live_index_execution(service.jobs, "job", (None,) * 6)
+
+
+@pytest.mark.parametrize("change", ["generation", "revision", "digest", "path"])
+def test_desktop_search_paths_reject_mixed_identities(monkeypatch, change):
+    from types import SimpleNamespace
+    from vip_fvs import personal_library_publication as publication
+    from vip_fvs.personal_delivery import DeliveryService
+
+    entry = SimpleNamespace(occurrence_id="occ", source_revision_id="rev",
+                            sha256="a" * 64, relative_path="selected.mp4")
+    sealed = SimpleNamespace(sha256="gen"), None, SimpleNamespace(entries=[entry])
+    monkeypatch.setattr(publication, "completed_generation_with_inventory", lambda *_: sealed)
+    service = SimpleNamespace(index=None, jobs=None)
+    hit = dict(occurrence_id="occ", source_revision_id="rev", source_sha256=entry.sha256, relative_path="")
+    result = dict(generation="gen", hits=[hit])
+    if change == "generation":
+        result["generation"] = "old"
+    else:
+        hit[{"revision": "source_revision_id", "digest": "source_sha256", "path": "relative_path"}[change]] = "other"
+    with pytest.raises(ValueError, match="STALE_GENERATION" if change == "generation" else "SOURCE_REVISION_CHANGED"):
+        DeliveryService._desktop_search_paths(service, "library", result)
+    assert hit["relative_path"] != entry.relative_path

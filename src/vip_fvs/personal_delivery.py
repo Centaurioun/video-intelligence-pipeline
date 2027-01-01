@@ -223,6 +223,8 @@ class DeliveryService(LibraryManagement):
         selected = path.lstat()
         self._roots[path] = selected
         result = super().desktop(operation, arguments)
+        if operation == "library_search" and result.get("hits"):
+            return self._desktop_search_paths(arguments["library_id"], result)
         record = self.state / result["library_id"]
         tmp = self.state / uuid.uuid4().hex
         tmp.write_text(json.dumps([str(path), selected.st_dev, selected.st_ino]))
@@ -278,6 +280,23 @@ class DeliveryService(LibraryManagement):
             return None
         return "OWNER_UNAVAILABLE" if str(error) == "OWNER_UNAVAILABLE" else "OWNER_START_FAILED"
 
+    def _desktop_search_paths(self, library_id: str, result: dict) -> dict:
+        """Resolve desktop labels from the sealed inventory, never the live directory."""
+        from .personal_library_publication import completed_generation_with_inventory
+
+        manifest, _, snapshot = completed_generation_with_inventory(self.index, library_id, self.jobs)
+        if manifest.sha256 != result["generation"]:
+            raise ValueError("STALE_GENERATION")
+        entries = index_snapshot_entries(snapshot)
+        hits = []
+        for hit in result["hits"]:
+            entry = entries.get((hit["occurrence_id"], hit["source_revision_id"]))
+            if (entry is None or hit.get("source_sha256") not in (None, "", entry.sha256)
+                    or hit.get("relative_path") not in (None, "", entry.relative_path)):
+                raise ValueError("SOURCE_REVISION_CHANGED")
+            hits.append(dict(hit, relative_path=entry.relative_path))
+        return dict(result, hits=hits)
+
     def _desktop_dispatch_online(self, operation: str, arguments: dict) -> dict:
         item = self._ensure_library_online(operation, arguments)
         if operation == "library_playback":
@@ -291,6 +310,8 @@ class DeliveryService(LibraryManagement):
             if retried is not None:
                 return retried
         result = super().desktop(operation, arguments)
+        if operation == "library_search" and result.get("hits"):
+            return self._desktop_search_paths(arguments["library_id"], result)
         if operation == "library_cancel":
             self._cancel_active_live_request(arguments)
         return result
