@@ -82,13 +82,18 @@ def _key(hit):
     return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
 
 
-def existing_collection(store, matches, allowed, hits):
-    if len(matches) != 1:
+def existing_collection(visible_matches, hits):
+    if len(visible_matches) != 1:
         return error("COLLECTION_NAME_IN_USE")
-    prior = _visible(store, matches[0], allowed)
-    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+    prior = visible_matches[0]
+    if list(map(_key, prior["hits"])) != list(map(_key, hits)):
         return error("COLLECTION_NAME_IN_USE")
-    return dict(status="OK", collection_id=matches[0].collection_id, count=len(hits), created=False)
+    return {
+        "status": "OK",
+        "collection_id": prior["collection_id"],
+        "count": len(hits),
+        "created": False,
+    }
 
 
 class _SaveDenied(Exception):
@@ -99,7 +104,20 @@ def _create_collection(ws, title, query, hits):
     col = ws.store.create(title)
     for hit in hits:
         ws.add_window_reference(col.collection_id, dict(hit, query=query))
-    return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
+    return {
+        "status": "OK",
+        "collection_id": col.collection_id,
+        "count": len(hits),
+        "created": True,
+    }
+
+
+def _visible_matches(store, title_matches, allowed):
+    return [
+        summary
+        for col in title_matches
+        if (summary := _visible(store, col, allowed))
+    ]
 
 
 def save(workspace_scope, title, query, hits, *, can_write=None):
@@ -115,11 +133,13 @@ def save(workspace_scope, title, query, hits, *, can_write=None):
     try:
         check_access()
         with ws.store.atomic_batch():
-            existing = [c for c in _collections(ws.store) if c.title == title.strip()]
+            title_matches = [c for c in _collections(ws.store) if c.title == title.strip()]
             check_access()
-            if existing:
-                result = existing_collection(ws.store, existing, requested, hits)
+            visible_matches = _visible_matches(ws.store, title_matches, live_ids()) if title_matches else []
+            if visible_matches:
+                result = existing_collection(visible_matches, hits)
             else:
+                check_access()
                 result = _create_collection(ws, title, query, hits)
             check_access()
             return result
