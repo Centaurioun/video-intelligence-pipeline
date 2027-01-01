@@ -390,6 +390,78 @@ def test_startup_grants_and_management_read_exclude_damaged_readers(tmp_path, mo
     assert {item["title"] for item in result["collections"]} == {"Live Picks", "Portable Picks"}
 
 
+@pytest.mark.parametrize("action", ["permissions", "remove"])
+def test_stale_settings_cannot_undo_another_writers_revocation(tmp_path, monkeypatch, action):
+    from vip_fvs import portable_settings as settings
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    shown = settings.request(workspace, {"action": "status"})["readers"][0]
+    assert shown["visual"] and shown["search"]
+    # Two windows saw the same grant. Only the first toggle should commit.
+    request = dict(library_id=alias, expected_revision=shown["revision"])
+    settings.request(workspace, dict(request, action="permissions", search="false", visual="false"))
+    revoked = pc.get_reader(workspace, alias)
+    assert not revoked.search and not revoked.visual
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        settings.request(workspace, dict(request, action=action, search="true", visual="false"))
+    assert pc.get_reader(workspace, alias) == revoked
+
+
+@pytest.mark.parametrize("revision", [None, "", True, 1, "old"])
+def test_permissions_require_current_reader_revision(tmp_path, monkeypatch, revision):
+    from vip_fvs import portable_settings as settings
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    initial = pc.get_reader(workspace, alias)
+    request = dict(action="permissions", library_id=alias, search="true", visual="true")
+    if revision is not None:
+        request["expected_revision"] = revision
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        settings.request(workspace, request)
+    assert pc.get_reader(workspace, alias) == initial
+
+
+def test_one_of_two_competing_toggles_can_commit_per_reader_revision(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    shown = pc.get_reader(workspace, alias)
+    ready = Barrier(2, timeout=5)
+
+    def update(search):
+        ready.wait()
+        try:
+            pc.set_permissions(workspace, alias, search, False, expected_revision=shown.revision)
+        except ValueError as exc:
+            assert str(exc) == "STALE_LIBRARY_GENERATION"
+            return None
+        return search
+
+    with ThreadPoolExecutor(max_workers=2) as writers:
+        outcomes = list(writers.map(update, [False, True]))
+    assert outcomes.count(None) == 1
+    reader = pc.get_reader(workspace, alias)
+    assert reader.search is next(value for value in outcomes if value is not None)
+    assert not reader.visual and reader.revision != shown.revision
+
+
+def test_changed_generation_rejects_same_grants_from_old_card(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    current = pc.get_reader(workspace, alias)
+    previous = replace(current, active="a" * 64)
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        pc.set_permissions(workspace, alias, False, False, remove=True,
+                           expected_revision=previous.revision)
+    assert pc.get_reader(workspace, alias) == current
+
+
 def test_mid_call_revocation_enforced_via_get_reader(tmp_path, monkeypatch):
     workspace, state, _media, _live_id = _make_workspace(tmp_path)
     healthy_id = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
@@ -404,7 +476,8 @@ def test_mid_call_revocation_enforced_via_get_reader(tmp_path, monkeypatch):
     )
 
     def _revoke_during_overview(*args, **kwargs):
-        pc.set_permissions(workspace, healthy_id, False, False, remove=True)
+        pc.set_permissions(workspace, healthy_id, False, False, remove=True,
+                           expected_revision=pc.get_reader(workspace, healthy_id).revision)
         return {"images": ["hidden"]}
 
     monkeypatch.setattr(bridge, "overview", _revoke_during_overview)

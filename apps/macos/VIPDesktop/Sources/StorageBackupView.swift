@@ -15,6 +15,7 @@ struct StorageBackupStatus: Decodable, Equatable, Sendable {
         let name: String
         let visual: Bool
         let search: Bool
+        let revision: String?
     }
     let backups: [Backup]
     let readers: [Reader]
@@ -169,12 +170,15 @@ final class StorageBackupModel: ObservableObject {
         onChange: @escaping @MainActor () -> Void = {}
     ) async -> Bool {
         let action = mutation.args["action"]
+        var args = mutation.args
         // A queued toggle writes both grants. Reject a card captured before a
         // refresh changed or removed the reader, even after the view remounts.
         if action == "permissions" || action == "remove" {
             guard let reader = mutation.expectedReader,
+                  let revision = reader.revision, !revision.isEmpty,
                   reader.library_id == mutation.args["library_id"],
                   status?.readers.contains(reader) == true else { return false }
+            args["expected_revision"] = revision
         }
         let verifying = action == "verify"
         let progress = verifying
@@ -189,7 +193,7 @@ final class StorageBackupModel: ObservableObject {
         do {
             _ = try await executeRequest(
                 workspace: workspace,
-                args: mutation.args,
+                args: args,
                 scopedURL: mutation.scopedURL
             )
             try Task.checkCancellation()
@@ -367,6 +371,7 @@ struct StorageBackupView: View {
                 }
                 ForEach(status.readers, id: \.library_id) { reader in
                     readerCard(reader)
+                        .disabled(reader.revision?.isEmpty != false)
                 }
             }
             Button("Import library", systemImage: "folder.badge.plus") { importing = true }
@@ -443,6 +448,9 @@ struct StorageBackupView: View {
     private func readerCard(_ reader: StorageBackupStatus.Reader) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(reader.name, systemImage: "books.vertical").font(.headline)
+            if reader.revision?.isEmpty != false {
+                Text("Update the storage helper and refresh to change permissions.").font(.caption)
+            }
             Text("Managed reader · Restart the MCP connection after granting access.").font(.caption).foregroundStyle(.secondary)
             Toggle("Allow search", isOn: Binding(get: { reader.search }, set: {
                 permissions(reader, search: $0, visual: reader.visual)

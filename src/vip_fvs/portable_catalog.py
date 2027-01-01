@@ -20,6 +20,12 @@ class Reader:
     visual: bool
     active: str
 
+    @property
+    def revision(self) -> str:
+        """Identity of the displayed reader and grants, never an access token."""
+        snapshot = (self.library_id, self.active, self.name, self.search, self.visual)
+        return hashlib.sha256(json.dumps(snapshot, separators=(",", ":")).encode()).hexdigest()
+
 
 def _directory(workspace):
     path = workspace / "readers"
@@ -113,11 +119,14 @@ def register(workspace, source, public, name, search=False, visual=False, *, res
     return alias
 
 
-def set_permissions(workspace, alias, search, visual, *, remove=False):
+def set_permissions(workspace, alias, search, visual, *, expected_revision, remove=False):
     base = _base(workspace, alias)
     with store._writer(base) as (state, public):
-        if _reader_from_state(alias, state, public) is None:
+        reader = _reader_from_state(alias, state, public)
+        if reader is None:
             raise ValueError("LIBRARY_SCOPE_DENIED")
+        if type(expected_revision) is not str or expected_revision != reader.revision:
+            raise ValueError("STALE_LIBRARY_GENERATION")
         state.update(registered=not remove, search=not remove and search is True,
                      visual=not remove and search is True and visual is True)
         store._save(base, state)

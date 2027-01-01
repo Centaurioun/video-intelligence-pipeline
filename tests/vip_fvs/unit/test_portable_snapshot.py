@@ -286,14 +286,15 @@ def test_registration_permissions_and_removal(tmp_path, monkeypatch):
     alias = pc.register(tmp_path, source, key.public_key(), "Studio", False, False)
     assert alias != lib and pc.listing(tmp_path)[alias].name == "Studio"
     assert not pc.grants(tmp_path)
-    pc.set_permissions(tmp_path, alias, True, False)
+    pc.set_permissions(tmp_path, alias, True, False, expected_revision=pc.get_reader(tmp_path, alias).revision)
     assert alias in pc.grants(tmp_path)
     with pytest.raises(ValueError):
         pc.open_reader(tmp_path, alias, mcp=True, visual=True)
-    pc.set_permissions(tmp_path, alias, True, True)
+    pc.set_permissions(tmp_path, alias, True, True, expected_revision=pc.get_reader(tmp_path, alias).revision)
     root = pc.open_reader(tmp_path, alias, mcp=True, visual=True)
     assert (root / "payload").read_bytes() == b"example"
-    pc.set_permissions(tmp_path, alias, False, False, remove=True)
+    pc.set_permissions(tmp_path, alias, False, False, remove=True,
+                       expected_revision=pc.get_reader(tmp_path, alias).revision)
     assert not pc.listing(tmp_path) and root.exists()
     with pytest.raises(ValueError):
         pc.open_reader(tmp_path, alias)
@@ -314,9 +315,11 @@ def test_storage_import_and_recovery_have_independent_permissions(tmp_path, monk
                              public=public.public_bytes_raw().hex(), search="true"))["library_id"]
     recovery = pc.register(tmp_path, source, public, "Recovered", restore=True)
     assert recovery != alias and pc.grants(tmp_path) == {alias}
-    settings.request(tmp_path, dict(action="permissions", library_id=alias, visual="true"))
+    settings.request(tmp_path, dict(action="permissions", library_id=alias, visual="true",
+                                    expected_revision=pc.get_reader(tmp_path, alias).revision))
     assert not pc.grants(tmp_path) and not pc.listing(tmp_path)[alias].visual
-    settings.request(tmp_path, dict(action="remove", library_id=alias))
+    settings.request(tmp_path, dict(action="remove", library_id=alias,
+                                    expected_revision=pc.get_reader(tmp_path, alias).revision))
     assert list(pc.listing(tmp_path)) == [recovery]
 
 

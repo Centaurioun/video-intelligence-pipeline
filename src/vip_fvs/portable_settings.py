@@ -210,7 +210,8 @@ def request(workspace, args):
         public = _parse_public_key(args["public"])
         return dict(library_id=catalog.register(workspace, Path(args["source"]), public, args["name"], search, visual))
     if action in ("permissions", "remove"):
-        catalog.set_permissions(workspace, key, search, visual, remove=action == "remove")
+        catalog.set_permissions(workspace, key, search, visual, remove=action == "remove",
+                                expected_revision=args.get("expected_revision"))
         return {}
     if action in ("search", "preview", "samples"):
         return _query(workspace, key, args)
@@ -222,7 +223,8 @@ def request(workspace, args):
     private = ps.Ed25519PrivateKey.from_private_bytes(ps.read(backups, "publisher.key")) if key_path.exists() else None
     if action == "status":
         return dict(backups=[_status(backups / k, private.public_key() if private else None) for k in libraries],
-                    readers=[vars(item) for item in catalog.listing(workspace).values()],
+                    readers=[dict(vars(item), revision=item.revision)
+                             for item in catalog.listing(workspace).values()],
                     publisher_public=private.public_key().public_bytes_raw().hex() if private else None,
                     free_bytes=shutil.disk_usage(workspace).free)
     if key not in libraries:

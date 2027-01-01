@@ -82,6 +82,30 @@ extension StorageBackupViewTests {
     }
 
     @MainActor
+    func testLegacyReaderStatusAllowsInspectionButCannotSubmitAGrantOrRemoval() async throws {
+        let workspace = URL(fileURLWithPath: "/generated/unversioned-reader")
+        let recorder = RequestRecorder()
+        let model = StorageBackupModel(requestHandler: { ws, args in
+            await recorder.record(workspace: ws, args: args)
+            return Data("""
+            {"backups":[],"readers":[{"library_id":"id","name":"Reader","visual":false,"search":false}],"free_bytes":3}
+            """.utf8)
+        })
+        await model.syncWorkspace(workspace)
+        let reader = try XCTUnwrap(model.status?.readers.first)
+        for action in ["permissions", "remove"] {
+            let mutation = StorageBackupMutation(
+                args: ["action": action, "library_id": "id", "search": "true", "visual": "true"],
+                expectedReader: reader
+            )
+            let accepted = await model.performMutation(mutation, workspace: workspace)
+            XCTAssertFalse(accepted)
+        }
+        let actions = await recorder.calls.map { $0.args["action"] }
+        XCTAssertEqual(actions, ["status"])
+    }
+
+    @MainActor
     func testIdleRemountRefreshesRevokedGrantsAndRejectsOldVisualToggle() async throws {
         let workspace = URL(fileURLWithPath: "/tmp/vip-backup-revoked")
         let recorder = RequestRecorder()
@@ -89,7 +113,7 @@ extension StorageBackupViewTests {
             await recorder.record(workspace: ws, args: args)
             let allowed = await recorder.count == 1
             return Data("""
-            {"backups":[],"readers":[{"library_id":"reader","name":"Reader","visual":false,"search":\(allowed)}],"free_bytes":123}
+            {"backups":[],"readers":[{"library_id":"reader","name":"Reader","visual":false,"search":\(allowed),"revision":"rev-\(allowed)"}],"free_bytes":123}
             """.utf8)
         })
         await model.syncWorkspace(workspace)
@@ -114,7 +138,9 @@ extension StorageBackupViewTests {
         let granted = await model.performMutation(grantSearch, workspace: workspace)
         XCTAssertTrue(granted)
         let submitted = await recorder.calls.first { $0.args["action"] == "permissions" }
-        XCTAssertEqual(submitted?.args, grantSearch.args)
+        var expected = grantSearch.args
+        expected["expected_revision"] = "rev-false"
+        XCTAssertEqual(submitted?.args, expected)
     }
 
     @MainActor
@@ -609,7 +635,7 @@ extension StorageBackupViewTests {
                 try Task.checkCancellation()
             }
             return Data("""
-            {"backups":[],"readers":[{"library_id":"id","name":"Reader","visual":false,"search":true}],"free_bytes":3}
+            {"backups":[],"readers":[{"library_id":"id","name":"Reader","visual":false,"search":true,"revision":"rev-a"}],"free_bytes":3}
             """.utf8)
         })
         await model.syncWorkspace(workspace)
