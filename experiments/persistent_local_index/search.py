@@ -64,6 +64,7 @@ from persistent_local_index.storage import (
 THUMBNAIL_PRESENT = "PRESENT"
 THUMBNAIL_MISSING = "MISSING"
 _SCORE_TILE_ROWS = 16_384
+_UNIT_NORM_TOLERANCE = 1e-4
 
 
 @dataclass(frozen=True)
@@ -289,6 +290,9 @@ def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndar
     query_f32 = np.asarray(query_vector, dtype=np.float32)
     if not np.isfinite(query_f32).all():
         raise ValueError("QUERY_NONFINITE")
+    norm = float(np.linalg.norm(query_f32.astype(np.float64)))
+    if not np.isfinite(norm) or abs(norm - 1.0) > _UNIT_NORM_TOLERANCE:
+        raise ValueError("QUERY_NOT_NORMALIZED")
     return matrix, query_f32
 
 
