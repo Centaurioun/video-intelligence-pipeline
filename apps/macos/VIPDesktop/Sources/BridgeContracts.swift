@@ -57,7 +57,7 @@ enum BridgeOperation: String, CaseIterable {
         case .library_create: ["path"]
         case .library_relink: ["library_id", "path"]
         case .library_index, .library_status: ["library_id"]
-        case .library_catalog: ["library_id", "limit", "offset"]
+        case .library_catalog: ["library_id", "limit", "offset", "occurrence_id", "source_revision_id"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"]
         case .library_cancel, .library_retry: ["library_id", "job_id"]
         case .library_reconcile: ["library_id", "job_id", "execution_id"]
@@ -239,6 +239,9 @@ enum BridgeRequestContract {
                     "query_sha256", "snapshot_sha256", "compatibility_sha256", "derivative_id"] where keys.contains(key) {
             guard let value = arguments[key] as? String,
                   !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw BridgeError.invalidArguments }
+        }
+        if operation == .library_catalog, keys.contains("source_revision_id"), !keys.contains("occurrence_id") {
+            throw BridgeError.invalidArguments
         }
         if let flag = arguments["expand_terms"] {
             guard let number = flag as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {

@@ -295,6 +295,28 @@ enum PersonalSourceCatalogProjection {
     }
 }
 
+enum PersonalSourceSamplePaging {
+    static let initialCardsPageSize = 1
+    static let defaultPageSize = 32
+    static let maxCardScrubWindows = 8
+    static let hoverDwellMilliseconds = 120
+
+    static func initialPageSize(for display: WorkspaceDisplay) -> Int {
+        display == .cards ? initialCardsPageSize : defaultPageSize
+    }
+
+    static func cardScrubFetchLimit(loadedCount: Int, totalCount: Int) -> Int? {
+        let clampedLoaded = max(0, loadedCount)
+        let target = min(max(0, totalCount), maxCardScrubWindows)
+        let remaining = target - clampedLoaded
+        return remaining > 0 ? remaining : nil
+    }
+
+    static func cardScrubTooltip(totalCount: Int) -> String {
+        totalCount > 1 ? "Move across the card to preview loaded windows" : ""
+    }
+}
+
 struct PersonalSourceSamples: View {
     let model: DiscoveryModel
     let libraryID: String
@@ -310,6 +332,7 @@ struct PersonalSourceSamples: View {
     @Binding var sampleSelection: PersonalSourceSampleSelection
     let onSelect: (ManagedLibraryReply.SourceSample) -> Void
     @State private var scrubID: String?
+    @State private var scrubLoadTask: Task<Void, Never>?
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
@@ -341,6 +364,7 @@ struct PersonalSourceSamples: View {
             }
         }
         .task(id: libraryID + "|" + generation + "|" + source.occurrence_id + "|" + source.source_revision_id) {
+            cancelHoverScrub()
             let context = PersonalSourceRequestContext(requestID: UUID(), libraryID: libraryID,
                 generation: generation, occurrenceID: source.occurrence_id,
                 sourceRevisionID: source.source_revision_id)
@@ -364,6 +388,7 @@ struct PersonalSourceSamples: View {
             hoveredSampleID = nil
         }
         .onDisappear {
+            cancelHoverScrub()
             requestContext = nil
         }
     }
@@ -390,18 +415,13 @@ struct PersonalSourceSamples: View {
                                 Color.clear
                                     .contentShape(Rectangle())
                                     .onContinuousHover { phase in
-                                        switch phase {
-                                        case .active(let point):
-                                            let index = LoadedWindow.index(x: point.x, width: bounds.size.width, count: samples.count)
-                                            scrubID = index.map { samples[$0].id }
-                                        case .ended: scrubID = nil
-                                        }
+                                        handleCardHover(phase, width: bounds.size.width)
                                     }
                             }
                         }
                 }
                 .accessibilityValue("Sample \(currentIndex + 1) of \(samples.count), \(hit(for: current).windowTiming)")
-                .help("Move across the card or use Left and Right arrow keys to preview loaded windows")
+                .help(PersonalSourceSamplePaging.cardScrubTooltip(totalCount: total))
             }
         } else {
             PersonalKeyboardSampleScrubber(
@@ -456,11 +476,13 @@ struct PersonalSourceSamples: View {
     }
 
     private func stepCardScrubSample(at index: Int) {
+        scheduleHoverScrubLoad()
         guard samples.indices.contains(index) else { return }
         scrubID = samples[index].id
     }
 
     private func activateCardScrubSample() {
+        scheduleHoverScrubLoad()
         guard let first = samples.first else { return }
         let currentIndex = PersonalKeyboardSampleScrubberLogic.cardScrubIndex(
             sampleIDs: samples.map(\.id),
@@ -607,7 +629,49 @@ struct PersonalSourceSamples: View {
             source_revision_id: source.source_revision_id, relative_path: source.relative_path)
     }
 
-    private func load(context: PersonalSourceRequestContext) async {
+    private func handleCardHover(_ phase: HoverPhase, width: CGFloat) {
+        switch phase {
+        case .active(let point):
+            scheduleHoverScrubLoad()
+            let index = LoadedWindow.index(x: point.x, width: width, count: samples.count)
+            scrubID = index.map { samples[$0].id }
+        case .ended:
+            cancelHoverScrub()
+        }
+    }
+
+    private func scheduleHoverScrubLoad() {
+        guard scrubLoadTask == nil,
+              let context = requestContext,
+              PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: samples.count, totalCount: total) != nil
+        else { return }
+        scrubLoadTask = Task {
+            try? await Task.sleep(for: .milliseconds(PersonalSourceSamplePaging.hoverDwellMilliseconds))
+            guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled),
+                  let limit = PersonalSourceSamplePaging.cardScrubFetchLimit(
+                      loadedCount: samples.count, totalCount: total)
+            else { return }
+            await load(context: context, limit: limit, preserveExistingOnError: true)
+        }
+    }
+
+    private func cancelHoverScrub() {
+        scrubLoadTask?.cancel()
+        scrubLoadTask = nil
+        scrubID = nil
+    }
+
+    private func recordLoadFailure(preserveExistingOnError: Bool) {
+        if !preserveExistingOnError || samples.isEmpty {
+            failed = true
+        }
+    }
+
+    private func load(
+        context: PersonalSourceRequestContext,
+        limit: Int? = nil,
+        preserveExistingOnError: Bool = false
+    ) async {
         while activeLoadToken != nil {
             guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
             try? await Task.sleep(for: .milliseconds(20))
@@ -617,7 +681,8 @@ struct PersonalSourceSamples: View {
         activeLoadToken = token
         defer { if activeLoadToken == token { activeLoadToken = nil } }
         let offset = samples.count
-        let pageSize = display == .cards ? 1 : 32
+        let pageSize = limit ?? PersonalSourceSamplePaging.initialPageSize(for: display)
+        guard pageSize > 0 else { return }
         do {
             let reply = try await model.manageLibrary(.library_samples, [
                 "library_id": libraryID, "generation": generation, "occurrence_id": source.occurrence_id,
@@ -626,17 +691,24 @@ struct PersonalSourceSamples: View {
             guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
             guard reply.library_id == context.libraryID, reply.generation == context.generation,
                   reply.occurrence_id == context.occurrenceID, reply.source_revision_id == context.sourceRevisionID,
-                  reply.offset == offset else { failed = true; return }
+                  reply.offset == offset else {
+                recordLoadFailure(preserveExistingOnError: preserveExistingOnError)
+                return
+            }
             guard samples.count == offset, let page = reply.samples,
                   page.count <= pageSize, let count = reply.total, count >= offset + page.count,
                   count == offset || !page.isEmpty else {
-                failed = true
+                recordLoadFailure(preserveExistingOnError: preserveExistingOnError)
                 return
             }
             samples.append(contentsOf: page)
             total = count
             failed = false
-        } catch { if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) { failed = true } }
+        } catch {
+            if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+                recordLoadFailure(preserveExistingOnError: preserveExistingOnError)
+            }
+        }
     }
 
     private func loadSelectedWindow(_ identity: PersonalSourceSampleSelection.Identity,

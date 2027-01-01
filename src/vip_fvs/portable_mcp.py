@@ -60,7 +60,7 @@ def _combined_search(workspace, readers, policy):
 
 
 def _single_reader(workspace, key, policy):
-    if not isinstance(key, str) or not policy.allows_library(key):
+    if not isinstance(key, str) or not policy.allows_portable_library(key):
         return {}
     item = catalog.get_reader(workspace, key)
     if item is not None and item.search:
@@ -72,7 +72,7 @@ def _authorized_readers(workspace, key, policy):
     if key is not None:
         return _single_reader(workspace, key, policy)
     return {k: v for k, v in catalog.listing(workspace).items()
-            if v.search and policy.allows_library(k)}
+            if v.search and policy.allows_portable_library(k)}
 
 
 def dispatch(view, ids, ctx):

@@ -204,7 +204,7 @@ def _permitted_readers(service, policy):
     from . import portable_catalog as pc
     return {
         k: v.active for k, v in pc.listing(root.parent).items()
-        if v.search and policy.allows_library(k)
+        if v.search and policy.allows_portable_library(k)
     }
 
 
