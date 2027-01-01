@@ -26,6 +26,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     private var activeConfiguration: BridgeLaunchConfiguration?
     private var shutdownState: BridgeShutdownDisposition = .stopped
     private var activeChildGeneration: UUID?
+    private var childHasResponded = false
     private var pendingChildGeneration: UUID?
     private var pendingConfiguration: BridgeLaunchConfiguration?
     private var responseBufferGeneration: UUID?
@@ -40,6 +41,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         if responseBufferGeneration != generation { responseBuffer.removeAll(keepingCapacity: true) }
         responseBufferGeneration = generation
         activeChildGeneration = generation
+        childHasResponded = false
         activeConfiguration = configuration
         pendingChildGeneration = nil
         pendingConfiguration = nil
@@ -111,6 +113,24 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func currentChildGeneration() -> UUID? {
         condition.lock(); defer { condition.unlock() }
         return activeChildGeneration
+    }
+
+    func hasReceivedReply(from generation: UUID) -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        return activeChildGeneration == generation && childHasResponded
+    }
+
+    func recordReply(from generation: UUID) {
+        condition.lock(); defer { condition.unlock() }
+        guard activeChildGeneration == generation else { return }
+        childHasResponded = true
+    }
+
+    func canResumeChild(transition: UUID, configuration: BridgeLaunchConfiguration) -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        return activeTransition == transition && activeConfiguration == configuration &&
+            activeChildGeneration != nil && pendingChildGeneration == nil && activeExchange == nil &&
+            childRunning && !unresolved && !stopRequested && recoveryOwner == nil
     }
 
     @discardableResult

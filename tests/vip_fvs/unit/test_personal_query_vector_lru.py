@@ -548,3 +548,39 @@ def test_wrong_dimension_vector_does_not_poison_cache_and_allows_valid_retry(
     assert recovered["status"] == "OK"
     assert len(scripted.calls) == 4
     assert len(wrapper.query_cache) == 2
+
+
+def test_desktop_query_cache_lives_only_for_one_bridge_session(tmp_path, monkeypatch):
+    from vip_fvs import bridge
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    lib, _ = _publish_synthetic_library(state, tmp_path / "clips", "clip.mp4", [1.0, 0.0])
+    client = _CountingTextClient()
+    service = personal_delivery.DeliveryService(
+        state, PersonalLibraryRegistry(state / "registry"), JobStore(state / "jobs"),
+        client, allowed=None,
+    )
+    sessions = []
+
+    def query_twice(server):
+        sessions.append(service.client)
+        args = {"library_id": lib, "query": "turn", "top_k": 1}
+        first = service.desktop("library_search", args)
+        assert first["hits"]
+        assert service.desktop("library_search", args) == first
+        if len(sessions) == 2:
+            raise EOFError
+
+    monkeypatch.setattr(bridge, "run_stdio", query_twice)
+    try:
+        personal_delivery._run_personal_desktop_surface(state, service)
+        assert len(client.calls) == 1
+        with pytest.raises(EOFError):
+            personal_delivery._run_personal_desktop_surface(state, service)
+        assert len(client.calls) == 2
+        assert service.client is client
+        assert sessions[0] is not sessions[1]
+        assert all(len(session.query_cache) == 0 for session in sessions)
+    finally:
+        _close_service(service)

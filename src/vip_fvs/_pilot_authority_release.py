@@ -1,7 +1,8 @@
 """Verification, revalidation, projection, and reservation consumption for operational releases."""
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -342,28 +343,46 @@ def _pilot_issuer_status_from_operational_status(status: object) -> IssuerStatus
     )
 
 
-def _make_pinned_status_refresher(config: Any, digest: str, attempt_id: str) -> Any:
-    from vip_fvs.pilot_operational_status import load_current_operational_status
-    from vip_fvs.pilot_trust_config import (
-        VerifiedOperationalTrustConfig,
-        load_pinned_operational_trust_config,
-    )
+def _release_within_trust_config_window(payload: Mapping[str, Any], config: Any) -> bool:
+    effective_at = _parse_time_hook(config.parsed.effective_at)
+    expires_at = _parse_time_hook(config.parsed.expires_at)
+    issued = _parse_time_hook(payload["issued_at"])
+    start = _parse_time_hook(payload["valid_from"])
+    end = _parse_time_hook(payload["expires_at"])
+    return issued >= effective_at and start >= effective_at and end <= expires_at
 
-    def refresh_status() -> PilotTrustSnapshot:
-        fresh_config = load_pinned_operational_trust_config()
+
+@dataclass(frozen=True)
+class _PinnedStatusRefresher:
+    """Refresh pinned trust config and signed status using an optional verification time."""
+
+    config_sha256: str
+    release_sha256: str
+    attempt_id: str
+
+    def __call__(self, now_utc: str | datetime | None = None) -> PilotTrustSnapshot:
+        from vip_fvs.pilot_operational_status import load_current_operational_status
+        from vip_fvs.pilot_trust_config import (
+            VerifiedOperationalTrustConfig,
+            load_pinned_operational_trust_config,
+        )
+
+        effective_now = datetime.now(timezone.utc) if now_utc is None else now_utc
+        fresh_config = load_pinned_operational_trust_config(now_utc=effective_now)
         _require(
             type(fresh_config) is VerifiedOperationalTrustConfig,
             "independently approved operational trust config changed",
             PilotAuthorityUnavailable,
         )
         _require(
-            fresh_config.parsed.config_sha256 == config.parsed.config_sha256,
+            fresh_config.parsed.config_sha256 == self.config_sha256,
             "independently approved operational trust config changed",
             PilotAuthorityUnavailable,
         )
         fresh_status = load_current_operational_status(
-            expected_release_sha256=digest,
-            expected_attempt_id=attempt_id,
+            expected_release_sha256=self.release_sha256,
+            expected_attempt_id=self.attempt_id,
+            now_utc=effective_now,
         )
         current = _facade_attr(
             "_pilot_issuer_status_from_operational_status",
@@ -375,7 +394,9 @@ def _make_pinned_status_refresher(config: Any, digest: str, attempt_id: str) -> 
             fresh_config.parsed.config_sha256,
         )
 
-    return refresh_status
+
+def _make_pinned_status_refresher(config: Any, digest: str, attempt_id: str) -> _PinnedStatusRefresher:
+    return _PinnedStatusRefresher(config.parsed.config_sha256, digest, attempt_id)
 
 
 def verify_pinned_pilot_operational_release(
@@ -396,7 +417,7 @@ def verify_pinned_pilot_operational_release(
         "operational release digest or independent scope mismatch",
     )
 
-    config = load_pinned_operational_trust_config()
+    config = load_pinned_operational_trust_config(now_utc=now)
     _require(
         type(config) is VerifiedOperationalTrustConfig,
         "independent operational trust deployment is unavailable",
@@ -411,6 +432,7 @@ def verify_pinned_pilot_operational_release(
     initial_status = load_current_operational_status(
         expected_release_sha256=expected_digest,
         expected_attempt_id=str(expected_payload.get("attempt_id", "")),
+        now_utc=now,
     )
     status = _facade_attr(
         "_pilot_issuer_status_from_operational_status",
@@ -428,6 +450,10 @@ def verify_pinned_pilot_operational_release(
         trust_snapshot=initial_snapshot,
         now=now,
         expected_payload=expected_payload,
+    )
+    _require(
+        _release_within_trust_config_window(payload, config),
+        "operational release validity window exceeds pinned trust configuration",
     )
     _require(
         payload["issuer_ref"] == config.parsed.issuer_ref,
@@ -552,12 +578,20 @@ def _validate_revalidated_status_binding(
     _require(same_seq_ok, "operational issuer status same-sequence contradiction", PilotAuthorityUnavailable)
 
 
+def _invoke_status_revalidator(
+    release: VerifiedPilotOperationalRelease, now: str | datetime
+) -> Any:
+    if isinstance(release.status_revalidator, _PinnedStatusRefresher):
+        return release.status_revalidator(now)
+    return release.status_revalidator()
+
+
 def revalidate_pilot_operational_release(
     release: VerifiedPilotOperationalRelease, *, now: str | datetime
 ) -> VerifiedPilotOperationalRelease:
     """Revalidate expiry, revocation/status and immutable release identity at each use."""
     _require(type(release) is VerifiedPilotOperationalRelease, "verified operational release required")
-    fresh = release.status_revalidator()
+    fresh = _invoke_status_revalidator(release, now)
     _require(
         isinstance(fresh, PilotTrustSnapshot),
         "current operational issuer status is unavailable",
