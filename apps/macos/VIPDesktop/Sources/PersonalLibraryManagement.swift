@@ -614,10 +614,8 @@ struct PersonalLibraryManagementView: View {
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
     @State private var previewVisibility = PersonalPreviewVisibilityTracker()
-    @State private var pendingPreviewIDs: [String] = []
-    @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
+    @State private var pendingPreviews = PersonalPreviewQueue()
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
-    @State private var previewInFlightCount = 0
 
     nonisolated static func shouldEagerlyLoadPersonalLibraries(
         bundleWorkspace: String?,
@@ -1238,11 +1236,9 @@ struct PersonalLibraryManagementView: View {
         if previewStates[id] == .available {
             previewStates[id] = .notRequested
         }
-        if previewTasks[id] != nil { return }
         guard previewStates[id] == nil || previewStates[id] == .notRequested else { return }
+        guard pendingPreviews.enqueue(hit, running: previewTasks[id]) else { return }
         previewStates[id] = .loading
-        pendingPreviewHits[id] = hit
-        if !pendingPreviewIDs.contains(id) { pendingPreviewIDs.append(id) }
         drainPreviewQueue()
     }
 
@@ -1250,34 +1246,31 @@ struct PersonalLibraryManagementView: View {
         let id = event.hitID
         _ = previewVisibility.markHidden(hitID: id, consumer: event.consumer)
         guard !previewVisibility.isVisible(id) else { return }
-        pendingPreviewHits[id] = nil
-        pendingPreviewIDs.removeAll { $0 == id }
+        pendingPreviews.remove(id)
         previewTasks[id]?.cancel()
         if previewCache.images[id] == nil { previewStates[id] = .notRequested }
         drainPreviewQueue()
     }
 
     private func drainPreviewQueue() {
-        while previewInFlightCount < PersonalPreviewCache.maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
-            let id = pendingPreviewIDs.removeFirst()
-            guard previewVisibility.isVisible(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+        while previewTasks.count < PersonalPreviewCache.maximumConcurrentRequests,
+              let hit = pendingPreviews.next(whileRunning: previewTasks) {
+            let id = hit.id
+            guard previewVisibility.isVisible(id),
                   let generation = previewGeneration else { continue }
             let scope = PersonalPreviewScope(library: libraryModel.selection, generation: generation)
-            previewInFlightCount += 1
             previewTasks[id] = Task { @MainActor in
                 let result = await model.fetchPersonalPreviewImage(
                     libraryID: scope.library, generationID: scope.generation, hit: hit, profile: "CARD"
                 )
                 let cancelled = Task.isCancelled
                 previewTasks[id] = nil
-                previewInFlightCount = max(0, previewInFlightCount - 1)
                 let current = libraryModel.selection == scope.library && previewGeneration == scope.generation
                 if !cancelled && current && previewVisibility.isVisible(id) {
                     applyPreviewResult(result, for: id, in: scope)
-                } else if previewVisibility.isVisible(id) {
-                    previewStates[id] = .notRequested
-                    if current { schedulePreviewFetchIfNeeded(hit) }
                 }
+                // The queue owns any replacement. Never replay a cancelled
+                // task's old hit or overwrite the next generation's state.
                 drainPreviewQueue()
             }
         }
@@ -1312,8 +1305,7 @@ struct PersonalLibraryManagementView: View {
 
     private func cancelPreviewWork() {
         previewTasks.values.forEach { $0.cancel() }
-        pendingPreviewIDs = []
-        pendingPreviewHits = [:]
+        pendingPreviews = PersonalPreviewQueue()
         previewVisibility.reset()
     }
 
@@ -1531,8 +1523,7 @@ struct PersonalLibraryManagementView: View {
     private func refreshVisiblePreviews(_ found: [ManagedLibraryReply.Hit], generationID: String) {
         let retainedIDs = Set(found.map(\.id))
         previewTasks.values.forEach { $0.cancel() }
-        pendingPreviewIDs = []
-        pendingPreviewHits = [:]
+        pendingPreviews = PersonalPreviewQueue()
         previewVisibility.retainOnly(hitIDs: retainedIDs)
         previewStates = [:]
         _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
