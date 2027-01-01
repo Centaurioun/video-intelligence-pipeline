@@ -877,6 +877,11 @@
       "rationale": "Synthetic resource-monitor tests use mocked metrics and bounded local child processes; no media, model, or MPS workload."
     },
     {
+      "test_path": "tests/scripts/test_portable_provisioning_scripts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/scripts/test_preflight_remaining_work_launch.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
@@ -1093,7 +1098,7 @@
       "test_path": "tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_cli_acceptance.py",
@@ -1170,9 +1175,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_mcp_server.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_mcp_shared_parity.py",
@@ -1181,9 +1185,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_mcp_video_reference_stdio.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_media_daily_use_bridge.py",
@@ -1232,45 +1235,42 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_library_generated.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_bridge.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_session' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_library_cli.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_artifacts' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_library_search.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'test_ordinary_v2_output_evidence' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_library_snapshot.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_artifacts' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_mcp.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'anyio' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_search.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_video' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_local_search_transport.py",
@@ -1279,9 +1279,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_personal_model_client_routes.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'test_personal_local_library_session' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_preview_fixture_cli.py",
@@ -1366,9 +1365,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_video_reference_compatibility.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Failed under py311 ci-synthetic.lock Linux-equivalent run (1 skipped in 0.02s); passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_video_reference_retrieval.py",
@@ -1432,6 +1430,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_collection_live_revocation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_coordinator.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1462,6 +1465,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_desktop_term_expansion.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_discovery_service.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1475,13 +1483,17 @@
       "test_path": "tests/vip_fvs/unit/test_eg2_candidate_identity.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_eg2_model_loader_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_eg2_runtime_signed_pts.py",
@@ -1530,12 +1542,32 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_library_register_folder_visibility.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_library_term_expansion.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_live_search_revalidation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_local_preview.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_local_semantic.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_local_v2_authority_roles.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1566,6 +1598,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_mcp_shortlist.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_mcp_term_expansion.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1601,6 +1638,12 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_multi_query_variant_attribution.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for multi-query best-variant attribution and tie-breaking."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_multi_source_attestation.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit",
@@ -1625,25 +1668,22 @@
       "test_path": "tests/vip_fvs/unit/test_ordinary_v2_build.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "Includes an R233 runtime identity check that can invoke a host-pinned interpreter and a Darwin sandbox check. Keep these host-specific cases outside Linux synthetic CI."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_fd_safety.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_ordinary_v2_output_evidence_read_stability.py",
@@ -1652,12 +1692,22 @@
       "rationale": "Pure-Python stdlib regression tests for _read_stable, _read_stable_bounded, and _open_regular_nofollow stability checks."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_partitioned_modality_resolver_history.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_catalog_surface.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_delivery_recovery.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_desktop_startup_readiness.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1692,10 +1742,14 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_jobs_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_management.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_library_publication_rcs.py",
@@ -1719,21 +1773,18 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_artifacts.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_search.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_search_executor.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_session.py",
@@ -1747,15 +1798,13 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_mcp.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_mcp_hardening.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires optional package 'mcp' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_model_worker.py",
@@ -1776,19 +1825,18 @@
       "test_path": "tests/vip_fvs/unit/test_personal_local_search.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_search_session.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Requires non-world-writable tmp/basetemp outside sticky /tmp (0o1777) for ordinary_v2_build_authority; passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_search_transport.py",
       "tier": "manual-qualification",
       "shard": null,
-      "rationale": "Requires optional package 'torch' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+      "rationale": "The generated _fixed_fake_runtime_inputs fixture requires package 'torch' outside requirements/ci-synthetic.lock to construct frame tensors."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_local_video.py",
@@ -1812,6 +1860,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_mcp_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_root_scope_guards.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1851,6 +1904,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_overview_visual_budget.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_production.py",
       "tier": "linux-synthetic-media",
       "shard": "linux-synthetic-media"
@@ -1877,12 +1935,26 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_pilot_index.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Failed under py311 ci-synthetic.lock Linux-equivalent run (no tests ran in 0.17s); passed in full local .venv M0-M2 qualification gate."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_pilot_report.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_pilot_trust_config_validity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_portable_catalog_isolation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_portable_cli_entrypoints.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1892,7 +1964,22 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_portable_storage_errors.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_preview_cache.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_private_config_paths.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_private_sqlite_store.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

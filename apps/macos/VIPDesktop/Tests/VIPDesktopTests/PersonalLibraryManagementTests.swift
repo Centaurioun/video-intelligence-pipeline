@@ -801,4 +801,29 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(createdLibraryIDs, ["lib-created-99"])
         XCTAssertEqual(libraryModel.selection, "lib-created-99")
     }
+
+    @MainActor
+    func testWarmingAndStartupTimeoutErrorsShowAccurateGuidanceWithoutMultiClientHint() async {
+        let timeoutModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.transportUncertain("pipe_read_timeout")
+        }
+        _ = await timeoutModel.perform(.library_list)
+        XCTAssertTrue(timeoutModel.message.contains("timed out"))
+        XCTAssertTrue(timeoutModel.message.contains("warming up"))
+        XCTAssertFalse(timeoutModel.message.contains("MCP"))
+        XCTAssertFalse(timeoutModel.message.contains("pipe_read_timeout"))
+
+        let warmingModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("MODEL_WARMING")
+        }
+        _ = await warmingModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(warmingModel.message.contains("warming up"))
+        XCTAssertFalse(warmingModel.message.contains("MCP"))
+
+        let ownerFailedModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("OWNER_START_FAILED")
+        }
+        _ = await ownerFailedModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(ownerFailedModel.message.contains("failed to start"))
+    }
 }

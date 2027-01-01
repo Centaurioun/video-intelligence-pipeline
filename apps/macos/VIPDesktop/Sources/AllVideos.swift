@@ -3,16 +3,21 @@ import SwiftUI
 struct AllVideosMatch: Identifiable {
     let library: ManagedLibraryReply.Item
     let generation: String
-    let hit: ManagedLibraryReply.Hit
+    var hit: ManagedLibraryReply.Hit
     var workspace: URL? = nil
     var id: String { library.id + ":" + generation + ":" + hit.id }
 
     static func ranked(_ input: [Self]) -> [Self] {
-        Array(input.sorted {
+        let ordered = input.sorted {
             if $0.hit.score != $1.hit.score { return $0.hit.score > $1.hit.score }
             if $0.library.id != $1.library.id { return $0.library.id < $1.library.id }
             return false
-        }.prefix(10))
+        }.prefix(10)
+        return ordered.enumerated().map { index, match in
+            var ranked = match
+            ranked.hit.displayedSearchRank = index + 1
+            return ranked
+        }
     }
 }
 
@@ -37,18 +42,97 @@ private struct AllVideosThumbnail: View {
     }
 }
 
+struct LocalTermToggle: View {
+    @Binding var enabled: Bool
+
+    var body: some View {
+        Toggle("Related terms", isOn: $enabled)
+            .toggleStyle(.checkbox)
+            .help("Also search local variants for a single unambiguous ballet term. Longer descriptions stay unchanged.")
+    }
+}
+
 struct DiscoveryReturn {
     let query: String
     let scope: [String]
     let results: [AllVideosMatch]
     let message: String
 
-    func matches(_ text: String, _ currentScope: [String]) -> Bool {
-        query == text && scope == currentScope
+    var expandTerms = false
+    var catalogVersion: String? = nil
+
+    func matches(_ text: String, _ currentScope: [String], expandTerms requested: Bool = false) -> Bool {
+        query == text && scope == currentScope && requested == expandTerms
+            && (!requested || catalogVersion == ManagedLibraryReply.Terms.catalogVersion)
+    }
+}
+
+struct AllVideosBatch {
+    typealias Item = ManagedLibraryReply.Item
+
+    let found: [AllVideosMatch]
+    let missing: Int
+    let plan: ManagedLibraryReply.Terms?
+
+    private static func publicationUnavailable(_ error: Error) -> Bool {
+        guard let bridge = error as? BridgeError else { return false }
+        switch bridge {
+        case .operationFailure("LIBRARY_NOT_INDEXED"), .operationFailure("LIBRARY_GENERATION_INVALID"),
+             .operationFailure("LIBRARY_INDEX_VERIFICATION_FAILED"):
+            return true
+        default:
+            return false
+        }
+    }
+
+    @MainActor
+    static func collect(_ sources: [(Item, URL?)], text: String, expandTerms requested: Bool,
+                        fetch: (Item, URL?) async throws -> ManagedLibraryReply) async throws -> Self {
+        var plan: ManagedLibraryReply.Terms?
+        var found: [AllVideosMatch] = []
+        var missing = 0
+        var profile: String?
+        var receivedReply = false
+        var firstUnavailable: Error?
+        for (library, location) in sources {
+            try Task.checkCancellation()
+            do {
+                let reply = try await fetch(library, location)
+                guard reply.status == "OK", reply.library_id == library.id,
+                      let generation = reply.generation, !generation.isEmpty, let hits = reply.hits
+                else { throw BridgeError.invalidPayload }
+                let terms = try reply.verifiedTerms(for: text, requested: requested)
+                if requested {
+                    guard let digest = reply.compatibility_sha256, !digest.isEmpty,
+                          profile == nil || profile == digest,
+                          plan == nil || plan == terms else { throw BridgeError.invalidPayload }
+                    profile = digest
+                    plan = terms
+                }
+                receivedReply = true
+                if reply.coverage == "PARTIAL" { missing += 1 }
+                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
+            } catch {
+                if error is CancellationError { throw error }
+                // A known unavailable publication can leave other folders usable.
+                // A failed assisted query cannot establish comparable scores.
+                if requested && !publicationUnavailable(error) { throw error }
+                if firstUnavailable == nil { firstUnavailable = error }
+                missing += 1
+            }
+        }
+        if !receivedReply, let firstUnavailable { throw firstUnavailable }
+        return Self(found: found, missing: missing, plan: plan)
     }
 }
 
 struct AllVideosView: View {
+    nonisolated static func countText(moments: Int?, folders: Int) -> String {
+        let prefix = moments.map { $0 == 1 ? "1 moment" : "\($0) moments" } ?? "Search"
+        let scope = folders == 1 ? "1 folder" : "\(folders) folders"
+        return "\(prefix) across \(scope)"
+    }
+
     @ObservedObject var model: DiscoveryModel
     let libraries: [ManagedLibraryReply.Item]
     var workspace: URL? = nil
@@ -56,6 +140,7 @@ struct AllVideosView: View {
     @Binding var query: String
     let scope: [String]
     @Binding var saved: DiscoveryReturn?
+    @Binding var expandTerms: Bool
     let inspect: (AllVideosMatch) -> Void
     @State private var portableDetail: AllVideosMatch?
     @State private var overviewID: String?
@@ -72,11 +157,12 @@ struct AllVideosView: View {
                 Image(systemName: "magnifyingglass")
                 TextField("Describe a scene, action or subject", text: $query)
                     .textFieldStyle(.roundedBorder).onSubmit { submit() }
+                LocalTermToggle(enabled: $expandTerms)
                 Button("Find moments") { submit() }
                     .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if searching { ProgressView().controlSize(.small) }
             }
-            Text(message.isEmpty ? "Search across \(libraries.count + portable.count) folders" : message)
+            Text(message.isEmpty ? Self.countText(moments: nil, folders: libraries.count + portable.count) : message)
                 .font(.callout).foregroundStyle(.secondary)
             if showOverview, let selected = results.first(where: { $0.id == overviewID }) ?? results.first {
                 AllVideosOverview(model: model, match: selected, display: display, inspect: openMatch)
@@ -107,11 +193,12 @@ struct AllVideosView: View {
             PortableMomentDetail(match: match, model: model)
         }
         .onAppear {
-            guard let saved, saved.matches(query, scope) else { return }
+            guard let saved, saved.matches(query, scope, expandTerms: expandTerms) else { return }
             results = saved.results
             message = saved.message
         }
         .onChange(of: query) { reset() }
+        .onChange(of: expandTerms) { reset() }
         .task(id: request) {
             guard let token = request else { return }
             await run(token)
@@ -141,36 +228,37 @@ struct AllVideosView: View {
 
     private func run(_ token: UUID) async {
         let text = query
-        var found: [AllVideosMatch] = []
-        var missing = 0
-        for (library, location) in libraries.map({ ($0, Optional<URL>.none) })
-            + portable.compactMap({ library in workspace.map { (library, Optional($0)) } }) {
-            guard !Task.isCancelled, token == request else { return }
-            do {
-                let reply: ManagedLibraryReply
+        let requested = expandTerms
+        let sources = libraries.map({ ($0, Optional<URL>.none) })
+            + portable.compactMap({ library in workspace.map { (library, Optional($0)) } })
+        let batch: AllVideosBatch
+        do {
+            batch = try await AllVideosBatch.collect(sources, text: text, expandTerms: requested) { library, location in
+                guard token == request else { throw CancellationError() }
                 if let location {
-                    reply = try await AllVideosMatch.portableReply(location, [
+                    return try await AllVideosMatch.portableReply(location, [
                         "action": "search", "library_id": library.id, "query": text
-                    ])
-                } else {
-                    reply = try await model.manageLibrary(.library_search,
-                        ["library_id": library.id, "query": text, "top_k": 10])
+                    ], expandTerms: requested)
                 }
-                guard reply.library_id == library.id else { missing += 1; continue }
-                guard let generation = reply.generation, let hits = reply.hits else {
-                    missing += 1
-                    continue
-                }
-                if reply.coverage == "PARTIAL" { missing += 1 }
-                found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
-            } catch { missing += 1 }
+                var args: [String: Any] = ["library_id": library.id, "query": text, "top_k": 10]
+                if requested { args["expand_terms"] = true }
+                return try await model.manageLibrary(.library_search, args)
+            }
+        } catch {
+            guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
+            reset()
+            message = personalLibraryErrorMessage(error)
+            return
         }
-        guard !Task.isCancelled, token == request, text == query else { return }
+        let (found, missing, plan) = (batch.found, batch.missing, batch.plan)
+        guard !Task.isCancelled, token == request, text == query, expandTerms == requested else { return }
         results = AllVideosMatch.ranked(found)
         searching = false
-        message = "\(results.count) moments across \(libraries.count + portable.count) folders"
+        message = Self.countText(moments: results.count, folders: libraries.count + portable.count)
         if missing > 0 { message += " · \(missing) incomplete or unavailable" }
-        saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message)
+        if let plan { message += " · " + plan.summary }
+        saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message,
+                                expandTerms: requested, catalogVersion: plan?.catalog_version)
     }
 }
 
@@ -264,13 +352,20 @@ private struct AllVideosOverview: View {
                 if item.stream_index == match.hit.stream_index { found.append(match.sample(item)) }
             }
             if !Task.isCancelled { samples = found }
-        } catch { samples = [] }
+        } catch is CancellationError { return }
+        catch { samples = [] }
     }
 }
 
 extension AllVideosMatch {
-    static func portableReply(_ workspace: URL, _ arguments: [String: String]) async throws -> ManagedLibraryReply {
-        let data = try await VIPStorage.request(workspace, arguments)
+    static func portableReply(_ workspace: URL, _ arguments: [String: String],
+                              expandTerms: Bool = false) async throws -> ManagedLibraryReply {
+        let data: Data
+        if expandTerms {
+            data = try await VIPStorage.request(workspace, arguments, expandTerms: true)
+        } else {
+            data = try await VIPStorage.request(workspace, arguments)
+        }
         try Task.checkCancellation()
         return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
     }

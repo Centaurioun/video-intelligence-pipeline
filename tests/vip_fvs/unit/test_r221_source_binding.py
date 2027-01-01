@@ -160,6 +160,14 @@ def _direct_modality_loader_fixture(tmp_path: Path):
     return modality, identity, profiles
 
 
+def _direct_modality_bound_fixture(tmp_path: Path, monkeypatch):
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
+
+    modality, identity, _profiles = _direct_modality_loader_fixture(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(tmp_path, identity, monkeypatch)
+    return modality, identity, profiles
+
+
 class _TorchStub:
     bfloat16 = object()
 
@@ -208,6 +216,19 @@ def _call_direct_modality_loader(
         _torch_module=_TorchStub(),
         _offline_override_for_test=True,
     )
+
+
+def test_artifact_io_sources_are_bound_for_qualification_build_and_search():
+    from vip_fvs._implementation_sources import BUILD_MODULES, QUALIFICATION, READ_MODULES
+    from vip_fvs.ordinary_v2_build import _REQUIRED_BUILD_IMPLEMENTATIONS
+    from vip_fvs.personal_local_search import _QUERY_IMPLEMENTATION_MODULES
+    from vip_fvs.personal_local_video import _PERSONAL_LOCAL_IMPLEMENTATION_PATHS
+
+    helpers = {"src/vip_fvs/_eg2_artifact_io.py", "src/vip_fvs/_preview_auth_io.py"}
+    for sources in (QUALIFICATION, BUILD_MODULES, READ_MODULES, _REQUIRED_BUILD_IMPLEMENTATIONS,
+                    _QUERY_IMPLEMENTATION_MODULES, _PERSONAL_LOCAL_IMPLEMENTATION_PATHS):
+        assert helpers.issubset(sources)
+    assert len(BUILD_MODULES) == len(set(BUILD_MODULES))
 
 
 def test_candidate_source_digest_binding_accepts_exact_bytes_and_rejects_mutation(tmp_path: Path):
@@ -349,10 +370,40 @@ def test_b12_authority_mismatch_fails_closed_before_claim_marker(tmp_path: Path)
     assert not Path(binding.attempt_marker_path).exists()
 
 
+def test_direct_modality_loader_rechecks_additional_tokenizers_after_construction(monkeypatch, tmp_path):
+    modality, identity, profiles = _direct_modality_bound_fixture(tmp_path, monkeypatch)
+    binding, authority_path, authority_sha256, runtime = _b12_binding_and_authority(
+        tmp_path,
+        model_revision=identity.model_revision,
+        weights_sha256=identity.weights_sha256,
+        processor_digest=identity.processor_digest,
+        model_inventory_sha256=identity.model_inventory_sha256,
+        point_profile_fingerprint=profiles[0].profile_fingerprint,
+        video_profile_fingerprint=profiles[1].profile_fingerprint,
+    )
+    entries = []
+    stub = _make_stub_transformer(modality, binding, entries)
+
+    class ChangingTokenizer(stub):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            (tmp_path / "added_tokens.json").write_bytes(b"{}")
+
+    with b12_synthetic_qualification_loader_scope(
+        binding=binding, authority_binding_path=authority_path,
+        expected_trusted_binding_sha256=authority_sha256,
+    ):
+        with pytest.raises(ValueError, match="EG2_DIRECT_MODALITY_TOKENIZER_DIGEST_MISMATCH"):
+            _call_direct_modality_loader(tmp_path, (identity, profiles, binding), ChangingTokenizer)
+        assert entries == [True]
+        with pytest.raises(ValueError, match="EG2_B12_QUALIFICATION_ALREADY_CLAIMED"):
+            validate_b12_synthetic_qualification_claim_ready(binding, **runtime)
+
+
 def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructor_and_refuses_replay(
-    tmp_path: Path,
+    monkeypatch, tmp_path: Path,
 ):
-    modality, identity, profiles = _direct_modality_loader_fixture(tmp_path)
+    modality, identity, profiles = _direct_modality_bound_fixture(tmp_path, monkeypatch)
     observer = Path(__file__).resolve().parents[3] / "scripts/vip-eg2-direct-modality-qualification.py"
     observer_sha256 = hashlib.sha256(observer.read_bytes()).hexdigest()
     binding, authority_path, authority_sha256, _runtime = _b12_binding_and_authority(

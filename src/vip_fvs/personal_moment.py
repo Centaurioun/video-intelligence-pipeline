@@ -9,6 +9,8 @@ import selectors
 import subprocess
 import threading
 
+from ._personal_delivery_jobs import read_private_config_text
+
 
 def _error(code):
     return {"status": "ERROR", "error_code": code}
@@ -23,7 +25,8 @@ class MomentOpener:
 
     def permitted(self):
         try:
-            data = json.loads(self.settings.read_text())
+            raw = read_private_config_text(self.settings.parent, self.settings.name)
+            data = json.loads(raw)
             ids = data.get("playback_library_ids") if isinstance(data, dict) else None
             if type(ids) is list and all(type(x) is str for x in ids):
                 return frozenset(ids)
