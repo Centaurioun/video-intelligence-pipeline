@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from test_eg2_model_loader_ordinary_v2_build import _build_loader_fixture
+from test_eg2_model_loader_ordinary_v2_build import _build_loader_fixture, _freeze_build_clock
 from test_ordinary_v2_build_authority import NOW, _source_rights
 
 
@@ -17,12 +17,14 @@ class _SpawnTestSignatureVerifier:
 
 
 def _reconstruct_test_only_build_authority_in_child(connection, raw, digest):
+    import time
     import vip_fvs.local_v2_authority as local_authority
     from vip_fvs.ordinary_v2_build import _ordinary_v2_build_child
 
-    local_authority._build_signature_verifier = lambda _runtime: _SpawnTestSignatureVerifier()
-    import time
-    _ordinary_v2_build_child(connection, raw, digest, time.monotonic() + 15)
+    with pytest.MonkeyPatch.context() as patch:
+        _freeze_build_clock(patch)
+        patch.setattr(local_authority, "_build_signature_verifier", lambda _runtime: _SpawnTestSignatureVerifier())
+        _ordinary_v2_build_child(connection, raw, digest, time.monotonic() + 15)
 
 
 def _supervisor_test_child(connection, mode, helper_pid_path=None):
@@ -171,8 +173,11 @@ def _prepared_fixture(monkeypatch, tmp_path):
         zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
     ))
 
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
+
     revision_id = str(uuid.uuid4())
-    _record, _model_root, _direct_identity, profiles, window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
+    _record, _model_root, _direct_identity, _profiles, window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
+    _direct_identity, profiles = bind_synthetic_eg2_identity(_model_root, _direct_identity, monkeypatch)
     _point_spec, spec, identity = prepare_direct_modality_index_identities(
         point_profile=profiles[0], video_profile=profiles[1], window=window,
         video_revision_id=revision_id,
@@ -426,7 +431,7 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
 def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completion_publication(
     monkeypatch, tmp_path, failure,
 ):
-    from datetime import datetime, timedelta, timezone
+    from datetime import timedelta
     import fcntl
     import os
     import threading
@@ -494,14 +499,14 @@ def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completio
         torch_module=Torch(), index_root=tmp_path / "index", test_fixture=True,
     )
     evidence = result.completion_evidence
-    authority_expiry = datetime.now(timezone.utc) + timedelta(seconds=60)
+    authority_expiry = NOW + timedelta(seconds=60)
     operation_deadline = time.monotonic() + 10
     expected_error = ""
     lock_fd = None
     final_validator = lambda: None
     competing_inspector_acquired = None
     if failure == "authority-expiry":
-        authority_expiry = datetime.now(timezone.utc) - timedelta(seconds=1)
+        authority_expiry = NOW - timedelta(seconds=1)
         expected_error = "DEADLINE_OR_AUTHORITY_EXPIRED"
     elif failure == "deadline":
         operation_deadline = time.monotonic() - 1
@@ -604,7 +609,7 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     import json
     import os
     import time
-    from datetime import datetime, timedelta, timezone
+    from datetime import timedelta
     from pathlib import Path
     from types import SimpleNamespace
     from gate0.canonical_json import canonical_bytes
@@ -714,7 +719,7 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
 
     monkeypatch.setattr(identity_module, "validate_ordinary_v2_build_binding", observe_parent_validation)
     monkeypatch.setattr(build_module, "_build_authority_expiry",
-                        lambda *_args: datetime.now(timezone.utc) + timedelta(minutes=5))
+                        lambda *_args: NOW + timedelta(minutes=5))
     monkeypatch.setattr(build_module, "load_ordinary_v2_prepared_workload",
                         lambda *_args, **_kwargs: SimpleNamespace(video_build_spec=spec))
     monkeypatch.setattr(persistence, "build_video_identity", lambda _spec: identity)

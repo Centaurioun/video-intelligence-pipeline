@@ -65,6 +65,8 @@ class FolderManager:
         return dict(status="OK", library_id=item.library_id, created=False)
 
     def _create_library(self, rule):
+        if self.policy is not None and getattr(self.policy, "allow_all_registered", False) is not True:
+            return error("LIBRARY_SCOPE_DENIED")
         root = _try_pin_folder(self.service, rule)
         if root is None:
             return error("LIBRARY_OFFLINE")
@@ -86,7 +88,10 @@ class FolderManager:
         if handled is not None:
             return handled
         if operation == "library_register":
-            return self.register(db, folders[args["folder"]])
+            folder = args.get("folder")
+            if not isinstance(folder, str) or folder not in folders:
+                return error("LIBRARY_SCOPE_DENIED")
+            return self.register(db, folders[folder])
         return self._index(db, (operation, args), folders)
 
     def _can_index_item(self, item, rule):

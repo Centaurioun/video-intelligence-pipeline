@@ -13,12 +13,11 @@ extension DiscoveryModel {
             return
         }
         let sourceRevisionID = source.revision_id
-        preparePlayback(for: owner)
+        let token = beginPlaybackRequest(for: owner)
         ensureBridgeAccessLease()
-        isWorking = true
-        let settings = startupSettings
-        let requestContextID = startupContextID
+        let settings = token.startupSettings
         Task {
+            defer { finishPlaybackRequest(token) }
             do {
                 let exchange = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
@@ -35,32 +34,32 @@ extension DiscoveryModel {
                     occurrenceID: occurrenceID,
                     sourceRevisionID: sourceRevisionID
                 )
-                guard startupContextID == requestContextID,
+                guard isCurrentPlaybackRequest(token),
                       selectedSource?.presentationIdentity == identity else {
-                    isWorking = false
                     return
                 }
                 guard let locator = response.source_locator else {
                     setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
-                    isWorking = false
                     return
                 }
                 let assetURL = URL(fileURLWithPath: locator)
                 let playbackLease = acquirePlaybackLease(for: assetURL)
-                bindPlayer(AVPlayer(url: assetURL), to: owner, accessLease: playbackLease)
+                bindPlayer(makePlaybackPlayer(assetURL), to: owner, accessLease: playbackLease)
                 previewStatus = "Source playback is inspection-only; no exact PTS seek is asserted."
             } catch {
-                if startupContextID == requestContextID, selectedSource?.presentationIdentity == identity {
-                    setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
+                guard isCurrentPlaybackRequest(token),
+                      selectedSource?.presentationIdentity == identity else {
+                    return
                 }
+                setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
             }
-            isWorking = false
         }
     }
 
     func selectLibrarySource(_ source: BridgeSource) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
         guard selectedSource?.presentationIdentity != source.presentationIdentity else { return }
+        clearPlayer()
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaLoadingMoreIdentity = nil

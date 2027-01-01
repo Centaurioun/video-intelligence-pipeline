@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from gate0.canonical_json import canonical_bytes
+from persistent_local_index.video_persistence import _VIDEO_MANIFEST_DOMAIN, _domain_sha
 from vip_fvs import _personal_library_manifest_validation as manifest_val
 from vip_fvs import _personal_library_streaming as streaming
 from vip_fvs import personal_library_publication as pub
@@ -67,6 +68,12 @@ def _synthetic_entries(library_id: str, count: int) -> tuple[InventoryEntry, ...
     return tuple(entries)
 
 
+def _manifest_bytes(gen_id: str, rev_id: str) -> bytes:
+    return canonical_bytes({
+        "schema_id": "vip07.video-manifest.v1", "video_generation_id": gen_id, "video_revision_id": rev_id,
+    })
+
+
 def _write_revision_files(rev_root: Path, gen_id: str, rev_id: str, vec_bytes: bytes) -> SimpleNamespace:
     rev_root.mkdir(parents=True, exist_ok=True)
     paths = SimpleNamespace(
@@ -77,12 +84,10 @@ def _write_revision_files(rev_root: Path, gen_id: str, rev_id: str, vec_bytes: b
         finalization_intent=rev_root / "finalization-intent.json",
         seal_receipt=rev_root / "seal-receipt.json",
     )
-    imm_sha = hashlib.sha256(f"{gen_id}:{rev_id}".encode("ascii")).hexdigest()
     paths.vectors.write_bytes(vec_bytes)
     paths.database.write_bytes(b"SQLite-synthetic")
-    paths.manifest.write_bytes(
-        canonical_bytes({"schema_id": "vip07.video-manifest.v1", "immutable_manifest_sha256": imm_sha})
-    )
+    paths.manifest.write_bytes(_manifest_bytes(gen_id, rev_id))
+    imm_sha = _domain_sha(_VIDEO_MANIFEST_DOMAIN, paths.manifest.read_bytes())
     paths.finalization_intent.write_bytes(
         canonical_bytes({"schema_id": "vip07.video-finalization-intent.v1", "immutable_manifest_sha256": imm_sha})
     )
@@ -93,6 +98,10 @@ def _write_revision_files(rev_root: Path, gen_id: str, rev_id: str, vec_bytes: b
                 "generation_id": gen_id,
                 "revision_id": rev_id,
                 "qualification_mode": "SYNTHETIC",
+                "immutable_manifest_sha256": imm_sha,
+                "sqlite_file_sha256": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
+                "vector_file_sha256": hashlib.sha256(vec_bytes).hexdigest(),
+                "logical_records_sha256": hashlib.sha256(b"synthetic-logical-records").hexdigest(),
             }
         )
     )
@@ -126,7 +135,7 @@ def _build_identity(entries: tuple[InventoryEntry, ...], gen_id: str, rev_id: st
             "occurrence_bindings": bindings,
         },
     )
-    imm_sha = hashlib.sha256(f"{gen_id}:{rev_id}".encode("ascii")).hexdigest()
+    imm_sha = _domain_sha(_VIDEO_MANIFEST_DOMAIN, _manifest_bytes(gen_id, rev_id))
     return SimpleNamespace(
         video_generation_id=gen_id,
         video_revision_id=rev_id,
@@ -148,7 +157,7 @@ def _install_stubs(monkeypatch, paths: SimpleNamespace, identity: SimpleNamespac
         }
 
     monkeypatch.setattr(pub, "video_revision_paths", lambda *_a: paths)
-    monkeypatch.setattr(pub, "_identity_from_persisted", lambda *_a: identity)
+    monkeypatch.setattr(pub, "_identity_from_persisted", lambda *_a, manifest_payload: identity)
     monkeypatch.setattr(pub, "_validate_seal_payload", lambda *_a: None)
     monkeypatch.setattr(pub, "_references", fake_refs)
     monkeypatch.setattr(pub, "scan_inventory", lambda *_a, **_k: snapshot)
@@ -311,6 +320,8 @@ def test_streaming_over_1gb_vectors_memmap_and_tamper_detection(tmp_path: Path, 
     rev_id = str(uuid.uuid4())
     paths = _write_revision_files(index / "video_generations" / gen_id / rev_id, gen_id, rev_id, b"")
     expected_vec_sha = _create_sparse_vector_file(paths.vectors, vec_size)
+    seal = json.loads(paths.seal_receipt.read_bytes())
+    paths.seal_receipt.write_bytes(canonical_bytes(seal | {"vector_file_sha256": expected_vec_sha}))
 
     snapshot = InventorySnapshot(_LIB_ID, _synthetic_entries(_LIB_ID, 1), ())
     identity = _build_identity(snapshot.entries, gen_id, rev_id)

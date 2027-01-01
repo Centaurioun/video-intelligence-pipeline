@@ -13,6 +13,7 @@ import pytest
 
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.storage import WriterLock
+from persistent_local_index.video_persistence import _VIDEO_MANIFEST_DOMAIN, _domain_sha
 from vip_fvs import personal_library_inventory as inv
 from vip_fvs import personal_library_publication as pub
 from vip_fvs.personal_library_inventory import (
@@ -73,16 +74,13 @@ def _make_generation_fixture(
     paths.vectors.write_bytes(vec.tobytes())
     paths.database.write_bytes(b"SQLite-synthetic-fixture")
 
-    immutable_manifest_sha256 = hashlib.sha256(
-        f"manifest-{generation}-{revision}-{entry.source_revision_id}".encode("utf-8")
-    ).hexdigest()
     manifest_payload = {
         "schema_id": "vip07.video-manifest.v1",
         "video_generation_id": generation,
         "video_revision_id": revision,
-        "immutable_manifest_sha256": immutable_manifest_sha256,
     }
     paths.manifest.write_bytes(canonical_bytes(manifest_payload))
+    immutable_manifest_sha256 = _domain_sha(_VIDEO_MANIFEST_DOMAIN, paths.manifest.read_bytes())
     paths.finalization_intent.write_bytes(
         canonical_bytes(
             {
@@ -101,6 +99,10 @@ def _make_generation_fixture(
                 "revision_id": revision,
                 "coverage_state": "COMPLETE",
                 "qualification_mode": qualification_mode,
+                "immutable_manifest_sha256": immutable_manifest_sha256,
+                "sqlite_file_sha256": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
+                "vector_file_sha256": hashlib.sha256(paths.vectors.read_bytes()).hexdigest(),
+                "logical_records_sha256": hashlib.sha256(b"synthetic-logical-records").hexdigest(),
             }
         )
     )
@@ -168,7 +170,7 @@ def _install_publication_stubs(monkeypatch, paths_by_key: dict[tuple[str, str], 
     def fake_video_revision_paths(index_root, gen_id, rev_id):
         return paths_by_key[(gen_id, rev_id)]
 
-    def fake_identity_from_persisted(paths, gen_id, rev_id):
+    def fake_identity_from_persisted(paths, gen_id, rev_id, *, manifest_payload):
         return identities_by_key[(gen_id, rev_id)]
 
     def fake_validate_seal_payload(paths, identity, seal):

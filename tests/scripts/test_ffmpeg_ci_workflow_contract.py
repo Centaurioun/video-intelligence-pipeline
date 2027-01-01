@@ -14,6 +14,9 @@ ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
 ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
+ACTIVE_SYNTHETIC_PYTEST_CMD = (
+    'python -m pytest -q -rs --basetemp "$pytest_basetemp/run" "${shard_tests[@]}"'
+)
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -126,7 +129,7 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
         (
             ACTIVE_SYNTHETIC_WORKFLOW_PATH,
             "  linux-synthetic-media:\n",
-            ('python -m pytest -q -rs "${shard_tests[@]}"',),
+            (ACTIVE_SYNTHETIC_PYTEST_CMD,),
         ),
     ],
     ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media"),
@@ -163,7 +166,7 @@ def test_active_synthetic_fast_reports_skips_without_requiring_ffmpeg() -> None:
         fast_section,
         (
             "python-version: ['3.11', '3.14']",
-            'python -m pytest -q -rs "${shard_tests[@]}"',
+            ACTIVE_SYNTHETIC_PYTEST_CMD,
         ),
         f"{ACTIVE_SYNTHETIC_WORKFLOW_PATH} (linux-synthetic-fast)",
     )
@@ -180,20 +183,26 @@ def test_active_synthetic_workflow_uses_ensure_ffmpeg_and_skip_summaries() -> No
             "linux-synthetic-fast:",
             "linux-synthetic-media:",
             "uses: ./.github/actions/ensure-ffmpeg",
-            'python -m pytest -q -rs "${shard_tests[@]}"',
+            ACTIVE_SYNTHETIC_PYTEST_CMD,
         ),
         str(ACTIVE_SYNTHETIC_WORKFLOW_PATH),
     )
 
     _, after_fast = text.split("  linux-synthetic-fast:", 1)
-    fast_section, media_section = after_fast.split("  linux-synthetic-media:", 1)
+    fast_section, after_media = after_fast.split("  linux-synthetic-media:", 1)
+    media_section = after_media.split("  linux-persistent-local-index:", 1)[0]
 
     for label, section in (
         ("linux-synthetic-fast", fast_section),
         ("linux-synthetic-media", media_section),
     ):
-        assert 'python -m pytest -q -rs "${shard_tests[@]}"' in section, (
-            f"{label} must pass -rs to pytest"
+        _assert_contains_all(section, (
+            'mktemp -d "$HOME/.vip-pytest-basetemp-XXXXXX"',
+            'chmod 0700 "$pytest_basetemp"',
+            'shard_list_file="$pytest_basetemp/shard.txt"',
+        ), label)
+        assert ACTIVE_SYNTHETIC_PYTEST_CMD in section, (
+            f"{label} must pass -rs and --basetemp to pytest"
         )
         assert 'python -m pytest -q "${shard_tests[@]}"' not in section, (
             f"{label} must not omit -rs from pytest"
@@ -204,7 +213,7 @@ def test_active_synthetic_workflow_uses_ensure_ffmpeg_and_skip_summaries() -> No
         "linux-synthetic-media must provision FFmpeg via ensure-ffmpeg instead of inline apt-get"
     )
     assert media_section.index("uses: ./.github/actions/ensure-ffmpeg") < media_section.index(
-        'python -m pytest -q -rs "${shard_tests[@]}"'
+        ACTIVE_SYNTHETIC_PYTEST_CMD
     )
 
 
