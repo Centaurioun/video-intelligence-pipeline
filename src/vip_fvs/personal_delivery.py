@@ -348,7 +348,8 @@ class DeliveryService(LibraryManagement):
 
     def _run_live_index_execution(self, jobs, key: str, plan: tuple) -> bool:
         source, inventory, paths, identity, units, prior_generation = plan
-        with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+        endpoint = self.client.owner_socket if self.client is not None else self.state / "owner.sock"
+        with live_index_execution(jobs, key, endpoint, production_release()) as live:
             with self._active_lock:
                 self._active_live[key] = live
             try:

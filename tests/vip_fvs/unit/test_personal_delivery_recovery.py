@@ -1044,3 +1044,27 @@ def test_delivery_service_library_status_reads_latest_job_once_and_preserves_err
     finally:
         jobs.close()
         registry.close()
+
+
+def test_index_uses_same_owner_as_search_with_separate_state(tmp_path, monkeypatch):
+    from vip_fvs import personal_delivery as delivery
+    from vip_fvs.personal_model_client import PersonalModelExecutionClient
+    from vip_fvs.personal_production import production_release
+    from types import SimpleNamespace
+
+    path = tmp_path / "shared" / "owner.sock"
+    client = PersonalModelExecutionClient(path, production_release(), client_id="desktop")
+    service = delivery.DeliveryService(tmp_path / "private", SimpleNamespace(libraries=lambda: []),
+                                       object(), client, allowed=tmp_path / "videos")
+
+    class ReachedOwner(Exception):
+        pass
+
+    def capture(jobs, key, socket_path, release):
+        assert socket_path == path
+        assert release == production_release()
+        raise ReachedOwner
+
+    monkeypatch.setattr(delivery, "live_index_execution", capture)
+    with pytest.raises(ReachedOwner):
+        service._run_live_index_execution(service.jobs, "job", (None,) * 6)
