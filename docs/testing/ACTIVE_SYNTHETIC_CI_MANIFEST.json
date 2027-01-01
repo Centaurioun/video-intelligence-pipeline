@@ -1984,6 +1984,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_portable_key_and_vault_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_portable_reader_policy_scope.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

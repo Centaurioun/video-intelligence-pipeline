@@ -30,20 +30,31 @@ def parts(name):
 
 
 @contextlib.contextmanager
-def member(root, name):
+def _open_regular(root, name, *, extra_flags=0):
     *dirs, leaf = parts(name)
-    flags = os.O_RDONLY | os.O_NOFOLLOW
+    flags = os.O_RDONLY | os.O_NOFOLLOW | extra_flags
     with contextlib.ExitStack() as stack:
         fd = os.open(root, flags | os.O_DIRECTORY)
         stack.callback(os.close, fd)
         for directory in dirs:
             fd = os.open(directory, flags | os.O_DIRECTORY, dir_fd=fd)
             stack.callback(os.close, fd)
-        stream = stack.enter_context(os.fdopen(os.open(
-            leaf, flags | os.O_NONBLOCK, dir_fd=fd), "rb"))
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-            raise ValueError("UNSAFE_MEMBER")
+        leaf_fd = os.open(leaf, flags | os.O_NONBLOCK, dir_fd=fd)
+        try:
+            info = os.fstat(leaf_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("UNSAFE_MEMBER")
+            stream = os.fdopen(leaf_fd, "rb")
+        except BaseException:
+            os.close(leaf_fd)
+            raise
+        stack.enter_context(stream)
+        yield stream, info
+
+
+@contextlib.contextmanager
+def member(root, name):
+    with _open_regular(root, name) as (stream, _):
         yield stream
 
 
@@ -52,6 +63,18 @@ def read(root, name, limit=LIMIT):
         data = stream.read(limit + 1)
     if len(data) > limit:
         raise ValueError("MEMBER_LIMIT")
+    return data
+
+
+def read_private_key(root, name):
+    with _open_regular(root, name, extra_flags=os.O_CLOEXEC) as (stream, info):
+        if info.st_uid != os.getuid():
+            raise ValueError("PRIVATE_KEY_OWNER_MISMATCH")
+        if stat.S_IMODE(info.st_mode) & 0o077 != 0:
+            raise ValueError("PRIVATE_KEY_PERMISSIONS_TOO_OPEN")
+        data = stream.read(33)
+    if len(data) != 32:
+        raise ValueError("INVALID_PRIVATE_KEY")
     return data
 
 

@@ -3,7 +3,9 @@ import argparse
 import contextlib
 import hashlib
 import json
+import os
 import sqlite3
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -14,26 +16,103 @@ from . import portable_snapshot as ps
 def create(base, library, public):
     with ps.publish(base) as root:
         root.mkdir(mode=0o700)
-        with contextlib.closing(sqlite3.connect(root / "vault")) as db, db:
+        vault_path = root / "vault"
+        fd = os.open(vault_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_CLOEXEC, 0o600)
+        os.close(fd)
+        with contextlib.closing(sqlite3.connect(vault_path)) as db, db:
             db.executescript("""
                 PRAGMA auto_vacuum=FULL;
-                CREATE TABLE owner(library TEXT, pin BLOB);
+                CREATE TABLE owner(id INTEGER PRIMARY KEY CHECK (id = 1), library TEXT, pin BLOB);
                 CREATE TABLE versions(seq INTEGER PRIMARY KEY, raw BLOB, signature BLOB);
                 CREATE TABLE pieces(digest TEXT, part INTEGER, data BLOB, PRIMARY KEY(digest, part));
                 CREATE TABLE refs(seq INTEGER, digest TEXT, PRIMARY KEY(seq, digest));
             """)
-            db.execute("INSERT INTO owner VALUES(?,?)", (library, public.public_bytes_raw()))
+            db.execute(
+                "INSERT INTO owner(id, library, pin) VALUES(1, ?, ?)",
+                (library, public.public_bytes_raw()),
+            )
+
+
+def _validate_private_stat(info):
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("INVALID_VAULT")
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077 != 0:
+        raise ValueError("INVALID_VAULT")
+
+
+@contextlib.contextmanager
+def _open_validated_vault(base):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+    with contextlib.ExitStack() as stack:
+        dir_fd = os.open(base, flags | os.O_DIRECTORY)
+        stack.callback(os.close, dir_fd)
+        vault_fd = os.open("vault", flags | os.O_NONBLOCK, dir_fd=dir_fd)
+        stack.callback(os.close, vault_fd)
+        info = os.fstat(vault_fd)
+        _validate_private_stat(info)
+        yield info
+
+
+def _check_sidecars(vault_path):
+    for suffix in ("-wal", "-shm", "-journal"):
+        try:
+            info = os.lstat(f"{vault_path}{suffix}")
+        except FileNotFoundError:
+            continue
+        _validate_private_stat(info)
+
+
+def _verify_vault_identity(vault_path, expected_info):
+    post_info = os.lstat(vault_path)
+    _validate_private_stat(post_info)
+    if (post_info.st_dev, post_info.st_ino) != (expected_info.st_dev, expected_info.st_ino):
+        raise ValueError("INVALID_VAULT")
+    _check_sidecars(vault_path)
+
+
+def _read_owner(db):
+    rows = db.execute("SELECT library, pin FROM owner").fetchall()
+    if len(rows) != 1 or not isinstance(rows[0][0], str):
+        raise ValueError("INVALID_VAULT")
+    return rows[0]
+
+
+def _owner_library(db):
+    return _read_owner(db)[0]
+
+
+def _begin_vault_transaction(db, *, write):
+    try:
+        db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+    except sqlite3.DatabaseError as exc:
+        if type(exc) is sqlite3.DatabaseError:
+            raise ValueError("INVALID_VAULT") from exc
+        raise
+
+
+def _verify_vault_db(db, public):
+    try:
+        quick_check = db.execute("PRAGMA quick_check").fetchall()
+        if quick_check != [("ok",)]:
+            raise ValueError("INVALID_VAULT")
+        _, pin = _read_owner(db)
+    except sqlite3.DatabaseError as exc:
+        raise ValueError("INVALID_VAULT") from exc
+    if pin != public.public_bytes_raw():
+        raise ValueError("WRONG_PUBLISHER")
 
 
 @contextlib.contextmanager
 def connection(base, public, *, write=True):
-    with ps.member(base, "vault"):
-        uri = (base.absolute() / "vault").as_uri() + "?mode=rw"
+    vault_path = base.absolute() / "vault"
+    with _open_validated_vault(base) as info:
+        _check_sidecars(vault_path)
+        uri = vault_path.as_uri() + "?mode=rw"
         with contextlib.closing(sqlite3.connect(uri, uri=True)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            if db.execute("SELECT pin FROM owner").fetchone() != (public.public_bytes_raw(),):
-                raise ValueError("WRONG_PUBLISHER")
+            _begin_vault_transaction(db, write=write)
+            _verify_vault_identity(vault_path, info)
+            _verify_vault_db(db, public)
             yield db
 
 
@@ -65,7 +144,7 @@ def _document(db, public, seq):
     raw, signature = row
     public.verify(signature, ps.DOMAIN + raw)
     doc = json.loads(raw)
-    if doc["sequence"] != seq or doc["library"] != db.execute("SELECT library FROM owner").fetchone()[0]:
+    if doc["sequence"] != seq or doc["library"] != _owner_library(db):
         raise ValueError("BACKUP_BINDING")
     return doc, raw, signature
 
@@ -99,7 +178,7 @@ def save(base, state, key):
     with connection(base, public) as db, tempfile.TemporaryDirectory(dir=base) as tmp:
         versions = _versions(db)
         seq = versions[0] + 1 if versions else 1
-        library = db.execute("SELECT library FROM owner").fetchone()[0]
+        library = _owner_library(db)
         root = Path(tmp) / "export"
         ps.export_snapshot(state, library, root, key, sequence=seq)
         doc = ps.verify(root, public)
@@ -146,8 +225,10 @@ def _report(base, **event):
     record = json.dumps(dict(event, observed_ns=time.time_ns()))
     with tempfile.TemporaryDirectory(dir=base) as tmp:
         path = Path(tmp) / "watch"
-        path.write_text(record)
-        path.replace(base / "watch.json")
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_CLOEXEC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(record)
+        os.replace(path, base / "watch.json")
     print(record, flush=True)
 
 
@@ -190,6 +271,7 @@ def _vault_commands(commands):
 
 
 def main():
+    os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault", type=Path, required=True)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -197,12 +279,12 @@ def main():
     args = parser.parse_args()
     base = args.vault
     if args.action in ("save", "watch"):
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read_private_key(args.key.parent, args.key.name))
         if args.action == "watch":
             if args.interval < 1:
                 parser.error("interval must be positive")
             with connection(base, key.public_key(), write=False) as db:
-                library = db.execute("SELECT library FROM owner").fetchone()[0]
+                library = _owner_library(db)
             return watch(base, args.state, key, library, _ticks(args.interval))
         print(save(base, args.state, key))
         return

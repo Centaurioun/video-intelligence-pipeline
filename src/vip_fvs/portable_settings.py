@@ -43,6 +43,10 @@ _TOKEN_ERROR_CODES = {
     "LIBRARY_SCOPE_DENIED": "LIBRARY_SCOPE_DENIED",
     "INVALID_PUBLIC_KEY": "INVALID_PUBLIC_KEY",
     "LAUNCH_AGENT_FAILED": "LAUNCH_AGENT_FAILED",
+    "UNSAFE_MEMBER": "INVALID_VAULT",
+    "PRIVATE_KEY_OWNER_MISMATCH": "PERMISSION_DENIED",
+    "PRIVATE_KEY_PERMISSIONS_TOO_OPEN": "PERMISSION_DENIED",
+    "INVALID_PRIVATE_KEY": "INVALID_VAULT",
 }
 
 _EXCEPTION_TYPE_CODES = (
@@ -220,7 +224,11 @@ def request(workspace, args):
     with closing(PersonalLibraryRegistry(state / "registry")) as registry:
         libraries = {item.library_id: item.name for item in registry.libraries()}
     key_path = backups / "publisher.key"
-    private = ps.Ed25519PrivateKey.from_private_bytes(ps.read(backups, "publisher.key")) if key_path.exists() else None
+    private = (
+        ps.Ed25519PrivateKey.from_private_bytes(ps.read_private_key(backups, "publisher.key"))
+        if os.path.lexists(key_path)
+        else None
+    )
     if action == "status":
         return dict(backups=[_status(backups / k, private.public_key() if private else None) for k in libraries],
                     readers=[dict(vars(item), revision=item.revision)
