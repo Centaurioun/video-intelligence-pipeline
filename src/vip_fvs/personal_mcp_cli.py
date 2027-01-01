@@ -42,6 +42,8 @@ def parse(argv=None):
     query.add_argument("--mode", choices=["MOMENT", "VIDEO"], default="VIDEO")
     query.add_argument("--top-k", type=int, default=5)
     query.add_argument("--page", type=int, default=1)
+    query.add_argument("--expand-terms", action="store_true", default=None,
+                       help="Include local variants of unambiguous standalone terms and show the queries used.")
     pools = sub.add_parser("shortlist")
     pools.add_argument("library_ids", nargs="+")
     pools.add_argument("--save", help="Save only explicitly reviewed candidates locally")

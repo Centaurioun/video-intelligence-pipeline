@@ -169,6 +169,13 @@ def _open_store(tmp_path: Path, name: str = "collections.sqlite3") -> Collection
     return CollectionStore(tmp_path / name, window_reference_verifier=_SyntheticVerifier())
 
 
+def _scope(ws: _SyntheticWorkspace, allowed: set[str]):
+    def _live_ids(requested: set[str] | None = None) -> set[str]:
+        return set(allowed) if requested is None else set(allowed) & set(requested)
+
+    return ws, _live_ids
+
+
 def test_v2_to_v3_migration_backfills_owner_scope_and_preserves_rows(tmp_path: Path) -> None:
     path = tmp_path / "v2.sqlite3"
     ids = _seed_v2_database(path)
@@ -270,8 +277,8 @@ def test_cross_scope_save_isolation_and_no_owner_scope_leak(tmp_path: Path) -> N
     store = _open_store(tmp_path)
     ws = _SyntheticWorkspace(store)
     try:
-        res_a = save((ws, {"lib_a"}), "Favorite Cuts", "barre", [_make_save_hit("lib_a", "occ-a", "1")])
-        res_b = save((ws, {"lib_b"}), "Favorite Cuts", "barre", [_make_save_hit("lib_b", "occ-b", "2")])
+        res_a = save(_scope(ws, {"lib_a"}), "Favorite Cuts", "barre", [_make_save_hit("lib_a", "occ-a", "1")])
+        res_b = save(_scope(ws, {"lib_b"}), "Favorite Cuts", "barre", [_make_save_hit("lib_b", "occ-b", "2")])
 
         assert res_a["status"] == "OK" and res_a["created"] is True
         assert res_b["status"] == "OK" and res_b["created"] is True
@@ -293,7 +300,7 @@ def test_revoked_library_non_disclosure_on_save_and_read(tmp_path: Path) -> None
     ws = _SyntheticWorkspace(store)
     try:
         revoked = save(
-            (ws, {"lib_revoked"}), "Secret Cuts", "solo", [_make_save_hit("lib_revoked", "occ-r", "1")],
+            _scope(ws, {"lib_revoked"}), "Secret Cuts", "solo", [_make_save_hit("lib_revoked", "occ-r", "1")],
         )
         assert revoked["status"] == "OK" and revoked["created"] is True
 
@@ -306,7 +313,7 @@ def test_revoked_library_non_disclosure_on_save_and_read(tmp_path: Path) -> None
         }
 
         created = save(
-            (ws, active_allowed), "Secret Cuts", "solo", [_make_save_hit("lib_active", "occ-a", "2")],
+            _scope(ws, active_allowed), "Secret Cuts", "solo", [_make_save_hit("lib_active", "occ-a", "2")],
         )
         assert created["status"] == "OK" and created["created"] is True
         assert created["collection_id"] != revoked["collection_id"]
@@ -326,10 +333,10 @@ def test_same_scope_idempotency_conflict_and_broader_scope_retry(tmp_path: Path)
     hit_a2 = _make_save_hit("lib_a", "occ-a2", "2")
     hit_b1 = _make_save_hit("lib_b", "occ-b1", "3")
     try:
-        first = save((ws, {"lib_a"}), "Practice", "leap", [hit_a1])
+        first = save(_scope(ws, {"lib_a"}), "Practice", "leap", [hit_a1])
         assert first["status"] == "OK" and first["created"] is True
 
-        replay = save((ws, {"lib_a"}), "Practice", "leap", [hit_a1])
+        replay = save(_scope(ws, {"lib_a"}), "Practice", "leap", [hit_a1])
         assert replay == {
             "status": "OK",
             "collection_id": first["collection_id"],
@@ -337,13 +344,13 @@ def test_same_scope_idempotency_conflict_and_broader_scope_retry(tmp_path: Path)
             "created": False,
         }
 
-        conflict = save((ws, {"lib_a"}), "Practice", "leap", [hit_a2])
+        conflict = save(_scope(ws, {"lib_a"}), "Practice", "leap", [hit_a2])
         assert conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
 
-        broader_replay = save((ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1])
+        broader_replay = save(_scope(ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1])
         assert broader_replay == replay
 
-        combined = save((ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1, hit_b1])
+        combined = save(_scope(ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1, hit_b1])
         assert combined["status"] == "OK" and combined["created"] is True
         assert combined["collection_id"] != first["collection_id"]
         assert owner_scope_for_libraries(["lib_b", "lib_a"]) == "personal:lib_a,lib_b"
