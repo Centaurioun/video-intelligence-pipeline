@@ -189,21 +189,15 @@ def _verify_single_active_source(
         raise ValueError("SOURCE_SCOPE_UNPROVABLE")
     source = active_sources[0]
     allowed_revisions = (None, expected.source_revision_id) if allow_null_revision else (expected.source_revision_id,)
-    source_actual = (
-        source["source_sha256"],
-        int(source["size_bytes"]),
-        int(source["stream_index"]),
-        int(source["timebase_num"]),
-        int(source["timebase_den"]),
-    )
-    source_expected = (
-        expected.source_sha256,
-        expected.source_byte_count,
-        expected.selected_stream_index,
-        expected.timebase_num,
-        expected.timebase_den,
-    )
-    if source["source_revision"] not in allowed_revisions or source_actual != source_expected:
+    # Preserve first-failure order even when a later SQLite value is malformed.
+    if (
+        source["source_sha256"] != expected.source_sha256
+        or source["source_revision"] not in allowed_revisions
+        or int(source["size_bytes"]) != expected.source_byte_count
+        or int(source["stream_index"]) != expected.selected_stream_index
+        or int(source["timebase_num"]) != expected.timebase_num
+        or int(source["timebase_den"]) != expected.timebase_den
+    ):
         raise ValueError("SOURCE_SCOPE_UNPROVABLE")
     locations = conn.execute("SELECT path FROM source_locations WHERE source_sha256=?", (expected.source_sha256,)).fetchall()
     if len(locations) != 1 or locations[0]["path"] != expected.source_locator:

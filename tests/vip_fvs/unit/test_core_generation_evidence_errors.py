@@ -116,7 +116,7 @@ def test_manifest_recomputed_identity_mismatch_rejected(tmp_path: Path) -> None:
         inspect_single_source_generation(db_path, manifest_path, expected=expected)
 
 
-def test_manifest_missing_required_field_rejected(tmp_path: Path) -> None:
+def test_manifest_boolean_row_count_rejected(tmp_path: Path) -> None:
     db_path, manifest_path, expected = _make_valid_generation(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["committed_rows"] = True
@@ -153,4 +153,27 @@ def test_sqlite_error_wrapped_as_invalid(tmp_path: Path) -> None:
     with sqlite3.connect(db_path) as conn:
         conn.execute("DROP TABLE samples")
     with pytest.raises(ValueError, match="^GENERATION_EVIDENCE_INVALID$"):
+        inspect_single_source_generation(db_path, manifest_path, expected=expected)
+
+
+@pytest.mark.parametrize(
+    ("column", "later_column"),
+    [
+        ("source_revision", "size_bytes"),
+        ("size_bytes", "stream_index"),
+        ("stream_index", "timebase_num"),
+        ("timebase_num", "timebase_den"),
+    ],
+)
+def test_source_scope_mismatch_precedes_later_numeric_conversion(
+    tmp_path: Path, column: str, later_column: str,
+) -> None:
+    db_path, manifest_path, expected = _make_valid_generation(tmp_path)
+    # The non-STRICT fixture permits text in an integer column.
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE source_objects SET {column} = ?, {later_column} = ?",
+            ("other" if column == "source_revision" else 999, "bad"),
+        )
+    with pytest.raises(ValueError, match="^SOURCE_SCOPE_UNPROVABLE$"):
         inspect_single_source_generation(db_path, manifest_path, expected=expected)
