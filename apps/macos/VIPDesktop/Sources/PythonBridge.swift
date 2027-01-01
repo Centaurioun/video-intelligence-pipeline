@@ -19,21 +19,32 @@ struct BridgeCorrelatedExchange: Sendable {
 
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
+    static let defaultOperationTimeout: TimeInterval = 5
+    static let defaultStartupTimeout: TimeInterval = 15
+    static let defaultModelOperationTimeout: TimeInterval = 60
+
     private let controller: BridgeChildController
     private let ioWorker = DispatchQueue(label: "vip.bridge.io.\(UUID().uuidString)", qos: .userInitiated)
     private let operationOwnership = BridgeOperationOwnership()
     private let operationTimeout: TimeInterval
+    private let startupTimeout: TimeInterval
+    private let modelOperationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
     private let parentEnvironmentProvider: @Sendable () -> [String: String]
 
     init(
         controller: BridgeChildController = ProcessBridgeChildController(),
-        operationTimeout: TimeInterval = 5,
+        operationTimeout: TimeInterval = PythonBridge.defaultOperationTimeout,
+        startupTimeout: TimeInterval? = nil,
+        modelOperationTimeout: TimeInterval? = nil,
         childExitTimeout: TimeInterval = 5,
         parentEnvironmentProvider: @escaping @Sendable () -> [String: String] = { ProcessInfo.processInfo.environment }
     ) {
         self.controller = controller
         self.operationTimeout = operationTimeout
+        let useDefaults = operationTimeout == Self.defaultOperationTimeout
+        self.startupTimeout = startupTimeout ?? (useDefaults ? Self.defaultStartupTimeout : operationTimeout)
+        self.modelOperationTimeout = modelOperationTimeout ?? (useDefaults ? Self.defaultModelOperationTimeout : operationTimeout)
         self.childExitTimeout = childExitTimeout
         self.parentEnvironmentProvider = parentEnvironmentProvider
     }
@@ -295,7 +306,7 @@ final class PythonBridge: @unchecked Sendable {
         } catch {
             let corrupt = isBridgeCorruption(error)
             let current = operationOwnership.finishExchange(ownershipToken, terminal: corrupt)
-            if current && corrupt { quarantineIfCorrupt(error, generation: generation, alreadyTerminal: true) }
+            if current && corrupt { quarantineTerminalChild(generation: generation) }
             throw error
         }
     }
@@ -318,8 +329,9 @@ final class PythonBridge: @unchecked Sendable {
             }
             operationToken = token
             let outcome = try exchangeOnController(operation: operation, arguments: arguments, generation: generation)
-            guard operationOwnership.finishExchange(token) else { throw BridgeError.staleOperation }
+            let current = operationOwnership.finishExchange(token)
             operationToken = nil
+            guard current else { throw BridgeError.staleOperation }
             guard operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: controller.isRunning, success: true
             ) else { throw BridgeError.notRunning }
@@ -335,7 +347,7 @@ final class PythonBridge: @unchecked Sendable {
         if let operationToken {
             let corrupt = isBridgeCorruption(error)
             _ = operationOwnership.finishExchange(operationToken, terminal: corrupt)
-            if corrupt { quarantineIfCorrupt(error, generation: currentChildGeneration(), alreadyTerminal: true) }
+            if corrupt { quarantineTerminalChild(generation: currentChildGeneration()) }
         }
     }
 
@@ -356,7 +368,8 @@ final class PythonBridge: @unchecked Sendable {
             _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
             return
         }
-        if isNonCorruptOperationError(error), controller.isRunning {
+        if !isBridgeCorruption(error), controller.isRunning,
+           operationOwnership.canResumeChild(transition: transition, configuration: configuration) {
             _ = operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: true, success: true
             )
@@ -430,17 +443,33 @@ final class PythonBridge: @unchecked Sendable {
         let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
         do { try controller.writeRequest(bytes, generation: generation) }
         catch { throw BridgeError.transportUncertain(String(describing: error)) }
-        let response = try readExchange(generation: generation)
+        let timeout = responseTimeout(for: operation, generation: generation)
+        let response = try readExchange(generation: generation, timeout: timeout)
         try validateEnvelope(response, operation: operation, requestID: requestID)
+        // A correlated denial also proves the child is responding. Invalid payloads
+        // below still quarantine this generation before another exchange can start.
+        operationOwnership.recordReply(from: generation)
         try validatePayload(response, operation: operation, requestID: requestID, arguments: arguments)
         return (requestID, response)
     }
 
-    private func readExchange(generation: UUID) throws -> Data {
-        do { return try readResponse(generation: generation) }
+    private func responseTimeout(for operation: String, generation: UUID) -> TimeInterval {
+        let budget: TimeInterval = switch BridgeOperation(rawValue: operation) {
+        case .library_search, .library_playback, .search_personal_local_library, .source_identity_playback:
+            modelOperationTimeout
+        default:
+            operationTimeout
+        }
+        return operationOwnership.hasReceivedReply(from: generation) ? budget : max(budget, startupTimeout)
+    }
+
+    private func readExchange(generation: UUID, timeout: TimeInterval) throws -> Data {
+        do { return try readResponse(generation: generation, timeout: timeout) }
         catch let error as BridgeError {
             switch error {
-            case .notRunning, .processExited:
+            // Stale IO after submission leaves the wire state uncertain. A stale
+            // presentation is recoverable only after consuming the full reply.
+            case .notRunning, .processExited, .staleOperation:
                 throw BridgeError.transportUncertain(String(describing: error))
             default: throw error
             }
@@ -522,12 +551,10 @@ final class PythonBridge: @unchecked Sendable {
         return retry
     }
 
-    private func quarantineIfCorrupt(_ error: Error, generation: UUID?, alreadyTerminal: Bool = false) {
-        guard !isNonCorruptOperationError(error), generation == currentChildGeneration() else { return }
-        if case BridgeError.staleOperation = error { return }
-        guard let generation, let recovery = operationOwnership.beginRecovery(generation: generation) else { return }
+    private func quarantineTerminalChild(generation: UUID?) {
+        guard let generation, generation == currentChildGeneration(),
+              let recovery = operationOwnership.beginRecovery(generation: generation) else { return }
         defer { _ = operationOwnership.finishRecovery(recovery) }
-        if !alreadyTerminal { operationOwnership.markTransitionUnresolved() }
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
             _ = operationOwnership.reconcileChildExit(generation: generation, recovery: recovery)
@@ -547,16 +574,6 @@ final class PythonBridge: @unchecked Sendable {
         }
     }
 
-    private func isNonCorruptOperationError(_ error: Error) -> Bool {
-        guard let bridgeError = error as? BridgeError else { return false }
-        switch bridgeError {
-        case .requestTooLarge, .transportFailure, .operationFailure:
-            return true
-        default:
-            return false
-        }
-    }
-
     private func clearActiveConfiguration(generation: UUID?) {
         operationOwnership.clearChild(generation: generation)
     }
@@ -565,8 +582,8 @@ final class PythonBridge: @unchecked Sendable {
         operationOwnership.currentChildGeneration()
     }
 
-    private func readResponse(generation: UUID) throws -> Data {
-        let deadline = DispatchTime.now() + operationTimeout
+    private func readResponse(generation: UUID, timeout: TimeInterval) throws -> Data {
+        let deadline = DispatchTime.now() + timeout
         while true {
             if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
             let chunk = try controller.readChunk(generation: generation, deadline: deadline)

@@ -1,0 +1,7 @@
+# Successor runtime direct requirements for EG2 local MPS processor preflight.
+# Preserve the prior runtime's direct dependencies and add the processor backend.
+sentence-transformers==6.3.0
+safetensors==0.8.0
+huggingface-hub==2.6.0
+Pillow==13.0.0
+torchvision==0.29.2

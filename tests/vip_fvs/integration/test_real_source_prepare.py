@@ -26,7 +26,7 @@ def _runtime():
 
     return checked_runtime(
         image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+        text_embedder=lambda texts: np.full((len(texts), 768), 768 ** -0.5, dtype=np.float32),
         semantic_space=fake_semantic_space(),
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",

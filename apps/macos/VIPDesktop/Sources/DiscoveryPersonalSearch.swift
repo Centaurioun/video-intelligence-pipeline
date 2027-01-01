@@ -44,19 +44,32 @@ extension DiscoveryModel {
             )
             // Acknowledgement establishes the exact hit set used by collection saves. It is
             // independent from optional visual presentation and never implies availability.
-            livePersonalLocalMediaAcceptance = nil
-            acknowledgedPersonalLocalAcceptance = nil
-            mediaRequestGeneration &+= 1
             if suppliedClient == nil {
-                guard let acceptedMediaSnapshot,
-                      await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
-                    guard searchStillCurrent() else { return }
-                    personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
+                guard let acceptedMediaSnapshot else {
+                    reportSnapshotMismatch()
+                    return
+                }
+                let acknowledgement = await acknowledgePersonalLocalSnapshot(
+                    acceptedMediaSnapshot, settings: settings, contextID: contextID
+                )
+                let current = searchStillCurrent()
+                guard current, acknowledgement == .accepted else {
+                    // The bridge has one ACK slot. Keep historical hits on screen, but retire
+                    // their rights if this request replaced the slot or may have done so.
+                    if acknowledgement != .rejected, activePersonalLocalPresentationID == presentationID,
+                       startupContextID == contextID {
+                        revokePersonalSnapshotRights()
+                    }
+                    if current {
+                        personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
+                    }
                     return
                 }
                 acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
-                guard searchStillCurrent() else { return }
                 livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
+                mediaRequestGeneration &+= 1
+            } else {
+                revokePersonalSnapshotRights()
             }
             replacePersonalSelection(with: acceptedMediaSnapshot)
             guard searchStillCurrent() else { return }
@@ -68,27 +81,28 @@ extension DiscoveryModel {
         }
     }
 
+    private func revokePersonalSnapshotRights() {
+        livePersonalLocalMediaAcceptance = nil
+        acknowledgedPersonalLocalAcceptance = nil
+        mediaRequestGeneration &+= 1
+    }
+
     private func validatePersonalSearch() -> Bool {
         guard discoverSearchMode == .personalLocal, !isWorking else { return false }
-        guard personalLocalLibrarySearchStartupConfiguration != nil else {
-            personalLocalHits = []
+        if personalLocalLibrarySearchStartupConfiguration == nil {
             personalLocalStatus = "Personal Local capability is unavailable."
-            return false
-        }
-        let submittedQuery = personalLocalQuery
-        guard !submittedQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            personalLocalHits = []
-            selectedPersonalLocalHit = nil
+        } else if personalLocalQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             personalLocalStatus = "Enter a search query."
-            return false
-        }
-        guard (1...100).contains(personalLocalTopK) else {
-            personalLocalHits = []
-            selectedPersonalLocalHit = nil
+        } else if !(1...100).contains(personalLocalTopK) {
             personalLocalStatus = "Result limit must be between 1 and 100."
-            return false
+        } else {
+            return true
         }
-        return true
+        personalLocalHits = []
+        revokePersonalSnapshotRights()
+        replacePersonalSelection(with: nil)
+        previewStatus = "Original playback not requested."
+        return false
     }
 
     private func reportSnapshotMismatch() {
