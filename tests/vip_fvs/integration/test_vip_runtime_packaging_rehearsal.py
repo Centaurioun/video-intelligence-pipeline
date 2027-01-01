@@ -398,6 +398,8 @@ def test_rehearsal_binds_eg2_profile_qualification_and_trust_sources(tmp_path: P
         "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
         "requirements/vip04-mcp.in",
         "requirements/vip04-mcp.lock",
+        "scripts/vip-eg2-direct-modality-qualification.py",
+        "src/vip_fvs/local_v2_session.py",
         "src/vip_fvs/eg2_model_loader.py",
         "src/vip_fvs/eg2_qualification.py",
         "src/vip_fvs/_implementation_sources.py",
@@ -448,6 +450,17 @@ def test_build_rejects_incomplete_eg2_loader_io(tmp_path: Path, missing: str) ->
     with pytest.raises(builder.ReleaseBuildError, match=missing):
         builder.build_release(repo, commit, tree, tmp_path / "out")
     assert not (tmp_path / "out/release-manifest.json").exists()
+
+
+def test_local_v2_requires_the_pinned_observer(tmp_path: Path) -> None:
+    repo = tmp_path / "source_repo"
+    _create_rehearsal_repo(repo)
+    rel = "src/vip_fvs/local_v2_session.py"
+    shutil.copyfile(REPO_ROOT / rel, repo / rel)
+    _git(repo, "add", rel)
+    _git(repo, "commit", "-qm", "Local V2 without observer")
+    with pytest.raises(builder.ReleaseBuildError, match="vip-eg2-direct-modality-qualification"):
+        builder.build_release(repo, "HEAD", _git(repo, "rev-parse", "HEAD^{tree}"), tmp_path / "out")
 
 
 def test_build_app_sh_and_plist_contract_checks(tmp_path: Path) -> None:

@@ -22,7 +22,9 @@ ALLOWLIST_PREFIXES = (
     "experiments/persistent_local_index/",
     "scripts/vip_runtime/",
 )
+LOCAL_V2_OBSERVER = "scripts/vip-eg2-direct-modality-qualification.py"
 ALLOWLIST_EXACT = (
+    LOCAL_V2_OBSERVER,
     "schemas/gate0/config.json", "config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
     "requirements/vip04-mcp.in", "requirements/vip04-mcp.lock",
     "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
@@ -175,6 +177,8 @@ def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=N
         }
         if "application/src/vip_fvs/terminology_catalog.py" in files:
             required.add("application/src/vip_fvs/data/ballet_terminology_v1.json")
+        if "application/src/vip_fvs/local_v2_session.py" in files:
+            required.add(f"application/{LOCAL_V2_OBSERVER}")
         if "application/src/vip_fvs/eg2_model_loader.py" in files:
             required.update({
                 "application/src/vip_fvs/_eg2_artifact_io.py",
