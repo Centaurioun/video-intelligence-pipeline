@@ -25,6 +25,18 @@ _TOKEN_ERROR_CODES = {
     "SOURCE_NOT_FOUND": "SOURCE_NOT_FOUND",
     "NO_PREVIEW": "NO_PREVIEW",
     "INVALID_VAULT": "INVALID_VAULT",
+    "VAULT_PATH_UNSAFE": "INVALID_VAULT",
+    "VAULT_OWNER_MISMATCH": "INVALID_VAULT",
+    "VAULT_PERMISSIONS_TOO_OPEN": "INVALID_VAULT",
+    "VAULT_INTEGRITY_FAILED": "INVALID_VAULT",
+    "VAULT_FOREIGN_KEY_INTEGRITY_FAILED": "INVALID_VAULT",
+    "VAULT_SCHEMA_CORRUPT": "INVALID_VAULT",
+    "VAULT_SCHEMA_VERSION_UNSUPPORTED": "INVALID_VAULT",
+    "VAULT_DATA_INVALID": "INVALID_VAULT",
+    "UNSAFE_KEY": "INVALID_VAULT",
+    "KEY_OWNER_MISMATCH": "INVALID_VAULT",
+    "KEY_PERMISSIONS_TOO_OPEN": "INVALID_VAULT",
+    "INVALID_KEY": "INVALID_VAULT",
     "UNKNOWN_LIBRARY": "UNKNOWN_LIBRARY",
     "INVALID_ACTION": "INVALID_ACTION",
     "WRONG_PUBLISHER": "WRONG_PUBLISHER",
@@ -220,7 +232,7 @@ def request(workspace, args):
     with closing(PersonalLibraryRegistry(state / "registry")) as registry:
         libraries = {item.library_id: item.name for item in registry.libraries()}
     key_path = backups / "publisher.key"
-    private = ps.Ed25519PrivateKey.from_private_bytes(ps.read(backups, "publisher.key")) if key_path.exists() else None
+    private = ps.load_publisher_key(backups, "publisher.key") if os.path.lexists(key_path) else None
     if action == "status":
         return dict(backups=[_status(backups / k, private.public_key() if private else None) for k in libraries],
                     readers=[dict(vars(item), revision=item.revision)
@@ -234,8 +246,11 @@ def request(workspace, args):
         backups.mkdir(mode=0o700, exist_ok=True)
         if not private:
             private = ps.new_key(key_path)
-            with (backups / "public").open("x") as output:
-                output.write(private.public_key().public_bytes_raw().hex())
+            ps.write_private_atomic(
+                backups / "public",
+                private.public_key().public_bytes_raw().hex().encode("ascii"),
+                exclusive=True,
+            )
         if not base.exists():
             backup.create(base, key, private.public_key())
         if action == "save":

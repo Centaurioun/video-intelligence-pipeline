@@ -72,7 +72,7 @@ def _managed(args):
         store.pair(base, public, args.library)
         return {"paired": args.library}
     if args.action == "checkpoint":
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        key = ps.load_publisher_key(args.key.parent, args.key.name)
         return str(store.checkpoint(base, args.state, key))
     if args.action == "activate":
         return str(store.activate(base, args.snapshot))
@@ -164,7 +164,7 @@ def main():
         print(ps.new_key(args.key).public_key().public_bytes_raw().hex())
         return
     if args.action == "export":
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(args.key.parent, args.key.name, 32))
+        key = ps.load_publisher_key(args.key.parent, args.key.name)
         result = dict(previews=ps.export_snapshot(
             args.state, args.library, args.snapshot, key, previews=not args.no_previews, sequence=args.sequence))
     else:

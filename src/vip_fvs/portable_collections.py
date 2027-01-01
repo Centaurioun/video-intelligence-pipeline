@@ -192,7 +192,7 @@ def main():
         public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public))
         result = import_file(workspace, public, args.file)
     elif args.action == "export":
-        key = ps.Ed25519PrivateKey.from_private_bytes(ps.read(workspace / "backups", "publisher.key"))
+        key = ps.load_publisher_key(workspace / "backups", "publisher.key")
         result = export_file(state, key, args.file)
     else:
         result = repair(state, args.file, apply=args.action == "repair")
