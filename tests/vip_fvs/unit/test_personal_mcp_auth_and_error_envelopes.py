@@ -305,6 +305,158 @@ def test_unscoped_search_requires_access_and_rechecks_revocation(tmp_path):
         mcp_search(service, McpSessionScope(frozenset([key]), "test"), search, args)
 
 
+def _cross_library_fixture(tmp_path, count=2):
+    from types import SimpleNamespace
+    from vip_fvs.personal_library_management import LibraryManagement
+    from vip_fvs.personal_mcp_search import McpSessionScope
+
+    ids = [f"lib_{chr(ord('a') + i) * 32}" for i in range(count)]
+    rows = [SimpleNamespace(library_id=k) for k in ids]
+    registry = SimpleNamespace(libraries=lambda: rows, get=lambda k: rows[ids.index(k)])
+    service = LibraryManagement(registry, None, tmp_path, [], client=object())
+    return ids, service, McpSessionScope(frozenset(ids), "test")
+
+
+def _healthy_search_result(key, scores, generation="gen-1"):
+    hits = [dict(rank=i, score=s, relative_path="secret") for i, s in enumerate(scores, 1)]
+    return dict(
+        generation=generation,
+        hits=hits,
+        total=len(hits),
+        compatibility_sha256="compatible",
+        coverage="COMPLETE",
+    )
+
+
+def _search_with_failed_read(monkeypatch, failure, *args, **kwargs):
+    """Inject the fault in generation loading, before client or ranking work."""
+    from vip_fvs import personal_library_publication as publication
+
+    def fail(*_args):
+        raise failure
+
+    with monkeypatch.context() as patch:
+        patch.setattr(publication, "completed_generation", fail)
+        return publication.search(*args, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "live_error",
+    [ValueError("GENERATION_DIGEST_INVALID"), OSError("disk read failed")],
+)
+def test_all_videos_partial_degradation_on_live_publication_error(tmp_path, monkeypatch, live_error):
+    from vip_fvs.personal_mcp_search import mcp_search
+
+    ids, service, scope = _cross_library_fixture(tmp_path, count=2)
+
+    def search(_index, key, *_args, **_kw):
+        if key == ids[1]:
+            return _search_with_failed_read(monkeypatch, live_error, _index, key, *_args, **_kw)
+        return _healthy_search_result(key, [0.9, 0.7])
+
+    result = mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
+    assert result["status"] == "OK"
+    assert result["coverage"] == "PARTIAL"
+    assert result["unavailable"] == {ids[1]: "LIBRARY_INDEX_VERIFICATION_FAILED"}
+    assert [h["library_id"] for h in result["hits"]] == [ids[0], ids[0]]
+    assert result["total"] == 2
+    assert "secret" not in str(result)
+
+
+def test_all_videos_all_libraries_fail_live_publication_returns_error(tmp_path, monkeypatch):
+    from vip_fvs.personal_mcp_search import mcp_search
+
+    ids, service, scope = _cross_library_fixture(tmp_path, count=2)
+
+    def search(_index, key, *_args, **_kw):
+        fault = ValueError("GENERATION_DIGEST_INVALID") if key == ids[0] else OSError("corrupt publication file")
+        return _search_with_failed_read(monkeypatch, fault, _index, key, *_args, **_kw)
+
+    result = mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
+    assert result == {
+        "status": "ERROR",
+        "hits": [],
+        "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED",
+        "unavailable": {
+            ids[0]: "LIBRARY_INDEX_VERIFICATION_FAILED",
+            ids[1]: "LIBRARY_INDEX_VERIFICATION_FAILED",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "fatal_code",
+    [
+        "LIBRARY_SCOPE_DENIED", "LIBRARY_QUERY_INVALID", "QUERY_VECTOR_INVALID",
+        "LIBRARY_CLIENT_PROFILE_MISMATCH", "LIBRARY_INDEX_PROFILE_MISMATCH",
+        "LIBRARY_SCOPE_DENIED: detail", "LIBRARY_UNAUTHORIZED", "UNEXPECTED_FAILURE",
+    ],
+)
+def test_all_videos_reraises_fatal_value_errors(tmp_path, fatal_code):
+    from vip_fvs.personal_mcp_search import mcp_search
+
+    ids, service, scope = _cross_library_fixture(tmp_path, count=2)
+
+    def search(_index, key, *_args, **_kw):
+        if key == ids[1]:
+            raise ValueError(fatal_code)
+        return _healthy_search_result(key, [0.9])
+
+    with pytest.raises(ValueError, match=fatal_code):
+        mcp_search(service, scope, search, {"query": "dance", "top_k": 5})
+
+
+def test_all_videos_missing_publication_revocation_and_cursor_invalidation(tmp_path, monkeypatch):
+    from vip_fvs.personal_library_publication import MissingSearchPublication
+    from vip_fvs.personal_mcp_search import McpSessionScope, mcp_search
+
+    ids, service, scope = _cross_library_fixture(tmp_path, count=3)
+    (tmp_path / ids[2]).mkdir()
+    (tmp_path / ids[2] / "current").write_bytes(b"corrupt-pointer")
+
+    def missing_search(_index, key, *_args, **_kw):
+        if key in (ids[1], ids[2]):
+            raise MissingSearchPublication("missing")
+        return _healthy_search_result(key, [0.9])
+
+    missing_result = mcp_search(service, scope, missing_search, {"query": "dance", "top_k": 5})
+    assert missing_result["status"] == "OK"
+    assert missing_result["coverage"] == "PARTIAL"
+    assert missing_result["unavailable"] == {
+        ids[1]: "LIBRARY_NOT_INDEXED",
+        ids[2]: "LIBRARY_GENERATION_INVALID",
+    }
+
+    fail_second = False
+    revoked = False
+    service.is_authorized = lambda _item: not revoked
+
+    def paged_search(_index, key, *_args, **_kw):
+        if fail_second and key == ids[1]:
+            return _search_with_failed_read(
+                monkeypatch, ValueError("GENERATION_DIGEST_INVALID"), _index, key, *_args, **_kw,
+            )
+        return _healthy_search_result(key, [0.9, 0.5] if key == ids[0] else [0.8, 0.4])
+
+    two_lib_scope = McpSessionScope(frozenset(ids[:2]), "test")
+    page1 = mcp_search(service, two_lib_scope, paged_search, {"query": "dance", "top_k": 2})
+    assert page1["status"] == "OK"
+    assert page1["has_more"] is True
+
+    fail_second = True
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_STALE"):
+        mcp_search(
+            service,
+            two_lib_scope,
+            paged_search,
+            {"query": "dance", "top_k": 2, "cursor": page1["next_cursor"]},
+        )
+
+    revoked = True
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        mcp_search(service, two_lib_scope, paged_search, {"query": "dance", "top_k": 2})
+
+
 def test_overview_schema_and_argument_bounds():
     from vip_fvs._mcp_arguments import _valid_arguments
 

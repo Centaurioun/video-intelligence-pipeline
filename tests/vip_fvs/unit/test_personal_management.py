@@ -448,6 +448,11 @@ def _open_save_workspace(tmp_path):
     return store, _SyntheticSaveWorkspace(store)
 
 
+def _live_scope(ws, allowed):
+    allowed_ids = frozenset(allowed)
+    return ws, lambda requested=None: allowed_ids if requested is None else allowed_ids.intersection(requested)
+
+
 def test_collection_save_hidden_title_non_disclosure(tmp_path):
     from vip_fvs.personal_management import save
 
@@ -456,7 +461,7 @@ def test_collection_save_hidden_title_non_disclosure(tmp_path):
         hidden = _seed_collection(store, "Confidential Board Review", "lib_secret", 1)
         hit = _make_save_hit("lib_a", 2)
 
-        result = save((ws, {"lib_a"}), "Confidential Board Review", "board review", [hit])
+        result = save(_live_scope(ws, {"lib_a"}), "Confidential Board Review", "board review", [hit])
         assert result["status"] == "OK"
         assert result["created"] is True
         assert result["count"] == 1
@@ -470,12 +475,17 @@ def test_collection_save_revoked_library_non_disclosure(tmp_path):
 
     store, ws = _open_save_workspace(tmp_path)
     try:
-        first = save((ws, {"lib_a", "lib_revoked"}), "Quarterly Sync", "sync", [_make_save_hit("lib_revoked", 1)])
+        first = save(
+            _live_scope(ws, {"lib_a", "lib_revoked"}),
+            "Quarterly Sync",
+            "sync",
+            [_make_save_hit("lib_revoked", 1)],
+        )
         assert first["status"] == "OK"
         assert first["created"] is True
 
         # Revoke lib_revoked from the session policy and save under the same title in lib_a.
-        second = save((ws, {"lib_a"}), "Quarterly Sync", "sync", [_make_save_hit("lib_a", 2)])
+        second = save(_live_scope(ws, {"lib_a"}), "Quarterly Sync", "sync", [_make_save_hit("lib_a", 2)])
         assert second["status"] == "OK"
         assert second["created"] is True
         assert second["count"] == 1
@@ -492,11 +502,11 @@ def test_collection_save_idempotency_with_hidden_same_title_collision(tmp_path):
         _seed_collection(store, "Shared Title", "lib_secret", 1)
         visible_hit = _make_save_hit("lib_a", 2)
 
-        created = save((ws, {"lib_a"}), "Shared Title", "barre", [visible_hit])
+        created = save(_live_scope(ws, {"lib_a"}), "Shared Title", "barre", [visible_hit])
         assert created["status"] == "OK"
         assert created["created"] is True
 
-        retried = save((ws, {"lib_a"}), "  Shared Title  ", "barre", [visible_hit])
+        retried = save(_live_scope(ws, {"lib_a"}), "  Shared Title  ", "barre", [visible_hit])
         assert retried == {
             "status": "OK",
             "collection_id": created["collection_id"],
@@ -512,12 +522,20 @@ def test_collection_save_visible_title_conflict(tmp_path):
 
     store, ws = _open_save_workspace(tmp_path)
     try:
-        created = save((ws, {"lib_a"}), "Practice", "barre", [_make_save_hit("lib_a", 1)])
+        created = save(_live_scope(ws, {"lib_a", "lib_b"}), "Practice", "barre", [_make_save_hit("lib_a", 1)])
         assert created["status"] == "OK"
         assert created["created"] is True
 
-        conflict = save((ws, {"lib_a"}), "Practice", "barre", [_make_save_hit("lib_a", 2)])
+        conflict = save(_live_scope(ws, {"lib_a", "lib_b"}), "Practice", "barre", [_make_save_hit("lib_a", 2)])
         assert conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
+
+        cross_library_conflict = save(
+            _live_scope(ws, {"lib_a", "lib_b"}),
+            "Practice",
+            "barre",
+            [_make_save_hit("lib_b", 3)],
+        )
+        assert cross_library_conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
     finally:
         store.close()
 
@@ -527,14 +545,14 @@ def test_collection_save_multi_visible_conflict(tmp_path):
 
     store, ws = _open_save_workspace(tmp_path)
     try:
-        first = save((ws, {"lib_a"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
-        second = save((ws, {"lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_b", 2)])
+        first = save(_live_scope(ws, {"lib_a"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
+        second = save(_live_scope(ws, {"lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_b", 2)])
         assert first["created"] is True
         assert second["created"] is True
         assert first["collection_id"] != second["collection_id"]
 
         # Once a session sees both libraries, saving under the shared title fails closed.
-        conflict = save((ws, {"lib_a", "lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
+        conflict = save(_live_scope(ws, {"lib_a", "lib_b"}), "Expanded Scope", "query", [_make_save_hit("lib_a", 1)])
         assert conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
     finally:
         store.close()
@@ -558,7 +576,7 @@ def test_collection_save_prefilters_title_before_visibility_queries(tmp_path, mo
 
         monkeypatch.setattr(store, "list_window_references", tracked_list)
 
-        result = save((ws, {"lib_a"}), "Target Title", "query", [_make_save_hit("lib_a", 4)])
+        result = save(_live_scope(ws, {"lib_a"}), "Target Title", "query", [_make_save_hit("lib_a", 4)])
         assert result["status"] == "OK"
         assert result["created"] is True
         assert matching.collection_id in queried_ids
