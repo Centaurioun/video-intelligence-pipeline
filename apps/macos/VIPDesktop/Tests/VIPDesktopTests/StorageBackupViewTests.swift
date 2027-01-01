@@ -20,3 +20,18 @@ final class StorageBackupViewTests: XCTestCase {
         XCTAssertThrowsError(try JSONDecoder().decode(StorageBackupStatus.self, from: Data("{}".utf8)))
     }
 }
+
+extension StorageBackupViewTests {
+    func testBackupFeedbackReplacesOldResultAndRejectsOverlappingWork() {
+        var activity = BackupActivity()
+        XCTAssertTrue(activity.begin("Verifying A…"))
+        activity.finish("A verified")
+        XCTAssertTrue(activity.begin("Verifying B…"))
+        XCTAssertEqual(activity.message, "Verifying B…")
+        XCTAssertFalse(activity.begin("Refreshing…"))
+        XCTAssertEqual(activity.message, "Verifying B…")
+        activity.finish(nil)
+        XCTAssertNil(activity.message)
+        XCTAssertFalse(activity.busy)
+    }
+}

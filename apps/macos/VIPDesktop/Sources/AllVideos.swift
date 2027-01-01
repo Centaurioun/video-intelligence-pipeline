@@ -37,12 +37,25 @@ private struct AllVideosThumbnail: View {
     }
 }
 
+struct DiscoveryReturn {
+    let query: String
+    let scope: [String]
+    let results: [AllVideosMatch]
+    let message: String
+
+    func matches(_ text: String, _ currentScope: [String]) -> Bool {
+        query == text && scope == currentScope
+    }
+}
+
 struct AllVideosView: View {
     @ObservedObject var model: DiscoveryModel
     let libraries: [ManagedLibraryReply.Item]
     var workspace: URL? = nil
     var portable: [ManagedLibraryReply.Item] = []
     @Binding var query: String
+    let scope: [String]
+    @Binding var saved: DiscoveryReturn?
     let inspect: (AllVideosMatch) -> Void
     @State private var portableDetail: AllVideosMatch?
     @State private var overviewID: String?
@@ -93,6 +106,11 @@ struct AllVideosView: View {
         .sheet(item: $portableDetail) { match in
             PortableMomentDetail(match: match, model: model)
         }
+        .onAppear {
+            guard let saved, saved.matches(query, scope) else { return }
+            results = saved.results
+            message = saved.message
+        }
         .onChange(of: query) { reset() }
         .task(id: request) {
             guard let token = request else { return }
@@ -106,6 +124,7 @@ struct AllVideosView: View {
     }
 
     private func reset() {
+        saved = nil
         request = nil
         searching = false
         overviewID = nil
@@ -151,6 +170,7 @@ struct AllVideosView: View {
         searching = false
         message = "\(results.count) moments across \(libraries.count + portable.count) folders"
         if missing > 0 { message += " · \(missing) incomplete or unavailable" }
+        saved = DiscoveryReturn(query: text, scope: scope, results: results, message: message)
     }
 }
 

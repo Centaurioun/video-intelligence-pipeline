@@ -20,3 +20,13 @@ final class AllVideosPortableTests: XCTestCase {
         XCTAssertEqual(selected.hit.window_fingerprint, "new")
     }
 }
+
+final class DiscoveryReturnTests: XCTestCase {
+    func testOnlyRestoreSameQueryAndLibraryRevision() {
+        let saved = DiscoveryReturn(query: "dance", scope: ["a", "1"], results: [], message: "0 moments")
+        XCTAssertTrue(saved.matches("dance", ["a", "1"]))
+        XCTAssertFalse(saved.matches("turn", ["a", "1"]))
+        XCTAssertFalse(saved.matches("dance", ["b", "1"]))
+        XCTAssertFalse(saved.matches("dance", ["a", "2"]))
+    }
+}

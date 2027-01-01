@@ -22,14 +22,30 @@ struct StorageBackupStatus: Decodable {
     let free_bytes: Int
 }
 
+struct BackupActivity {
+    private(set) var busy = false
+    private(set) var message: String?
+
+    mutating func begin(_ progress: String) -> Bool {
+        guard !busy else { return false }
+        busy = true
+        message = progress
+        return true
+    }
+
+    mutating func finish(_ result: String?) {
+        message = result
+        busy = false
+    }
+}
+
 struct StorageBackupView: View {
     let workspace: URL
     let libraries: [ManagedLibraryReply.Item]
     let onChange: () -> Void
 
     @State private var status: StorageBackupStatus?
-    @State private var busy = false
-    @State private var message: String?
+    @State private var activity = BackupActivity()
     @State private var importing = false
     @State private var source: URL?
     @State private var publicKey = ""
@@ -50,6 +66,7 @@ struct StorageBackupView: View {
             HStack {
                 Label("Storage & Backup", systemImage: "externaldrive")
                     .font(.title2.bold())
+                if activity.busy { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
             }
@@ -73,12 +90,12 @@ struct StorageBackupView: View {
                 }
             }
             Button("Import library", systemImage: "folder.badge.plus") { importing = true }
-            if let message {
+            if let message = activity.message {
                 Text(message).font(.callout).textSelection(.enabled)
                     .foregroundStyle(.secondary)
             }
         }
-        .disabled(busy)
+        .disabled(activity.busy)
         .task { await refresh() }
         .sheet(isPresented: $importing) { importSheet }
         .alert("Unregister reader?", isPresented: Binding(
@@ -111,7 +128,7 @@ struct StorageBackupView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(libraries.first { $0.library_id == backup.library_id }?.name ?? backup.library_id)
                 .font(.headline)
-            Text("\(Self.size(backup.payload_bytes)) · \(backup.versions.count) backups")
+            Text("\(Self.size(backup.payload_bytes)) · \(backup.versions.count) \(backup.versions.count == 1 ? "backup" : "backups")")
                 .font(.callout).foregroundStyle(.secondary)
             Toggle("Automatic backups", isOn: Binding(
                 get: { backup.automatic },
@@ -214,10 +231,13 @@ struct StorageBackupView: View {
     }
 
     private func refresh() async {
-        busy = true
-        defer { busy = false }
-        do { try await loadStatus() }
-        catch { message = error.localizedDescription }
+        guard activity.begin("Refreshing storage…") else { return }
+        do {
+            try await loadStatus()
+            activity.finish(nil)
+        } catch {
+            activity.finish(error.localizedDescription)
+        }
     }
 
     private func loadStatus() async throws {
@@ -226,16 +246,20 @@ struct StorageBackupView: View {
     }
 
     private func mutate(_ args: [String: String]) {
+        let action = args["action"]
+        let name = libraries.first { $0.library_id == args["library_id"] }?.name ?? "library"
+        let verifying = action == "verify"
+        guard activity.begin(verifying ? "Verifying latest backup for \(name)…" : "Updating storage…") else { return }
         Task {
-            busy = true
-            defer { busy = false }
             do {
                 _ = try await VIPStorage.request(workspace, args)
-                onChange()
+                if ["import", "restore", "remove", "permissions"].contains(action ?? "") { onChange() }
                 try await loadStatus()
-                message = args["action"] == "verify" ? "Latest backup restored and verified in temporary storage." : "Storage updated."
+                activity.finish(verifying
+                    ? "\(name) · Latest backup restored and verified in temporary storage."
+                    : "Storage updated.")
             } catch {
-                message = error.localizedDescription
+                activity.finish(error.localizedDescription)
             }
         }
     }
