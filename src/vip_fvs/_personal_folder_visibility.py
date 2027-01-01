@@ -93,6 +93,12 @@ def check_folder_request(
         return visible_folders_page(manager, db, folders, args), folders
     if manager.policy is None:
         return None, folders
+    # Creation cannot depend on a registry row that does not exist yet.
+    # Registration still checks the rule, existing bindings and the pinned root.
+    root = getattr(manager.service, "allowed", None)
+    if (operation == "library_register" and root is not None
+            and getattr(manager.policy, "allow_all_registered", False) is True):
+        return None, _filtered_folder_rules(folders, {str(root)})
     visible = visible_folder_rules(manager.service, manager.policy, db, folders)
     if visible is None:
         return error("LIBRARY_SCOPE_DENIED"), {}

@@ -115,6 +115,40 @@ def test_library_register_denies_hidden_unregistered_alias_mounted_and_unmounted
     assert pin_calls == []
 
 
+def test_empty_single_root_can_register_only_its_pinned_alias(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    root, sibling = tmp_path / "root", tmp_path / "other"
+    root.mkdir()
+    sibling.mkdir()
+    config = tmp_path / "config/management.json"
+    _write_management_config(config, {"chosen": root, "other": sibling})
+    calls = []
+    monkeypatch.setattr(
+        personal_index_control, "desktop_call",
+        lambda _, op, args: calls.append((op, args)) or {"status": "OK", "library_id": "created"},
+    )
+    policy = PersonalMcpSessionPolicy(
+        "single-root", allow_all_registered=True, allow_library_management=True,
+    )
+    with _delivery_service(state) as service:
+        service.allowed = root
+        mgr = personal_index_control.FolderManager(service, policy, config)
+        _assert_scope_denied(mgr, ("other",))
+        root.rename(tmp_path / "saved")
+        root.mkdir()
+        assert personal_index_control.folder_operation(mgr, "library_register", folder="chosen") == {
+            "status": "ERROR", "error_code": "LIBRARY_OFFLINE",
+        }
+        assert not calls
+        root.rmdir()
+        (tmp_path / "saved").rename(root)
+        result = personal_index_control.folder_operation(mgr, "library_register", folder="chosen")
+        assert result == dict(status="OK", library_id="created", created=True,
+                              requires_session_refresh=True)
+        assert calls == [("library_create", {"path": str(root)})]
+
+
 def test_library_register_authorized_and_unrestricted_sessions_preserved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

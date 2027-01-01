@@ -549,6 +549,11 @@ def inspect_personal_frame_evidence(
     if not frames:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
 
-    return _build_frame_evidence_response(
+    response = _build_frame_evidence_response(
         ctx, frames, images, effective_policy.max_serialized_response_bytes,
     )
+    if response["status"] != "OK":
+        return response
+    # Sampling and encoding can outlive the binding checked at request entry.
+    denied = _authorize_frame_access(view, authorized_ids, library_id)
+    return denied if denied is not None else response

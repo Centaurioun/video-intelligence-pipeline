@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from _personal_frame_evidence_test_helpers import (
     assert_bounded_jpeg_content,
     assert_frame_refusal_no_leak,
@@ -52,6 +54,57 @@ def test_personal_mcp_frame_evidence_fails_closed_when_unauthorized_or_revoked(
             {"library_id": target_id, "source_ref": fx.occ_id},
         )
         assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
+
+
+@pytest.mark.parametrize(("context", "offline", "expected_code"), [
+    (False, False, "LIBRARY_UNAUTHORIZED"),
+    (True, False, "LIBRARY_UNAUTHORIZED"),
+    (False, True, "LIBRARY_OFFLINE"),
+])
+def test_frame_inspection_discards_cached_images_on_access_loss_during_sampling(
+    tmp_path, monkeypatch, context, offline, expected_code,
+) -> None:
+    from vip_fvs.personal_preview_adapter import PersonalPreviewService
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    server = _make_frame_server(fx, fx.media, personal_delivery.FrameDisclosurePolicy(True))
+    args = dict(library_id=fx.lib_id, source_ref=fx.occ_id)
+    if context:
+        args.update(context_generation=fx.gen_sha, window_fingerprint=fx.wf_early, max_frames=3)
+
+    read_image = PersonalPreviewService.personal_image
+
+    def lose_access_after_read(service, scope, derivative_id):
+        result = read_image(service, scope, derivative_id)
+        if offline:
+            fx.media.rmdir()
+        else:
+            (fx.state / fx.lib_id).unlink(missing_ok=True)
+        return result
+
+    monkeypatch.setattr(PersonalPreviewService, "personal_image", lose_access_after_read)
+    result = _call_server_tool(server, "library_inspect_frame", args)
+    assert_frame_refusal_no_leak(result, expected_code, tmp_path)
+
+
+def test_frame_inspection_discards_motion_images_on_revocation_during_sampling(
+    tmp_path, monkeypatch,
+) -> None:
+    from PIL import Image
+    from vip_fvs import personal_motion
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    server = _make_frame_server(fx, fx.media, personal_delivery.FrameDisclosurePolicy(True))
+    args = dict(library_id=fx.lib_id, source_ref=fx.occ_id, context_generation=fx.gen_sha,
+                window_fingerprint=fx.wf_early, max_frames=4, motion_offset_ms=0)
+
+    def revoke_during_decode(*_args):
+        (fx.state / fx.lib_id).unlink()
+        return [(0, 0, Image.new("RGB", (64, 48)))]
+
+    monkeypatch.setattr(personal_motion, "_verified_samples", revoke_during_decode)
+    result = _call_server_tool(server, "library_inspect_frame", args)
+    assert_frame_refusal_no_leak(result, "LIBRARY_UNAUTHORIZED", tmp_path)
 
 
 def test_personal_mcp_frame_evidence_returns_bounded_jpeg_outside_index_and_no_paths(
@@ -251,7 +304,6 @@ def test_context_is_chronological_bound_and_explicit_about_missing_side(tmp_path
 
 def test_dense_inspection_requires_bound_window_and_four_samples():
     from vip_fvs.personal_frame_evidence import _validate_personal_frame_args
-    import pytest
     args = dict(library_id="lib", source_ref="occ", window_fingerprint="wf",
                 context_generation="gen", max_frames=4, motion_offset_ms=2000)
     assert mcp_server._valid_arguments("library_inspect_frame", args)
