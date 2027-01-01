@@ -404,15 +404,17 @@ def _setup_video_mode_search(management, monkeypatch):
         for i, occ in enumerate(("A", "A", "B", "C"))
     ]
     identity = SimpleNamespace(
-        generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
+        generation={"qualification_mode": "SYNTHETIC"}, video_generation_id="g",
         video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
         declared_inventory=[
             dict(occurrence_id=o, source_sha256="b"*64, relative_path=f"private/folder/{o}.mov")
             for o in "ABC"
         ],
         expected_coverage=windows)
+    raw_matrix = np.array([[1.0, 0.0], [4.0, 1.0], [2.0, 1.0], [1.0, 1.0]])
+    unit_matrix = raw_matrix / np.linalg.norm(raw_matrix, axis=1, keepdims=True)
     monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *a: (manifest, identity, "t"))
-    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
+    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: unit_matrix)
     search = service.mcp_handlers([key])["library_search"]
     args = dict(library_id=key, query="dance", top_k=3)
     return service, search, args
@@ -470,11 +472,13 @@ def _setup_cursor_search_fixture(management, monkeypatch):
         for i, occ in enumerate(("A", "A", "B", "C"))
     ]
     identity = SimpleNamespace(
-        generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
+        generation={"qualification_mode": "SYNTHETIC"}, video_generation_id="g",
         video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
         declared_inventory=[dict(occurrence_id=o, source_sha256="b" * 64) for o in "ABC"],
         expected_coverage=windows,
     )
+    raw_matrix = np.array([[1.0, 0.0], [4.0, 1.0], [2.0, 1.0], [1.0, 1.0]])
+    unit_matrix = raw_matrix / np.linalg.norm(raw_matrix, axis=1, keepdims=True)
     monkeypatch.setattr(
         pub,
         "_completed_generation_for_caller",
@@ -484,7 +488,7 @@ def _setup_cursor_search_fixture(management, monkeypatch):
             "t",
         ),
     )
-    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
+    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: unit_matrix)
     return service, key, other_key, gen_state
 
 
@@ -703,7 +707,7 @@ def _setup_five_source_publication_fixture(management, monkeypatch):
         for idx, (occ, rev, wf, s_idx, s_pts, e_pts, tb_n, tb_d, _vec) in enumerate(window_specs)
     ]
     identity = SimpleNamespace(
-        generation={"qualification_mode": "GENERATED"},
+        generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id="g" * 64,
         video_revision_id="11111111-1111-4111-8111-111111111111",
         video_space_id="s" * 64,

@@ -814,7 +814,7 @@ def test_public_mcp_library_search_five_sources_video_vs_moment_and_native_pts(
             ("occ-e", "rev-e", "wf-08", 0, 15, 45, 1, 30, [0.920, float(np.sqrt(1.0 - 0.920**2))]),
         ]
         identity = SimpleNamespace(
-            generation={"qualification_mode": "GENERATED"},
+            generation={"qualification_mode": "SYNTHETIC"},
             video_generation_id="g" * 64,
             video_revision_id="11111111-1111-4111-8111-111111111111",
             video_space_id="s" * 64,

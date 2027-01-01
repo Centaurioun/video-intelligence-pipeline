@@ -584,3 +584,56 @@ def test_desktop_query_cache_lives_only_for_one_bridge_session(tmp_path, monkeyp
         assert all(len(session.query_cache) == 0 for session in sessions)
     finally:
         _close_service(service)
+
+
+@pytest.mark.parametrize(
+    "generation",
+    [
+        {"qualification_mode": "STAGING"},
+        {"qualification_mode": "REAL"},
+        {"qualification_mode": ""},
+        {"qualification_mode": None},
+        {},
+    ],
+)
+def test_validate_search_profile_rejects_unsupported_qualification_modes(
+    generation: dict[str, object],
+) -> None:
+    identity = SimpleNamespace(generation=generation)
+    client = _CountingTextClient()
+    with pytest.raises(ValueError, match="LIBRARY_INDEX_PROFILE_MISMATCH"):
+        _validate_search_profile(identity, client)
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"video_space_id": "space-other"},
+        {"video_policy_id": "policy-other"},
+        {"runtime_identity": "runtime-other"},
+        {"compatibility_sha256": "0" * 64},
+    ],
+)
+def test_validate_search_profile_rejects_synthetic_client_compatibility_mismatch(
+    override: dict[str, str],
+) -> None:
+    from vip_fvs.personal_library_publication import identity_compatibility_sha256
+
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_space_id="space-synth",
+        video_policy_id="policy-synth",
+        runtime_identity="runtime-synth",
+    )
+    expected_compat = identity_compatibility_sha256(identity)
+    matching = SimpleNamespace(
+        video_space_id="space-synth",
+        video_policy_id="policy-synth",
+        runtime_identity="runtime-synth",
+        compatibility_sha256=expected_compat,
+    )
+    _validate_search_profile(identity, SessionQueryVectorClient(matching, "session-ok"))
+
+    mismatched = SimpleNamespace(**override)
+    with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+        _validate_search_profile(identity, SessionQueryVectorClient(mismatched, "session-bad"))

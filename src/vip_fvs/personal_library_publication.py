@@ -725,17 +725,69 @@ def _search_generation(index, library_id, jobs):
         raise MissingSearchPublication from exc
 
 
+_COMPATIBILITY_FIELDS = ("video_space_id", "video_policy_id", "runtime_identity")
+_PERSISTED_VECTOR_NORM_TOLERANCE = 1e-6
+
+
+def _expected_compatibility_sha256(identity):
+    if all(
+        getattr(identity, field, None) is not None for field in _COMPATIBILITY_FIELDS
+    ):
+        return identity_compatibility_sha256(identity)
+    return getattr(identity, "compatibility_sha256", None)
+
+
+def _require_matching_profile_field(actual, expected):
+    if actual is not None and expected is not None and actual != expected:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+
+
+def _validate_production_client(raw_client):
+    from .personal_production import production_release
+    from .personal_model_client import PersonalModelExecutionClient
+
+    if (type(raw_client) is not PersonalModelExecutionClient
+            or raw_client._release != production_release()):
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+
+
+def _validate_synthetic_search_profile(identity, raw_client):
+    if getattr(getattr(raw_client, "_release", None), "production_images", False):
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    for field in _COMPATIBILITY_FIELDS:
+        _require_matching_profile_field(
+            getattr(raw_client, field, None), getattr(identity, field, None),
+        )
+    _require_matching_profile_field(
+        getattr(raw_client, "compatibility_sha256", None),
+        _expected_compatibility_sha256(identity),
+    )
+
+
 def _validate_search_profile(identity, client):
     from ._query_vector_lru import unwrap_query_vector_client
 
     raw_client = unwrap_query_vector_client(client)
-    if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
-        from .personal_production import production_release
-        from .personal_model_client import PersonalModelExecutionClient
-        if type(raw_client) is not PersonalModelExecutionClient or raw_client._release != production_release():
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(raw_client, "_release", None), "production_images", False):
+    mode = identity.generation.get("qualification_mode")
+    if mode == "PERSONAL_LOCAL":
+        _validate_production_client(raw_client)
+    elif mode == "SYNTHETIC":
+        _validate_synthetic_search_profile(identity, raw_client)
+    else:
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+
+
+def _validate_persisted_matrix(matrix):
+    import numpy as np
+
+    if not np.isfinite(matrix).all():
+        raise PublicationVerificationError("LIBRARY_VECTOR_INVALID")
+    matrix64 = np.asarray(matrix, dtype=np.float64)
+    lengths = np.linalg.norm(matrix64, axis=1)
+    if (not np.isfinite(lengths).all()
+            or np.any(np.abs(lengths - 1.0) > _PERSISTED_VECTOR_NORM_TOLERANCE)):
+        raise PublicationVerificationError("LIBRARY_VECTOR_INVALID")
+    return matrix64
 
 
 def _similarities(matrix, client, query):
@@ -751,10 +803,8 @@ def _similarities(matrix, client, query):
             or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
         evict_query_vector(client, query)
         raise ValueError("QUERY_VECTOR_INVALID")
-    lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
-    if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise PublicationVerificationError("LIBRARY_VECTOR_INVALID")
-    return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    matrix64 = _validate_persisted_matrix(matrix)
+    return np.clip(matrix64 @ text[0], -1.0, 1.0)
 
 
 def _validate_search_mode(mode):

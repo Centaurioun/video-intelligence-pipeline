@@ -229,7 +229,7 @@ def test_e12_and_e21_multi_query_cli_mcp_parity_fallback_and_refusals(tmp_path, 
 def _build_five_source_publication(window_specs):
     manifest = SimpleNamespace(sha256="c" * 64, coverage_state="COMPLETE", excluded_occurrences=[])
     identity = SimpleNamespace(
-        generation={"qualification_mode": "GENERATED"},
+        generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id="g" * 64,
         video_revision_id="11111111-1111-4111-8111-111111111111",
         video_space_id="s" * 64,

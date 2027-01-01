@@ -365,3 +365,39 @@ def test_library_management_dispatch_desktop_and_mcp_path_gating(path_gate_servi
         "private/family/clip-b.mp4",
     ]
     _assert_hits_omit_relative_path(mcp_allowed_compact)
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        [2.0, 0.0],
+        [0.5, 0.0],
+        [1.0 + 1e-4, 0.0],
+        [0.0, 0.0],
+        [float("nan"), 0.0],
+        [float("inf"), 0.0],
+    ],
+)
+def test_similarities_rejects_non_unit_and_non_finite_persisted_rows(bad_row):
+    from types import SimpleNamespace
+
+    matrix = np.array([[1.0, 0.0], bad_row], dtype="<f4")
+    client = SimpleNamespace(embed_texts=lambda texts, timeout=10: [[1.0, 0.0]])
+    with pytest.raises(pub.PublicationVerificationError, match="^LIBRARY_VECTOR_INVALID$"):
+        pub._similarities(matrix, client, "hello")
+
+
+def test_similarities_accepts_float32_unit_rows_with_direct_float64_dot_product():
+    from types import SimpleNamespace
+
+    rng = np.random.default_rng(7)
+    raw = rng.standard_normal((4, 768))
+    matrix = (raw / np.linalg.norm(raw, axis=1, keepdims=True)).astype("<f4")
+    query_raw = rng.standard_normal((1, 768))
+    query_vec = (query_raw / np.linalg.norm(query_raw, axis=1, keepdims=True)).astype(np.float32)
+    client = SimpleNamespace(embed_texts=lambda texts, timeout=10: query_vec.tolist())
+
+    scores = pub._similarities(matrix, client, "dance")
+    expected = np.clip(matrix.astype(np.float64) @ query_vec.astype(np.float64)[0], -1.0, 1.0)
+    assert np.array_equal(scores, expected)
+

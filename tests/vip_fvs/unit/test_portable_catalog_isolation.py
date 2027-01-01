@@ -483,3 +483,45 @@ def test_mid_call_revocation_enforced_via_get_reader(tmp_path, monkeypatch):
     monkeypatch.setattr(bridge, "overview", _revoke_during_overview)
     with pytest.raises(ValueError, match="^LIBRARY_SCOPE_DENIED$"):
         bridge.dispatch(view, [], ctx)
+
+
+def test_portable_search_enforces_mode_client_space_and_persisted_vector_norms(tmp_path, monkeypatch):
+    import numpy as np
+
+    workspace, state, _, _ = _make_workspace(tmp_path)
+    reader = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    policy = PersonalMcpSessionPolicy("portable-hardened", allowed_library_ids=frozenset({reader}))
+    unit_client = SimpleNamespace(embed_texts=lambda texts, *, timeout: [[1.0, 0.0]])
+
+    def run_search(identity, matrix, client):
+        monkeypatch.setattr(pc, "inspect", lambda _root: (None, identity, matrix))
+        return _invoke_personal_mcp_operation(
+            state, client, None, "library_search", {"query": "dance"}, session_policy=policy,
+        )
+
+    bad_mode_identity = SimpleNamespace(generation={"qualification_mode": "STAGING"})
+    assert run_search(
+        bad_mode_identity, np.array([[1.0, 0.0]], dtype=np.float32), unit_client,
+    ) == {"status": "ERROR", "error_code": "LIBRARY_INDEX_PROFILE_MISMATCH", "hits": []}
+
+    synth_identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_space_id="space-a",
+        video_policy_id="policy-a",
+        runtime_identity="runtime-a",
+    )
+    wrong_space_client = SimpleNamespace(
+        video_space_id="space-b",
+        embed_texts=lambda texts, *, timeout: [[1.0, 0.0]],
+    )
+    assert run_search(
+        synth_identity, np.array([[1.0, 0.0]], dtype=np.float32), wrong_space_client,
+    ) == {"status": "ERROR", "error_code": "LIBRARY_CLIENT_PROFILE_MISMATCH", "hits": []}
+
+    non_unit_result = run_search(
+        synth_identity, np.array([[2.0, 0.0]], dtype=np.float32), unit_client,
+    )
+    assert non_unit_result["status"] == "ERROR"
+    assert non_unit_result["error_code"] == "LIBRARY_INDEX_VERIFICATION_FAILED"
+    assert non_unit_result["unavailable"] == {reader: "LIBRARY_INDEX_VERIFICATION_FAILED"}
+
