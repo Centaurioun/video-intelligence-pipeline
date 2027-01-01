@@ -231,6 +231,20 @@ final class PlaybackController {
         }
     }
 
+    enum SeekError: Error, Equatable, Sendable {
+        case playbackUnavailable
+    }
+
+    nonisolated static func resolveSeekFailure(itemError: Error?, isCancelled: Bool) -> Error {
+        if isCancelled {
+            return CancellationError()
+        }
+        if let itemError {
+            return itemError
+        }
+        return SeekError.playbackUnavailable
+    }
+
     /// Awaits `AVPlayerItem.status == .readyToPlay`, then performs a zero-tolerance seek.
     static func seekWhenReady(player: AVPlayer, to target: CMTime) async -> Bool {
         guard !Task.isCancelled,
@@ -240,5 +254,20 @@ final class PlaybackController {
             return false
         }
         return await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// Awaits `AVPlayerItem.status == .readyToPlay`, then performs a zero-tolerance seek,
+    /// propagating `CancellationError` or the underlying `AVPlayerItem.error` on failure.
+    static func seekWhenReadyOrThrow(player: AVPlayer, to target: CMTime) async throws {
+        guard !Task.isCancelled, let item = player.currentItem else {
+            throw resolveSeekFailure(itemError: nil, isCancelled: Task.isCancelled)
+        }
+        guard await awaitReadyToPlay(item), !Task.isCancelled else {
+            throw resolveSeekFailure(itemError: item.error, isCancelled: Task.isCancelled)
+        }
+        guard await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero),
+              !Task.isCancelled else {
+            throw resolveSeekFailure(itemError: item.error, isCancelled: Task.isCancelled)
+        }
     }
 }

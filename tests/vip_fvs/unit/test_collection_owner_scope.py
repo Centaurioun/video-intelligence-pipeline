@@ -20,6 +20,7 @@ from vip_fvs.collections import (
 from vip_fvs.media_presentation_contracts import HitKey
 from vip_fvs.personal_management import (
     _collection_detail,
+    _visible_matches,
     collection_page,
     existing_collection,
     save,
@@ -61,9 +62,9 @@ def _make_hit_key(
     return HitKey(
         query_id=f"personal:{library_id}",
         query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
-        snapshot_sha256="b" * 64,
+        snapshot_sha256="a" * 64,
         compatibility_sha256="c" * 64,
-        generation_id="a" * 64,
+        generation_id="b" * 64,
         revision_id="d" * 64,
         row_id=1,
         expected_ordinal=0,
@@ -319,8 +320,10 @@ def test_revoked_library_non_disclosure_on_save_and_read(tmp_path: Path) -> None
         assert created["collection_id"] != revoked["collection_id"]
 
         revoked_col = store.get(revoked["collection_id"])
+        visible_for_active = _visible_matches(store, [revoked_col], active_allowed)
+        assert visible_for_active == []
         assert existing_collection(
-            store, revoked_col, active_allowed, [_make_save_hit("lib_revoked", "occ-r", "1")],
+            visible_for_active, [_make_save_hit("lib_revoked", "occ-r", "1")],
         ) == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
     finally:
         store.close()
@@ -350,10 +353,16 @@ def test_same_scope_idempotency_conflict_and_broader_scope_retry(tmp_path: Path)
         broader_replay = save(_scope(ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1])
         assert broader_replay == replay
 
-        combined = save(_scope(ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1, hit_b1])
+        visible_conflict = save(_scope(ws, {"lib_a", "lib_b"}), "Practice", "leap", [hit_a1, hit_b1])
+        assert visible_conflict == {"status": "ERROR", "error_code": "COLLECTION_NAME_IN_USE"}
+
+        combined = save(_scope(ws, {"lib_a", "lib_b"}), "Practice Combined", "leap", [hit_a1, hit_b1])
         assert combined["status"] == "OK" and combined["created"] is True
         assert combined["collection_id"] != first["collection_id"]
         assert owner_scope_for_libraries(["lib_b", "lib_a"]) == "personal:lib_a,lib_b"
+        assert store.find_by_scope_title(
+            "personal:lib_a,lib_b", "Practice Combined"
+        ).collection_id == combined["collection_id"]
     finally:
         store.close()
 

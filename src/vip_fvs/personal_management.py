@@ -63,7 +63,7 @@ def _visible(store, col, allowed):
         library = key.query_id.removeprefix("personal:")
         if not key.query_id.startswith("personal:") or library not in allowed:
             return None
-        hits.append(dict(library_id=library, generation=key.generation_id,
+        hits.append(dict(library_id=library, generation=key.snapshot_sha256,
                          occurrence_id=key.occurrence_id, window_fingerprint=key.window_fingerprint,
                          stream_index=key.stream_index,
                          start_pts=key.start_pts, end_pts_exclusive=key.end_pts_exclusive,
@@ -82,11 +82,18 @@ def _key(hit):
     return tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
 
 
-def existing_collection(store, match, allowed, hits):
-    prior = _visible(store, match, allowed)
-    if not prior or list(map(_key, prior["hits"])) != list(map(_key, hits)):
+def existing_collection(visible_matches, hits):
+    if len(visible_matches) != 1:
         return error("COLLECTION_NAME_IN_USE")
-    return dict(status="OK", collection_id=match.collection_id, count=len(hits), created=False)
+    prior = visible_matches[0]
+    if list(map(_key, prior["hits"])) != list(map(_key, hits)):
+        return error("COLLECTION_NAME_IN_USE")
+    return {
+        "status": "OK",
+        "collection_id": prior["collection_id"],
+        "count": len(hits),
+        "created": False,
+    }
 
 
 class _SaveDenied(Exception):
@@ -100,12 +107,23 @@ def _create_collection(ws, title, query, hits):
     col = ws.store.create(title, owner_scope=owner_scope)
     for hit in hits:
         ws.add_window_reference(col.collection_id, dict(hit, query=query))
-    return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
+    return {
+        "status": "OK",
+        "collection_id": col.collection_id,
+        "count": len(hits),
+        "created": True,
+    }
+
+
+def _visible_matches(store, title_matches, allowed):
+    return [
+        summary
+        for col in title_matches
+        if (summary := _visible(store, col, allowed))
+    ]
 
 
 def save(workspace_scope, title, query, hits, *, can_write=None):
-    from .collections import owner_scope_for_libraries
-
     ws, live_ids = workspace_scope
     requested = {hit["library_id"] for hit in hits}
 
@@ -117,13 +135,14 @@ def save(workspace_scope, title, query, hits, *, can_write=None):
 
     try:
         check_access()
-        owner_scope = owner_scope_for_libraries(requested)
         with ws.store.atomic_batch():
-            existing = ws.store.find_by_scope_title(owner_scope, title)
+            title_matches = [c for c in _collections(ws.store) if c.title == title.strip()]
             check_access()
-            if existing is not None:
-                result = existing_collection(ws.store, existing, requested, hits)
+            visible_matches = _visible_matches(ws.store, title_matches, live_ids()) if title_matches else []
+            if visible_matches:
+                result = existing_collection(visible_matches, hits)
             else:
+                check_access()
                 result = _create_collection(ws, title, query, hits)
             check_access()
             return result

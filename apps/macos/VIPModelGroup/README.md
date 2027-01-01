@@ -1,6 +1,8 @@
 # VIP model App Group for local macOS development
 
-Run the generated **VIP Discovery Sandbox.command**. It verifies both signatures, starts the offline model endpoint, launches SwiftUI and releases the endpoint on exit. The development bundle alone does not start the endpoint. Keep the existing VIP Discovery personal model service running. This launcher does not replace or stop that shared owner.
+For an assembled development pair, run `bash Tools/install-local.sh <pair-directory> <installed-python> <development-identity>` once from this package. Use absolute paths. Open **VIP Discovery Local.app** in your Applications folder. The installer requires an existing verified local runtime, media tools and model. It refuses to replace existing installations.
+
+The launcher verifies both signatures. The offline supervisor checks the pinned installed release, takes a shared attachment and uses the installed startup lock to connect or start the owner. It checks health every 15 seconds and reports sustained failures. Exiting closes the private endpoint and releases the attachment. Other clients retain their shared owner. A changed runtime manifest requires a reviewed new pin. The standalone sandbox bundle still needs the launcher.
 
 ## Boundary
 

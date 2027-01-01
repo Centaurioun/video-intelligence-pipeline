@@ -828,7 +828,17 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/retrieval_quality/test_metrics_v2.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/retrieval_quality/test_review_input.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/retrieval_quality/test_split_manifest.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
     },
@@ -1522,6 +1532,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_hit_key_compatibility_parity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_human_decision.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1592,6 +1607,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_mcp_session_history_transaction_staging.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_mcp_session_policy_and_query_history.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1636,6 +1656,12 @@
       "test_path": "tests/vip_fvs/unit/test_multi_query.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_multi_query_variant_attribution.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for multi-query best-variant attribution and tie-breaking."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_multi_source_attestation.py",

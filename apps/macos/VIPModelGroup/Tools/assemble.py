@@ -1,6 +1,7 @@
 """Assemble one local sandbox pair from an already staged development bundle."""
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import os
 import plistlib
@@ -71,6 +72,9 @@ def main():
     sign(app, bundle, base / "app.plist")
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], check=True)
     shutil.copy2(tools / "launch.py", base / "launch.py")
+    shutil.copy2(tools / "supervisor.py", base / "supervisor.py")
+    manifest = Path.home() / "VIP-Discovery/runtime/current/release-manifest.json"
+    (base / "owner.sha256").write_text(hashlib.sha256(manifest.read_bytes()).hexdigest())
     shutil.copy2(args.offline, base / "offline.sb")
     import shlex
     launcher = base / "VIP Discovery Sandbox.command"

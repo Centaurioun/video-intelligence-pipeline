@@ -21,6 +21,9 @@ def live_collection(tmp_path, monkeypatch):
     manifest, identity, snapshot = make_fake_frame_generation(fx)
     identity.video_generation_id = "c" * 64
     identity.video_revision_id = "d" * 64
+    identity.video_space_id = "space-synthetic-v1"
+    identity.video_policy_id = "policy-synthetic-v1"
+    identity.runtime_identity = "synthetic"
     monkeypatch.setattr(personal_library_publication, "completed_generation_with_inventory",
                         lambda *_: (manifest, identity, snapshot))
     monkeypatch.setattr(personal_library_publication, "completed_generation", lambda *_: (manifest, identity))
@@ -90,7 +93,7 @@ def test_collection_read_keeps_authorized_offline_library(live_collection):
     assert manager.read(saved["collection_id"])["title"] == "Private picks"
 
 
-@pytest.mark.parametrize("stage", ["search", "find_by_scope_title", "add_window_reference"])
+@pytest.mark.parametrize("stage", ["search", "list_collections", "add_window_reference"])
 @pytest.mark.parametrize("grant, code", [("live", "LIBRARY_SCOPE_DENIED"), ("write", "COLLECTION_ACCESS_DENIED")])
 def test_collection_save_does_not_persist_after_revocation(live_collection, monkeypatch, stage, grant, code):
     manager, binding, search, args = live_collection
