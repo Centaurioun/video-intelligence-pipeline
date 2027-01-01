@@ -21,6 +21,13 @@ struct LibraryPageFilter: Equatable {
     var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sourceAvailability == nil && indexEvidenceState == nil && contactSheetAvailability == nil }
 }
 
+struct LibraryCatalogFilterState: Equatable {
+    var draft = LibraryPageFilter()
+    var applied = LibraryPageFilter()
+
+    var canClear: Bool { !draft.isEmpty || !applied.isEmpty }
+}
+
 struct LibraryPreviewMetadata: Equatable {
     let kind: String
     let streamIndex: Int

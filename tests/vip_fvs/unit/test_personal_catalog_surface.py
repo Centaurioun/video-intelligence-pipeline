@@ -266,6 +266,10 @@ def test_cs01_playback_shape_validated_before_lookup(surface, monkeypatch):
 @pytest.mark.parametrize("operation,values,code", [
     ("library_catalog", {"limit": True}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_catalog", {"offset": -1}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": ""}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": 7}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"source_revision_id": "rev-1"}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": "occ-1", "source_revision_id": "   "}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_samples", {"generation": "g", "occurrence_id": "o", "source_revision_id": "r", "limit": 33}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_samples", {"generation": "", "occurrence_id": "o", "source_revision_id": "r"}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_search", {"query": "", "top_k": 1}, "LIBRARY_QUERY_INVALID"),
@@ -344,4 +348,27 @@ def test_d11_personal_surface_unindexed_vs_offline_and_library_catalog_paging(
         p2 = call("library_catalog", library_id=lib_id, limit=50, offset=50)["result"]
         assert p1["total"] == 65 and len(p1["items"]) == 50 and p1["offset"] == 0
         assert p2["total"] == 65 and len(p2["items"]) == 15 and p2["offset"] == 50
+
+        # 3. Targeted occurrence_id (+ optional source_revision_id) lookup beyond index 50
+        targeted = call(
+            "library_catalog",
+            library_id=lib_id,
+            occurrence_id="occ-062",
+            source_revision_id="rev-062",
+            limit=1,
+            offset=0,
+        )["result"]
+        assert targeted["total"] == 1
+        assert targeted["generation"] == fake_manifest.sha256
+        assert [item["occurrence_id"] for item in targeted["items"]] == ["occ-062"]
+
+        absent = call(
+            "library_catalog",
+            library_id=lib_id,
+            occurrence_id="occ-999",
+            limit=1,
+            offset=0,
+        )["result"]
+        assert absent["total"] == 0
+        assert absent["items"] == []
     execute(check)

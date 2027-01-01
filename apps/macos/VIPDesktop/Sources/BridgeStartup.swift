@@ -184,7 +184,11 @@ struct BridgeLaunchConfiguration: Equatable, Sendable {
 }
 
 var discoveryWorkspace: String? {
-    Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
+    let workspace = Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
+    if workspace == "@bundle/scope" {
+        return Bundle.main.resourceURL?.appendingPathComponent("scope").path
+    }
+    return workspace
 }
 
 var discoveryWorkspaceRoot: String? {
@@ -282,6 +286,13 @@ private struct BridgeLaunchPlan {
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
         var environment = ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
                            "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]
+        if isSandboxed && Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String == "@bundle/scope" {
+            environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+            for key in ["VIP_PRIVATE_GROUP", "VIP_SELECTED_FOLDER"] {
+                guard let path = parentEnvironment[key], path.hasPrefix("/") else { throw BridgeError.invalidArguments }
+                environment[key] = path
+            }
+        }
         if isSandboxed {
             if let ffmpeg = bundledHelpers.ffmpegExecutable { environment["VIP_FFMPEG"] = ffmpeg }
             if let ffprobe = bundledHelpers.ffprobeExecutable { environment["VIP_FFPROBE"] = ffprobe }
@@ -417,6 +428,7 @@ private struct BridgeLaunchPlan {
         var environment = [
             "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
             "PYTHONNOUSERSITE": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
         ]
@@ -430,7 +442,6 @@ private struct BridgeLaunchPlan {
         if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
-            environment["PYTHONDONTWRITEBYTECODE"] = "1"
             environment.removeValue(forKey: "PYTHONPATH")
             arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
                          "desktop", fixture]

@@ -1,0 +1,5 @@
+VIP Discovery Standalone • Apple Silicon • Yerel geliştirme sürümü @VIP_COMMIT@
+Uygulamayı Uygulamalar klasörüne kopyalayın. Eski VIP Discovery penceresini kapatın.
+Python 3.13, model çalışma ortamı, FFmpeg ve FFprobe pakettedir. Homebrew veya Xcode kurulumu gerekmez.
+Model ağırlıkları ve videolar dahil değildir. Gerekirse yerel EmbeddingGemma 2 safetensors dizinini ve video klasörünüzü seçin. macOS erişimini uygulama içinde onaylayın.
+Bu kişisel deneme paketi Apple Development imzalıdır. Genel dağıtım veya başka Mac'ler için onaylanmamıştır.

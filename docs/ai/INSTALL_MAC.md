@@ -1,3 +1,5 @@
+**Personal standalone DMG** — Use the generated `VIP-Kurulum/AI-KURULUM.md` beside the image. The [build script](../../apps/macos/VIPModelGroup/Standalone/build.sh) renders the [guide and installer templates](../../apps/macos/VIPModelGroup/Standalone/templates) after image verification. Distribute the two outputs together through a trusted channel. Never run the raw templates. The archive reader instructions below are separate.
+
 # Install VIP Discovery on a receiving Mac
 
 For Codex or Claude with authorized local shell access. This procedure creates a reader for existing signed archives. It needs neither original videos nor a Drive integration in VIP. It does not configure new source indexing.
@@ -8,7 +10,7 @@ Use a clean clone at an independently confirmed full commit containing this guid
 
 Use Apple silicon, native Python 3.13, Git, FFmpeg and ffprobe, codesign and an Xcode toolchain supporting the Swift tools version in apps/macos/VIPDesktop/Package.swift. Verify xcrun swift --version and both media tools. Obtain system prerequisites through approved channels with host permission. Follow [model setup](MODEL_SETUP.md) for the exact authorized model directory. Keep model assets and Python outside the checkout and outside synced folders.
 
-Prefer an existing dedicated compatible environment. Otherwise, with network and installation permission, run from the checkout root with uv. Use a new ENVROOT. The EG2 lock takes precedence over overlapping MCP transitive packages. The separate MCP additions are version pinned without package hashes.
+Prefer an existing dedicated compatible environment. Otherwise, with network and installation permission, run from the checkout root with uv. Use a new ENVROOT. The EG2 lock takes precedence for shared packages. The helper keeps the full SHA-256 hash lists for the remaining MCP pins. Both install steps require matching hashes.
 
 ```sh
 set -eu
@@ -18,20 +20,8 @@ mkdir -m 700 "$ENVROOT"
 uv venv --python 3.13 "$ENVROOT/venv"
 PY="$ENVROOT/venv/bin/python"
 uv pip install --python "$PY" --require-hashes -r requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock
-"$PY" -I -B - <<'PYCODE' > "$ENVROOT/mcp-additions.txt"
-import pathlib, re
-def pins(name):
-    text = pathlib.Path("requirements", name).read_text()
-    for line in text.splitlines():
-        if "==" in line and not line.startswith((" ", "#")):
-            pin = line.split()[0]
-            yield re.sub(r"[-_.]+", "-", pin.split("==")[0].lower()), pin
-eg2 = dict(pins("vip-eg2-mps-py313-darwin-arm64-v2.lock"))
-for name, pin in pins("vip04-mcp.lock"):
-    if name not in eg2:
-        print(pin)
-PYCODE
-uv pip install --python "$PY" --no-deps -r "$ENVROOT/mcp-additions.txt"
+"$PY" -I -B scripts/vip_mcp_additions.py > "$ENVROOT/mcp-additions.txt"
+uv pip install --python "$PY" --require-hashes --no-deps -r "$ENVROOT/mcp-additions.txt"
 uv pip check --python "$PY"
 ```
 
@@ -54,3 +44,32 @@ Append --visual and/or --collections to the install command only with the corres
 3. Verify library_list against the expected libraries. Run library_search in VIDEO and MOMENT modes, then restrict one query by library_id. For authorized images verify library_filmstrip and library_contact_sheet return image content. If collections are enabled, verify collection_list and collection_detail against the expected counts. Check source attribution without claiming original playback.
 4. If owner.log under personal shows WORKER_LOCK_BUSY, another workspace holds the Mac's model lock. Ask the operator to close that workspace's clients normally and wait for idle shutdown. Never force a lock or stop an unrelated process. Keep the desktop and MCP on one workspace.
 5. Report the checkout SHA, installation path, observed archive and collection counts, actual client results and any missing evidence. Exclude private search terms, keys and raw paths from shared logs.
+
+## Agent-assisted dependency setup on Apple silicon
+
+Run from the verified checkout with the user's approved Homebrew installation on PATH.
+Check the host first. The check needs Git, Xcode with Swift, codesign, FFmpeg,
+FFprobe, uv and native Python 3.13. It does not verify the model or release.
+
+```sh
+bash apps/macos/VIPModelGroup/Tools/dependencies.sh --check
+```
+
+For a **new** environment, when authorized to install dependencies, run the
+following instead of the manual venv and pip commands above. It installs missing
+FFmpeg or uv via existing Homebrew, lets uv provision Python 3.13, then installs
+the hash-locked model and MCP dependencies and checks dependency consistency.
+If Xcode or Homebrew is missing, request host setup first. Do not use sudo.
+Do not overwrite a working environment or update individual packages in place.
+
+```sh
+ENVROOT="$HOME/VIP-reader-runtime"
+bash apps/macos/VIPModelGroup/Tools/dependencies.sh --prepare "$ENVROOT/venv"
+PY="$ENVROOT/venv/bin/python"
+```
+
+Continue with the reader preflight above. This step installs no model weights
+and grants no library access. For a signed local desktop pair see
+[VIPModelGroup](../../apps/macos/VIPModelGroup/README.md). The Local launcher
+offers an interactive Homebrew install if FFmpeg or FFprobe cannot run.
+After changing any pinned binary, repeat release verification before launch.

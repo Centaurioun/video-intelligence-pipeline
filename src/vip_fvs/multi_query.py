@@ -55,6 +55,20 @@ class TerminologySearchResult:
     retrieval: MultiQueryResult
 
 
+def _record_bucket_hit(
+    bucket: dict[str, object],
+    query: str,
+    candidate: DiscoveryCandidate,
+    binding: object,
+) -> None:
+    current: DiscoveryCandidate = bucket["candidate"]
+    if (candidate.rank, -candidate.score) < (current.rank, -current.score):
+        bucket["candidate"] = candidate
+        bucket["binding"] = binding
+    bucket["rank_sum"] = float(bucket["rank_sum"]) + 1.0 / (_RRF_K + candidate.rank)
+    bucket["scores"].append(QueryScore(query, candidate.rank, candidate.score))
+
+
 def discover_multi_query(
     queries: Sequence[str], *, context: DiscoveryExecutionContext,
     top_k: int = 5, per_query_top_k: int = 5,
@@ -146,8 +160,7 @@ def discover_multi_query(
                 "candidate": candidate, "binding": binding,
                 "rank_sum": 0.0, "scores": []
             })
-            bucket["rank_sum"] = float(bucket["rank_sum"]) + 1.0 / (_RRF_K + candidate.rank)
-            bucket["scores"].append(QueryScore(query, candidate.rank, candidate.score))
+            _record_bucket_hit(bucket, query, candidate, binding)
 
     try:
         final_spec = context.engine.build_generation_spec(context.semantic_space)

@@ -529,6 +529,135 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    private func seedStaleCollectionEvidence(on model: DiscoveryModel, collectionID: String) throws {
+        var staleRefDict = savedReference(queryText: "stale query")
+        staleRefDict["selection_id"] = "sel-stale"
+        staleRefDict["collection_id"] = collectionID
+        let staleRef = try JSONDecoder().decode(
+            BridgeSavedWindowReference.self,
+            from: try JSONSerialization.data(withJSONObject: staleRefDict)
+        )
+        model.savedSelections = [
+            BridgeSavedSelection(
+                selection_id: "pt-stale", collection_id: collectionID, occurrence_id: "occ-stale",
+                revision_id: "rev-stale", source_sha256: String(repeating: "c", count: 64),
+                stream_index: 0, pts: 10, timebase_num: 1, timebase_den: 30,
+                generation_id: "gen-stale", semantic_space_id: nil, source_availability: nil,
+                current_identity_state: nil, index_evidence_state: nil
+            ),
+        ]
+        model.savedWindowReferences = [staleRef]
+        model.collectionSeekStatus = ["sel-stale": "Stale seek"]
+    }
+
+    @MainActor
+    func testCreatePersonalCollectionResetsPriorEvidenceAndUpdatesRenameTitle() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        model.selectedCollection = BridgeCollection(
+            collection_id: "col-old", title: "Old", created_at: "2026-12-27T00:00:00Z", updated_at: "2026-12-27T00:00:00Z"
+        )
+        model.renameCollectionTitle = "Old"
+        try seedStaleCollectionEvidence(on: model, collectionID: "col-old")
+
+        child.enqueueResponse([
+            "status": "OK",
+            "collection": [
+                "collection_id": "col-new",
+                "title": "Fresh Collection",
+                "created_at": "2026-12-28T00:00:00Z",
+                "updated_at": "2026-12-28T00:00:00Z",
+            ],
+        ])
+
+        let created = try await model.createPersonalCollection(title: "Fresh Collection")
+        XCTAssertEqual(created.collection_id, "col-new")
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-new")
+        XCTAssertEqual(model.renameCollectionTitle, "Fresh Collection")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertTrue(model.collectionSeekStatus.isEmpty)
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
+    func testSavePersonalHitPopulatesNilSelectedCollectionAndReplacesStaleReferencesOnRefreshFailure() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"\(String(repeating: "a", count: 64))","score":0.92,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        model.collections = [
+            BridgeCollection(
+                collection_id: "col-1", title: "Saved", created_at: "2026-12-27T00:00:00Z", updated_at: "2026-12-27T00:00:00Z"
+            ),
+        ]
+        model.selectedCollection = nil
+        try seedStaleCollectionEvidence(on: model, collectionID: "col-stale")
+
+        let newRefDict = savedReference(queryText: "grand jete")
+        child.enqueueResponse(["status": "OK", "reference": newRefDict])
+        child.enqueueResponse(["status": "ERROR", "error_code": "REFRESH_UNAVAILABLE"], envelopeStatus: "ERROR")
+
+        let saved = try await model.savePersonalHitToCollection(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1",
+            hit: hit, query: "grand jete", rank: 2, evidenceClass: "MATCHED"
+        )
+        XCTAssertEqual(saved.collection_id, "col-1")
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-1")
+        XCTAssertEqual(model.selectedCollection?.title, "Saved")
+        XCTAssertEqual(model.renameCollectionTitle, "Saved")
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["sel-1"])
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.collectionSeekStatus.isEmpty)
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
+    func testPersonalCollectionMutationsRejectConcurrentWorkAndClearBusyStateOnError() async throws {
+        let child = StubBridgeChild()
+        let model = DiscoveryModel(
+            launcherArguments: ["--workspace-root", "/isolated/ws"],
+            bridge: PythonBridge(controller: child)
+        )
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"\(String(repeating: "a", count: 64))","score":0.92,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+
+        model.isWorking = true
+        do {
+            _ = try await model.createPersonalCollection(title: "Blocked")
+            XCTFail("Concurrent createPersonalCollection must be rejected")
+        } catch BridgeError.staleOperation {}
+        do {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1",
+                hit: hit, query: "grand jete", rank: 1, evidenceClass: "MATCHED"
+            )
+            XCTFail("Concurrent savePersonalHitToCollection must be rejected")
+        } catch BridgeError.staleOperation {}
+        XCTAssertTrue(child.recordedRequests.isEmpty)
+        XCTAssertTrue(model.isWorking)
+
+        model.isWorking = false
+        child.enqueueResponse(["status": "ERROR", "error_code": "COLLECTION_UNAVAILABLE"], envelopeStatus: "ERROR")
+        do {
+            _ = try await model.createPersonalCollection(title: "Will Fail")
+            XCTFail("Expected operationFailure error")
+        } catch BridgeError.operationFailure(_) {}
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.activeCollectionOperationID)
+    }
+
+    @MainActor
     func testHybridCandidateSupportsIdentityPreviewPlaybackSeekAndCandidateRefSaveSimilarity() async throws {
         let child = StubBridgeChild()
         var soughtTimes: [CMTime] = []
