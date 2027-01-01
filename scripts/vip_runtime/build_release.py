@@ -173,11 +173,14 @@ def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=N
             "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
             "launchers/vip_runtime/runtime_release.py", "launchers/vip_runtime/launch.py", "launchers/vip-runtime.sh",
         }
+        if "application/src/vip_fvs/terminology_catalog.py" in files:
+            required.add("application/src/vip_fvs/data/ballet_terminology_v1.json")
+        if "application/src/vip_fvs/eg2_model_loader.py" in files:
+            required.update({
+                "application/src/vip_fvs/_eg2_artifact_io.py",
+                "application/src/vip_fvs/_preview_auth_io.py",
+            })
         missing = sorted(required - files.keys())
-        if ("application/src/vip_fvs/terminology_catalog.py" in files
-                and "application/src/vip_fvs/data/ballet_terminology_v1.json" not in files):
-            missing.append("application/src/vip_fvs/data/ballet_terminology_v1.json")
-            missing.sort()
         if missing:
             raise ReleaseBuildError(f"runtime entrypoints absent from source allowlist: {missing}")
         manifest: dict[str, object] = {
