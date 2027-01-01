@@ -412,9 +412,9 @@ class _SyntheticSaveWorkspace:
         key = HitKey(
             query_id=f"personal:{hit['library_id']}",
             query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
-            snapshot_sha256="b" * 64,
+            snapshot_sha256=str(hit["generation"]),
             compatibility_sha256="c" * 64,
-            generation_id=str(hit["generation"]),
+            generation_id="b" * 64,
             revision_id="d" * 64,
             row_id=idx,
             expected_ordinal=idx,
@@ -584,4 +584,3 @@ def test_collection_save_prefilters_title_before_visibility_queries(tmp_path, mo
         assert other_b.collection_id not in queried_ids
     finally:
         store.close()
-
