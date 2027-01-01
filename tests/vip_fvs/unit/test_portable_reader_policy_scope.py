@@ -169,16 +169,18 @@ def test_build_main_session_policy_single_folder_vs_unrestricted(
     monkeypatch.setattr(pc, "listing", lambda _ws: {_PORTABLE_ID: _portable_reader()})
 
     single = build_main_session_policy(env["workspace"], env["state"], env["allowed_root"], True)
-    assert single.allow_all_registered is False
-    assert single.allowed_library_ids == frozenset({env["lib_allowed"]})
+    assert single.allow_all_registered is True
+    assert single.allowed_library_ids == frozenset()
     assert single.allowed_portable_library_ids == frozenset()
+    assert single.allows_portable_library(_PORTABLE_ID) is False
     assert single.allow_frame_bytes is True
 
-    unrestricted = build_main_session_policy(env["workspace"], env["state"], None, False)
-    assert unrestricted.allow_all_registered is True
-    assert unrestricted.allowed_library_ids == frozenset()
-    assert unrestricted.allowed_portable_library_ids == frozenset({_PORTABLE_ID})
-    assert unrestricted.allow_frame_bytes is False
+    no_root = build_main_session_policy(env["workspace"], env["state"], None, False)
+    assert no_root.allow_all_registered is False
+    assert no_root.allowed_library_ids == frozenset({_PORTABLE_ID})
+    assert no_root.allowed_portable_library_ids == frozenset({_PORTABLE_ID})
+    assert no_root.allows_portable_library(_PORTABLE_ID) is True
+    assert no_root.allow_frame_bytes is False
 
 
 def test_single_folder_library_list_and_portable_denial(
@@ -284,6 +286,7 @@ def test_unrestricted_portable_preservation_and_revocation(
     env = _setup_workspace(tmp_path)
     readers: dict[str, pc.Reader] = {_PORTABLE_ID: _portable_reader()}
     monkeypatch.setattr(pc, "listing", lambda _ws: dict(readers))
+    monkeypatch.setattr(pc, "get_reader", lambda _ws, key: readers.get(key))
     monkeypatch.setattr(pc, "open_reader", lambda *_args, **_kw: tmp_path)
     monkeypatch.setattr(
         pc,
@@ -295,7 +298,11 @@ def test_unrestricted_portable_preservation_and_revocation(
             "hits": [{"rank": 1, "score": 0.9, "occurrence_id": "occ_" + "1" * 32}],
         },
     )
-    policy = build_main_session_policy(env["workspace"], env["state"], None, False)
+    policy = PersonalMcpSessionPolicy(
+        "sess-unrestricted",
+        allow_all_registered=True,
+        allowed_portable_library_ids=frozenset({_PORTABLE_ID}),
+    )
     client = object()
 
     listed = personal_delivery._invoke_personal_mcp_operation(
@@ -332,6 +339,7 @@ def test_wildcard_policy_denies_portable_in_dispatch_and_management(
 ) -> None:
     env = _setup_workspace(tmp_path)
     monkeypatch.setattr(pc, "listing", lambda _ws: {_PORTABLE_ID: _portable_reader()})
+    monkeypatch.setattr(pc, "get_reader", lambda _ws, key: _portable_reader() if key == _PORTABLE_ID else None)
     config_path = _write_management_config(env["workspace"], {"collection_read": True})
     col_id = _seed_portable_collection(env["state"], _PORTABLE_ID, "Wildcard Portable")
     policy = PersonalMcpSessionPolicy(

@@ -26,6 +26,8 @@ from vip_runtime import launch, runtime_release  # noqa: E402
 def _git(repo: Path, *args: str) -> str:
     result = subprocess.run(
         ["git", "-C", str(repo), *args],
+        # Fixture commits must never invoke the user's signing agent or hooks.
+        env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull},
         check=True,
         capture_output=True,
         text=True,
@@ -107,6 +109,7 @@ def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
             "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
             "requirements/vip04-mcp.in": "# stdlib rehearsal\n",
             "requirements/vip04-mcp.lock": "# stdlib rehearsal\n",
+            "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# stdlib rehearsal\n",
             "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# stdlib rehearsal\n",
             "tests/ignored.py": "DO_NOT_SHIP = True\n",
         }
@@ -314,6 +317,14 @@ def test_full_packaging_install_restart_and_rollback_rehearsal(tmp_path: Path) -
     assert rows == [("col-1", "Ballet Rehearsal")]
     assert win_rows == [("win-1", 90000)]
 
+    # A valid release and working interpreter do not excuse a stale delivery pin.
+    config_path = workspace / "config/runtime.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["delivery_pins"]["python"] = "0" * 64
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="qualified python executable"):
+        launch.verify_delivery(workspace, r1, resolved_back)
+
 
 def test_build_release_closure_includes_worktree_and_m1b_surfaces(tmp_path: Path) -> None:
     tracked = subprocess.check_output(
@@ -373,6 +384,83 @@ def test_build_release_closure_includes_worktree_and_m1b_surfaces(tmp_path: Path
     tree = _git(repo, "rev-parse", "HEAD^{tree}")
     with pytest.raises(builder.ReleaseBuildError, match="ballet_terminology_v1.json"):
         builder.build_release(repo, commit, tree, tmp_path / "out")
+
+
+def test_rehearsal_binds_eg2_profile_qualification_and_trust_sources(tmp_path: Path) -> None:
+    from vip_fvs._implementation_sources import QUALIFICATION, qualification_digest
+
+    repo = tmp_path / "source_repo"
+    _create_rehearsal_repo(repo)
+    profile = "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+    inputs = (
+        profile,
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
+        "requirements/vip04-mcp.in",
+        "requirements/vip04-mcp.lock",
+        "scripts/vip-eg2-direct-modality-qualification.py",
+        "src/vip_fvs/local_v2_session.py",
+        "src/vip_fvs/eg2_model_loader.py",
+        "src/vip_fvs/eg2_qualification.py",
+        "src/vip_fvs/_implementation_sources.py",
+        "src/vip_fvs/pilot_trust_config.py",
+        "src/vip_fvs/local_v2_authority.py",
+        *QUALIFICATION,
+    )
+    for path in inputs:
+        shutil.copyfile(REPO_ROOT / path, repo / path)
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "package current runtime inputs")
+    commit = _git(repo, "rev-parse", "HEAD")
+    tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    workspace = _setup_isolated_workspace(tmp_path)["workspace"]
+    stage = workspace / "runtime/releases/.stage-profile"
+    manifest = builder.build_release(repo, commit, tree, stage)
+    _, application = runtime_release._validate_release(stage.resolve())
+    for path in inputs:
+        assert manifest["files"][f"application/{path}"] == _sha256_bytes((REPO_ROOT / path).read_bytes())
+    runtime = json.loads((application / profile).read_text(encoding="utf-8"))["runtime"]
+    assert manifest["files"]["application/" + runtime["lock_path"]] == runtime["lock_sha256"]
+    assert qualification_digest(application) == qualification_digest(REPO_ROOT)
+
+    # Resolve only altered releases. Integrity must fail before any environment probe.
+    for path in (runtime["direct_requirements"], "src/vip_fvs/_eg2_artifact_io.py",
+                 "src/vip_fvs/_preview_auth_io.py", "src/vip_fvs/pilot_trust_config.py"):
+        shipped = application / path
+        original = shipped.read_bytes()
+        shipped.write_bytes(original + b"\n")
+        with pytest.raises(runtime_release.RuntimeResolutionError, match="hash mismatch") as error:
+            runtime_release.resolve_release(workspace, stage)
+        assert path in str(error.value)
+        shipped.write_bytes(original)
+
+
+@pytest.mark.parametrize("missing", ["_eg2_artifact_io.py", "_preview_auth_io.py"])
+def test_build_rejects_incomplete_eg2_loader_io(tmp_path: Path, missing: str) -> None:
+    repo = tmp_path / "source_repo"
+    _create_rehearsal_repo(repo)
+    for name in ("eg2_model_loader.py", "_eg2_artifact_io.py", "_preview_auth_io.py"):
+        if name != missing:
+            path = Path("src/vip_fvs") / name
+            shutil.copyfile(REPO_ROOT / path, repo / path)
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "incomplete EG2 loader")
+    commit = _git(repo, "rev-parse", "HEAD")
+    tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    with pytest.raises(builder.ReleaseBuildError, match=missing):
+        builder.build_release(repo, commit, tree, tmp_path / "out")
+    assert not (tmp_path / "out/release-manifest.json").exists()
+
+
+def test_local_v2_requires_the_pinned_observer(tmp_path: Path) -> None:
+    repo = tmp_path / "source_repo"
+    _create_rehearsal_repo(repo)
+    rel = "src/vip_fvs/local_v2_session.py"
+    shutil.copyfile(REPO_ROOT / rel, repo / rel)
+    _git(repo, "add", rel)
+    _git(repo, "commit", "-qm", "Local V2 without observer")
+    with pytest.raises(builder.ReleaseBuildError, match="vip-eg2-direct-modality-qualification"):
+        builder.build_release(repo, "HEAD", _git(repo, "rev-parse", "HEAD^{tree}"), tmp_path / "out")
 
 
 def test_build_app_sh_and_plist_contract_checks(tmp_path: Path) -> None:
@@ -553,3 +641,50 @@ def test_desktop_and_mcp_launch_harden_chdir_safe_path_no_bytecode_and_env_isola
         assert cmd == [str(python_exe), "-P", "-B", "-m", expected_module, "--sample", "arg"]
         assert str(poison_pythonpath) not in child_env.get("PYTHONPATH", "")
         assert child_env.get("PYTHONDONTWRITEBYTECODE") == "1"
+
+
+def test_local_v2_release_requires_independent_pin_and_intact_files(tmp_path):
+    from vip_fvs import local_v2_session as session
+
+    repo = tmp_path / "repo"
+    (commit, tree), _ = _create_rehearsal_repo(repo)
+    release = tmp_path / "release"
+    builder.build_release(repo, commit, tree, release)
+    manifest = release / "release-manifest.json"
+    pin = _sha256_bytes(manifest.read_bytes())
+    root = release / "application"
+    assert session._release_identity(root, pin) == (commit, tree)
+    with pytest.raises(session.LocalV2SessionError):
+        session._release_identity(root, "0" * 64)
+    (root / "src/vip_fvs/bridge.py").write_text("changed")
+    with pytest.raises(session.LocalV2SessionError):
+        session._release_identity(root, pin)
+
+
+def test_local_v2_startup_pin_is_versioned_and_closed():
+    from vip_fvs import local_v2_authority as authority
+
+    doc = {field: ("a" * 64 if field.endswith("sha256") else "/fixture/" + field)
+           for field in authority._STARTUP_CONFIG_FIELDS}
+    doc.update(schema_id=authority._STARTUP_CONFIG_SCHEMA,
+               reservation_root=str(authority._RESERVATION_ROOT))
+    doc["reservation_root_sha256"] = _sha256_bytes(
+        authority._RESERVATION_ROOT_DOMAIN + authority.canonical_bytes(doc["reservation_root"])
+    )
+
+    def load():
+        raw = authority.canonical_bytes(doc)
+        return authority.load_local_v2_startup_config(raw, expected_config_sha256=_sha256_bytes(raw))
+
+    assert load().release_manifest_sha256 is None
+    doc["release_manifest_sha256"] = "b" * 64
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
+    doc["schema_id"] = "vip_fvs.local_v2_startup_config.v2"
+    assert load().release_manifest_sha256 == "b" * 64
+    doc["release_manifest_sha256"] = "invalid"
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
+    del doc["release_manifest_sha256"]
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        load()
