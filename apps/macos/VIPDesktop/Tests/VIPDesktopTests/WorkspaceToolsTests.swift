@@ -11,6 +11,59 @@ final class WorkspaceToolsTests: XCTestCase {
         XCTAssertEqual(LoadedWindow.index(x: 100, width: 100, count: 3), 2)
     }
 
+    func testCardInitialPageSizeRemainsOneWhileOtherDisplaysLoadThirtyTwo() {
+        XCTAssertEqual(PersonalSourceSamplePaging.initialPageSize(for: .cards), 1)
+        XCTAssertEqual(PersonalSourceSamplePaging.initialPageSize(for: .list), 32)
+        XCTAssertEqual(PersonalSourceSamplePaging.initialPageSize(for: .filmstrip), 32)
+        XCTAssertEqual(PersonalSourceSamplePaging.initialPageSize(for: .contactSheet), 32)
+    }
+
+    func testCardHoverScrubFetchLimitBoundsAtEightWindows() {
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 0, totalCount: 0))
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 1, totalCount: 0))
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 1, totalCount: 1))
+        XCTAssertEqual(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 1, totalCount: 5), 4)
+        XCTAssertEqual(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 1, totalCount: 24), 7)
+        XCTAssertEqual(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 0, totalCount: 24), 8)
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 5, totalCount: 5))
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 8, totalCount: 24))
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 12, totalCount: 24))
+        XCTAssertNil(PersonalSourceSamplePaging.cardScrubFetchLimit(loadedCount: 1, totalCount: -2))
+    }
+
+    func testCardScrubTooltipGatesOnMultipleWindows() {
+        XCTAssertEqual(PersonalSourceSamplePaging.cardScrubTooltip(totalCount: 0), "")
+        XCTAssertEqual(PersonalSourceSamplePaging.cardScrubTooltip(totalCount: 1), "")
+        XCTAssertEqual(
+            PersonalSourceSamplePaging.cardScrubTooltip(totalCount: 2),
+            "Move across the card to preview loaded windows"
+        )
+        XCTAssertEqual(
+            PersonalSourceSamplePaging.cardScrubTooltip(totalCount: 24),
+            "Move across the card to preview loaded windows"
+        )
+    }
+
+    func testHoverTransitionsAcrossLoadedScrubWindows() {
+        XCTAssertEqual(LoadedWindow.index(x: 0, width: 160, count: 1), 0)
+        XCTAssertEqual(LoadedWindow.index(x: 159, width: 160, count: 1), 0)
+
+        XCTAssertEqual(LoadedWindow.index(x: 0, width: 160, count: 5), 0)
+        XCTAssertEqual(LoadedWindow.index(x: 40, width: 160, count: 5), 1)
+        XCTAssertEqual(LoadedWindow.index(x: 80, width: 160, count: 5), 2)
+        XCTAssertEqual(LoadedWindow.index(x: 120, width: 160, count: 5), 3)
+        XCTAssertEqual(LoadedWindow.index(x: 159, width: 160, count: 5), 4)
+
+        XCTAssertEqual(LoadedWindow.index(x: 10, width: 160, count: 8), 0)
+        XCTAssertEqual(LoadedWindow.index(x: 30, width: 160, count: 8), 1)
+        XCTAssertEqual(LoadedWindow.index(x: 50, width: 160, count: 8), 2)
+        XCTAssertEqual(LoadedWindow.index(x: 70, width: 160, count: 8), 3)
+        XCTAssertEqual(LoadedWindow.index(x: 90, width: 160, count: 8), 4)
+        XCTAssertEqual(LoadedWindow.index(x: 110, width: 160, count: 8), 5)
+        XCTAssertEqual(LoadedWindow.index(x: 130, width: 160, count: 8), 6)
+        XCTAssertEqual(LoadedWindow.index(x: 150, width: 160, count: 8), 7)
+    }
+
     func testLocalPolicyRejectsMalformedAndMissingPermissions() throws {
         let policy = try JSONDecoder().decode(LocalMCPProfile.self, from: Data(
             #"{"libraries":["a","b"],"paths":false,"frames":true,"playback_library_ids":["a"]}"#.utf8))
