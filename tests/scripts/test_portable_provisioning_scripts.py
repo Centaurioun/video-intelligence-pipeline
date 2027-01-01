@@ -4,163 +4,338 @@ import hashlib
 import importlib.util
 import json
 import os
+import platform
 import plistlib
 import shutil
+import socket
+import stat
+import subprocess
 import sys
+import urllib.request
+from dataclasses import dataclass, field
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
-import persistent_local_index.model_space as model_space
 import pytest
-import vip_backup_agent
-import vip_runtime.build_release as build_release_mod
-import vip_runtime.launch as launch_mod
-import vip_runtime.runtime_release as runtime_release
-import vip_setup_mac
-
-import vip_fvs.eg2_candidate_identity as eg2_identity
-import vip_fvs.eg2_model_loader as eg2_loader
-import vip_fvs.portable_settings as portable_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
 TREE = "b" * 40
 MANIFEST_BYTES = json.dumps({"release": "rel-001"}).encode("utf-8")
+MANIFEST_SHA = hashlib.sha256(MANIFEST_BYTES).hexdigest()
+INVENTORY = {"model": "eg2", "files": ["weights.bin"]}
+MODEL_REV = "rev-test-1"
+OFFLINE_ENV_KEYS = ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 
 
-@pytest.fixture(autouse=True)
-def _restore_process_state():
-    saved_path = list(sys.path)
-    saved_env = dict(os.environ)
-    saved_umask = os.umask(0o022)
-    os.umask(saved_umask)
-    try:
-        yield
-    finally:
-        sys.path[:] = saved_path
-        os.environ.clear()
-        os.environ.update(saved_env)
-        os.umask(saved_umask)
+def _canonical_json(payload: object) -> str:
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
 
 
-def _make_fake_tools(base: Path) -> dict[str, str]:
-    tools_dir = base / "bin"
+INVENTORY_SHA = hashlib.sha256(_canonical_json(INVENTORY).encode("utf-8")).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _deny(label: str):
+    def _blocked(*args: object, **kwargs: object) -> object:
+        raise AssertionError(f"Unexpected call: {label}({args!r}, {kwargs!r})")
+
+    return _blocked
+
+
+def _pop_added_env(before_env: dict[str, str]) -> None:
+    for key in list(os.environ):
+        if key not in before_env:
+            os.environ.pop(key, None)
+
+
+def _restore_changed_env(before_env: dict[str, str]) -> None:
+    for key, val in before_env.items():
+        if os.environ.get(key) != val:
+            os.environ[key] = val
+
+
+def _restore_saved_module(name: str, previous: ModuleType | None) -> None:
+    if previous is None:
+        sys.modules.pop(name, None)
+    else:
+        sys.modules[name] = previous
+
+
+def _restore_modules(
+    saved: dict[str, ModuleType | None], loaded: list[str]
+) -> None:
+    for name in loaded:
+        sys.modules.pop(name, None)
+    for name, previous in saved.items():
+        _restore_saved_module(name, previous)
+
+
+def _make_stub(name: str, attrs: dict[str, object]) -> ModuleType:
+    mod = ModuleType(name)
+    for key, val in attrs.items():
+        setattr(mod, key, val)
+    return mod
+
+
+def _build_stub_modules() -> dict[str, ModuleType]:
+    pinned = {"model_inventory_sha256": INVENTORY_SHA, "model_revision": MODEL_REV}
+    build_rel = _make_stub(
+        "vip_runtime.build_release", {"build_release": _deny("build_release")}
+    )
+    rt_rel = _make_stub(
+        "vip_runtime.runtime_release",
+        {
+            k: _deny(f"runtime_release.{k}")
+            for k in (
+                "_locked_dependencies",
+                "_validate_python",
+                "activate_release",
+                "resolve_current",
+                "resolve_release",
+            )
+        },
+    )
+    launch = _make_stub("vip_runtime.launch", {"verify_delivery": _deny("verify")})
+    loader = _make_stub(
+        "vip_fvs.eg2_model_loader",
+        {"verify_eg2_artifact_inventory": _deny("verify_eg2_artifact_inventory")},
+    )
+    identity = _make_stub("vip_fvs.eg2_candidate_identity", {"_PINNED_MODEL": pinned})
+    settings = _make_stub("vip_fvs.portable_settings", {"main": _deny("settings.main")})
+    mspace = _make_stub(
+        "persistent_local_index.model_space", {"canonical_json": _canonical_json}
+    )
+    return {
+        "vip_runtime": _make_stub(
+            "vip_runtime",
+            {"build_release": build_rel, "runtime_release": rt_rel, "launch": launch},
+        ),
+        "vip_runtime.build_release": build_rel,
+        "vip_runtime.runtime_release": rt_rel,
+        "vip_runtime.launch": launch,
+        "vip_fvs": _make_stub(
+            "vip_fvs",
+            {
+                "eg2_model_loader": loader,
+                "eg2_candidate_identity": identity,
+                "portable_settings": settings,
+            },
+        ),
+        "vip_fvs.eg2_model_loader": loader,
+        "vip_fvs.eg2_candidate_identity": identity,
+        "vip_fvs.portable_settings": settings,
+        "persistent_local_index": _make_stub(
+            "persistent_local_index", {"model_space": mspace}
+        ),
+        "persistent_local_index.model_space": mspace,
+    }
+
+
+def _make_inert_tools(base: Path) -> dict[str, str]:
+    tools_dir = base / "tools"
     tools_dir.mkdir(parents=True, exist_ok=True)
-    resolved = {}
+    tools: dict[str, str] = {}
     for name in ("ffmpeg", "ffprobe", "xcrun", "codesign"):
         tool = tools_dir / name
-        tool.write_text(f"#!/bin/sh\necho {name}\n", encoding="utf-8")
-        tool.chmod(0o755)
-        resolved[name] = str(tool.resolve(strict=True))
-    return resolved
-
-
-def _patch_preflight_env(monkeypatch, tmp_path: Path):
-    tools = _make_fake_tools(tmp_path)
-    inventory = {"model": "eg2", "files": ["weights.bin"]}
-    expected_sha = hashlib.sha256(
-        model_space.canonical_json(inventory).encode()
-    ).hexdigest()
-    monkeypatch.setattr(vip_setup_mac.platform, "system", lambda: "Darwin")
-    monkeypatch.setattr(vip_setup_mac.platform, "machine", lambda: "arm64")
-    monkeypatch.setattr(vip_setup_mac.sys, "version_info", (3, 13, 2, "final", 0))
-    monkeypatch.setattr(
-        vip_setup_mac,
-        "git",
-        lambda *args: COMMIT if args == ("rev-parse", "HEAD") else "",
-    )
-    monkeypatch.setattr(runtime_release, "_locked_dependencies", lambda repo: {})
-    monkeypatch.setattr(runtime_release, "_validate_python", lambda *a: None)
-    monkeypatch.setattr(
-        eg2_loader, "verify_eg2_artifact_inventory", lambda m: inventory
-    )
-    monkeypatch.setitem(
-        eg2_identity._PINNED_MODEL, "model_inventory_sha256", expected_sha
-    )
-    monkeypatch.setattr(vip_setup_mac.shutil, "which", lambda name: tools.get(name))
+        tool.write_bytes(f"inert-{name}-fixture\n".encode("utf-8"))
+        tool.chmod(0o600)
+        tools[name] = str(tool.resolve(strict=True))
     return tools
 
 
-def test_preflight_happy_path(monkeypatch, tmp_path):
-    tools = _patch_preflight_env(monkeypatch, tmp_path)
-    commands: list[list[str]] = []
-
-    def fake_run(cmd, **kwargs):
-        commands.append(cmd)
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(vip_setup_mac.subprocess, "run", fake_run)
-    got_tools, revision = vip_setup_mac.preflight(tmp_path / "model", COMMIT)
-    assert got_tools == tools
-    assert revision == eg2_identity._PINNED_MODEL["model_revision"]
-    assert commands == [
-        [tools["ffmpeg"], "-version"],
-        [tools["ffprobe"], "-version"],
-        [tools["xcrun"], "swift", "--version"],
-    ]
+def _deny_host_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
+    for attr in ("run", "Popen", "check_output", "check_call", "call"):
+        monkeypatch.setattr(subprocess, attr, _deny(f"subprocess.{attr}"))
+    for attr in ("system", "popen"):
+        monkeypatch.setattr(os, attr, _deny(f"os.{attr}"))
+    monkeypatch.setattr(socket, "socket", _deny("socket.socket"))
+    monkeypatch.setattr(socket, "create_connection", _deny("socket.create_connection"))
+    monkeypatch.setattr(urllib.request, "urlopen", _deny("urllib.request.urlopen"))
+    monkeypatch.setattr(shutil, "which", _deny("shutil.which"))
 
 
-@pytest.mark.parametrize(
-    ("attr", "value"),
-    [
-        ("system", lambda: "Linux"),
-        ("machine", lambda: "x86_64"),
-        ("version_info", (3, 12, 0, "final", 0)),
-    ],
-)
-def test_preflight_rejects_wrong_platform(monkeypatch, tmp_path, attr, value):
-    _patch_preflight_env(monkeypatch, tmp_path)
-    target = vip_setup_mac.sys if attr == "version_info" else vip_setup_mac.platform
-    monkeypatch.setattr(target, attr, value)
-    with pytest.raises(SystemExit, match="arm64 Python 3.13"):
-        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+def _install_stub_modules(
+    stubs: dict[str, ModuleType],
+) -> dict[str, ModuleType | None]:
+    saved = {name: sys.modules.get(name) for name in stubs}
+    for name, mod in stubs.items():
+        sys.modules[name] = mod
+    return saved
 
 
-@pytest.mark.parametrize(
-    ("head_sha", "porcelain"),
-    [(COMMIT, " M scripts/vip_setup_mac.py"), ("c" * 40, "")],
-)
-def test_preflight_rejects_dirty_or_mismatched_git(
-    monkeypatch, tmp_path, head_sha, porcelain
-):
-    _patch_preflight_env(monkeypatch, tmp_path)
-    monkeypatch.setattr(
-        vip_setup_mac,
-        "git",
-        lambda *args: head_sha if args == ("rev-parse", "HEAD") else porcelain,
+@dataclass
+class IsolationHarness:
+    base: Path
+    home: Path
+    dummy_python: Path
+    tools: dict[str, str]
+    monkeypatch: pytest.MonkeyPatch
+    stubs: dict[str, ModuleType]
+    events: list[tuple[str, object]] = field(default_factory=list)
+    loaded_names: list[str] = field(default_factory=list)
+
+    def load_script(self, rel_path: str, mod_name: str) -> ModuleType:
+        spec = importlib.util.spec_from_file_location(mod_name, REPO_ROOT / rel_path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        self.loaded_names.append(mod_name)
+        spec.loader.exec_module(module)
+        return module
+
+    def load_storage_start(
+        self, workspace: Path, release_dir: str, sha256: str
+    ) -> ModuleType:
+        storage = workspace / "storage"
+        storage.mkdir(parents=True, exist_ok=True)
+        start_py = storage / "start.py"
+        shutil.copyfile(REPO_ROOT / "scripts/vip_storage_start.py", start_py)
+        pin = {"directory": release_dir, "sha256": sha256}
+        (storage / "release.json").write_text(json.dumps(pin), encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("vip_storage_start_iso", start_py)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        self.loaded_names.append("vip_storage_start_iso")
+        spec.loader.exec_module(module)
+        return module
+
+
+@pytest.fixture
+def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    base = tmp_path.resolve()
+    home = base / "home"
+    home.mkdir()
+    dummy_python = base / "dummy-python"
+    dummy_python.write_bytes(b"inert-python-interpreter\n")
+    dummy_python.chmod(0o600)
+    tools = _make_inert_tools(base)
+
+    saved_path, saved_argv = list(sys.path), list(sys.argv)
+    saved_umask = os.umask(0o022)
+    os.umask(saved_umask)
+    before_env = dict(os.environ)
+
+    stubs = _build_stub_modules()
+    saved_modules = _install_stub_modules(stubs)
+    _deny_host_boundaries(monkeypatch)
+    monkeypatch.setattr(sys, "executable", str(dummy_python))
+    os.environ["HOME"] = str(home)
+    for key in OFFLINE_ENV_KEYS:
+        os.environ.pop(key, None)
+
+    iso = IsolationHarness(
+        base=base,
+        home=home,
+        dummy_python=dummy_python,
+        tools=tools,
+        monkeypatch=monkeypatch,
+        stubs=stubs,
     )
-    with pytest.raises(SystemExit, match="clean checkout"):
-        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+    try:
+        yield iso
+    finally:
+        sys.path[:] = saved_path
+        sys.argv[:] = saved_argv
+        os.umask(saved_umask)
+        _restore_modules(saved_modules, iso.loaded_names)
+        _pop_added_env(before_env)
+        _restore_changed_env(before_env)
 
 
-def test_preflight_rejects_unverified_inventory(monkeypatch, tmp_path):
-    _patch_preflight_env(monkeypatch, tmp_path)
-    monkeypatch.setitem(eg2_identity._PINNED_MODEL, "model_inventory_sha256", "0" * 64)
-    with pytest.raises(SystemExit, match="UNVERIFIED_EG2_INVENTORY"):
-        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+def _patch_apple_host(harness: IsolationHarness) -> None:
+    harness.monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    harness.monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    harness.monkeypatch.setattr(sys, "version_info", (3, 13, 2, "final", 0))
 
 
-def test_preflight_rejects_missing_tool(monkeypatch, tmp_path):
-    tools = _patch_preflight_env(monkeypatch, tmp_path)
-    tools.pop("codesign")
-    with pytest.raises(SystemExit, match="Missing codesign"):
-        vip_setup_mac.preflight(tmp_path / "model", COMMIT)
+def _patch_git_spy(harness: IsolationHarness, head_sha: str, porcelain: str) -> None:
+    responses = {
+        ("git", "rev-parse", "HEAD"): head_sha + "\n",
+        ("git", "status", "--porcelain", "--untracked-files=normal"): porcelain,
+        ("git", "rev-parse", "HEAD^{tree}"): TREE + "\n",
+    }
+
+    def fake_check_output(cmd: list[str], **kwargs: object) -> str:
+        harness.events.append(("git", (list(cmd), kwargs.get("cwd"))))
+        key = tuple(cmd)
+        assert key in responses, f"Unexpected git command: {cmd!r}"
+        return responses[key]
+
+    harness.monkeypatch.setattr(subprocess, "check_output", fake_check_output)
 
 
-def _fake_build_release(repo, commit, tree, stage):
-    stage.mkdir(parents=True, exist_ok=True)
-    (stage / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+def _record_event(
+    harness: IsolationHarness, name: str, payload: object, result: object = None
+) -> object:
+    harness.events.append((name, payload))
+    return result
 
 
-def _fake_activate_release(root, stage, python_executable):
-    release = root / "runtime/releases/rel-001"
-    stage.rename(release)
-    return release
+def _patch_preflight_spies(
+    harness: IsolationHarness,
+    *,
+    inventory: dict[str, object] | None = None,
+    tools: dict[str, str] | None = None,
+) -> None:
+    _patch_apple_host(harness)
+    _patch_git_spy(harness, COMMIT, "")
+    rt_rel = harness.stubs["vip_runtime.runtime_release"]
+    loader = harness.stubs["vip_fvs.eg2_model_loader"]
+    inv = INVENTORY if inventory is None else inventory
+    harness.monkeypatch.setattr(
+        rt_rel,
+        "_locked_dependencies",
+        lambda repo: _record_event(harness, "locked_deps", repo, ["dep-lock"]),
+    )
+    harness.monkeypatch.setattr(
+        rt_rel,
+        "_validate_python",
+        lambda exe, _env, deps: _record_event(harness, "validate_python", (exe, deps)),
+    )
+    harness.monkeypatch.setattr(
+        loader,
+        "verify_eg2_artifact_inventory",
+        lambda model: _record_event(harness, "verify_inventory", model, inv),
+    )
+    if tools is not None:
+        harness.monkeypatch.setattr(
+            shutil,
+            "which",
+            lambda name: _record_event(harness, "which", name, tools.get(name)),
+        )
 
 
-def _make_install_runner(probe_result):
-    def fake_run(cmd, **kwargs):
-        if str(cmd[0]) == "/bin/sh":
+def _make_fake_build(harness: IsolationHarness):
+    def fake_build(repo: Path, commit: str, tree: str, stage: Path) -> None:
+        harness.events.append(("build_release", (repo, commit, tree, stage)))
+        stage.mkdir(parents=True, exist_ok=True)
+        (stage / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+
+    return fake_build
+
+
+def _make_fake_activate(harness: IsolationHarness):
+    def fake_activate(root: Path, stage: Path, *, python_executable: Path) -> Path:
+        harness.events.append(("activate_release", (root, stage, python_executable)))
+        release = root / "runtime/releases/rel-001"
+        stage.rename(release)
+        return release
+
+    return fake_activate
+
+
+def _make_install_runner(
+    harness: IsolationHarness, probe_result: SimpleNamespace, allow_app_build: bool
+):
+    def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+        harness.events.append(("subprocess.run", (list(cmd), kwargs)))
+        if cmd[0] == "/bin/sh":
+            assert allow_app_build, "build_app.sh must not run after probe failure"
             out_dir = Path(cmd[cmd.index("--out") + 1])
             (out_dir / "VIPDesktop.app").mkdir()
             return SimpleNamespace(returncode=0, stdout="", stderr="")
@@ -169,228 +344,460 @@ def _make_install_runner(probe_result):
     return fake_run
 
 
-def _patch_install_deps(monkeypatch, probe_result):
-    monkeypatch.setattr(vip_setup_mac, "git", lambda *args: TREE)
-    monkeypatch.setattr(build_release_mod, "build_release", _fake_build_release)
-    monkeypatch.setattr(runtime_release, "activate_release", _fake_activate_release)
-    monkeypatch.setattr(runtime_release, "resolve_current", lambda root: root / "cur")
-    monkeypatch.setattr(launch_mod, "verify_delivery", lambda root, rel, cur: None)
-    monkeypatch.setattr(
-        vip_setup_mac.subprocess, "run", _make_install_runner(probe_result)
+def _patch_install_spies(
+    harness: IsolationHarness,
+    probe_result: SimpleNamespace,
+    *,
+    allow_app_build: bool = True,
+) -> None:
+    _patch_git_spy(harness, COMMIT, "")
+    build_mod = harness.stubs["vip_runtime.build_release"]
+    rt_rel = harness.stubs["vip_runtime.runtime_release"]
+    launch_mod = harness.stubs["vip_runtime.launch"]
+    harness.monkeypatch.setattr(build_mod, "build_release", _make_fake_build(harness))
+    harness.monkeypatch.setattr(
+        rt_rel, "activate_release", _make_fake_activate(harness)
     )
-    return hashlib.sha256(MANIFEST_BYTES).hexdigest()
+    harness.monkeypatch.setattr(
+        rt_rel,
+        "resolve_current",
+        lambda root: _record_event(
+            harness, "resolve_current", root, root / "runtime/current"
+        ),
+    )
+    harness.monkeypatch.setattr(
+        launch_mod,
+        "verify_delivery",
+        lambda root, rel, cur: _record_event(
+            harness, "verify_delivery", (root, rel, cur)
+        ),
+    )
+    harness.monkeypatch.setattr(
+        subprocess, "run", _make_install_runner(harness, probe_result, allow_app_build)
+    )
 
 
-def test_install_creates_workspace_files_and_permissions(
-    monkeypatch, tmp_path, capsys
-):
-    base = tmp_path.resolve()
-    tools = _make_fake_tools(base)
-    manifest_sha = _patch_install_deps(
-        monkeypatch, SimpleNamespace(returncode=0, stdout='{"readers": []}', stderr="")
-    )
-    workspace = base / "workspace"
-    args = SimpleNamespace(
-        workspace=workspace,
-        commit=COMMIT,
-        model=base / "model",
-        visual=True,
-        collections=True,
-    )
-    vip_setup_mac.install(args, tools, "rev-123")
-
+def _assert_install_pins_and_modes(
+    harness: IsolationHarness, workspace: Path, visual: bool, collections: bool
+) -> None:
     runtime_cfg = json.loads((workspace / "config/runtime.json").read_text())
-    assert runtime_cfg["python_executable"] == sys.executable
+    assert runtime_cfg["python_executable"] == str(harness.dummy_python)
     assert runtime_cfg["authority"] == "PERSONAL_LOCAL"
-    assert runtime_cfg["allow_mcp_frame_disclosure"] is True
-    assert runtime_cfg["delivery_pins"]["manifest"] == manifest_sha
-    assert (workspace / "config/python-executable").read_text() == sys.executable + "\n"
+    assert runtime_cfg["allowed_root"] is None
+    assert runtime_cfg["allow_mcp_frame_disclosure"] is visual
+    assert runtime_cfg["delivery_pins"] == {
+        "python": _sha256_file(harness.dummy_python),
+        "ffmpeg": _sha256_file(Path(harness.tools["ffmpeg"])),
+        "ffprobe": _sha256_file(Path(harness.tools["ffprobe"])),
+        "manifest": MANIFEST_SHA,
+    }
     assert json.loads((workspace / "config/management.json").read_text()) == {
-        "collection_read": True,
-        "session_capabilities": {"allow_collection_read": True},
+        "collection_read": collections,
+        "session_capabilities": {"allow_collection_read": collections},
+    }
+    assert (workspace / "config/python-executable").read_text() == (
+        f"{harness.dummy_python}\n"
+    )
+    assert json.loads((workspace / "storage/release.json").read_text()) == {
+        "directory": "rel-001",
+        "sha256": MANIFEST_SHA,
     }
     assert (workspace / "storage/start.py").read_bytes() == (
         REPO_ROOT / "scripts/vip_storage_start.py"
     ).read_bytes()
-    assert json.loads((workspace / "storage/release.json").read_text()) == {
-        "directory": "rel-001",
-        "sha256": manifest_sha,
-    }
-    launcher = workspace / "vip-mcp.sh"
-    assert launcher.stat().st_mode & 0o777 == 0o700
-    assert "personal-mcp" in launcher.read_text()
-    assert (workspace / "personal").stat().st_mode & 0o777 == 0o700
+    assert stat.S_IMODE(workspace.stat().st_mode) == 0o700
+    assert stat.S_IMODE((workspace / "vip-mcp.sh").stat().st_mode) == 0o700
+    assert stat.S_IMODE((workspace / "personal").stat().st_mode) == 0o700
     assert (workspace / "VIP Discovery.app").is_dir()
+
+
+# --- scripts/vip_setup_mac.py: preflight() ---
+
+
+def test_preflight_happy_path_and_ordered_spies(harness: IsolationHarness) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    _patch_preflight_spies(harness, tools=harness.tools)
+    model_dir = harness.base / "model"
+    model_dir.mkdir()
+    harness.monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: _record_event(
+            harness, "subprocess.run", (list(cmd), kw), SimpleNamespace(returncode=0)
+        ),
+    )
+
+    got_tools, revision = setup.preflight(model_dir, COMMIT)
+
+    assert got_tools == harness.tools
+    assert revision == MODEL_REV
+    assert [name for name, _ in harness.events] == [
+        "git", "git", "locked_deps", "validate_python", "verify_inventory",
+        "which", "which", "which", "which",
+        "subprocess.run", "subprocess.run", "subprocess.run",
+    ]
+    probe_cmds = [p[0] for n, p in harness.events if n == "subprocess.run"]
+    assert probe_cmds == [
+        [harness.tools["ffmpeg"], "-version"],
+        [harness.tools["ffprobe"], "-version"],
+        [harness.tools["xcrun"], "swift", "--version"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("target_name", "attr", "value"),
+    [
+        ("platform", "system", lambda: "Linux"),
+        ("platform", "machine", lambda: "x86_64"),
+        ("sys", "version_info", (3, 12, 0, "final", 0)),
+    ],
+)
+def test_preflight_early_refusal_wrong_platform(
+    harness: IsolationHarness, target_name: str, attr: str, value: object
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    _patch_apple_host(harness)
+    harness.monkeypatch.setattr(sys if target_name == "sys" else platform, attr, value)
+
+    with pytest.raises(SystemExit, match="arm64 Python 3.13"):
+        setup.preflight(harness.base / "model", COMMIT)
+    assert harness.events == []
+
+
+@pytest.mark.parametrize(
+    ("head_sha", "porcelain", "expected_git_calls"),
+    [("c" * 40, "", 1), (COMMIT, " M scripts/vip_setup_mac.py\n", 2)],
+)
+def test_preflight_early_refusal_commit_and_dirty_tree(
+    harness: IsolationHarness, head_sha: str, porcelain: str, expected_git_calls: int
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    _patch_apple_host(harness)
+    _patch_git_spy(harness, head_sha, porcelain)
+
+    with pytest.raises(SystemExit, match="clean checkout"):
+        setup.preflight(harness.base / "model", COMMIT)
+    assert len(harness.events) == expected_git_calls
+    assert all(name == "git" for name, _ in harness.events)
+
+
+def test_preflight_early_refusal_unverified_inventory(
+    harness: IsolationHarness,
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    _patch_preflight_spies(harness, inventory={"tampered": "0" * 64})
+
+    with pytest.raises(SystemExit, match="UNVERIFIED_EG2_INVENTORY"):
+        setup.preflight(harness.base / "model", COMMIT)
+    assert [n for n, _ in harness.events] == [
+        "git", "git", "locked_deps", "validate_python", "verify_inventory"
+    ]
+
+
+@pytest.mark.parametrize("missing_tool", ["ffmpeg", "ffprobe", "xcrun", "codesign"])
+def test_preflight_early_refusal_missing_tool(
+    harness: IsolationHarness, missing_tool: str
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    partial = {k: v for k, v in harness.tools.items() if k != missing_tool}
+    _patch_preflight_spies(harness, tools=partial)
+
+    with pytest.raises(SystemExit, match=f"Missing {missing_tool}"):
+        setup.preflight(harness.base / "model", COMMIT)
+    assert all(name != "subprocess.run" for name, _ in harness.events)
+
+
+# --- scripts/vip_setup_mac.py: main() & install() ---
+
+
+def test_setup_main_defaults_without_install_flag(
+    harness: IsolationHarness, capsys: pytest.CaptureFixture[str]
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    model_dir = harness.base / "model"
+    model_dir.mkdir()
+    _patch_preflight_spies(harness, tools=harness.tools)
+    harness.monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: _record_event(
+            harness, "probe", list(cmd), SimpleNamespace(returncode=0)
+        ),
+    )
+    sys.argv[:] = ["vip_setup_mac.py", "--commit", COMMIT, "--model", str(model_dir)]
+
+    setup.main()
+
+    assert capsys.readouterr().out.strip() == f"Preflight verified {MODEL_REV}"
+    assert not (harness.home / "VIP-Discovery").exists()
+
+
+def test_setup_main_install_defaults_opt_ins_off(
+    harness: IsolationHarness, capsys: pytest.CaptureFixture[str]
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    model_dir = harness.base / "model"
+    model_dir.mkdir()
+    workspace = harness.base / "cli-workspace"
+    _patch_preflight_spies(harness, tools=harness.tools)
+    _patch_install_spies(
+        harness, SimpleNamespace(returncode=0, stdout='{"readers": []}', stderr="")
+    )
+    sys.argv[:] = [
+        "vip_setup_mac.py", "--commit", COMMIT, "--model", str(model_dir),
+        "--workspace", str(workspace), "--install",
+    ]
+
+    setup.main()
+
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[0] == f"Preflight verified {MODEL_REV}"
+    assert json.loads(lines[1])["workspace"] == str(workspace)
+    _assert_install_pins_and_modes(harness, workspace, False, False)
+
+
+@pytest.mark.parametrize(
+    ("visual", "collections"),
+    [(False, False), (True, False), (False, True), (True, True)],
+)
+def test_install_independent_opt_ins_pins_modes_and_order(
+    harness: IsolationHarness,
+    capsys: pytest.CaptureFixture[str],
+    visual: bool,
+    collections: bool,
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    workspace, model_dir = harness.base / "workspace", harness.base / "model"
+    model_dir.mkdir()
+    _patch_install_spies(
+        harness, SimpleNamespace(returncode=0, stdout='{"readers": []}', stderr="")
+    )
+    args = SimpleNamespace(
+        workspace=workspace, commit=COMMIT, model=model_dir,
+        visual=visual, collections=collections,
+    )
+
+    setup.install(args, harness.tools, MODEL_REV)
+
+    _assert_install_pins_and_modes(harness, workspace, visual, collections)
     assert json.loads(capsys.readouterr().out) == {
         "workspace": str(workspace),
         "release": "rel-001",
-        "mcp": str(launcher),
+        "mcp": str(workspace / "vip-mcp.sh"),
         "desktop": str(workspace / "VIP Discovery.app"),
     }
+    assert [name for name, _ in harness.events] == [
+        "git", "build_release", "activate_release", "resolve_current",
+        "verify_delivery", "subprocess.run", "subprocess.run",
+    ]
+    probe_cmd, probe_kw = harness.events[5][1]
+    assert probe_cmd == [
+        str(harness.dummy_python), "-I", "-B", str(workspace / "storage/start.py")
+    ]
+    assert probe_kw["input"] == '{"action":"status"}'
 
 
-def test_install_rejects_existing_or_symlinked_workspace(tmp_path):
-    base = tmp_path.resolve()
-    existing = base / "existing"
-    existing.mkdir()
-    real_dir = base / "real"
+@pytest.mark.parametrize(
+    "case", ["existing", "symlink_target", "symlink_parent", "symlink_grandparent"]
+)
+def test_install_early_refusal_existing_and_symlink_ancestors(
+    harness: IsolationHarness, case: str
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    real_dir = harness.base / "real"
     real_dir.mkdir()
-    link = base / "link"
-    link.symlink_to(real_dir)
-    for bad_workspace in (existing, link, link / "child"):
-        args = SimpleNamespace(
-            workspace=bad_workspace,
-            commit=COMMIT,
-            model=base / "model",
-            visual=False,
-            collections=False,
-        )
-        with pytest.raises(SystemExit, match="without symlinks"):
-            vip_setup_mac.install(args, {}, "rev-123")
-
-
-def test_install_rejects_failed_storage_probe(monkeypatch, tmp_path):
-    base = tmp_path.resolve()
-    tools = _make_fake_tools(base)
-    _patch_install_deps(
-        monkeypatch, SimpleNamespace(returncode=1, stdout="", stderr="probe boom")
-    )
+    sentinel = real_dir / "sentinel.txt"
+    sentinel.write_bytes(b"untouched-sentinel")
+    link = harness.base / "link"
+    link.symlink_to(real_dir, target_is_directory=True)
+    candidates = {
+        "existing": real_dir,
+        "symlink_target": link,
+        "symlink_parent": link / "child",
+        "symlink_grandparent": link / "nested/child",
+    }
     args = SimpleNamespace(
-        workspace=base / "workspace",
-        commit=COMMIT,
-        model=base / "model",
-        visual=False,
-        collections=False,
+        workspace=candidates[case], commit=COMMIT, model=harness.base / "model",
+        visual=False, collections=False,
     )
-    with pytest.raises(SystemExit, match="Storage probe failed: probe boom"):
-        vip_setup_mac.install(args, tools, "rev-123")
+
+    with pytest.raises(SystemExit, match="without symlinks"):
+        setup.install(args, harness.tools, MODEL_REV)
+
+    assert harness.events == []
+    assert sentinel.read_bytes() == b"untouched-sentinel"
+    assert not (real_dir / "config").exists()
 
 
-def _load_copied_storage_start(workspace: Path, release_dir: str, sha256: str):
-    storage = workspace / "storage"
-    storage.mkdir(parents=True, exist_ok=True)
-    start_py = storage / "start.py"
-    shutil.copyfile(REPO_ROOT / "scripts/vip_storage_start.py", start_py)
-    (storage / "release.json").write_text(
-        json.dumps({"directory": release_dir, "sha256": sha256}), encoding="utf-8"
+@pytest.mark.parametrize(
+    "probe_spec",
+    [
+        (1, "", "probe boom", "Storage probe failed: probe boom"),
+        (0, '{"readers": ["unexpected"]}', "bad", "Storage probe failed: bad"),
+    ],
+)
+def test_install_rejects_nonzero_and_unexpected_reader_probe(
+    harness: IsolationHarness, probe_spec: tuple[int, str, str, str]
+) -> None:
+    setup = harness.load_script("scripts/vip_setup_mac.py", "vip_setup_mac_iso")
+    workspace = harness.base / "workspace"
+    returncode, stdout, stderr, expected_msg = probe_spec
+    probe_fail = SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+    _patch_install_spies(harness, probe_fail, allow_app_build=False)
+    args = SimpleNamespace(
+        workspace=workspace, commit=COMMIT, model=harness.base / "model",
+        visual=False, collections=False,
     )
-    spec = importlib.util.spec_from_file_location("vip_storage_start_test", start_py)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+
+    with pytest.raises(SystemExit, match=expected_msg):
+        setup.install(args, harness.tools, MODEL_REV)
+
+    assert [name for name, _ in harness.events].count("subprocess.run") == 1
+    assert not (workspace / "VIP Discovery.app").exists()
 
 
-def test_storage_start_rejects_path_escape_and_bad_sha(tmp_path):
-    workspace = tmp_path.resolve()
-    releases = workspace / "runtime/releases"
-    releases.mkdir(parents=True)
+# --- scripts/vip_storage_start.py: main() ---
+
+
+def test_storage_start_rejects_valid_digest_path_traversal(
+    harness: IsolationHarness,
+) -> None:
+    workspace = harness.base / "ws-traversal"
+    (workspace / "runtime/releases").mkdir(parents=True)
     escaped = workspace / "runtime/escaped"
     escaped.mkdir()
-    manifest = b'{"release": "escaped"}'
-    (escaped / "release-manifest.json").write_bytes(manifest)
-    good_sha = hashlib.sha256(manifest).hexdigest()
+    escaped_manifest = b'{"release": "escaped"}'
+    (escaped / "release-manifest.json").write_bytes(escaped_manifest)
+    valid_sha = hashlib.sha256(escaped_manifest).hexdigest()
+    mod = harness.load_storage_start(workspace, "../escaped", valid_sha)
 
-    escape_mod = _load_copied_storage_start(workspace, "../escaped", good_sha)
     with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
-        escape_mod.main()
+        mod.main()
+    assert harness.events == []
 
-    rel = releases / "rel-1"
-    rel.mkdir()
-    (rel / "release-manifest.json").write_bytes(manifest)
-    bad_sha_mod = _load_copied_storage_start(workspace, "rel-1", "0" * 64)
+
+def test_storage_start_rejects_bad_manifest_digest(harness: IsolationHarness) -> None:
+    workspace = harness.base / "ws-digest"
+    rel = workspace / "runtime/releases/rel-1"
+    rel.mkdir(parents=True)
+    (rel / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+    mod = harness.load_storage_start(workspace, "rel-1", "0" * 64)
+
     with pytest.raises(RuntimeError, match="STORAGE_RELEASE_MISMATCH"):
-        bad_sha_mod.main()
+        mod.main()
+    assert harness.events == []
 
 
-def test_storage_start_rejects_interpreter_mismatch(monkeypatch, tmp_path):
-    workspace = tmp_path.resolve()
+def test_storage_start_rejects_interpreter_mismatch(harness: IsolationHarness) -> None:
+    workspace = harness.base / "ws-interp"
     rel = workspace / "runtime/releases/rel-1"
     (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
-    mod = _load_copied_storage_start(
-        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
-    )
+    (rel / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+    mod = harness.load_storage_start(workspace, "rel-1", MANIFEST_SHA)
     server = SimpleNamespace(
-        python_executable=Path("/nonexistent/python3"),
+        python_executable=harness.base / "other-python",
         application_path=rel / "application",
     )
-    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
+    rt_rel = harness.stubs["vip_runtime.runtime_release"]
+    harness.monkeypatch.setattr(
+        rt_rel,
+        "resolve_release",
+        lambda ws, r: _record_event(harness, "resolve_release", (ws, r), server),
+    )
+
     with pytest.raises(RuntimeError, match="STORAGE_INTERPRETER_MISMATCH"):
         mod.main()
 
+    assert harness.events == [("resolve_release", (workspace, rel))]
+    for key in OFFLINE_ENV_KEYS:
+        assert key not in os.environ
 
-def test_storage_start_sets_env_and_invokes_settings_main(monkeypatch, tmp_path):
-    workspace = tmp_path.resolve()
+
+def test_storage_start_forces_offline_env_and_dispatches_settings(
+    harness: IsolationHarness,
+) -> None:
+    workspace = harness.base / "ws-ok"
     rel = workspace / "runtime/releases/rel-1"
     (rel / "launchers").mkdir(parents=True)
-    manifest = b'{"release": "rel-1"}'
-    (rel / "release-manifest.json").write_bytes(manifest)
-    mod = _load_copied_storage_start(
-        workspace, "rel-1", hashlib.sha256(manifest).hexdigest()
-    )
+    (rel / "release-manifest.json").write_bytes(MANIFEST_BYTES)
+    mod = harness.load_storage_start(workspace, "rel-1", MANIFEST_SHA)
     app_path = rel / "application"
     server = SimpleNamespace(
-        python_executable=Path(sys.executable), application_path=app_path
+        python_executable=harness.dummy_python, application_path=app_path
     )
-    monkeypatch.setattr(runtime_release, "resolve_release", lambda ws, r: server)
-    captured: dict[str, object] = {}
+    observed: dict[str, object] = {}
 
-    def fake_storage_main(ws):
-        captured["workspace"] = ws
-        captured["env"] = {
-            k: os.environ.get(k)
-            for k in ("VIP_WORKSPACE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
-        }
-        captured["sys_path_head"] = sys.path[:2]
+    def fake_resolve(ws: Path, release_path: Path) -> SimpleNamespace:
+        harness.events.append(("resolve_release", (ws, release_path)))
+        observed["launcher_on_path"] = sys.path[0] == str(rel / "launchers")
+        return server
 
-    monkeypatch.setattr(portable_settings, "main", fake_storage_main)
+    def fake_storage_main(ws: Path) -> None:
+        harness.events.append(("portable_settings.main", ws))
+        observed["env"] = {key: os.environ.get(key) for key in OFFLINE_ENV_KEYS}
+        observed["sys_path_head"] = list(sys.path[:2])
+
+    harness.monkeypatch.setattr(
+        harness.stubs["vip_runtime.runtime_release"], "resolve_release", fake_resolve
+    )
+    harness.monkeypatch.setattr(
+        harness.stubs["vip_fvs.portable_settings"], "main", fake_storage_main
+    )
+
     mod.main()
 
-    assert captured["workspace"] == workspace
-    assert captured["env"] == {
+    assert observed["launcher_on_path"] is True
+    assert observed["env"] == {
         "VIP_WORKSPACE": str(workspace),
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",
     }
-    assert captured["sys_path_head"] == [
-        str(app_path / "src"),
-        str(app_path / "experiments"),
+    assert observed["sys_path_head"] == [
+        str(app_path / "src"), str(app_path / "experiments")
+    ]
+    assert harness.events == [
+        ("resolve_release", (workspace, rel)),
+        ("portable_settings.main", workspace),
     ]
 
 
-def _make_backup_agent_inputs(tmp_path: Path):
-    vault = tmp_path / "vault_dir"
+# --- scripts/vip_backup_agent.py: main() ---
+
+
+def _make_backup_inputs(base: Path) -> dict[str, Path]:
+    vault = base / "vault_dir"
     vault.mkdir()
-    (vault / "vault").write_bytes(b"sqlite-placeholder")
-    state = tmp_path / "state"
+    (vault / "vault").write_bytes(b"inert-vault-marker")
+    state = base / "state"
     state.mkdir()
-    key = tmp_path / "publisher.key"
+    key = base / "publisher.key"
     key.write_bytes(b"k" * 32)
-    output = tmp_path / "local.vip.backup.home.plist"
-    return vault, state, key, output
+    return {
+        "vault": vault,
+        "state": state,
+        "key": key,
+        "output": base / "local.vip.backup.home.plist",
+    }
 
 
-def _backup_agent_argv(vault: Path, state: Path, key: Path, output: Path) -> list[str]:
+def _backup_argv(paths: dict[str, Path]) -> list[str]:
     return [
         "vip_backup_agent.py",
-        "--vault",
-        str(vault),
-        "--state",
-        str(state),
-        "--key",
-        str(key),
-        "--output",
-        str(output),
+        "--vault", str(paths["vault"]), "--state", str(paths["state"]),
+        "--key", str(paths["key"]), "--output", str(paths["output"]),
     ]
 
 
-def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
-    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
-    vip_backup_agent.main()
-    plist = plistlib.loads(output.read_bytes())
+def test_backup_agent_creates_inert_launch_agent_plist(
+    harness: IsolationHarness,
+) -> None:
+    agent = harness.load_script("scripts/vip_backup_agent.py", "vip_backup_agent_iso")
+    paths = _make_backup_inputs(harness.base)
+    sys.argv[:] = _backup_argv(paths)
+
+    agent.main()
+
+    plist = plistlib.loads(paths["output"].read_bytes())
     assert plist["Label"] == "local.vip.backup.home"
     assert plist["RunAtLoad"] is True
     assert plist["KeepAlive"] is True
@@ -399,55 +806,70 @@ def test_backup_agent_generates_valid_plist(monkeypatch, tmp_path):
     assert plist["Umask"] == 0o077
     assert plist["WorkingDirectory"] == str(REPO_ROOT)
     assert plist["ProgramArguments"] == [
-        sys.executable,
-        "-B",
-        "-s",
-        "-u",
-        "-m",
-        "vip_fvs.portable_backup",
-        "--vault",
-        str(vault.absolute()),
-        "watch",
-        "--state",
-        str(state.absolute()),
-        "--key",
-        str(key.absolute()),
+        str(harness.dummy_python), "-B", "-s", "-u", "-m", "vip_fvs.portable_backup",
+        "--vault", str(paths["vault"].absolute()), "watch",
+        "--state", str(paths["state"].absolute()),
+        "--key", str(paths["key"].absolute()),
     ]
     assert plist["EnvironmentVariables"]["PYTHONPATH"] == ":".join(
         str(REPO_ROOT / folder) for folder in ("src", "experiments", "scripts")
     )
+    assert harness.events == []
 
 
 @pytest.mark.parametrize(
     "bad_name", ["wrong.prefix.home.plist", "local.vip.backup.home.xml"]
 )
-def test_backup_agent_rejects_bad_plist_name(monkeypatch, tmp_path, bad_name):
-    vault, state, key, _ = _make_backup_agent_inputs(tmp_path)
-    argv = _backup_agent_argv(vault, state, key, tmp_path / bad_name)
-    monkeypatch.setattr(sys, "argv", argv)
+def test_backup_agent_rejects_invalid_plist_name(
+    harness: IsolationHarness, capsys: pytest.CaptureFixture[str], bad_name: str
+) -> None:
+    agent = harness.load_script("scripts/vip_backup_agent.py", "vip_backup_agent_iso")
+    paths = _make_backup_inputs(harness.base)
+    paths["output"] = harness.base / bad_name
+    sys.argv[:] = _backup_argv(paths)
+
     with pytest.raises(SystemExit) as exc:
-        vip_backup_agent.main()
+        agent.main()
+
     assert exc.value.code == 2
+    assert "local.vip.backup.<library>.plist" in capsys.readouterr().err
+    assert not paths["output"].exists()
+    assert harness.events == []
 
 
 @pytest.mark.parametrize("missing", ["vault", "state", "key"])
-def test_backup_agent_rejects_missing_paths(monkeypatch, tmp_path, missing):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
-    removals = {
-        "vault": lambda: (vault / "vault").unlink(),
-        "state": state.rmdir,
-        "key": key.unlink,
+def test_backup_agent_rejects_missing_inputs(
+    harness: IsolationHarness, capsys: pytest.CaptureFixture[str], missing: str
+) -> None:
+    agent = harness.load_script("scripts/vip_backup_agent.py", "vip_backup_agent_iso")
+    paths = _make_backup_inputs(harness.base)
+    removers = {
+        "vault": lambda: (paths["vault"] / "vault").unlink(),
+        "state": paths["state"].rmdir,
+        "key": paths["key"].unlink,
     }
-    removals[missing]()
-    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+    removers[missing]()
+    sys.argv[:] = _backup_argv(paths)
+
     with pytest.raises(SystemExit) as exc:
-        vip_backup_agent.main()
+        agent.main()
+
     assert exc.value.code == 2
+    assert "Missing vault, state or signing key" in capsys.readouterr().err
+    assert not paths["output"].exists()
+    assert harness.events == []
 
 
-def test_backup_agent_rejects_existing_output(monkeypatch, tmp_path):
-    vault, state, key, output = _make_backup_agent_inputs(tmp_path)
-    output.write_bytes(b"existing")
-    monkeypatch.setattr(sys, "argv", _backup_agent_argv(vault, state, key, output))
+def test_backup_agent_refuses_collision_without_modifying_sentinel(
+    harness: IsolationHarness,
+) -> None:
+    agent = harness.load_script("scripts/vip_backup_agent.py", "vip_backup_agent_iso")
+    paths = _make_backup_inputs(harness.base)
+    paths["output"].write_bytes(b"existing-plist-sentinel")
+    sys.argv[:] = _backup_argv(paths)
+
     with pytest.raises(FileExistsError):
-        vip_backup_agent.main()
+        agent.main()
+
+    assert paths["output"].read_bytes() == b"existing-plist-sentinel"
+    assert harness.events == []
