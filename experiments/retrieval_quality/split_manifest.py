@@ -107,11 +107,15 @@ def _component_assignments(rows, seed, kind):
     components = _components(rows)
     components.sort(key=lambda group: _digest({"seed": seed, "kind": kind, "members": sorted(group)}))
     target = max(1, round(len(rows) * 0.7)) if len(rows) > 1 else 1
-    assigned, group_ids, development_count = {}, {}, 0
-    for members in components:
-        allocation = "development" if development_count < target else "holdout"
+    assigned, group_ids, development_count, holdout_count = {}, {}, 0, 0
+    last_index = len(components) - 1
+    for index, members in enumerate(components):
+        reserve_holdout = len(components) >= 2 and index == last_index and holdout_count == 0
+        allocation = "holdout" if reserve_holdout or development_count >= target else "development"
         if allocation == "development":
             development_count += len(members)
+        else:
+            holdout_count += len(members)
         group_id = _opaque()
         for item in members:
             assigned[item] = allocation
@@ -237,7 +241,7 @@ def _relationship_members(edge, state):
     if not _valid_opaque_id(relation_id):
         raise ValueError(f"invalid opaque {state.section} relationship ID")
     _validate_relationship_member_ids(members, state)
-    return members
+    return relation_id, members
 
 
 def _validate_relationship_edge_fields(edge, expected, section):
@@ -253,12 +257,20 @@ def _validate_relationship_member_ids(members, state):
 
 
 def _join_relationship_members(relationships, state):
-    if not isinstance(relationships, list):
+    if not isinstance(relationships, list) or not relationships:
         raise ValueError(f"{state.section} relationship proof is missing")
+    seen_relation_ids: set[str] = set()
+    covered_items: set[str] = set()
     for edge in relationships:
-        members = _relationship_members(edge, state)
+        relation_id, members = _relationship_members(edge, state)
+        if relation_id in seen_relation_ids:
+            raise ValueError(f"duplicate {state.section} relationship ID")
+        seen_relation_ids.add(relation_id)
+        covered_items.update(members)
         for member in members[1:]:
             state.union_find.union(members[0], member)
+    if covered_items != state.item_ids:
+        raise ValueError(f"{state.section} relationship proof does not cover all assigned items")
 
 
 def _component_groups(state):
