@@ -566,7 +566,12 @@ class TestE12McpParityAndRefusalContracts:
             mcp_payload["hits"][0]["timebase_num"],
             mcp_payload["hits"][0]["timebase_den"],
         ) == (1, -1001, 1001, 1001, 30000)
-        assert all(h["evidence_class"] == "MATCHED" and h["binding_eligible"] is True for h in mcp_payload["hits"])
+        assert all(
+            h["evidence_class"] == "MATCHED"
+            and h["binding_eligible"] is False
+            and h["unique_occurrence"] is True
+            for h in mcp_payload["hits"]
+        )
 
         # 2) PersonalLocalLibrarySearchResult (B22) thawing + refusal parity without personal_local_search_transport
         class _DummySession(PersonalLocalLibrarySearchSession):

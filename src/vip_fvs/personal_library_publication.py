@@ -708,7 +708,7 @@ def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
+        unique_occurrence = (len(bindings) == 1)
         for binding in bindings:
             occ_id = binding["occurrence_id"]
             src_rev_id = binding["source_revision_id"]
@@ -730,7 +730,8 @@ def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
                 "source_revision_id": src_rev_id,
                 "source_sha256": inv.get("source_sha256", ""),
                 "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
+                "binding_eligible": False,
+                "unique_occurrence": unique_occurrence,
             }
             raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
     raw_hits.sort(key=lambda h: (

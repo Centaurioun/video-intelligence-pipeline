@@ -176,7 +176,8 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert "relative_path" not in res["hits"][1]
         assert hit["source_sha256"] == "2" * 64
         assert hit["evidence_class"] == "MATCHED"
-        assert hit["binding_eligible"] is True
+        assert hit["binding_eligible"] is False
+        assert hit["unique_occurrence"] is True
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
 
@@ -365,3 +366,40 @@ def test_library_management_dispatch_desktop_and_mcp_path_gating(path_gate_servi
         "private/family/clip-b.mp4",
     ]
     _assert_hits_omit_relative_path(mcp_allowed_compact)
+
+
+def test_ranked_windows_separates_binding_eligible_from_unique_occurrence():
+    from types import SimpleNamespace
+    from vip_fvs.personal_mcp_search import project_search_result
+
+    def _window(fp, ordinal, bindings):
+        return {
+            "window_fingerprint": fp, "expected_ordinal": ordinal, "stream_index": 0,
+            "start_pts": ordinal * 90, "end_pts_exclusive": (ordinal + 1) * 90,
+            "timebase_num": 1, "timebase_den": 30, "occurrence_bindings": bindings,
+        }
+
+    b1 = {"occurrence_id": "occ-1", "source_revision_id": "srev-1"}
+    b2 = {"occurrence_id": "occ-2", "source_revision_id": "srev-2"}
+    identity = SimpleNamespace(
+        video_generation_id="gen-1", video_revision_id="rev-1", video_space_id="space-1",
+        declared_inventory=(
+            {**b1, "source_sha256": "1" * 64},
+            {**b2, "source_sha256": "2" * 64},
+        ),
+        expected_coverage=(
+            _window("wf-single", 0, (b1,)),
+            _window("wf-shared", 1, (b1, b2)),
+        ),
+    )
+    hits = pub._ranked_windows(identity, np.array([0.9, 0.8], dtype=np.float32))
+    assert [(h["window_fingerprint"], h["evidence_class"], h["binding_eligible"], h["unique_occurrence"]) for h in hits] == [
+        ("wf-single", "MATCHED", False, True),
+        ("wf-shared", "MATCHED", False, False),
+        ("wf-shared", "MATCHED", False, False),
+    ]
+    ranked_hits, _ = pub._select_hits(hits, 3, "MOMENT")
+    projected = project_search_result({"hits": ranked_hits})["hits"]
+    assert [(h["binding_eligible"], h["unique_occurrence"]) for h in projected] == [
+        (False, True), (False, False), (False, False),
+    ]

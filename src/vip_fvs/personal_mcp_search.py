@@ -26,7 +26,7 @@ _COMPACT_FIELDS = (
 )
 _PUBLIC_HIT_FIELDS = _COMPACT_FIELDS + (
     "generation_id", "revision_id", "video_space_id",
-    "expected_ordinal", "vector_row_id", "source_sha256",
+    "expected_ordinal", "vector_row_id", "source_sha256", "unique_occurrence",
 )
 _LIST_ALLOWED_KEYS = frozenset({"limit", "cursor"})
 
