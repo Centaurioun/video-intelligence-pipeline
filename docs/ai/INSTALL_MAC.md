@@ -42,3 +42,32 @@ Append --visual and/or --collections to the install command only with the corres
 3. Verify library_list against the expected libraries. Run library_search in VIDEO and MOMENT modes, then restrict one query by library_id. For authorized images verify library_filmstrip and library_contact_sheet return image content. If collections are enabled, verify collection_list and collection_detail against the expected counts. Check source attribution without claiming original playback.
 4. If owner.log under personal shows WORKER_LOCK_BUSY, another workspace holds the Mac's model lock. Ask the operator to close that workspace's clients normally and wait for idle shutdown. Never force a lock or stop an unrelated process. Keep the desktop and MCP on one workspace.
 5. Report the checkout SHA, installation path, observed archive and collection counts, actual client results and any missing evidence. Exclude private search terms, keys and raw paths from shared logs.
+
+## Agent-assisted dependency setup on Apple silicon
+
+Run from the verified checkout with the user's approved Homebrew installation on PATH.
+Check the host first. The check needs Git, Xcode with Swift, codesign, FFmpeg,
+FFprobe, uv and native Python 3.13. It does not verify the model or release.
+
+```sh
+bash apps/macos/VIPModelGroup/Tools/dependencies.sh --check
+```
+
+For a **new** environment, when authorized to install dependencies, run the
+following instead of the manual venv and pip commands above. It installs missing
+FFmpeg or uv via existing Homebrew, lets uv provision Python 3.13, then installs
+the hash-locked model and MCP dependencies and checks dependency consistency.
+If Xcode or Homebrew is missing, request host setup first. Do not use sudo.
+Do not overwrite a working environment or update individual packages in place.
+
+```sh
+ENVROOT="$HOME/VIP-reader-runtime"
+bash apps/macos/VIPModelGroup/Tools/dependencies.sh --prepare "$ENVROOT/venv"
+PY="$ENVROOT/venv/bin/python"
+```
+
+Continue with the reader preflight above. This step installs no model weights
+and grants no library access. For a signed local desktop pair see
+[VIPModelGroup](../../apps/macos/VIPModelGroup/README.md). The Local launcher
+offers an interactive Homebrew install if FFmpeg or FFprobe cannot run.
+After changing any pinned binary, repeat release verification before launch.

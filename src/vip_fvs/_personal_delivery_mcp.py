@@ -131,6 +131,34 @@ def dispatch_personal_mcp_view(view, ids: list[str], ctx: McpDispatchContext):
     return result
 
 
+def build_main_session_policy(
+    workspace: Path,
+    state: Path,
+    allowed: Path | None,
+    allow_frames: bool,
+) -> PersonalMcpSessionPolicy:
+    """Build production PersonalMcpSessionPolicy for single-folder or no-root MCP."""
+    session_id = f"mcp-{uuid.uuid4().hex}"
+    if allowed is not None:
+        return PersonalMcpSessionPolicy(
+            session_id=session_id,
+            allowed_library_ids=frozenset(),
+            allowed_portable_library_ids=frozenset(),
+            allow_all_registered=True,
+            allow_frame_bytes=allow_frames,
+        )
+    from .portable_catalog import grants
+
+    reader_ids = grants(workspace)
+    return PersonalMcpSessionPolicy(
+        session_id=session_id,
+        allowed_library_ids=reader_ids,
+        allowed_portable_library_ids=reader_ids,
+        allow_all_registered=False,
+        allow_frame_bytes=allow_frames,
+    )
+
+
 def effective_personal_mcp_policy(service, session_policy):
     if session_policy is None:
         return PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
@@ -180,11 +208,25 @@ def _attach_management_if_allowed(handlers, service, policy) -> None:
     attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
 
 
+def _portable_shortlist_bindings(service, policy, keys, live_bindings):
+    if service.allowed is not None:
+        return {}
+    from .portable_catalog import get_reader
+
+    bindings = {}
+    for key in keys:
+        if key in live_bindings or not policy.allows_portable_library(key):
+            continue
+        reader = get_reader(service.state.parent, key)
+        if reader is not None and reader.search:
+            bindings[key] = reader
+    return bindings
+
+
 def _shortlist_bindings(service, policy, keys):
     """Snapshot only the requested grants, using a connection local to this call."""
     from contextlib import closing
     from .personal_library_registry import PersonalLibraryRegistry
-    from .portable_catalog import get_reader
 
     selected = {key for key in keys if policy.allows_library(key)}
     bindings = {}
@@ -196,11 +238,7 @@ def _shortlist_bindings(service, policy, keys):
                 binding = service._read_authorization_binding(item)
                 if binding is not None:
                     bindings[key] = tuple(binding)
-    if service.allowed is None:
-        for key in selected:
-            reader = get_reader(service.state.parent, key)
-            if reader is not None and reader.search:
-                bindings[key] = reader
+    bindings.update(_portable_shortlist_bindings(service, policy, keys, bindings))
     return bindings
 
 

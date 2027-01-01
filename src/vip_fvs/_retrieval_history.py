@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import copy
-from typing import Mapping
+from collections.abc import Iterator, Mapping, MutableMapping
 
 MAX_QUERY_HISTORY_PER_CANDIDATE = 32
+_DELETED = object()
 
 _PER_QUERY_METADATA_FIELDS = frozenset({
     "query_id",
@@ -24,6 +25,7 @@ _PER_QUERY_METADATA_FIELDS = frozenset({
     "processor_receipt",
     "processor_receipt_sha256",
     "artifact_sha256",
+    "receipt_sha256",
     "query_history",
     "retrieval_history_status",
 })
@@ -81,6 +83,7 @@ def _is_ambiguous_or_conflicting(
 ) -> bool:
     return (
         current.get("retrieval_history_status") == "AMBIGUOUS"
+        or incoming.get("retrieval_history_status") == "AMBIGUOUS"
         or not canonical_identity_matches(current, incoming)
     )
 
@@ -101,9 +104,12 @@ def merge_session_history_record(
     incoming: Mapping[str, object],
 ) -> dict[str, object]:
     """Merge a retrieval hit into session history; abstain only on canonical identity conflict."""
+    if incoming.get("retrieval_history_status") == "AMBIGUOUS":
+        return {"retrieval_history_status": "AMBIGUOUS"}
     if current is None:
         stored = dict(incoming)
         stored["query_history"] = (extract_query_entry(incoming),)
+        stored["retrieval_history_status"] = "MATCHED"
         return stored
     current = _retain_point_digest(current, incoming)
     incoming = _retain_point_digest(incoming, current)
@@ -111,6 +117,7 @@ def merge_session_history_record(
         return {"retrieval_history_status": "AMBIGUOUS"}
     merged = dict(incoming)
     merged["query_history"] = _append_bounded_query_history(current, incoming)
+    merged["retrieval_history_status"] = "MATCHED"
     return merged
 
 
@@ -180,3 +187,84 @@ def compose_resolver_history(
             ambiguous_keys.add(key)
         composed[key] = record
     return composed
+
+
+class SessionHistoryTransactionStore(MutableMapping[str, dict[str, object]]):
+    """Transactional MutableMapping overlay for server-managed session retrieval history."""
+
+    def __init__(self, backing: dict[str, dict[str, object]] | None = None) -> None:
+        self._committed: dict[str, dict[str, object]] = backing if backing is not None else {}
+        self._staged: dict[str, object] = {}
+        self._active = False
+
+    @property
+    def in_transaction(self) -> bool:
+        return self._active
+
+    def begin(self) -> None:
+        if self._active:
+            raise RuntimeError("SESSION_HISTORY_TRANSACTION_ALREADY_ACTIVE")
+        self._staged.clear()
+        self._active = True
+
+    def commit(self) -> None:
+        if not self._active:
+            return
+        for key, value in self._staged.items():
+            if value is _DELETED:
+                self._committed.pop(key, None)
+            elif isinstance(value, dict):
+                self._committed[key] = value
+        self._staged.clear()
+        self._active = False
+
+    def rollback(self) -> None:
+        self._staged.clear()
+        self._active = False
+
+    def clear(self) -> None:
+        self.rollback()
+        self._committed.clear()
+
+    def __getitem__(self, key: str) -> dict[str, object]:
+        if self._active and key in self._staged:
+            staged = self._staged[key]
+            if staged is _DELETED or not isinstance(staged, dict):
+                raise KeyError(key)
+            return staged
+        return self._committed[key]
+
+    def __setitem__(self, key: str, value: dict[str, object]) -> None:
+        if self._active:
+            self._staged[key] = value
+        else:
+            self._committed[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        if not self._active:
+            del self._committed[key]
+            return
+        if key not in self:
+            raise KeyError(key)
+        if key in self._committed:
+            self._staged[key] = _DELETED
+        else:
+            del self._staged[key]
+
+    def __iter__(self) -> Iterator[str]:
+        if not self._active:
+            return iter(self._committed)
+        committed_keys = [
+            key for key in self._committed
+            if self._staged.get(key) is not _DELETED
+        ]
+        staged_only_keys = [
+            key for key, value in self._staged.items()
+            if key not in self._committed and value is not _DELETED
+        ]
+        return iter(committed_keys + staged_only_keys)
+
+    def __len__(self) -> int:
+        if not self._active:
+            return len(self._committed)
+        return sum(1 for _ in self)
