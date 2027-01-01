@@ -114,6 +114,8 @@ func personalLibraryErrorMessage(_ error: Error) -> String {
     switch bridge {
     case .operationFailure("MODEL_WARMING"):
         return "The local search model is still warming up. Wait a moment and try again."
+    case .operationFailure("OWNER_ACCESS_DENIED"):
+        return "This app cannot access the local model service. Check the runtime configuration. Your video folder permissions are separate."
     case .operationFailure("OWNER_START_FAILED"), .operationFailure("OWNER_UNAVAILABLE"):
         return "The local model service failed to start. Check the model runtime or close any conflicting VIP client, then refresh and try again."
     case .operationFailure(let code):

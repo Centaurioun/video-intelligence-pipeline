@@ -92,6 +92,7 @@ struct AllVideosBatch {
         var found: [AllVideosMatch] = []
         var missing = 0
         var profile: String?
+        var receivedReply = false
         var firstUnavailable: Error?
         for (library, location) in sources {
             try Task.checkCancellation()
@@ -108,6 +109,7 @@ struct AllVideosBatch {
                     profile = digest
                     plan = terms
                 }
+                receivedReply = true
                 if reply.coverage == "PARTIAL" { missing += 1 }
                 found += hits.map { AllVideosMatch(library: library, generation: generation, hit: $0, workspace: location) }
             } catch {
@@ -119,7 +121,7 @@ struct AllVideosBatch {
                 missing += 1
             }
         }
-        if requested, plan == nil, let firstUnavailable { throw firstUnavailable }
+        if !receivedReply, let firstUnavailable { throw firstUnavailable }
         return Self(found: found, missing: missing, plan: plan)
     }
 }

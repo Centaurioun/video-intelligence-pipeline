@@ -278,6 +278,11 @@ class DeliveryService(LibraryManagement):
             return "MODEL_WARMING"
         if error is None:
             return None
+        if isinstance(error, PermissionError) or (
+            isinstance(error.__cause__, PermissionError)
+            and (str(error) == "OWNER_UNAVAILABLE" or getattr(error, "code", None) == "SHARED_OWNER_UNAVAILABLE")
+        ):
+            return "OWNER_ACCESS_DENIED"
         return "OWNER_UNAVAILABLE" if str(error) == "OWNER_UNAVAILABLE" else "OWNER_START_FAILED"
 
     def _desktop_search_paths(self, library_id: str, result: dict) -> dict:

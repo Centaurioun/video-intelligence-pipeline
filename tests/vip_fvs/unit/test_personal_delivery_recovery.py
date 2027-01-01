@@ -1091,3 +1091,19 @@ def test_desktop_search_paths_reject_mixed_identities(monkeypatch, change):
     with pytest.raises(ValueError, match="STALE_GENERATION" if change == "generation" else "SOURCE_REVISION_CHANGED"):
         DeliveryService._desktop_search_paths(service, "library", result)
     assert hit["relative_path"] != entry.relative_path
+
+
+@pytest.mark.parametrize("cause,expected", [
+    (PermissionError(1, "denied"), "OWNER_ACCESS_DENIED"),
+    (ConnectionRefusedError(), "OWNER_UNAVAILABLE"),
+])
+def test_owner_startup_preserves_permission_denial(cause, expected):
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+    from vip_fvs.personal_delivery import DeliveryService
+
+    startup = Future()
+    error = RuntimeError("OWNER_UNAVAILABLE")
+    error.__cause__ = cause
+    startup.set_exception(error)
+    assert DeliveryService._owner_startup_error(SimpleNamespace(_owner_startup=startup)) == expected

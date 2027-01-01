@@ -118,3 +118,28 @@ final class LocalTermSearchTests: XCTestCase {
             operation: "library_list", arguments: ["expand_terms": true]))
     }
 }
+
+extension LocalTermSearchTests {
+    @MainActor
+    func testDirectSearchDistinguishesBlockedModelFromZeroMatches() async throws {
+        let one = ManagedLibraryReply.Item(library_id: "one", name: "One")
+        let two = ManagedLibraryReply.Item(library_id: "two", name: "Two")
+        let denial = BridgeError.operationFailure("OWNER_ACCESS_DENIED")
+        do {
+            _ = try await AllVideosBatch.collect([(one, nil)], text: "dance", expandTerms: false) { _, _ in
+                throw denial
+            }
+            XCTFail("No folder answered the search")
+        } catch BridgeError.operationFailure("OWNER_ACCESS_DENIED") {}
+        XCTAssertTrue(personalLibraryErrorMessage(denial).contains("model service"))
+        let empty = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data("""
+        {"status":"OK","library_id":"two","generation":"g","coverage":"PARTIAL","hits":[]}
+        """.utf8))
+        let batch = try await AllVideosBatch.collect([(one, nil), (two, nil)], text: "dance", expandTerms: false) { item, _ in
+            if item.id == one.id { throw denial }
+            return empty
+        }
+        XCTAssertTrue(batch.found.isEmpty)
+        XCTAssertEqual(batch.missing, 2)
+    }
+}
