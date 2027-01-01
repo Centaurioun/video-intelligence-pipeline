@@ -6,14 +6,39 @@ crosswalk and never appear in the review manifest.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import json
 import secrets
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
-_SCHEMA = "vip.retrieval_quality.split_manifest.v1"
+_SCHEMA = "vip.retrieval_quality.split_manifest.v2"
 _SPLITS = {"development", "holdout"}
+_TARGET_DEVELOPMENT_RATIO = 0.7
+_EXACT_DP_MAX_COMPONENTS = 64
+_EXACT_DP_MAX_WORK = 200_000
+_PARTITION_STRATEGY = "size_balanced_dp_with_reserve_greedy_fallback"
+_TIE_BREAKING = "component_digest_order"
+_ALLOCATION_POLICY = {
+    "target_development_ratio": _TARGET_DEVELOPMENT_RATIO,
+    "partition_strategy": _PARTITION_STRATEGY,
+    "require_both_splits_when_multiple_components": True,
+    "tie_breaking": _TIE_BREAKING,
+}
+_MANIFEST_FIELDS = {
+    "schema",
+    "seed",
+    "allocation_policy",
+    "sources",
+    "queries",
+    "source_relationships",
+    "query_family_relationships",
+    "source_relationship_evidence_digest",
+    "query_family_evidence_digest",
+    "independent_holdout_available",
+    "digest",
+}
 
 
 def _digest(value: Any) -> str:
@@ -45,9 +70,13 @@ def _require_new_item(item, seen, kind):
         raise ValueError(f"duplicate {kind} item_id")
 
 
+def _is_valid_seed(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _group_relation_ids(row, kind):
     relations = row["relation_ids"]
-    if not isinstance(relations, list):
+    if not isinstance(relations, list) or not relations:
         raise ValueError(f"invalid {kind} relation_ids")
     if any(not isinstance(value, str) or not value for value in relations):
         raise ValueError(f"invalid {kind} relation_ids")
@@ -103,15 +132,86 @@ def _components(rows):
     return union_find.groups()
 
 
+def _exact_balanced_subset(sizes: Sequence[int], target: int) -> set[int]:
+    count = len(sizes)
+    total = sum(sizes)
+    dp: dict[int, int] = {0: 0}
+    for index, size in enumerate(sizes):
+        bit = 1 << (count - 1 - index)
+        next_dp = dict(dp)
+        for current_sum, mask in dp.items():
+            candidate_sum = current_sum + size
+            candidate_mask = mask | bit
+            if candidate_sum not in next_dp or candidate_mask > next_dp[candidate_sum]:
+                next_dp[candidate_sum] = candidate_mask
+        dp = next_dp
+    _, best_mask = min(
+        ((size_sum, mask) for size_sum, mask in dp.items() if 0 < size_sum < total),
+        key=lambda item: (abs(item[0] - target), -item[1]),
+    )
+    return {index for index in range(count) if best_mask & (1 << (count - 1 - index))}
+
+
+@dataclass
+class _GreedyState:
+    target: int
+    remaining_size: int
+    dev_size: int = 0
+    dev_count: int = 0
+    holdout_count: int = 0
+
+
+def _should_assign_development(size: int, undecided_after: int, state: _GreedyState) -> bool:
+    can_dev = state.holdout_count > 0 or undecided_after > 0
+    can_holdout = state.dev_count > 0 or undecided_after > 0
+    if not can_holdout:
+        return True
+    if not can_dev:
+        return False
+    if state.dev_size + size <= state.target:
+        return True
+    if state.dev_size >= state.target:
+        return False
+    dist_if_dev = (state.dev_size + size) - state.target
+    best_without = min(state.target, state.dev_size + state.remaining_size)
+    return dist_if_dev <= (state.target - best_without)
+
+
+def _reserve_greedy_subset(sizes: Sequence[int], target: int) -> set[int]:
+    count = len(sizes)
+    order = sorted(range(count), key=lambda index: (-sizes[index], index))
+    dev_indices: set[int] = set()
+    state = _GreedyState(target=target, remaining_size=sum(sizes))
+    for position, index in enumerate(order):
+        size = sizes[index]
+        state.remaining_size -= size
+        undecided_after = count - position - 1
+        if _should_assign_development(size, undecided_after, state):
+            dev_indices.add(index)
+            state.dev_size += size
+            state.dev_count += 1
+        else:
+            state.holdout_count += 1
+    return dev_indices
+
+
+def _select_development_components(sizes: Sequence[int], target: int) -> set[int]:
+    if len(sizes) <= 1:
+        return {0}
+    if len(sizes) <= _EXACT_DP_MAX_COMPONENTS and len(sizes) * sum(sizes) <= _EXACT_DP_MAX_WORK:
+        return _exact_balanced_subset(sizes, target)
+    return _reserve_greedy_subset(sizes, target)
+
+
 def _component_assignments(rows, seed, kind):
     components = _components(rows)
     components.sort(key=lambda group: _digest({"seed": seed, "kind": kind, "members": sorted(group)}))
-    target = max(1, round(len(rows) * 0.7)) if len(rows) > 1 else 1
-    assigned, group_ids, development_count = {}, {}, 0
-    for members in components:
-        allocation = "development" if development_count < target else "holdout"
-        if allocation == "development":
-            development_count += len(members)
+    sizes = [len(members) for members in components]
+    target = round(len(rows) * _TARGET_DEVELOPMENT_RATIO)
+    development_indices = _select_development_components(sizes, target)
+    assigned, group_ids = {}, {}
+    for index, members in enumerate(components):
+        allocation = "development" if index in development_indices else "holdout"
         group_id = _opaque()
         for item in members:
             assigned[item] = allocation
@@ -154,7 +254,7 @@ def _build_section(rows, *, seed: int, kind: str):
 
 def build_split_bundle(source_groups, query_groups, *, seed: int) -> tuple[dict[str, object], dict[str, object]]:
     """Return (safe manifest, restricted crosswalk); never publish the crosswalk."""
-    if isinstance(seed, bool) or not isinstance(seed, int):
+    if not _is_valid_seed(seed):
         raise ValueError("seed must be an integer")
     sources = _validate_group_rows(source_groups, "source")
     queries = _validate_group_rows(query_groups, "query")
@@ -164,6 +264,7 @@ def build_split_bundle(source_groups, query_groups, *, seed: int) -> tuple[dict[
     query_splits = {row["split"] for row in query_proof["assignments"]}
     record: dict[str, object] = {
         "schema": _SCHEMA, "seed": seed,
+        "allocation_policy": dict(_ALLOCATION_POLICY),
         "sources": source_proof["assignments"], "queries": query_proof["assignments"],
         "source_relationships": source_proof["relationships"], "query_family_relationships": query_proof["relationships"],
         "source_relationship_evidence_digest": _digest(source_proof["relationships"]),
@@ -230,14 +331,14 @@ def _assignment_state(assignments, section):
     return state
 
 
-def _relationship_members(edge, state):
+def _relationship_edge(edge, state):
     expected_fields = {"relation_id", "member_item_ids"}
     _validate_relationship_edge_fields(edge, expected_fields, state.section)
     relation_id, members = edge["relation_id"], edge["member_item_ids"]
     if not _valid_opaque_id(relation_id):
         raise ValueError(f"invalid opaque {state.section} relationship ID")
     _validate_relationship_member_ids(members, state)
-    return members
+    return relation_id, members
 
 
 def _validate_relationship_edge_fields(edge, expected, section):
@@ -253,12 +354,20 @@ def _validate_relationship_member_ids(members, state):
 
 
 def _join_relationship_members(relationships, state):
-    if not isinstance(relationships, list):
-        raise ValueError(f"{state.section} relationship proof is missing")
+    if not isinstance(relationships, list) or not relationships:
+        raise ValueError(f"{state.section} relationship proof must not be empty")
+    seen_relations: set[str] = set()
+    covered_items: set[str] = set()
     for edge in relationships:
-        members = _relationship_members(edge, state)
+        relation_id, members = _relationship_edge(edge, state)
+        if relation_id in seen_relations:
+            raise ValueError(f"duplicate {state.section} relation_id")
+        seen_relations.add(relation_id)
+        covered_items.update(members)
         for member in members[1:]:
             state.union_find.union(members[0], member)
+    if covered_items != state.item_ids:
+        raise ValueError(f"{state.section} relationship proof does not cover all assigned items")
 
 
 def _component_groups(state):
@@ -298,7 +407,9 @@ def _validate_section(assignments, relationships, section):
 
 def _validate_manifest_header(record):
     _validate_schema_name(record)
+    _validate_manifest_fields(record)
     _validate_seed(record)
+    _validate_allocation_policy(record)
     _validate_manifest_digest(record)
 
 
@@ -307,9 +418,26 @@ def _validate_schema_name(record):
         raise ValueError("split manifest schema mismatch")
 
 
+def _validate_manifest_fields(record):
+    if set(record) != _MANIFEST_FIELDS:
+        raise ValueError("split manifest fields mismatch")
+
+
+def _validate_allocation_policy(record):
+    policy = record.get("allocation_policy")
+    if not isinstance(policy, Mapping) or set(policy) != set(_ALLOCATION_POLICY):
+        raise ValueError("split manifest allocation_policy mismatch")
+    ratio = policy["target_development_ratio"]
+    valid_ratio = not isinstance(ratio, bool) and ratio == _TARGET_DEVELOPMENT_RATIO
+    valid_strategy = policy["partition_strategy"] == _PARTITION_STRATEGY
+    valid_splits = policy["require_both_splits_when_multiple_components"] is True
+    valid_ties = policy["tie_breaking"] == _TIE_BREAKING
+    if not (valid_ratio and valid_strategy and valid_splits and valid_ties):
+        raise ValueError("split manifest allocation_policy mismatch")
+
+
 def _validate_seed(record):
-    seed = record.get("seed")
-    if not isinstance(seed, int) or isinstance(seed, bool):
+    if not _is_valid_seed(record.get("seed")):
         raise ValueError("split seed must be an integer")
 
 
