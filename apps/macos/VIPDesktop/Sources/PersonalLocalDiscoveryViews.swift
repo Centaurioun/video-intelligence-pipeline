@@ -182,6 +182,7 @@ struct PersonalLocalDiscoveryView: View {
                         Button("Play original source", systemImage: "play.rectangle") {
                             Task { await model.playOriginalSource(for: hit, using: client) }
                         }
+                        .disabled(model.isWorking)
                     } else {
                         Text("Original playback unavailable: source identity is ambiguous.")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -205,5 +206,6 @@ struct PersonalLocalDiscoveryView: View {
             }
         }
         .padding(24)
+        .onDisappear { model.stopPlayback() }
     }
 }

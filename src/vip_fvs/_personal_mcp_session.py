@@ -7,7 +7,7 @@ from typing import Iterable, Mapping
 _PERSONAL_LIBRARY_TARGET_OPS = frozenset({
     "library_status",
     "library_search",
-    "library_inspect_frame",
+    "library_inspect_frame", "library_contact_sheet", "library_filmstrip",
     "library_open_moment",
     "library_index",
     "library_cancel",
@@ -70,11 +70,13 @@ class PersonalMcpSessionPolicy:
     allow_library_management: bool = False
     allow_collection_read: bool = False
     allow_collection_write: bool = False
+    allowed_portable_library_ids: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         session_id = _validate_token(self.session_id, _MAX_SESSION_ID_LEN)
         client_tier = _validate_token(self.client_tier, _MAX_CLIENT_TIER_LEN)
         library_ids = _normalize_library_ids(self.allowed_library_ids)
+        portable_ids = _normalize_library_ids(self.allowed_portable_library_ids)
         _validate_policy_flags((
             self.allow_relative_path,
             self.allow_frame_bytes,
@@ -88,6 +90,7 @@ class PersonalMcpSessionPolicy:
         object.__setattr__(self, "session_id", session_id)
         object.__setattr__(self, "client_tier", client_tier)
         object.__setattr__(self, "allowed_library_ids", library_ids)
+        object.__setattr__(self, "allowed_portable_library_ids", portable_ids)
 
     def allows_library(self, library_id: object) -> bool:
         if type(library_id) is not str or not library_id:
@@ -96,13 +99,24 @@ class PersonalMcpSessionPolicy:
             return True
         return library_id in self.allowed_library_ids
 
+    def allows_portable_library(self, library_id: object) -> bool:
+        if type(library_id) is not str or not library_id:
+            return False
+        if library_id in self.allowed_portable_library_ids:
+            return True
+        return not self.allow_all_registered and library_id in self.allowed_library_ids
+
     def filter_library_ids(self, candidate_ids: Iterable[str]) -> tuple[str, ...]:
         if self.allow_all_registered:
             return tuple(candidate_ids)
         return tuple(lib_id for lib_id in candidate_ids if lib_id in self.allowed_library_ids)
 
     def has_any_library_access(self) -> bool:
-        return self.allow_all_registered or bool(self.allowed_library_ids)
+        return (
+            self.allow_all_registered
+            or bool(self.allowed_library_ids)
+            or bool(self.allowed_portable_library_ids)
+        )
 
     def has_any_management_capability(self) -> bool:
         return (
@@ -119,6 +133,10 @@ def policy_error_payload(operation: str, code: str) -> dict[str, object]:
     return payload
 
 
+def _allows_target_library(policy: PersonalMcpSessionPolicy, library_id: str) -> bool:
+    return policy.allows_library(library_id) or policy.allows_portable_library(library_id)
+
+
 def _validate_target_library(
     policy: PersonalMcpSessionPolicy,
     operation: str,
@@ -127,7 +145,7 @@ def _validate_target_library(
     library_id = args.get("library_id")
     if type(library_id) is not str or not library_id:
         return policy_error_payload(operation, "BRIDGE_ARGUMENTS_INVALID")
-    if not policy.allows_library(library_id):
+    if not _allows_target_library(policy, library_id):
         return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
     return None
 
@@ -146,7 +164,7 @@ def _validate_target_library_item(
 ) -> dict[str, object] | None:
     if type(library_id) is not str or not library_id:
         return policy_error_payload(operation, "BRIDGE_ARGUMENTS_INVALID")
-    if not policy.allows_library(library_id):
+    if not _allows_target_library(policy, library_id):
         return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
     return None
 
@@ -178,6 +196,10 @@ def _validate_operation_targets(
     operation: str,
     args: Mapping[str, object],
 ) -> dict[str, object] | None:
+    if operation == "library_search" and "library_id" not in args:
+        if policy.has_any_library_access():
+            return None
+        return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
     if operation in _PERSONAL_LIBRARY_TARGET_OPS:
         return _validate_target_library(policy, operation, args)
     if operation in _PERSONAL_MULTI_LIBRARY_TARGET_OPS:

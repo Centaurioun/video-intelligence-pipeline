@@ -57,12 +57,12 @@ enum BridgeOperation: String, CaseIterable {
         case .library_create: ["path"]
         case .library_relink: ["library_id", "path"]
         case .library_index, .library_status: ["library_id"]
-        case .library_catalog: ["library_id", "limit", "offset"]
+        case .library_catalog: ["library_id", "limit", "offset", "occurrence_id", "source_revision_id"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"]
         case .library_cancel, .library_retry: ["library_id", "job_id"]
         case .library_reconcile: ["library_id", "job_id", "execution_id"]
         case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]
-        case .library_search: ["library_id", "query", "top_k"]
+        case .library_search: ["library_id", "query", "top_k", "expand_terms"]
         case .search: ["query", "top_k", "metadata_filter"]
         case .search_hybrid: ["query", "top_k", "per_query_top_k"]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local, .search_personal_local_library:
@@ -96,7 +96,8 @@ enum BridgeOperation: String, CaseIterable {
     var requiredArguments: Set<String> {
         switch self {
         case .library_list, .library_create, .library_relink, .library_index, .library_status,
-             .library_cancel, .library_retry, .library_search, .library_playback: allowedArguments
+             .library_cancel, .library_retry, .library_playback: allowedArguments
+        case .library_search: ["library_id", "query", "top_k"]
         case .library_reconcile: ["library_id", "job_id"]
         case .library_catalog: ["library_id"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id"]
@@ -238,6 +239,14 @@ enum BridgeRequestContract {
                     "query_sha256", "snapshot_sha256", "compatibility_sha256", "derivative_id"] where keys.contains(key) {
             guard let value = arguments[key] as? String,
                   !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw BridgeError.invalidArguments }
+        }
+        if operation == .library_catalog, keys.contains("source_revision_id"), !keys.contains("occurrence_id") {
+            throw BridgeError.invalidArguments
+        }
+        if let flag = arguments["expand_terms"] {
+            guard let number = flag as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                throw BridgeError.invalidArguments
+            }
         }
         for key in ["top_k", "per_query_top_k", "limit"] where keys.contains(key) {
             guard let value = arguments[key] as? Int else { throw BridgeError.invalidArguments }

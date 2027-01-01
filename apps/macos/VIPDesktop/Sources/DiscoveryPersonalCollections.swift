@@ -8,15 +8,19 @@ extension DiscoveryModel {
             personalCollectionError = personalLibraryErrorMessage(error)
             throw error
         }
-        let settings = startupSettings
-        let contextID = startupContextID
+        guard let (operationID, contextID, settings) = beginCollectionOperation() else {
+            let error = BridgeError.staleOperation
+            personalCollectionError = personalLibraryErrorMessage(error)
+            throw error
+        }
+        defer { finishCollectionOperation(operationID) }
         do {
             let data = try await Task.detached { [bridge] in
                 try await bridge.performOnIOWorker {
                     try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": trimmed])
                 }
             }.value
-            guard contextID == startupContextID, settings == startupSettings else {
+            guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else {
                 throw BridgeError.staleOperation
             }
             let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -26,9 +30,13 @@ extension DiscoveryModel {
                 collections.append(item)
             }
             selectedCollection = item
+            renameCollectionTitle = item.title
+            savedSelections = []
+            savedWindowReferences = []
+            collectionSeekStatus = [:]
             return item
         } catch {
-            if contextID == startupContextID, settings == startupSettings {
+            if ownsCollectionOperation(operationID, contextID: contextID, settings: settings) {
                 personalCollectionError = personalLibraryErrorMessage(error)
             }
             throw error
@@ -40,8 +48,17 @@ extension DiscoveryModel {
     ) -> BridgeCollection {
         let item = result?.collection ?? collections.first(where: { $0.collection_id == collectionID })
             ?? BridgeCollection(collection_id: collectionID, title: collectionID, created_at: "", updated_at: "")
-        guard selectedCollection == nil || selectedCollection?.collection_id == collectionID else { return item }
-        if let returned = result?.collection { selectedCollection = returned }
+        let wasUnselected = selectedCollection == nil
+        guard wasUnselected || selectedCollection?.collection_id == collectionID else { return item }
+        if wasUnselected {
+            selectedCollection = item
+            renameCollectionTitle = item.title
+            savedSelections = []
+            savedWindowReferences = []
+            collectionSeekStatus = [:]
+        } else if let returned = result?.collection {
+            selectedCollection = returned
+        }
         if let refreshed {
             savedWindowReferences = refreshed
         } else if let added = result?.reference, added.collection_id == collectionID,
@@ -62,8 +79,12 @@ extension DiscoveryModel {
             personalCollectionError = personalLibraryErrorMessage(error)
             throw error
         }
-        let settings = startupSettings
-        let contextID = startupContextID
+        guard let (operationID, contextID, settings) = beginCollectionOperation() else {
+            let error = BridgeError.staleOperation
+            personalCollectionError = personalLibraryErrorMessage(error)
+            throw error
+        }
+        defer { finishCollectionOperation(operationID) }
         let hitPayload: [String: Any] = [
             "library_id": libraryID,
             "generation": generationID,
@@ -89,19 +110,19 @@ extension DiscoveryModel {
                                    arguments: box.arguments)
                 }
             }.value
-            guard contextID == startupContextID, settings == startupSettings else {
+            guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else {
                 throw BridgeError.staleOperation
             }
             let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
             try validateSave(envelope, collectionID: collectionID)
             let refreshed = try? await fetchWindowReferences(collectionID: collectionID, settings: settings)
-            guard contextID == startupContextID, settings == startupSettings else {
+            guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else {
                 throw BridgeError.staleOperation
             }
             personalCollectionError = nil
             return applyPersonalSave(envelope.result, to: collectionID, refreshed: refreshed)
         } catch {
-            if contextID == startupContextID, settings == startupSettings {
+            if ownsCollectionOperation(operationID, contextID: contextID, settings: settings) {
                 personalCollectionError = personalLibraryErrorMessage(error)
             }
             throw error

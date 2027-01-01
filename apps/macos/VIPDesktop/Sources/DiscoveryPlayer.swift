@@ -1,11 +1,43 @@
 import Foundation
 import AVKit
 
+struct PlaybackRequestToken {
+    let id = UUID()
+    let startupContextID: UUID
+    let startupSettings: BridgeStartupSettings
+    let owner: PlaybackPresentationOwner
+}
+
 extension DiscoveryModel {
     enum PlaybackSeekOutcome {
         case completed
         case failed(itemFailed: Bool)
         case cancelled
+    }
+
+    func beginPlaybackRequest(for owner: PlaybackPresentationOwner) -> PlaybackRequestToken {
+        clearPlayer()
+        let token = PlaybackRequestToken(
+            startupContextID: startupContextID, startupSettings: startupSettings, owner: owner
+        )
+        activePlaybackRequest = token
+        playerPresentationOwner = owner
+        isWorking = true
+        return token
+    }
+
+    func isCurrentPlaybackRequest(_ token: PlaybackRequestToken) -> Bool {
+        activePlaybackRequest?.id == token.id
+            && startupContextID == token.startupContextID
+            && startupSettings == token.startupSettings
+            && playerPresentationOwner == token.owner
+            && !Task.isCancelled
+    }
+
+    func finishPlaybackRequest(_ token: PlaybackRequestToken) {
+        guard activePlaybackRequest?.id == token.id else { return }
+        activePlaybackRequest = nil
+        isWorking = false
     }
 
     private func cancelActivePlaybackSeek() {
@@ -16,7 +48,8 @@ extension DiscoveryModel {
     func performSeekWhenReady(player: AVPlayer, to target: CMTime) async -> PlaybackSeekOutcome {
         cancelActivePlaybackSeek()
         let seekTask = Task { @MainActor in
-            await self.seekPlaybackPlayer(player, target)
+            guard !Task.isCancelled else { return false }
+            return await self.seekPlaybackPlayer(player, target)
         }
         activePlaybackSeekTask = seekTask
         let completed = await withTaskCancellationHandler {
@@ -71,6 +104,7 @@ extension DiscoveryModel {
 
     func clearPlayer() {
         cancelActivePlaybackSeek()
+        if let request = activePlaybackRequest { finishPlaybackRequest(request) }
         player?.pause()
         player = nil
         playerPresentationOwner = nil
@@ -87,11 +121,6 @@ extension DiscoveryModel {
         self.player = player
         playerPresentationOwner = owner
         leaseHolder.replacePlaybackLease(accessLease)
-    }
-
-    func preparePlayback(for owner: PlaybackPresentationOwner) {
-        clearPlayer()
-        playerPresentationOwner = owner
     }
 
     func setPlaybackFailure(_ message: String, for owner: PlaybackPresentationOwner) {

@@ -714,3 +714,24 @@ def test_auth2_native_helper_rejects_unsupported_version(native_helper: Path):
             },
         )
     assert error.value.code is NativeErrorCode.UNSUPPORTED_VERSION
+
+
+def test_helper_retries_transient_pipe_backpressure_without_losing_bytes(monkeypatch):
+    from unittest.mock import Mock
+
+    real = macos_runtime_module.os
+    proxy = Mock(wraps=real)
+    proxy.environ = real.environ
+    # Reads also drain stderr and EOF. Retry only the first readiness event.
+    from itertools import chain, repeat
+    from unittest.mock import DEFAULT
+    for op in ("read", "write"):
+        getattr(proxy, op).side_effect = chain([BlockingIOError()], repeat(DEFAULT))
+    monkeypatch.setattr(macos_runtime_module, "os", proxy)
+    result = macos_runtime_module._run_helper(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"],
+        input=b"probe", capture_output=True, timeout=5, check=False, shell=False,
+    )
+    assert result.returncode == 0
+    assert result.stdout == b"probe"
+    assert proxy.write.call_count >= 2 and proxy.read.call_count >= 2

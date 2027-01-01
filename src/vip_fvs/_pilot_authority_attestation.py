@@ -585,13 +585,15 @@ def _verify_attestation_binding_and_signature(
     _verify_domain_signature(config.trust_store, payload, PILOT_OUTPUT_ATTESTATION_DOMAIN, signature)
 
 
-def _load_output_attestation_config(current_release: VerifiedPilotOperationalRelease) -> Any:
+def _load_output_attestation_config(
+    current_release: VerifiedPilotOperationalRelease, *, now: str | datetime
+) -> Any:
     from vip_fvs.pilot_trust_config import (
         VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
         require_pinned_operational_role,
     )
 
-    config = load_pinned_operational_trust_config()
+    config = load_pinned_operational_trust_config(now_utc=now)
     _require(
         type(config) is VerifiedOperationalTrustConfig,
         "pinned operational trust configuration changed",
@@ -621,7 +623,7 @@ def verify_pinned_pilot_output_attestation(
         observed_output, operational_release, build_authority, now
     )
     _verify_observed_output_against_build(observed_output, current_release, build_authority)
-    config = _load_output_attestation_config(current_release)
+    config = _load_output_attestation_config(current_release, now=now)
     _require(type(envelope_bytes) is bytes, "output attestation envelope and independent digest are required")
     _require(
         _is_sha256_hex(expected_digest),
