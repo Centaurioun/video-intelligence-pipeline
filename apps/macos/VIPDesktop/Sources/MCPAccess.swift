@@ -8,10 +8,17 @@ struct MCPAccess {
     private let original: Data
     private let document: Object
     let folderCount: Int
+    let hasSessionCapabilities: Bool
     var hasFolders: Bool { folderCount > 0 }
     var folders: Bool
     var read: Bool
     var write: Bool
+    private let initialFolders: Bool
+    private let initialRead: Bool
+    private let initialWrite: Bool
+    var hasChanges: Bool {
+        folders != initialFolders || read != initialRead || write != initialWrite
+    }
 
     enum Failure: Error { case unsafe, stale }
 
@@ -46,8 +53,8 @@ struct MCPAccess {
     }
 
     private static func enabled(_ data: Object, _ key: String) -> Bool {
-        guard let raw = data["session_capabilities"] else { return true }
-        return granted((raw as? Object)?[key])
+        guard let raw = data["session_capabilities"] as? Object else { return false }
+        return granted(raw[key])
     }
 
     init(file: URL) throws {
@@ -55,11 +62,18 @@ struct MCPAccess {
         original = try Self.bytes(file)
         let data = try Self.decode(original)
         document = data
+        hasSessionCapabilities = data["session_capabilities"] is Object
         let rules = (data["folders"] ?? data["paused_folders"]) as? Object
         folderCount = rules?.count ?? 0
-        folders = folderCount > 0 && data["folders"] != nil && Self.enabled(data, "allow_library_management")
-        read = Self.granted(data["collection_read"]) && Self.enabled(data, "allow_collection_read")
-        write = Self.granted(data["collection_write"]) && Self.enabled(data, "allow_collection_write")
+        let loadedFolders = folderCount > 0 && data["folders"] != nil && Self.enabled(data, "allow_library_management")
+        let loadedRead = Self.granted(data["collection_read"]) && Self.enabled(data, "allow_collection_read")
+        let loadedWrite = Self.granted(data["collection_write"]) && Self.enabled(data, "allow_collection_write")
+        folders = loadedFolders
+        read = loadedRead
+        write = loadedWrite
+        initialFolders = loadedFolders
+        initialRead = loadedRead
+        initialWrite = loadedWrite
     }
 
     private func encoded() throws -> Data {
@@ -95,7 +109,11 @@ struct MCPAccessPanelState {
     private(set) var workspace: String = ""
     var access: MCPAccess?
     private(set) var message: String = ""
-    private(set) var edited: Bool = false
+    var edited: Bool { access?.hasChanges ?? false }
+    var unconfiguredNote: String? {
+        guard let access, !access.hasSessionCapabilities else { return nil }
+        return "Session capabilities are missing or invalid in management.json. All MCP access is off until explicitly enabled and applied."
+    }
 
     mutating func syncWorkspace(_ nextWorkspace: String) {
         guard workspace != nextWorkspace || (access == nil && message.isEmpty) else { return }
@@ -104,7 +122,6 @@ struct MCPAccessPanelState {
 
     mutating func reload(for nextWorkspace: String? = nil) {
         if let nextWorkspace { workspace = nextWorkspace }
-        edited = false
         access = nil
         let trimmed = workspace.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -119,8 +136,7 @@ struct MCPAccessPanelState {
     mutating func update(_ key: WritableKeyPath<MCPAccess, Bool>, to value: Bool) {
         guard access != nil else { return }
         access?[keyPath: key] = value
-        edited = true
-        message = "Unsaved changes"
+        message = edited ? "Unsaved changes" : ""
     }
 
     mutating func apply() {
@@ -150,6 +166,10 @@ struct MCPAccessPanel: View {
                     Divider()
                     control("Read collections", key: \.read)
                     control("Save to collections", key: \.write)
+                    if let note = state.unconfiguredNote {
+                        Text(note)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 HStack {
                     Button("Apply access") { state.apply() }.disabled(!state.edited)
