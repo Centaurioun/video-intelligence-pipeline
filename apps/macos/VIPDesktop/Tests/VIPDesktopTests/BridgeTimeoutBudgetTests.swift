@@ -147,26 +147,20 @@ private final class TimeoutBudgetSpyController: BridgeChildController, @unchecke
 
 final class BridgeTimeoutBudgetTests: XCTestCase {
     private func testSettings(_ name: String = "budget") -> BridgeStartupSettings {
-        BridgeStartupSettings(
-            pythonPath: "/fake/\(name)",
-            projectRoot: "/project/\(name)",
-            manifestPath: "/manifest.json",
-            indexRoot: "/index",
-            developmentRuntimeOverride: true
-        )
+        BridgeStartupSettings(workspaceRoot: "/isolated/test-\(name)")
     }
 
     private func makeBridge(
         controller: TimeoutBudgetSpyController,
         operationTimeout: TimeInterval = PythonBridge.defaultOperationTimeout,
         startupTimeout: TimeInterval? = nil,
-        slowOperationTimeout: TimeInterval? = nil
+        modelOperationTimeout: TimeInterval? = nil
     ) -> PythonBridge {
         PythonBridge(
             controller: controller,
             operationTimeout: operationTimeout,
             startupTimeout: startupTimeout,
-            slowOperationTimeout: slowOperationTimeout,
+            modelOperationTimeout: modelOperationTimeout,
             childExitTimeout: 3,
             parentEnvironmentProvider: { ["VIP_WORKSPACE": "/isolated/test-workspace"] }
         )
@@ -179,13 +173,13 @@ final class BridgeTimeoutBudgetTests: XCTestCase {
 
         let settings = testSettings("default-budgets")
 
-        // First exchange on a newly spawned generation receives startupTimeout (140s).
+        // First exchange on a newly spawned generation receives startupTimeout (15s).
         _ = try bridge.run(settings: settings, operation: "library_list", arguments: [:])
 
         // Subsequent warm metadata RPCs retain operationTimeout (5s).
         _ = try bridge.run(settings: settings, operation: "library_status", arguments: ["library_id": "lib-1"])
 
-        // Warm slow RPCs receive slowOperationTimeout (60s).
+        // Warm slow RPCs receive modelOperationTimeout (60s).
         _ = try bridge.run(settings: settings, operation: "library_search", arguments: [
             "library_id": "lib-1", "query": "sunset", "top_k": 5,
         ])
@@ -201,7 +195,7 @@ final class BridgeTimeoutBudgetTests: XCTestCase {
         let reads = controller.recordedReads
         XCTAssertEqual(reads.count, 7)
         XCTAssertEqual(reads[0].operation, "library_list")
-        XCTAssertEqual(reads[0].remainingSeconds, 140, accuracy: 2.0)
+        XCTAssertEqual(reads[0].remainingSeconds, PythonBridge.defaultStartupTimeout, accuracy: 2.0)
         XCTAssertEqual(reads[1].operation, "library_status")
         XCTAssertEqual(reads[1].remainingSeconds, 5, accuracy: 1.0)
         XCTAssertEqual(reads[2].operation, "library_search")
@@ -232,9 +226,9 @@ final class BridgeTimeoutBudgetTests: XCTestCase {
         let reads = controller.recordedReads
         XCTAssertEqual(reads.count, 4)
         XCTAssertNotEqual(reads[0].generation, reads[2].generation)
-        XCTAssertEqual(reads[0].remainingSeconds, 140, accuracy: 2.0)
+        XCTAssertEqual(reads[0].remainingSeconds, PythonBridge.defaultStartupTimeout, accuracy: 2.0)
         XCTAssertEqual(reads[1].remainingSeconds, 5, accuracy: 1.0)
-        XCTAssertEqual(reads[2].remainingSeconds, 140, accuracy: 2.0)
+        XCTAssertEqual(reads[2].remainingSeconds, PythonBridge.defaultStartupTimeout, accuracy: 2.0)
         XCTAssertEqual(reads[3].remainingSeconds, 5, accuracy: 1.0)
     }
 
@@ -261,7 +255,7 @@ final class BridgeTimeoutBudgetTests: XCTestCase {
             controller: controller,
             operationTimeout: 0.08,
             startupTimeout: 0.45,
-            slowOperationTimeout: 0.35
+            modelOperationTimeout: 0.35
         )
         defer { _ = bridge.stop() }
 
@@ -291,7 +285,7 @@ final class BridgeTimeoutBudgetTests: XCTestCase {
             controller: controller,
             operationTimeout: 0.08,
             startupTimeout: 0.45,
-            slowOperationTimeout: 0.40
+            modelOperationTimeout: 0.40
         )
         defer { _ = bridge.stop() }
 

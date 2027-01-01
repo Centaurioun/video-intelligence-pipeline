@@ -803,29 +803,27 @@ extension PersonalLibraryManagementTests {
     }
 
     @MainActor
-    func testLibraryListPipeReadTimeoutShowsTimeoutGuidanceWithoutWorkspaceHint() async {
-        let libraryModel = PersonalLibraryManagementModel { operation, _ in
-            XCTAssertEqual(operation, .library_list)
+    func testWarmingAndStartupTimeoutErrorsShowAccurateGuidanceWithoutMultiClientHint() async {
+        let timeoutModel = PersonalLibraryManagementModel { _, _ in
             throw BridgeError.transportUncertain("pipe_read_timeout")
         }
+        _ = await timeoutModel.perform(.library_list)
+        XCTAssertTrue(timeoutModel.message.contains("timed out"))
+        XCTAssertTrue(timeoutModel.message.contains("warming up"))
+        XCTAssertFalse(timeoutModel.message.contains("MCP"))
+        XCTAssertFalse(timeoutModel.message.contains("pipe_read_timeout"))
 
-        let succeeded = await libraryModel.perform(.library_list)
-
-        XCTAssertFalse(succeeded)
-        XCTAssertTrue(libraryModel.message.contains("took too long to start or respond"))
-        XCTAssertFalse(libraryModel.message.contains("different workspace"))
-    }
-
-    @MainActor
-    func testLibraryListNonTimeoutTransportUncertainRetainsWorkspaceHint() async {
-        let libraryModel = PersonalLibraryManagementModel { operation, _ in
-            XCTAssertEqual(operation, .library_list)
-            throw BridgeError.transportUncertain("processExited")
+        let warmingModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("MODEL_WARMING")
         }
+        _ = await warmingModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(warmingModel.message.contains("warming up"))
+        XCTAssertFalse(warmingModel.message.contains("MCP"))
 
-        let succeeded = await libraryModel.perform(.library_list)
-
-        XCTAssertFalse(succeeded)
-        XCTAssertTrue(libraryModel.message.contains("different workspace"))
+        let ownerFailedModel = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.operationFailure("OWNER_START_FAILED")
+        }
+        _ = await ownerFailedModel.perform(.library_search, query: "sunset")
+        XCTAssertTrue(ownerFailedModel.message.contains("failed to start"))
     }
 }

@@ -400,7 +400,10 @@ def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_
         consume_search_authorization, current_personal_local_search_implementation_sha256,
     )
 
-    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
+
+    _, model_root, identity, _profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(model_root, identity, monkeypatch)
     value, _, _ = _authorization(
         query_implementation_sha256=current_personal_local_search_implementation_sha256(),
         runtime_identity=profiles[1].profile_fingerprint, model_identity="google/embeddinggemma-2",
@@ -449,6 +452,10 @@ def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_
             **{**request, "representation_version": "p13-v1", "direct_modality_identity": None,
                "expected_profile_fingerprints": None},
         )
+    assert physical_entries == []
+
+    with pytest.raises(ValueError, match="EG2_DIRECT_MODALITY_MODEL_REVISION_MISMATCH"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**{**request, "model_revision": "0" * 40})
     assert physical_entries == []
 
     with pytest.raises(RuntimeError, match="physical-entry-observed"):
