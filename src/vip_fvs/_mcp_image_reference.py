@@ -193,6 +193,6 @@ def build_search_by_image_tool(
         for point_key, record in records:
             _store_session_retrieval_history(session_history, point_key, record)
 
-    setattr(search_by_image, "discard_session_history", discard_session_history)
-    setattr(search_by_image, "commit_session_history", commit_session_history)
+    search_by_image.discard_session_history = discard_session_history
+    search_by_image.commit_session_history = commit_session_history
     return search_by_image

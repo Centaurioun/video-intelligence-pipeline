@@ -8,6 +8,35 @@ final class PersonalDiscoveryStateTests: XCTestCase {
         """.utf8))
     }
 
+    @MainActor
+    func testPreviewRefreshWaitsForCancelledRequestWithoutLosingTheNewRevision() throws {
+        var queue = PersonalPreviewQueue()
+        let first = try hit()
+        let updated = ManagedLibraryReply.Hit(
+            occurrence_id: first.occurrence_id, window_fingerprint: first.window_fingerprint, score: 0.9,
+            stream_index: 0, start_pts: 1, end_pts_exclusive: 2, timebase_num: 1, timebase_den: 30,
+            source_revision_id: "new"
+        )
+        let sibling = ManagedLibraryReply.Hit(
+            occurrence_id: "other", window_fingerprint: "frame", score: 0.8, stream_index: 0,
+            start_pts: 1, end_pts_exclusive: 2, timebase_num: 1, timebase_den: 30
+        )
+        let task = Task { @MainActor in }
+        let running = [first.id: task]
+        XCTAssertFalse(queue.enqueue(first, running: task))
+        task.cancel()
+        XCTAssertTrue(queue.enqueue(updated, running: task))
+        XCTAssertEqual(first.id, updated.id)
+        XCTAssertTrue(queue.enqueue(sibling, running: nil))
+        XCTAssertEqual(queue.next(whileRunning: running)?.id, sibling.id)
+        XCTAssertNil(queue.next(whileRunning: running))
+        XCTAssertEqual(queue.next(whileRunning: [:])?.source_revision_id, "new")
+        XCTAssertNil(queue.next(whileRunning: [:]))
+        XCTAssertTrue(queue.enqueue(updated, running: task))
+        queue.remove(updated.id)
+        XCTAssertNil(queue.next(whileRunning: [:]))
+    }
+
     func testLayoutChangesPreserveSelectionAndGeneration() throws {
         var state = PersonalDiscoveryState()
         state.selectLibrary("library")
@@ -395,5 +424,170 @@ extension PersonalDiscoveryStateTests {
         XCTAssertEqual(offsets.last, 8999)
         XCTAssertEqual(Set(offsets).count, 12)
         XCTAssertEqual(offsets, offsets.sorted())
+    }
+}
+
+extension PersonalDiscoveryStateTests {
+    func testVisibilityTrackerRefCountsMultipleConsumersSharingOneHit() {
+        var tracker = PersonalPreviewVisibilityTracker()
+        let discoverConsumer = PersonalPreviewConsumerToken()
+        let inspectorConsumer = PersonalPreviewConsumerToken()
+
+        XCTAssertTrue(tracker.markVisible(hitID: "hit-1", consumer: discoverConsumer))
+        XCTAssertTrue(tracker.markVisible(hitID: "hit-1", consumer: inspectorConsumer))
+        XCTAssertTrue(tracker.isVisible("hit-1"))
+        XCTAssertEqual(tracker.activeConsumerCount(for: "hit-1"), 2)
+
+        // Hiding one consumer preserves active visibility for the remaining surface.
+        XCTAssertFalse(tracker.markHidden(hitID: "hit-1", consumer: discoverConsumer))
+        XCTAssertTrue(tracker.isVisible("hit-1"))
+        XCTAssertEqual(tracker.activeConsumerCount(for: "hit-1"), 1)
+
+        // Hiding the final consumer reaches zero and signals cancellation.
+        XCTAssertTrue(tracker.markHidden(hitID: "hit-1", consumer: inspectorConsumer))
+        XCTAssertFalse(tracker.isVisible("hit-1"))
+        XCTAssertEqual(tracker.activeConsumerCount(for: "hit-1"), 0)
+        XCTAssertFalse(tracker.markHidden(hitID: "hit-1", consumer: inspectorConsumer))
+    }
+
+    func testVisibilityTrackerDuplicateConsumerTokenDoesNotInflateCount() {
+        var tracker = PersonalPreviewVisibilityTracker()
+        let consumer = PersonalPreviewConsumerToken()
+
+        XCTAssertTrue(tracker.markVisible(hitID: "hit-1", consumer: consumer))
+        XCTAssertFalse(tracker.markVisible(hitID: "hit-1", consumer: consumer))
+        XCTAssertEqual(tracker.activeConsumerCount(for: "hit-1"), 1)
+
+        XCTAssertTrue(tracker.markHidden(hitID: "hit-1", consumer: consumer))
+        XCTAssertFalse(tracker.isVisible("hit-1"))
+        XCTAssertEqual(tracker.activeConsumerCount(for: "hit-1"), 0)
+    }
+
+    func testVisibilityTrackerResearchHitSwitchAndRefreshRetainOnly() throws {
+        let hitA = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-a", window_fingerprint: "win-a", score: 0.9,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 40,
+            timebase_num: 1, timebase_den: 30, relative_path: "clip-a.mp4"
+        )
+        let hitB = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-b", window_fingerprint: "win-b", score: 0.8,
+            stream_index: 0, start_pts: 50, end_pts_exclusive: 80,
+            timebase_num: 1, timebase_den: 30, relative_path: "clip-b.mp4"
+        )
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("lib-1")
+        state.setQuery("dance")
+        let token = state.beginSearch()
+        XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB]))
+
+        var tracker = PersonalPreviewVisibilityTracker()
+        let primaryConsumer = PersonalPreviewConsumerToken()
+        let pinnedConsumer = PersonalPreviewConsumerToken()
+        tracker.markVisible(hitID: hitA.id, consumer: primaryConsumer)
+        tracker.markVisible(hitID: hitA.id, consumer: pinnedConsumer)
+
+        // Switching primary Research hit hides hitA on primaryConsumer while pinnedConsumer keeps hitA visible.
+        let playbackBefore = state.playbackContext
+        state.selectHit(hitB.id)
+        XCTAssertNotEqual(state.playbackContext, playbackBefore)
+        XCTAssertFalse(tracker.markHidden(hitID: hitA.id, consumer: primaryConsumer))
+        XCTAssertTrue(tracker.markVisible(hitID: hitB.id, consumer: primaryConsumer))
+        XCTAssertTrue(tracker.isVisible(hitA.id))
+        XCTAssertTrue(tracker.isVisible(hitB.id))
+
+        // Refresh retaining only hitB drops hitA while keeping primaryConsumer on hitB.
+        tracker.retainOnly(hitIDs: [hitB.id])
+        XCTAssertFalse(tracker.isVisible(hitA.id))
+        XCTAssertEqual(tracker.activeConsumerCount(for: hitB.id), 1)
+    }
+
+    func testCacheEvictionRecoveryAllowsBoundedReloadAndBlocksTerminalStates() {
+        var tracker = PersonalPreviewVisibilityTracker()
+        let pinnedConsumer = PersonalPreviewConsumerToken()
+        let activeConsumer = PersonalPreviewConsumerToken()
+
+        tracker.markVisible(hitID: "pinned", consumer: pinnedConsumer)
+        tracker.markVisible(hitID: "active", consumer: activeConsumer)
+
+        // Visible set (2) fits cache capacity (2): pinned eviction is recoverable once.
+        tracker.recordCacheEvictions(["pinned"], cachedImageCount: 2)
+        let evictedPinned = PersonalPreviewObservation(hitID: "pinned", hasCachedImage: false, state: .notRequested)
+        XCTAssertTrue(tracker.canAutoReloadEvictedPreview(for: evictedPinned))
+        XCTAssertFalse(
+            tracker.canAutoReloadEvictedPreview(
+                for: PersonalPreviewObservation(hitID: "pinned", hasCachedImage: false, state: .unavailable)
+            )
+        )
+        XCTAssertFalse(
+            tracker.canAutoReloadEvictedPreview(
+                for: PersonalPreviewObservation(hitID: "pinned", hasCachedImage: false, state: .failed("ERR"))
+            )
+        )
+        XCTAssertFalse(
+            tracker.canAutoReloadEvictedPreview(
+                for: PersonalPreviewObservation(hitID: "pinned", hasCachedImage: false, state: .loading)
+            )
+        )
+        XCTAssertFalse(
+            tracker.canAutoReloadEvictedPreview(
+                for: PersonalPreviewObservation(hitID: "pinned", hasCachedImage: true, state: .notRequested)
+            )
+        )
+
+        tracker.recordEvictionReloadAttempt(for: "pinned")
+        XCTAssertFalse(tracker.canAutoReloadEvictedPreview(for: evictedPinned))
+
+        // Leaving and re-entering visibility resets the per-session eviction reload budget.
+        XCTAssertTrue(tracker.markHidden(hitID: "pinned", consumer: pinnedConsumer))
+        XCTAssertTrue(tracker.markVisible(hitID: "pinned", consumer: pinnedConsumer))
+        XCTAssertTrue(tracker.canAutoReloadEvictedPreview(for: evictedPinned))
+    }
+
+    func testCacheEvictionRecoverySuppressesThrashWhenVisibleSetExceedsCacheBudget() {
+        var tracker = PersonalPreviewVisibilityTracker()
+        tracker.markVisible(hitID: "hit-0", consumer: PersonalPreviewConsumerToken())
+        tracker.markVisible(hitID: "hit-1", consumer: PersonalPreviewConsumerToken())
+        tracker.markVisible(hitID: "hit-2", consumer: PersonalPreviewConsumerToken())
+
+        // 3 visible hits exceed 2 cached 4 MiB images in the 10 MiB cache: suppress auto-reload.
+        tracker.recordCacheEvictions(["hit-0"], cachedImageCount: 2)
+        XCTAssertFalse(
+            tracker.canAutoReloadEvictedPreview(
+                for: PersonalPreviewObservation(hitID: "hit-0", hasCachedImage: false, state: .notRequested)
+            )
+        )
+    }
+
+    func testShouldTriggerEvictionRecoveryRequiresSameVisibleHitTransitionToNotRequested() {
+        let cached = PersonalPreviewObservation(hitID: "hit-1", hasCachedImage: true, state: .available)
+        let evicted = PersonalPreviewObservation(hitID: "hit-1", hasCachedImage: false, state: .notRequested)
+        let unavailable = PersonalPreviewObservation(hitID: "hit-1", hasCachedImage: false, state: .unavailable)
+        let otherHit = PersonalPreviewObservation(hitID: "hit-2", hasCachedImage: false, state: .notRequested)
+
+        XCTAssertTrue(
+            PersonalPreviewVisibilityTracker.shouldTriggerEvictionRecovery(
+                activeHitID: "hit-1", previous: cached, current: evicted
+            )
+        )
+        XCTAssertFalse(
+            PersonalPreviewVisibilityTracker.shouldTriggerEvictionRecovery(
+                activeHitID: nil, previous: cached, current: evicted
+            )
+        )
+        XCTAssertFalse(
+            PersonalPreviewVisibilityTracker.shouldTriggerEvictionRecovery(
+                activeHitID: "hit-1", previous: evicted, current: evicted
+            )
+        )
+        XCTAssertFalse(
+            PersonalPreviewVisibilityTracker.shouldTriggerEvictionRecovery(
+                activeHitID: "hit-1", previous: cached, current: unavailable
+            )
+        )
+        XCTAssertFalse(
+            PersonalPreviewVisibilityTracker.shouldTriggerEvictionRecovery(
+                activeHitID: "hit-2", previous: cached, current: otherHit
+            )
+        )
     }
 }

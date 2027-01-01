@@ -3,17 +3,21 @@ import AppKit
 import AVKit
 
 extension DiscoveryModel {
+    enum SnapshotAcknowledgement {
+        case accepted, rejected, uncertain
+    }
+
     func acknowledgeActualPilotSnapshot(_ snapshot: BridgeMediaAcceptSnapshot,
                                                 settings: BridgeStartupSettings,
                                                 contextID: UUID) async -> Bool {
-        guard let count = await acceptedHitCount(snapshot, settings: settings, contextID: contextID) else { return false }
-        return count >= 0
+        await acknowledgeSnapshot(snapshot, settings: settings, contextID: contextID) == .accepted
     }
 
-    func acceptedHitCount(
-        _ snapshot: BridgeMediaAcceptSnapshot, settings: BridgeStartupSettings, contextID: UUID
-    ) async -> Int? {
-        guard contextID == startupContextID, settings == startupSettings else { return nil }
+    func acknowledgeSnapshot(
+        _ snapshot: BridgeMediaAcceptSnapshot, settings: BridgeStartupSettings, contextID: UUID,
+        expectedCount: Int? = nil
+    ) async -> SnapshotAcknowledgement {
+        guard contextID == startupContextID, settings == startupSettings else { return .rejected }
         do {
             let envelope = try await mediaExchange("media_accept_snapshot", arguments: [
                 "query_id": snapshot.query_id,
@@ -21,15 +25,21 @@ extension DiscoveryModel {
                 "snapshot_sha256": snapshot.snapshot_sha256,
                 "compatibility_sha256": snapshot.compatibility_sha256,
             ], settings: settings, as: MediaAckPayload.self)
+            // Only a correlated refusal with no acceptance fields proves the old slot survived.
+            if ["ERROR", "UNAVAILABLE"].contains(envelope.status),
+               envelope.result?.query_id == nil, envelope.result?.accepted_hit_count == nil {
+                return .rejected
+            }
             guard envelope.status == "OK",
                   envelope.result?.status == "OK",
                   envelope.result?.query_id == snapshot.query_id,
                   let acceptedCount = envelope.result?.accepted_hit_count,
+                  acceptedCount >= 0, expectedCount == nil || expectedCount == acceptedCount,
                   contextID == startupContextID,
-                  settings == startupSettings else { return nil }
-            return acceptedCount
+                  settings == startupSettings else { return .uncertain }
+            return .accepted
         } catch {
-            return nil
+            return .uncertain
         }
     }
 

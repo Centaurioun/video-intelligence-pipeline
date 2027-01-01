@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from vip_fvs.personal_library_jobs import (
@@ -100,6 +102,7 @@ def test_cancellation_requires_matching_execution_stop_evidence(tmp_path):
 def test_corrupt_job_database_is_not_reinitialized_or_overwritten(tmp_path):
     path = tmp_path / "jobs.sqlite3"
     path.write_bytes(b"not a sqlite database")
+    os.chmod(path, 0o600)
     original = path.read_bytes()
     with pytest.raises(JobError, match="JOB_STORE_CORRUPT"):
         JobStore(path)

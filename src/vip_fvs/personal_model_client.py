@@ -62,6 +62,11 @@ class PersonalModelExecutionClient:
         self._active: dict[str, tuple[socket.socket, str]] = {}
 
     @property
+    def owner_socket(self) -> Path:
+        """Endpoint fixed by the trusted host at construction, never by a search request."""
+        return self._path
+
+    @property
     def active_request_id(self) -> str | None:
         with self._lock:
             return next(reversed(self._active), None)
