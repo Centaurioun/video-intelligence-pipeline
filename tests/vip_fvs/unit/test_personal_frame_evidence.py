@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from _personal_frame_evidence_test_helpers import (
     assert_bounded_jpeg_content,
     assert_frame_refusal_no_leak,
@@ -52,6 +54,57 @@ def test_personal_mcp_frame_evidence_fails_closed_when_unauthorized_or_revoked(
             {"library_id": target_id, "source_ref": fx.occ_id},
         )
         assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
+
+
+@pytest.mark.parametrize(("context", "offline", "expected_code"), [
+    (False, False, "LIBRARY_UNAUTHORIZED"),
+    (True, False, "LIBRARY_UNAUTHORIZED"),
+    (False, True, "LIBRARY_OFFLINE"),
+])
+def test_frame_inspection_discards_cached_images_on_access_loss_during_sampling(
+    tmp_path, monkeypatch, context, offline, expected_code,
+) -> None:
+    from vip_fvs.personal_preview_adapter import PersonalPreviewService
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    server = _make_frame_server(fx, fx.media, personal_delivery.FrameDisclosurePolicy(True))
+    args = dict(library_id=fx.lib_id, source_ref=fx.occ_id)
+    if context:
+        args.update(context_generation=fx.gen_sha, window_fingerprint=fx.wf_early, max_frames=3)
+
+    read_image = PersonalPreviewService.personal_image
+
+    def lose_access_after_read(service, scope, derivative_id):
+        result = read_image(service, scope, derivative_id)
+        if offline:
+            fx.media.rmdir()
+        else:
+            (fx.state / fx.lib_id).unlink(missing_ok=True)
+        return result
+
+    monkeypatch.setattr(PersonalPreviewService, "personal_image", lose_access_after_read)
+    result = _call_server_tool(server, "library_inspect_frame", args)
+    assert_frame_refusal_no_leak(result, expected_code, tmp_path)
+
+
+def test_frame_inspection_discards_motion_images_on_revocation_during_sampling(
+    tmp_path, monkeypatch,
+) -> None:
+    from PIL import Image
+    from vip_fvs import personal_motion
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    server = _make_frame_server(fx, fx.media, personal_delivery.FrameDisclosurePolicy(True))
+    args = dict(library_id=fx.lib_id, source_ref=fx.occ_id, context_generation=fx.gen_sha,
+                window_fingerprint=fx.wf_early, max_frames=4, motion_offset_ms=0)
+
+    def revoke_during_decode(*_args):
+        (fx.state / fx.lib_id).unlink()
+        return [(0, 0, Image.new("RGB", (64, 48)))]
+
+    monkeypatch.setattr(personal_motion, "_verified_samples", revoke_during_decode)
+    result = _call_server_tool(server, "library_inspect_frame", args)
+    assert_frame_refusal_no_leak(result, "LIBRARY_UNAUTHORIZED", tmp_path)
 
 
 def test_personal_mcp_frame_evidence_returns_bounded_jpeg_outside_index_and_no_paths(
@@ -148,7 +201,10 @@ def test_frame_tool_requires_both_disclosure_grants(monkeypatch):
 def test_explicit_open_requires_bound_hit_and_rechecks_permission(tmp_path):
     from vip_fvs.personal_moment import MomentOpener
     from types import SimpleNamespace
-    settings = tmp_path / "settings.json"
+    config = tmp_path / "config"
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
+    settings = config / "playback.json"
     key = LibraryId.new().value
     args = dict(library_id=key, generation="a"*64, occurrence_id="occ-1", window_fingerprint="b"*64)
     calls = []
@@ -170,9 +226,11 @@ def test_explicit_open_requires_bound_hit_and_rechecks_permission(tmp_path):
 
     assert code(**args) == "PLAYBACK_DENIED"
     settings.write_text(json.dumps({"playback_library_ids": [key]}))
+    settings.chmod(0o600)
     assert code(**args, path="/tmp/other") == "MCP_ARGUMENTS_INVALID"
     assert code(**args) == "STALE_PLAYBACK_GENERATION"
     settings.write_text("{}")
+    settings.chmod(0o600)
     assert code(**args) == "PLAYBACK_DENIED"
     assert calls == ["library_playback"]
 
@@ -181,8 +239,12 @@ def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
     import fcntl
     from types import SimpleNamespace
     from vip_fvs.personal_moment import MomentOpener
-    settings = tmp_path / "settings.json"
+    config = tmp_path / "config"
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
+    settings = config / "playback.json"
     settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    settings.chmod(0o600)
     helper = tmp_path / "helper"
     opener = MomentOpener(settings, helper, hidden=True, timeout=.2)
     view = SimpleNamespace(resolve_moment=lambda _: {})
@@ -201,18 +263,21 @@ def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
 def test_release_playback_requires_packaged_helper_and_permission(tmp_path):
     from vip_fvs.personal_delivery import _release_moment_opener
     config = tmp_path / "config"
-    config.mkdir()
+    config.mkdir(mode=0o700)
+    config.chmod(0o700)
     settings = config / "playback.json"
     helper = tmp_path / "application" / "bin" / "VIPMomentPlayer"
     helper.parent.mkdir(parents=True)
     assert _release_moment_opener(tmp_path, tmp_path) is None
     settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    settings.chmod(0o600)
     assert _release_moment_opener(tmp_path, tmp_path) is None
     helper.write_text("fixture")
     helper.chmod(0o700)
     opener = _release_moment_opener(tmp_path, tmp_path)
     assert opener.helper == helper and opener.permitted() == {"lib"}
     settings.write_text("{}")
+    settings.chmod(0o600)
     assert not opener.permitted()
     assert _release_moment_opener(tmp_path, tmp_path) is None
 
@@ -239,7 +304,6 @@ def test_context_is_chronological_bound_and_explicit_about_missing_side(tmp_path
 
 def test_dense_inspection_requires_bound_window_and_four_samples():
     from vip_fvs.personal_frame_evidence import _validate_personal_frame_args
-    import pytest
     args = dict(library_id="lib", source_ref="occ", window_fingerprint="wf",
                 context_generation="gen", max_frames=4, motion_offset_ms=2000)
     assert mcp_server._valid_arguments("library_inspect_frame", args)

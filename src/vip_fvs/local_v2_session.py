@@ -10,6 +10,10 @@ from ._implementation_sources import qualification_digest
 
 from datetime import datetime, timezone
 import hashlib
+import json
+import os
+import re
+import stat
 import math
 import multiprocessing
 from multiprocessing.connection import Connection
@@ -67,7 +71,7 @@ def _open_production_context(
     """Independently verify startup authority and construct one child-owned runtime."""
     return _open_production_context_impl(
         config,
-        verify_app_identity_fn=_verify_application_identity,
+        verify_app_identity_fn=lambda record: _verify_application_identity(record, config.release_manifest_sha256),
         started=started,
         before_construct=before_construct,
     )
@@ -115,13 +119,47 @@ def _read_git_head_identity(root: Path) -> tuple[str, str]:
     return commit, tree
 
 
-def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
+def _release_identity(root: Path, pin: str) -> tuple[str, str]:
+    """Check the independently pinned source release before comparing the grant."""
+    release = root.parent
+    manifest = release / "release-manifest.json"
+    invalid = "LOCAL_V2_RELEASE_IDENTITY_INVALID"
+    try:
+        raw = _read_pinned_file(manifest, pin)
+        doc = json.loads(raw)
+        commit, tree = doc["source_commit"], doc["source_tree"]
+        if (root.name != "application" or doc["schema"] != "vip-runtime-release.v1"
+                or not all(re.fullmatch("[0-9a-f]{40}", value) for value in (commit, tree))
+                or doc["release_id"] != f"{commit[:12]}-{tree[:12]}"
+                or doc["application_roots"] != ["application/src", "application/experiments"]
+                or not isinstance(doc["files"], dict) or not doc["files"]):
+            raise LocalV2SessionError(invalid)
+        remaining = dict(doc["files"])
+        for path in release.rglob("*"):
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                continue
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.getuid() or info.st_mode & 0o022):
+                raise LocalV2SessionError(invalid)
+            if path != manifest:
+                expected = remaining.pop(path.relative_to(release).as_posix())
+                if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                    raise LocalV2SessionError(invalid)
+        if remaining:
+            raise LocalV2SessionError(invalid)
+        return commit, tree
+    except (OSError, KeyError, ValueError, TypeError, RecursionError) as exc:
+        raise LocalV2SessionError(invalid) from exc
+
+
+def _verify_application_identity(binding_record: Mapping[str, object], release_pin: str | None = None) -> None:
     """Match current repository commit/tree and the four closed implementation digests."""
     root = Path(__file__).resolve().parents[2]
     expected = binding_record.get("application_implementation_digests")
     if expected != _read_application_implementation_digests(root):
         raise LocalV2SessionError("LOCAL_V2_APPLICATION_IMPLEMENTATION_MISMATCH")
-    commit, tree = _read_git_head_identity(root)
+    commit, tree = _read_git_head_identity(root) if release_pin is None else _release_identity(root, release_pin)
     if binding_record.get("application_commit") != commit or binding_record.get("application_tree") != tree:
         raise LocalV2SessionError("LOCAL_V2_APPLICATION_GIT_IDENTITY_MISMATCH")
 

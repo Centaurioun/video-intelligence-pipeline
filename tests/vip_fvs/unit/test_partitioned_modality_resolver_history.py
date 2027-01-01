@@ -1,6 +1,7 @@
 """Synthetic unit tests for partitioned modality resolver history and read-time composition."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import anyio
@@ -8,8 +9,8 @@ from mcp.client.session import ClientSession
 from mcp.shared.message import SessionMessage
 import pytest
 
-from vip_fvs import mcp_server, video_serving
-from vip_fvs._mcp_retrieval_records import _record_session_retrieval_hits
+from vip_fvs import bridge, mcp_server, mcp_tools, video_reference_session, video_serving
+from vip_fvs._mcp_retrieval_records import _record_session_retrieval_hits, _store_session_retrieval_history
 from vip_fvs._mcp_video_reference import (
     build_search_by_video_reference_tool,
     build_visual_evidence_tool,
@@ -19,6 +20,7 @@ from vip_fvs.video_reference_session import RETENTION_SECONDS, VideoReferenceSes
 from vip_fvs.visual_rag_contracts import (
     DisclosureScope,
     LoadedServerVisualRagContext,
+    PointCandidateIdentity,
     RationalTimebase,
     ResolvedCandidate,
     ServerDisclosureContext,
@@ -172,7 +174,195 @@ def test_scenario_3a_expiry_sticky_cross_modality_conflict() -> None:
     assert can_claim is False
 
 
-def test_scenario_3b_identical_cross_modality_hits_resolve_available() -> None:
+def _history_adapter(monkeypatch, adapter, now):
+    text_hit = _sample_hit()
+    reference_hit = _sample_hit(source_sha256="b" * 64)
+    monkeypatch.setattr(mcp_tools, "is_video_reference_context_enabled", lambda _: True)
+    monkeypatch.setattr(
+        video_serving, "search_by_video_reference",
+        lambda *_: {"status": "OK", "hits": [reference_hit]},
+    )
+    monkeypatch.setattr(
+        video_serving, "search_admitted_video", lambda **_: {"status": "OK", "hits": [text_hit]},
+    )
+    config = {
+        "index_root": ".", "generation_id": "g", "revision_id": "r",
+        "admission_receipt_sha256": "a" * 64, "runtime": object(),
+    }
+    operations = {"search_video": {"query": "kitchen"}, "search_by_video": {"reference_id": "ref-1"}}
+    if adapter == "mcp":
+        ledger = VideoReferenceSessionHistory(clock=lambda: now[0])
+        monkeypatch.setattr("vip_fvs.trusted_discovery_context.build_trusted_discovery_context", object)
+        history = {}
+        handlers = mcp_tools.build_product_handlers(
+            session_history=history, video_config=config, video_reference_context=object(),
+            video_reference_session_history=ledger, visual_rag_config=_dummy_loaded_visual_context(),
+        )
+
+        def invoke(name, oversized=False, rejected=False):
+            result = mcp_server._execute_tool_call(
+                handlers[name], operations[name], name, 128 if oversized else 65536,
+            )
+            assert result.is_error is (oversized or rejected)
+            if oversized:
+                assert "MCP_RESPONSE_BUDGET_EXCEEDED" in result.content[0].text
+
+        return invoke, history, ledger, handlers["inspect_visual_evidence"]
+
+    monkeypatch.setattr(
+        "vip_fvs.visual_rag_evidence.load_server_visual_rag_context", lambda _: _dummy_loaded_visual_context(),
+    )
+    class SyntheticLedger(VideoReferenceSessionHistory):
+        def __init__(self):
+            super().__init__(clock=lambda: now[0])
+
+    monkeypatch.setattr(video_reference_session, "VideoReferenceSessionHistory", SyntheticLedger)
+    server = bridge.BridgeServer(
+        object(), video_config=config, video_reference_context=object(), visual_rag_config="synthetic",
+    )
+
+    def invoke(name, oversized=False, rejected=False):
+        with monkeypatch.context() as patch:
+            if oversized:
+                patch.setattr(bridge, "MAX_LINE_BYTES", 256)
+            result = json.loads(server.handle_line(json.dumps({
+                "protocol_version": 1, "request_id": "test", "operation": name, "arguments": operations[name],
+            }).encode()))
+            if oversized:
+                assert result["error_code"] == "BRIDGE_RESPONSE_TOO_LARGE"
+            elif rejected:
+                assert result["error_code"] == "BRIDGE_INTERNAL_ERROR"
+            else:
+                assert result["status"] == "OK"
+
+    return invoke, server._session_history, server._video_reference_session_history, server._inspect_visual_evidence
+
+
+@pytest.mark.parametrize("adapter", ["mcp", "bridge"])
+@pytest.mark.parametrize("video_first", [False, True])
+@pytest.mark.parametrize("eviction", ["ttl", "overflow"])
+def test_conflict_survives_eviction_before_first_inspection(monkeypatch, adapter, video_first, eviction):
+    now = [100.0]
+    invoke, history, ledger, inspector = _history_adapter(monkeypatch, adapter, now)
+    monkeypatch.setattr(video_reference_session, "MAX_CANDIDATE_RECORDS", 1)
+    if video_first:
+        invoke("search_by_video")
+        assert not history
+    invoke("search_video")
+    if not video_first:
+        invoke("search_by_video")
+    assert history[_WF_KITCHEN]["source_sha256"] == "a" * 64
+    assert history[_WF_KITCHEN]["query_modality"] == "TEXT_VIDEO"
+    if eviction == "ttl":
+        now[0] += RETENTION_SECONDS
+    else:
+        invoke("search_by_video")
+    assert ledger.resolver_projection(ledger.session_key) == {}
+    view = inspector.get_composed_resolver_history()
+    assert view[_WF_KITCHEN] == {"retrieval_history_status": "AMBIGUOUS"}
+    assert not _retrieval_evidence_block(_resolved_video_candidate(_sample_hit()), view)[1]
+    ledger.clear()
+    assert inspector.get_composed_resolver_history() == history
+
+
+@pytest.mark.parametrize("adapter", ["mcp", "bridge"])
+def test_unserializable_text_response_leaves_no_text_or_conflict(monkeypatch, adapter):
+    invoke, history, ledger, inspector = _history_adapter(monkeypatch, adapter, [100.0])
+    invoke("search_by_video")
+    monkeypatch.setattr(
+        video_serving, "search_admitted_video",
+        lambda **_: {"status": "OK", "hits": [_sample_hit(score=float("nan"))]},
+    )
+    invoke("search_video", rejected=True)
+    assert history == {}
+    assert inspector.get_composed_resolver_history() == ledger.resolver_projection(ledger.session_key)
+
+
+@pytest.mark.parametrize("adapter", ["mcp", "bridge"])
+def test_text_committed_after_video_expiry_remains_available(monkeypatch, adapter):
+    now = [100.0]
+    invoke, history, ledger, inspector = _history_adapter(monkeypatch, adapter, now)
+    invoke("search_by_video")
+    now[0] += RETENTION_SECONDS
+    invoke("search_video")
+    assert not ledger.resolver_projection(ledger.session_key)
+    view = inspector.get_composed_resolver_history()
+    assert view == history
+    assert _retrieval_evidence_block(_resolved_video_candidate(_sample_hit()), view)[1]
+
+
+@pytest.mark.parametrize("adapter", ["mcp", "bridge"])
+@pytest.mark.parametrize("video_first", [False, True])
+def test_rejected_second_response_never_commits_a_conflict(monkeypatch, adapter, video_first):
+    invoke, history, ledger, inspector = _history_adapter(monkeypatch, adapter, [100.0])
+    first, second = ("search_by_video", "search_video") if video_first else ("search_video", "search_by_video")
+    invoke(first)
+    invoke(second, oversized=True)
+    assert bool(history) is not video_first
+    assert bool(ledger.resolver_projection(ledger.session_key)) is video_first
+    view = inspector.get_composed_resolver_history()
+    assert view[_WF_KITCHEN]["source_sha256"] == ("b" if video_first else "a") * 64
+
+
+@pytest.mark.parametrize("cross_modality", [False, True])
+def test_different_temporal_digests_conflict_for_same_occurrence(cross_modality):
+    def hit(digest):
+        return _sample_hit(occurrence_bindings=[{
+            "source_revision_id": "rev-1", "occurrence_id": "occ-1", "temporal_binding_sha256": digest,
+        }])
+
+    history = {}
+    ledger = VideoReferenceSessionHistory()
+    _record_session_retrieval_hits(history, query="kitchen", response={"hits": [hit("a" * 64)]})
+    if cross_modality:
+        ledger.record_search(ledger.session_key, "VIDEO_REFERENCE", {"hits": [hit("b" * 64)]})
+    else:
+        _record_session_retrieval_hits(history, query="kitchen", response={"hits": [hit("b" * 64)]})
+    view = compose_resolver_history(history, ledger.resolver_projection(ledger.session_key))
+    assert view[_WF_KITCHEN] == {"retrieval_history_status": "AMBIGUOUS"}
+
+
+def test_single_explicit_pair_without_nested_bindings_remains_available():
+    hit = _sample_hit(occurrence_bindings=[])
+    ledger = VideoReferenceSessionHistory()
+    ledger.record_search(ledger.session_key, "VIDEO_REFERENCE", {"hits": [hit]})
+    view = ledger.resolver_projection(ledger.session_key)
+    assert _retrieval_evidence_block(_resolved_video_candidate(hit), view)[1]
+
+
+def test_nested_occurrences_preserve_each_pair_without_selecting_a_preferred_one():
+    bindings = [
+        {"source_revision_id": f"rev-{i}", "occurrence_id": f"occ-{i}",
+         "temporal_binding_sha256": str(i) * 64, "authorization_ref": "opaque"}
+        for i in (1, 2)
+    ]
+    hit = _sample_hit(occurrence_bindings=bindings)
+    del hit["source_revision_id"], hit["occurrence_id"]
+    ledger = VideoReferenceSessionHistory()
+    ledger.record_search(ledger.session_key, "VIDEO_REFERENCE", {"hits": [hit], "reference_id": "ref-1"})
+    reference = build_search_by_video_reference_tool(
+        object(), session_history=ledger, session_key=ledger.session_key,
+    )
+    projection = reference.get_resolver_projection()
+    assert _WF_KITCHEN in projection
+    text = {}
+    _record_session_retrieval_hits(text, query="kitchen", response={"hits": [hit]})
+    for row in (text[_WF_KITCHEN], projection[_WF_KITCHEN]):
+        assert row.get("occurrence_id") is None and row.get("source_revision_id") is None
+        assert len(row["occurrence_bindings"]) == 2
+    view = compose_resolver_history(text, projection)
+    identity = {**hit, "index_revision_id": hit["revision_id"]}
+    for pair in bindings:
+        evidence, matched = _retrieval_evidence_block(_resolved_video_candidate({**hit, **pair}), view)
+        assert matched and evidence["reference_id"] == "ref-1"
+        assert ledger.resolve(ledger.session_key, {**identity, **pair}).status == "MATCHED"
+    wrong_pair = {**identity, "occurrence_id": "occ-1", "source_revision_id": "rev-2"}
+    assert not _retrieval_evidence_block(_resolved_video_candidate(wrong_pair), view)[1]
+    assert ledger.resolve(ledger.session_key, wrong_pair).status == "NOT_OBSERVED"
+
+
+@pytest.mark.parametrize("video_first", [False, True])
+def test_scenario_3b_identical_cross_modality_hits_resolve_available(video_first: bool) -> None:
     text_history: dict[str, dict[str, object]] = {}
     video_history = VideoReferenceSessionHistory()
 
@@ -188,14 +378,21 @@ def test_scenario_3b_identical_cross_modality_hits_resolve_available() -> None:
         ],
     )
     video_hit = _sample_hit(rank=1, score=0.93, artifact_sha256="f" * 64)
+
+    def record_video() -> None:
+        video_history.record_search(
+            video_history.session_key,
+            "VIDEO_REFERENCE",
+            {"status": "OK", "query_id": "vq-1", "reference_id": "ref-1", "hits": [video_hit]},
+        )
+
+    if video_first:
+        record_video()
     _record_session_retrieval_hits(
         text_history, query="kitchen", response={"status": "OK", "query_id": "tq-1", "hits": [text_hit]},
     )
-    video_history.record_search(
-        video_history.session_key,
-        "VIDEO_REFERENCE",
-        {"status": "OK", "query_id": "vq-1", "reference_id": "ref-1", "hits": [video_hit]},
-    )
+    if not video_first:
+        record_video()
 
     projection = video_history.resolver_projection(video_history.session_key)
     assert "revision_id" not in projection[_WF_KITCHEN]
@@ -204,11 +401,17 @@ def test_scenario_3b_identical_cross_modality_hits_resolve_available() -> None:
     ambiguous_keys: set[str] = set()
     composed = compose_resolver_history(text_history, projection, ambiguous_keys)
     assert ambiguous_keys == set()
-    assert len(composed[_WF_KITCHEN]["query_history"]) == 2
+    queries = composed[_WF_KITCHEN]["query_history"]
+    assert [(q["query_id"], q["query_modality"]) for q in queries] == [
+        ("tq-1", "TEXT_VIDEO"), ("vq-1", "VIDEO_REFERENCE"),
+    ]
+    assert compose_resolver_history(text_history, projection, ambiguous_keys) == composed
 
     evidence, can_claim = _retrieval_evidence_block(_resolved_video_candidate(video_hit), composed)
     assert evidence["retrieval_history_status"] == "AVAILABLE"
     assert evidence["evidence_class"] == "MATCHED"
+    assert evidence["query_modality"] == "VIDEO_REFERENCE"
+    assert evidence["binding_eligible"] is False
     assert can_claim is True
 
 
@@ -231,6 +434,56 @@ def test_scenario_3b_identical_hits_without_source_sha256_merge_cleanly() -> Non
     )
     assert composed[_WF_KITCHEN].get("retrieval_history_status") != "AMBIGUOUS"
     assert ambiguous_keys == set()
+
+
+@pytest.mark.parametrize("image_first", [False, True])
+def test_same_point_from_hybrid_and_image_survives_video_inspection(image_first: bool) -> None:
+    history: dict[str, dict[str, object]] = {}
+    point = {
+        "generation_id": "1" * 64, "semantic_space_id": "2" * 64, "point_key": "p-1",
+        "source_revision_id": "rev-1", "occurrence_id": "occ-1", "selected_stream_index": 0,
+        "source_sample_pts": 3, "source_timebase_num": 1, "source_timebase_den": 24,
+    }
+    # The image adapter carries an additional source digest and explicit timebase aliases.
+    image = {
+        **point, "query_modality": "IMAGE_REFERENCE", "reference_id": "image-1",
+        "candidate_source_sha256": "a" * 64, "timebase_num": 1, "timebase_den": 24,
+    }
+    if image_first:
+        _store_session_retrieval_history(history, "p-1", image)
+    _record_session_retrieval_hits(
+        history, query="kitchen", response={"status": "OK", "candidates": [point]},
+    )
+    if not image_first:
+        _store_session_retrieval_history(history, "p-1", image)
+    ledger = VideoReferenceSessionHistory()
+    ledger.record_search(ledger.session_key, "VIDEO_REFERENCE", {"hits": [_sample_hit()]})
+    view = compose_resolver_history(history, ledger.resolver_projection(ledger.session_key))
+    candidate = ResolvedCandidate(
+        PointCandidateIdentity(
+            "1" * 64, "2" * 64, "p-1", "rev-1", "a" * 64, "occ-1", 0, 3,
+            RationalTimebase(1, 24),
+        ),
+        "rev-1", "occ-1", "SYNTHETIC_PTS",
+    )
+    evidence, matched = _retrieval_evidence_block(candidate, view)
+    assert matched and evidence["retrieval_history_status"] == "AVAILABLE"
+    assert evidence["binding_eligible"] is False
+    assert evidence["query_modality"] == ("TEXT" if image_first else "IMAGE_REFERENCE")
+    assert len(view["p-1"]["query_history"]) == 2
+    assert view["p-1"]["candidate_source_sha256"] == "a" * 64
+    assert _WF_KITCHEN not in history
+    assert _retrieval_evidence_block(_resolved_video_candidate(_sample_hit()), view)[1]
+    _store_session_retrieval_history(history, "p-1", {**image, "candidate_source_sha256": "b" * 64})
+    assert history["p-1"] == {"retrieval_history_status": "AMBIGUOUS"}
+
+
+def test_image_hits_cannot_fill_each_others_missing_digest() -> None:
+    history = {}
+    image = {"query_modality": "IMAGE_REFERENCE", "point_key": "p-1"}
+    _store_session_retrieval_history(history, "p-1", {**image, "candidate_source_sha256": "a" * 64})
+    _store_session_retrieval_history(history, "p-1", image)
+    assert history["p-1"] == {"retrieval_history_status": "AMBIGUOUS"}
 
 
 def test_scenario_3c_expiry_isolates_video_partition_from_text_history() -> None:

@@ -12,7 +12,8 @@ struct PersonalDiscoverInspectorView: View {
     let onSelectHit: (String) -> Void
     let onTogglePin: (String) -> Void
     let onClearPin: () -> Void
-    let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
+    let onPreviewVisible: (PersonalPreviewVisibilityEvent) -> Void
+    let onPreviewHidden: (PersonalPreviewHiddenEvent) -> Void
 
     @State private var comparing = false
 
@@ -40,20 +41,31 @@ struct PersonalDiscoverInspectorView: View {
     }
 
     private func comparisonImage(_ hit: ManagedLibraryReply.Hit, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let image = previewImages[hit.id]
+        let state = PersonalPreviewCardState.resolved(
+            hasCachedImage: image != nil,
+            recordedState: previewStates[hit.id]
+        )
+        return VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.headline)
-            if let image = previewImages[hit.id] {
+            if let image {
                 Image(nsImage: image).resizable().scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Text(previewStates[hit.id]?.accessibilityDescription ?? "Waiting for preview")
+                Text(state.accessibilityDescription)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onAppear { onPreviewVisible(hit) }
             }
             Text(hit.relative_path ?? "Indexed moment").lineLimit(1).truncationMode(.middle)
             Text(verbatim: hit.windowTiming).font(.caption.monospaced()).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity)
+        .personalPreviewLifecycle(
+            hit: hit,
+            hasCachedImage: image != nil,
+            previewState: state,
+            onVisible: onPreviewVisible,
+            onHidden: onPreviewHidden
+        )
     }
 
     var body: some View {
@@ -98,9 +110,6 @@ struct PersonalDiscoverInspectorView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Selected moment").lineLimit(2).truncationMode(.middle).font(.subheadline.weight(.medium))
             previewFrame(image: image, state: state, label: "Selected moment preview")
-                .onAppear {
-                    if image == nil { onPreviewVisible(hit) }
-                }
             HStack(spacing: 6) {
                 Button("Focus", action: onFocus)
                     .controlSize(.small)
@@ -125,6 +134,13 @@ struct PersonalDiscoverInspectorView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .personalPreviewLifecycle(
+            hit: hit,
+            hasCachedImage: image != nil,
+            previewState: state,
+            onVisible: onPreviewVisible,
+            onHidden: onPreviewHidden
+        )
     }
 
     private func pinnedComparisonCard(for hit: ManagedLibraryReply.Hit, isSameAsSelected: Bool) -> some View {
@@ -145,9 +161,6 @@ struct PersonalDiscoverInspectorView: View {
                     .accessibilityValue("Pinned")
             }
             previewFrame(image: image, state: state, label: "Pinned comparison preview")
-                .onAppear {
-                    if image == nil { onPreviewVisible(hit) }
-                }
             Text(sourceLabel)
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
@@ -168,6 +181,13 @@ struct PersonalDiscoverInspectorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
+        .personalPreviewLifecycle(
+            hit: hit,
+            hasCachedImage: image != nil,
+            previewState: state,
+            onVisible: onPreviewVisible,
+            onHidden: onPreviewHidden
+        )
     }
 
     @ViewBuilder
@@ -246,7 +266,8 @@ struct PersonalFocusSheetView: View {
     let previewImages: [String: NSImage]
     let previewStates: [String: PersonalPreviewCardState]
     let onSelectHit: (String) -> Void
-    let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
+    let onPreviewVisible: (PersonalPreviewVisibilityEvent) -> Void
+    let onPreviewHidden: (PersonalPreviewHiddenEvent) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onClose: () -> Void
     @FocusState private var focusedSampleID: String?
@@ -309,7 +330,6 @@ struct PersonalFocusSheetView: View {
         }
     }
 
-    @ViewBuilder
     private func selectedPreviewSection(for hit: ManagedLibraryReply.Hit) -> some View {
         let image = previewImages[hit.id]
         let state = PersonalPreviewCardState.resolved(
@@ -317,24 +337,32 @@ struct PersonalFocusSheetView: View {
             recordedState: previewStates[hit.id]
         )
         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
-        if let image {
-            Image(nsImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 430)
-                .accessibilityLabel("Selected cached candidate sample for \(sourceLabel)")
-        } else {
-            Text(state.accessibilityDescription)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 180)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityLabel("\(sourceLabel): \(state.accessibilityDescription)")
-                .onAppear { onPreviewVisible(hit) }
+        return VStack(alignment: .leading, spacing: 8) {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 430)
+                    .accessibilityLabel("Selected cached candidate sample for \(sourceLabel)")
+            } else {
+                Text(state.accessibilityDescription)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 180)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityLabel("\(sourceLabel): \(state.accessibilityDescription)")
+            }
+            Text("\(sourceLabel) · \(scope == .sameOccurrence ? "candidate-local indexed samples" : "ranked search results")")
+                .font(.subheadline.weight(.medium))
+            Text(verbatim: hit.windowTiming)
+                .font(.caption.monospaced())
         }
-        Text("\(sourceLabel) · \(scope == .sameOccurrence ? "candidate-local indexed samples" : "ranked search results")")
-            .font(.subheadline.weight(.medium))
-        Text(verbatim: hit.windowTiming)
-            .font(.caption.monospaced())
+        .personalPreviewLifecycle(
+            hit: hit,
+            hasCachedImage: image != nil,
+            previewState: state,
+            onVisible: onPreviewVisible,
+            onHidden: onPreviewHidden
+        )
     }
 
     @ViewBuilder
@@ -426,7 +454,13 @@ struct PersonalFocusSheetView: View {
                         )
                         .accessibilityLabel("Select \(label) at PTS \(sample.start_pts)")
                         .accessibilityAddTraits(sample.id == selectedHit.id ? .isSelected : [])
-                        .onAppear { onPreviewVisible(sample) }
+                        .personalPreviewLifecycle(
+                            hit: sample,
+                            hasCachedImage: image != nil,
+                            previewState: state,
+                            onVisible: onPreviewVisible,
+                            onHidden: onPreviewHidden
+                        )
                     }
                 }
                 .padding(.vertical, 4)
@@ -437,7 +471,6 @@ struct PersonalFocusSheetView: View {
 
     private func selectAndEnqueue(_ hit: ManagedLibraryReply.Hit) {
         onSelectHit(hit.id)
-        onPreviewVisible(hit)
     }
 
     private func statusCounterText(for hit: ManagedLibraryReply.Hit, count: Int) -> String {

@@ -12,6 +12,7 @@ from uuid import uuid4
 from ._bridge_dispatch import (
     EncodedTurnContext,
     _DESKTOP_HANDLERS,
+    _encoded_response_matches_turn,
     collect_discoverable_operations,
     dispatch_bridge_operation,
     finalize_encoded_turn,
@@ -76,12 +77,26 @@ from ._bridge_startup import (
     build_bridge_server,
 )
 from .mcp_tools import (
+    _wire_video_history_listeners,
     build_candidate_detail_tool,
     build_hybrid_point_search_tool,
     build_search_tool,
     build_similarity_tool,
     build_video_search_tool,
 )
+from ._mcp_retrieval_records import PendingTextHits
+
+
+def _commit_text_hits(pending: PendingTextHits, turn: EncodedTurnContext) -> None:
+    if turn.response_status != "OK":
+        return
+    try:
+        accepted = _encoded_response_matches_turn(turn)
+    except (TypeError, ValueError):
+        # The encoder already returned an error envelope for a non-JSON result.
+        return
+    if accepted:
+        pending.commit()
 
 
 def _clear_inspector_cache(inspector: object | None) -> None:
@@ -146,7 +161,7 @@ def _configure_reference_tools(
         server._inspect_visual_evidence.set_video_history_projection(
             server._search_by_video.get_resolver_projection
         )
-        history.register_clear_listener(server._inspect_visual_evidence.clear_session_cache)
+        _wire_video_history_listeners(history, server._inspect_visual_evidence)
 
 
 def _configure_hybrid_and_video_tools(
@@ -312,11 +327,16 @@ class BridgeServer:
         arguments: object = None
         response_status: str | None = None
         result: dict[str, Any] | None = None
+        history = self._session_history
+        pending = None
         try:
             request_id, raw_request = _parse_request_envelope(line, max_line_bytes=MAX_LINE_BYTES)
             operation, arguments = _extract_validated_operation(
                 self.operations, raw_request, protocol_version=PROTOCOL_VERSION,
             )
+            if operation == "search_video":
+                pending = PendingTextHits(history, self._video_reference_session_history)
+                self._session_history = pending
             result = dispatch_bridge_operation(self, operation, arguments)
             response_status = _normalize_handler_status(operation, result)
             response = {
@@ -331,25 +351,27 @@ class BridgeServer:
             response = self._error(request_id, _structured_error_code(str(exc), "BRIDGE_REQUEST_INVALID"))
         except Exception:
             response = self._error(request_id, "BRIDGE_INTERNAL_ERROR")
+        finally:
+            self._session_history = history
         max_out = (
             self._visual_rag_max_serialized_bytes
             if operation == "inspect_visual_evidence"
             else MAX_LINE_BYTES
         )
         encoded = self._encode(response, max_bytes=max_out)
-        finalize_encoded_turn(
-            self,
-            EncodedTurnContext(
-                operation=operation,
-                arguments=arguments,
-                request_id=request_id,
-                response_status=response_status,
-                result=result,
-                response=response,
-                encoded=encoded,
-                max_line_bytes=MAX_LINE_BYTES,
-            ),
+        turn = EncodedTurnContext(
+            operation=operation,
+            arguments=arguments,
+            request_id=request_id,
+            response_status=response_status,
+            result=result,
+            response=response,
+            encoded=encoded,
+            max_line_bytes=MAX_LINE_BYTES,
         )
+        finalize_encoded_turn(self, turn)
+        if pending is not None:
+            _commit_text_hits(pending, turn)
         return encoded
 
     @staticmethod

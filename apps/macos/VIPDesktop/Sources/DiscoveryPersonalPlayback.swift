@@ -13,22 +13,16 @@ extension DiscoveryModel {
             previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity/capability is unavailable."
             return
         }
-        let playbackID = UUID()
-        let contextID = startupContextID
         let modeContextID = discoverModeContextID
-        let settings = startupSettings
-        activePersonalLocalPlaybackID = playbackID
         let owner = PlaybackPresentationOwner.candidate("personal-local:\(currentHit.id)")
-        preparePlayback(for: owner)
-        isWorking = true
-        defer { finishPersonalPlayback(playbackID) }
+        let token = beginPlaybackRequest(for: owner)
+        defer { finishPlaybackRequest(token) }
         do {
             let response = try await (suppliedClient ?? personalLocalDiscoveryClient).playOriginalSource(
                 occurrenceID: occurrence.occurrence_id,
                 sourceRevisionID: occurrence.source_revision_id
             )
-            guard activePersonalLocalPlaybackID == playbackID,
-                  startupContextID == contextID, startupSettings == settings,
+            guard isCurrentPlaybackRequest(token),
                   discoverModeContextID == modeContextID,
                   discoverSearchMode == .personalLocal,
                   selectedPersonalLocalHit == currentHit else { return }
@@ -43,8 +37,9 @@ extension DiscoveryModel {
             bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
             previewStatus = "Original-source playback is inspection-only; source PTS remains the exact locator."
         } catch {
-            guard activePersonalLocalPlaybackID == playbackID,
-                  startupContextID == contextID, discoverModeContextID == modeContextID,
+            guard isCurrentPlaybackRequest(token),
+                  discoverModeContextID == modeContextID,
+                  discoverSearchMode == .personalLocal,
                   selectedPersonalLocalHit?.id == hit.id else { return }
             setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
         }
@@ -53,12 +48,5 @@ extension DiscoveryModel {
     private func matchingPersonalHit(_ hit: PersonalLocalSearchHit) -> PersonalLocalSearchHit? {
         guard let current = personalLocalHits.first(where: { $0.id == hit.id }), current == hit else { return nil }
         return current
-    }
-
-    private func finishPersonalPlayback(_ playbackID: UUID) {
-        if activePersonalLocalPlaybackID == playbackID {
-            activePersonalLocalPlaybackID = nil
-            isWorking = false
-        }
     }
 }

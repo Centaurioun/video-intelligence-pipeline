@@ -85,6 +85,17 @@ def _is_ambiguous_or_conflicting(
     )
 
 
+def _retain_point_digest(
+    record: Mapping[str, object],
+    other: Mapping[str, object],
+) -> Mapping[str, object]:
+    """Hybrid text hits omit the source digest. Keep it only if the other identity fields match."""
+    if ("point_key" in record and record.get("query_modality") == "TEXT"
+            and "candidate_source_sha256" not in record and other.get("candidate_source_sha256")):
+        return {**record, "candidate_source_sha256": other["candidate_source_sha256"]}
+    return record
+
+
 def merge_session_history_record(
     current: Mapping[str, object] | None,
     incoming: Mapping[str, object],
@@ -94,6 +105,8 @@ def merge_session_history_record(
         stored = dict(incoming)
         stored["query_history"] = (extract_query_entry(incoming),)
         return stored
+    current = _retain_point_digest(current, incoming)
+    incoming = _retain_point_digest(incoming, current)
     if _is_ambiguous_or_conflicting(current, incoming):
         return {"retrieval_history_status": "AMBIGUOUS"}
     merged = dict(incoming)
@@ -109,11 +122,14 @@ def _normalize_occurrence_binding(item: object) -> dict[str, str] | None:
         value = item.get(field)
         if isinstance(value, str) and value:
             entry[field] = value
+    digest = item.get("temporal_binding_sha256")
+    if entry and isinstance(digest, str) and digest:
+        entry["temporal_binding_sha256"] = digest
     return entry or None
 
 
 def normalize_occurrence_bindings(bindings: object) -> tuple[dict[str, str], ...]:
-    """Normalize occurrence bindings to canonical occurrence_id/source_revision_id dicts."""
+    """Keep the occurrence pair and any temporal binding digest as canonical identity."""
     if not isinstance(bindings, (list, tuple)):
         return ()
     normalized = [_normalize_occurrence_binding(item) for item in bindings]
@@ -164,4 +180,3 @@ def compose_resolver_history(
             ambiguous_keys.add(key)
         composed[key] = record
     return composed
-

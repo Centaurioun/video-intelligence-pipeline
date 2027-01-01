@@ -150,6 +150,7 @@ def _build_argument_validators() -> dict[str, Any]:
         "candidates": _valid_candidates_list,
         "include_images": bool_validator,
         "compact": bool_validator,
+        "expand_terms": bool_validator,
         "request_source_context_preview": _valid_type(str),
         "timestamp_ms": _valid_int_range(0, None),
         "stream_index": _valid_int_range(0),

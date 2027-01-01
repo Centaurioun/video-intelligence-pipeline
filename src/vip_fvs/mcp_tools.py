@@ -9,7 +9,7 @@ from ._mcp_errors import _SAFE_HANDLER_ERROR_CODES, _error_response
 from ._mcp_image_reference import build_search_by_image_tool
 from ._mcp_personal_search import build_personal_local_search_tool
 from ._mcp_candidate_projection import _APPROVED_EVIDENCE_CLASSES, _project_candidate, _thaw_json_value
-from ._mcp_retrieval_records import _record_session_retrieval_hits, _store_session_retrieval_history
+from ._mcp_retrieval_records import PendingTextHits, _record_session_retrieval_hits, _store_session_retrieval_history
 from ._mcp_video_reference import (
     build_search_by_video_reference_tool,
     build_visual_evidence_tool,
@@ -379,11 +379,9 @@ __all__ = [
 ]
 
 
-def _wire_video_history_clear_listener(video_session_history: object | None, visual_tool: object) -> None:
-    register_clear = getattr(video_session_history, "register_clear_listener", None)
-    clear_cache = getattr(visual_tool, "clear_session_cache", None)
-    if callable(register_clear) and callable(clear_cache):
-        register_clear(clear_cache)
+def _wire_video_history_listeners(video_session_history, visual_tool) -> None:
+    video_session_history.register_clear_listener(visual_tool.clear_session_cache)
+    video_session_history.register_commit_listener(visual_tool.observe_history_commit)
 
 
 def _register_reference_search(handlers, video_reference_context, video_reference_session_history):
@@ -400,7 +398,7 @@ def _register_reference_search(handlers, video_reference_context, video_referenc
     return video_reference_search
 
 
-def _register_video_search(handlers, video_config, session_history):
+def _register_video_search(handlers, video_config, session_history, video_history=None):
     raw_video = build_video_search_tool(
         index_root=video_config["index_root"],
         generation_id=str(video_config["generation_id"]),
@@ -409,13 +407,20 @@ def _register_video_search(handlers, video_config, session_history):
         runtime=video_config["runtime"],
     )
 
+    if session_history is None:
+        handlers["search_video"] = raw_video
+        return
+    pending = PendingTextHits(session_history, video_history)
+
     def search_video_tracked(query: str, top_k: int = 10) -> dict[str, object]:
+        pending.clear()
         res = raw_video(query=query, top_k=top_k)
-        if session_history is not None:
-            _record_session_retrieval_hits(session_history, query=query, response=res)
+        _record_session_retrieval_hits(pending, query=query, response=res)
         return res
 
-    handlers["search_video"] = search_video_tracked if session_history is not None else raw_video
+    setattr(search_video_tracked, "commit_session_history", pending.commit)
+    setattr(search_video_tracked, "discard_session_history", pending.clear)
+    handlers["search_video"] = search_video_tracked
 
 
 def _register_image_search(handlers, image_reference_config, context, session_history):
@@ -502,13 +507,15 @@ def build_product_handlers(
 
     if image_reference_config is not None:
         _register_image_search(handlers, image_reference_config, context, session_history)
-    if video_config is not None:
-        _register_video_search(handlers, video_config, session_history)
-
     video_reference_search = None
     if is_video_reference_context_enabled(video_reference_context):
         video_reference_search = _register_reference_search(
             handlers, video_reference_context, video_reference_session_history,
+        )
+    if video_config is not None:
+        _register_video_search(
+            handlers, video_config, session_history,
+            video_reference_session_history if video_reference_search is not None else None,
         )
 
     if visual_rag_config is not None:
@@ -524,6 +531,7 @@ def build_product_handlers(
                 getattr(video_reference_search, "get_resolver_projection", None)
             ),
         )
-        _wire_video_history_clear_listener(video_reference_session_history, visual_tool)
+        if video_reference_search is not None:
+            _wire_video_history_listeners(video_reference_session_history, visual_tool)
         handlers["inspect_visual_evidence"] = visual_tool
     return handlers

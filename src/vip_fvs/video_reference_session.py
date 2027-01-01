@@ -7,7 +7,7 @@ import json
 import math
 import secrets
 import time
-from typing import Callable, Mapping
+from typing import AbstractSet, Callable, Mapping
 
 from ._retrieval_history import canonical_identity_matches, normalize_occurrence_bindings
 
@@ -18,11 +18,11 @@ RETENTION_SECONDS = 30 * 60
 
 _IDENTITY_FIELDS = (
     "generation_id", "index_revision_id", "video_space_id",
-    "profile_fingerprint", "window_fingerprint", "source_revision_id",
+    "profile_fingerprint", "window_fingerprint",
 )
 _OPTIONAL_VERIFY_IDENTITY_FIELDS = ("source_sha256", "occurrence_id")
 _SCALAR_FIELDS = frozenset({
-    *_IDENTITY_FIELDS, "revision_id", "occurrence_id", "original_query", "rank",
+    *_IDENTITY_FIELDS, "revision_id", "source_revision_id", "occurrence_id", "original_query", "rank",
     "score", "dense_score", "rrf_score", "query_modality", "reference_id",
     "query_id", "query_media_sha256", "source_sha256", "video_manifest_sha256",
     "artifact_sha256", "receipt_sha256", "processor_receipt_sha256",
@@ -131,11 +131,30 @@ def _optional_field_conflicts(
     return candidate_identity.get(field) != record.get(field)
 
 
+def _matches_source_revision(
+    candidate: Mapping[str, object],
+    record: Mapping[str, object],
+) -> bool:
+    revision = candidate.get("source_revision_id")
+    if record.get("source_revision_id") is not None:
+        return revision == record["source_revision_id"]
+    bindings = normalize_occurrence_bindings(record.get("occurrence_bindings"))
+    occurrence = candidate.get("occurrence_id")
+    if revision is None and occurrence is None:
+        # Projection enrichment uses the complete set, without a preferred occurrence.
+        return bool(bindings) and normalize_occurrence_bindings(candidate.get("occurrence_bindings")) == bindings
+    return bool(revision and occurrence) and any(
+        revision == b.get("source_revision_id") and occurrence == b.get("occurrence_id") for b in bindings
+    )
+
+
 def _identity_matches_record(
     candidate_identity: Mapping[str, object],
     record: Mapping[str, object],
 ) -> bool:
     if any(candidate_identity.get(k) != record.get(k) for k in _IDENTITY_FIELDS):
+        return False
+    if not _matches_source_revision(candidate_identity, record):
         return False
     return not any(
         _optional_field_conflicts(candidate_identity, record, field)
@@ -179,6 +198,7 @@ class VideoReferenceSessionHistory:
         self._query_seq = 0
         self._ambiguous_fingerprints: set[str] = set()
         self._clear_listeners: list[Callable[[], None]] = []
+        self._commit_listeners: list[Callable[[str, Mapping[str, object]], None]] = []
 
     @property
     def session_key(self) -> str:
@@ -188,6 +208,26 @@ class VideoReferenceSessionHistory:
     def register_clear_listener(self, callback: Callable[[], None]) -> None:
         """Register a teardown callback invoked on explicit clear/close, not expiry."""
         self._clear_listeners.append(callback)
+
+    def register_commit_listener(self, callback: Callable[[str, Mapping[str, object]], None]) -> None:
+        """Expose overlapping canonical entries while both partitions are still live."""
+        self._commit_listeners.append(callback)
+
+    def observe_text_commit(self, keys: AbstractSet[str]) -> None:
+        if self._commit_listeners and self._active(self._session_key):
+            for row in self._records:
+                fingerprint = row.get("window_fingerprint")
+                if isinstance(fingerprint, str) and fingerprint in keys:
+                    self._notify_commit(row)
+
+    def _notify_commit(self, row: Mapping[str, object]) -> None:
+        fingerprint = row.get("window_fingerprint")
+        if not self._commit_listeners or not isinstance(fingerprint, str):
+            return
+        entry = self._project_record(fingerprint, row)
+        if entry is not None:
+            for callback in self._commit_listeners:
+                callback(fingerprint, entry)
 
     def _clear_records(self) -> None:
         self._records.clear()
@@ -251,6 +291,8 @@ class VideoReferenceSessionHistory:
                 prior = [r for r in self._records[:-1] if r.get("window_fingerprint") == fingerprint]
                 if prior and any(not canonical_identity_matches(r, row) for r in prior):
                     self._ambiguous_fingerprints.add(fingerprint)
+        for row in rows:
+            self._notify_commit(row)
 
     def resolve(
         self,
@@ -276,6 +318,11 @@ class VideoReferenceSessionHistory:
             return VideoReferenceLookup("NOT_OBSERVED")
         return VideoReferenceLookup("MATCHED", copy.deepcopy(record))
 
+    def _project_record(self, fingerprint: str, row: Mapping[str, object]) -> dict[str, object] | None:
+        if fingerprint in self._ambiguous_fingerprints:
+            return {"retrieval_history_status": "AMBIGUOUS"}
+        return _build_projection_entry(row)
+
     def resolver_projection(self, session_key: str) -> dict[str, dict[str, object]]:
         """Build the existing resolver view from canonical records at inspection time."""
         if not self._active(session_key):
@@ -287,17 +334,14 @@ class VideoReferenceSessionHistory:
                 grouped.setdefault(fp, []).append(record)
         projection: dict[str, dict[str, object]] = {}
         for fp, rows in grouped.items():
-            if fp in self._ambiguous_fingerprints:
-                projection[fp] = {"retrieval_history_status": "AMBIGUOUS"}
-                continue
-            entry = _build_projection_entry(rows[-1])
+            entry = self._project_record(fp, rows[-1])
             if entry is not None:
                 projection[fp] = entry
         return projection
 
 
 def _has_valid_occurrence(row: Mapping[str, object], bindings: tuple[dict[str, str], ...]) -> bool:
-    if isinstance(row.get("source_revision_id"), str) and isinstance(row.get("occurrence_id"), str):
+    if _nonempty_str(row.get("source_revision_id")) and _nonempty_str(row.get("occurrence_id")):
         return True
     return any("source_revision_id" in b and "occurrence_id" in b for b in bindings)
 

@@ -6,7 +6,7 @@ from typing import Callable, Mapping
 
 from ._mcp_errors import _error_response
 from ._mcp_retrieval_records import _video_reference_projection
-from ._retrieval_history import compose_resolver_history
+from ._retrieval_history import canonical_identity_matches, compose_resolver_history
 
 
 def build_search_by_video_reference_tool(
@@ -92,6 +92,13 @@ class _VisualHistoryState:
 
     def clear_cache(self) -> None:
         self._ambiguous_keys.clear()
+
+    def observe_commit(self, key: str, video_record: Mapping[str, object]) -> None:
+        if self._projection_supplier is None or self._session_history is None:
+            return
+        text_record = self._session_history.get(key)
+        if text_record is not None and not canonical_identity_matches(text_record, video_record):
+            self._ambiguous_keys.add(key)
 
     def compose(self) -> Mapping[str, Mapping[str, object]] | None:
         if self._refresh_callback is not None:
@@ -182,6 +189,7 @@ def build_visual_evidence_tool(
     setattr(inspect_visual_evidence_tool, "set_video_history_refresh", history_state.set_refresh)
     setattr(inspect_visual_evidence_tool, "set_video_history_projection", history_state.set_projection)
     setattr(inspect_visual_evidence_tool, "clear_session_cache", history_state.clear_cache)
+    setattr(inspect_visual_evidence_tool, "observe_history_commit", history_state.observe_commit)
     setattr(inspect_visual_evidence_tool, "get_composed_resolver_history", history_state.compose)
     return inspect_visual_evidence_tool
 

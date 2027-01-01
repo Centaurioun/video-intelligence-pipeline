@@ -1,11 +1,13 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import stat
 import tempfile
 import threading
@@ -14,7 +16,10 @@ from typing import Any
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import (
+    _VIDEO_MANIFEST_DOMAIN,
+    _domain_sha,
     _identity_from_persisted,
+    _require_seal_digests,
     _validate_seal_payload,
     video_revision_paths,
 )
@@ -170,8 +175,25 @@ def _verify_snapshot_compatibility(
     )
 
 
+def _precheck_seal(paths, artifacts):
+    """Reject changed bytes before interpreting the database or manifest fields."""
+    seal = json.loads(_read(paths.seal_receipt))
+    if type(seal) is not dict:
+        raise ValueError("VIDEO_SEAL_RECEIPT_FIELDS_INVALID")
+    _require_seal_digests(seal)
+    digests = {artifact["kind"]: artifact["sha256"] for artifact in artifacts}
+    if (digests["database"] != seal["sqlite_file_sha256"]
+            or digests["vectors"] != seal["vector_file_sha256"]):
+        raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
+    manifest_payload = _read(paths.manifest)
+    if _domain_sha(_VIDEO_MANIFEST_DOMAIN, manifest_payload) != seal.get("immutable_manifest_sha256"):
+        raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
+    return seal, manifest_payload
+
+
 def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revision: str, job_id: str,
-                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES):
+                *, max_manifest_bytes: int = DEFAULT_MAX_MANIFEST_BYTES,
+                expected_manifest: dict[str, Any] | None = None):
     paths = video_revision_paths(index, generation, revision)
     artifacts = []
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
@@ -184,11 +206,14 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
             sha256=sha256_hex,
             byte_count=byte_count,
         ))
-    identity = _identity_from_persisted(paths, generation, revision)
+    if expected_manifest is not None and expected_manifest.get("artifacts") != artifacts:
+        raise ValueError("GENERATION_MISMATCH")
+    seal, manifest_payload = _precheck_seal(paths, artifacts)
+    identity = _identity_from_persisted(paths, generation, revision, manifest_payload=manifest_payload)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
         validate_identity(identity)
-    _validate_seal_payload(paths, identity, json.loads(_read(paths.seal_receipt)))
+    _validate_seal_payload(paths, identity, seal)
     members = {
         m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
         for m in identity.declared_inventory
@@ -222,7 +247,11 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
     return manifest, identity
 
 
-class PublicationDigestMismatch(ValueError):
+class PublicationVerificationError(ValueError):
+    """A local publication could not be read or verified for search."""
+
+
+class PublicationDigestMismatch(PublicationVerificationError):
     """A different record format or damaged bytes cannot be admitted."""
 
 
@@ -345,6 +374,7 @@ def _load_uncached_record(
         record["revision"],
         record["job_id"],
         max_manifest_bytes=_effective_manifest_bound(record_limit),
+        expected_manifest=record["manifest"],
     )
     if (record["manifest_sha256"] != manifest.sha256
             or canonical_bytes(record["manifest"]) != manifest.canonical_bytes):
@@ -643,6 +673,51 @@ class MissingSearchPublication(FileNotFoundError):
     """A publication file was absent while loading the generation."""
 
 
+_PUBLICATION_READ_ERRORS = frozenset({
+    "GENERATION_DIGEST_INVALID", "GENERATION_DIGEST_MISMATCH", "GENERATION_MISMATCH",
+    "GENERATION_RECORD_INVALID", "GENERATION_RECORD_INCOMPATIBLE_V1", "GENERATION_RECORD_TOO_LARGE",
+    "GENERATION_SCHEMA_UNSUPPORTED", "GENERATION_AMBIGUOUS", "PUBLICATION_STALE",
+    "PUBLICATION_METADATA", "PUBLICATION_CHANGED", "PUBLICATION_JOB_MISMATCH",
+    "PUBLICATION_IDENTITY_MISMATCH", "PUBLICATION_LINK", "SEALED_SOURCE_MISMATCH",
+    "SOURCE_REVISION_DERIVATION_UNSUPPORTED", "SOURCE_REVISION_DERIVATION_MISMATCH",
+    "IDENTITY_INVALID", "IDENTITY_DOMAIN_MISMATCH", "VECTOR_CHANGED", "VECTOR_SHAPE_INVALID",
+    "LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ", "LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH",
+    "LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH", "LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT",
+    "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID", "LIBRARY_GENERATION_INVENTORY_DUPLICATE_ENTRY",
+    "LIBRARY_GENERATION_INVENTORY_ISSUE_PATH_INVALID",
+    "SEAL_SQLITE_FILE_SHA256_INVALID", "SEAL_VECTOR_FILE_SHA256_INVALID",
+    "SEAL_LOGICAL_RECORDS_SHA256_INVALID",
+    "CANONICAL_JSON_PARSE_FAILED", "CANONICAL_JSON_BYTES_MISMATCH", "CANONICAL_JSON_VALUE_INVALID",
+    "DUPLICATE_JSON_KEY", "NONFINITE_JSON_NUMBER", "VIDEO_REVISION_ID_INVALID",
+    "VIDEO_GENERATION_FIELDS_INVALID", "VIDEO_MANIFEST_IDENTITY_INVALID",
+    "VIDEO_MANIFEST_IDENTITY_MISMATCH", "VIDEO_MANIFEST_DIGEST_MISMATCH",
+    "VIDEO_SEAL_RECEIPT_FIELDS_INVALID", "VIDEO_SEAL_RECEIPT_INVALID", "VIDEO_SEAL_IDENTITY_INVALID",
+    "VIDEO_SEAL_RECEIPT_MISMATCH", "VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH",
+    "VIDEO_SEALED_STATE_MISMATCH", "VIDEO_LOGICAL_RECORDS_DIGEST_MISMATCH",
+    "VIDEO_FINALIZATION_INTENT_INVALID", "VIDEO_SQLITE_SIDECAR_REMAINS",
+    "EMPTY_INDEX", "MEMBER_LIMIT", "UNSAFE_MEMBER", "SNAPSHOT_DIGEST_MISMATCH",
+})
+
+
+@contextmanager
+def _publication_read():
+    """Tag known local failures only while reading the generation or its vectors."""
+    try:
+        yield
+    except (MissingSearchPublication, PublicationVerificationError):
+        raise
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise PublicationVerificationError("PUBLICATION_READ_FAILED") from exc
+    except sqlite3.DatabaseError as exc:
+        if getattr(exc, "sqlite_errorcode", None) not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+            raise
+        raise PublicationVerificationError("PUBLICATION_DATABASE_INVALID") from exc
+    except ValueError as exc:
+        if str(exc) not in _PUBLICATION_READ_ERRORS:
+            raise
+        raise PublicationVerificationError(str(exc)) from exc
+
+
 def _search_generation(index, library_id, jobs):
     try:
         return _completed_generation_for_caller(index, library_id, jobs)
@@ -678,7 +753,7 @@ def _similarities(matrix, client, query):
         raise ValueError("QUERY_VECTOR_INVALID")
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
+        raise PublicationVerificationError("LIBRARY_VECTOR_INVALID")
     return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
 
 
@@ -750,6 +825,52 @@ def _select_hits(raw_hits, top_k, mode, *, offset: int = 0):
     return hits, total
 
 
+def _query_plan(query, top_k, expand_terms):
+    validate_library_query(query, top_k)
+    if type(expand_terms) is not bool:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    if not expand_terms:
+        return None
+    from .terminology_catalog import resolve_terms
+
+    resolved = resolve_terms(query)
+    variants = [{"text": query, "role": "original"}]
+    cleaned = " ".join(query.split())
+    seen = {cleaned}
+    # A match inside a sentence cannot safely replace the entire sentence.
+    if (not resolved.ambiguous and len(resolved.matches) == 1
+            and resolved.matches[0].matched_surface == cleaned):
+        for text, role in resolved.variant_provenance:
+            if len(variants) >= 4:
+                break
+            key = " ".join(text.split())
+            if role == "original" or key in seen:
+                continue
+            validate_library_query(text, top_k)
+            variants.append({"text": text, "role": role})
+            seen.add(key)
+    return {
+        "mode": "LOCAL_TERMS" if len(variants) > 1 else "DIRECT",
+        "catalog_version": resolved.catalog_version,
+        "review_state": resolved.review_state,
+        "variants": variants,
+    }
+
+
+def _rank_query(library_id, query, manifest, identity, matrix, client, plan,
+                top_k, mode, offset, include_relative_path):
+    scores = _similarities(matrix, client, query)
+    if plan is not None:
+        import numpy as np
+        for variant in plan["variants"][1:]:
+            scores = np.maximum(scores, _similarities(matrix, client, variant["text"]))
+    result = rank_publication(library_id, query, manifest, identity, scores, top_k,
+                              mode, offset, include_relative_path)
+    if plan is not None:
+        result["query_assistance"] = plan
+    return result
+
+
 def search(
     index: Path,
     library_id: str,
@@ -762,17 +883,19 @@ def search(
     offset: int = 0,
     include_relative_path: bool = False,
     _prefix: int = 0,
+    expand_terms: bool = False,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
-    validate_library_query(query, top_k)
+    plan = _query_plan(query, top_k, expand_terms)
     _validate_search_options(mode, offset, include_relative_path)
-    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    with _publication_read():
+        manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
-    matrix = _matrix(index, manifest, identity, record_token=record_token)
-    scores = _similarities(matrix, client, query)
-    return rank_publication(library_id, query, manifest, identity, scores, top_k + _prefix,
-                            mode, offset, include_relative_path)
+    with _publication_read():
+        matrix = _matrix(index, manifest, identity, record_token=record_token)
+    return _rank_query(library_id, query, manifest, identity, matrix, client, plan,
+                       top_k + _prefix, mode, offset, include_relative_path)
 
 
 def rank_publication(library_id, query, manifest, identity, scores, top_k, mode, offset, include_relative_path):
