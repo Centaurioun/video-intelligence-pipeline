@@ -287,6 +287,12 @@ def _lexical_points(
     return lexical_result
 
 
+def _best_matched_query(fused, default_query: str) -> str:
+    if not fused.query_scores:
+        return default_query
+    return min(fused.query_scores, key=lambda qs: (qs.rank, -qs.raw_score)).query
+
+
 def _dense_points(retrieval, context, spec, entry, runtime_id, term_result):
     dense_hits: list[DensePointHit] = []
     dense_bindings_by_point_key: dict[str, _CandidateReferenceBinding] = {}
@@ -320,7 +326,7 @@ def _dense_points(retrieval, context, spec, entry, runtime_id, term_result):
             occurrence_identity_state="VERIFIED",
             stream_attribution_state="VERIFIED",
         )
-        matched_query = fused.query_scores[0].query if fused.query_scores else term_result.original_query
+        matched_query = _best_matched_query(fused, term_result.original_query)
         hit = DensePointHit(
             identity=identity,
             rank=fused.rank,

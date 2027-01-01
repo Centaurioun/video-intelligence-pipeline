@@ -1,5 +1,7 @@
 # Video Intelligence Pipeline
 
+**Installing an existing archive on another Mac?** Start with the [AI installer guide](docs/ai/INSTALL_MAC.md). It covers the desktop app, MCP, signed indexes and optional collections.
+
 > **CURRENT OWNER PRODUCT DIRECTION — 2026-12-01 (docs-only).** VIP is an AI-first, MCP-enabled, local-first video discovery and archive exploration platform. The dedicated desktop UI and independent MCP server share a local search/index core. Quality of retrieval takes precedence over initial indexing speed; use versioned multi-scale representations and independent cached visual previews. AI assistance is the default when available, with direct local search as fallback.
 
 Read [Product](PRODUCT.md), the [consolidated design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [Charter](docs/project/00_PROJECT_CHARTER.md) and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md).

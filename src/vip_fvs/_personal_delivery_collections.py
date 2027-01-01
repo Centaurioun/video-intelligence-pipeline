@@ -266,6 +266,7 @@ def _validate_hit_query_and_evidence(hit: dict) -> tuple[str, int, str]:
 
 def _construct_hit_key(library_id: str, original_query: str, sealed: tuple, matched: tuple):
     from .media_presentation_contracts import HitKey
+    from .personal_library_publication import identity_compatibility_sha256
 
     manifest, identity, entry = sealed
     row_idx, window, binding = matched
@@ -274,8 +275,8 @@ def _construct_hit_key(library_id: str, original_query: str, sealed: tuple, matc
         query_id=f"personal:{library_id}",
         query_sha256=query_sha256,
         snapshot_sha256=manifest.sha256,
-        compatibility_sha256=identity.video_generation_id,
-        generation_id=manifest.sha256,
+        compatibility_sha256=identity_compatibility_sha256(identity),
+        generation_id=identity.video_generation_id,
         revision_id=identity.video_revision_id,
         row_id=int(row_idx),
         expected_ordinal=int(window.get("expected_ordinal", row_idx)),

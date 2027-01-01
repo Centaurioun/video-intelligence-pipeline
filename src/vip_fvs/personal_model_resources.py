@@ -88,18 +88,21 @@ class ProcessRSSMonitor:
         self.limit_bytes = limit_bytes
         self.interval = float(interval)
         self._sampler = sampler
-        self._last_sample_ns = 0
         self.latest: RSSSample | None = None
 
     def check(self, process_id: int, *, force: bool = False) -> RSSThreshold | None:
         now = time.monotonic_ns()
-        if not force and self._last_sample_ns and now - self._last_sample_ns < self.interval * 1e9:
+        previous = self.latest
+        if (not force and previous is not None and previous.process_id == process_id
+                and previous.rss_bytes <= self.limit_bytes
+                and now - previous.observed_monotonic_ns < self.interval * 1e9):
             return None
+        # A failed refresh must never leave permission evidence from a prior read.
+        self.latest = None
         value = self._sampler(process_id)
         if type(value) is not int or value <= 0:
             raise ResourceMonitorError("RSS_SAMPLE_INVALID")
         sample = RSSSample(process_id, value, time.monotonic_ns())
-        self._last_sample_ns = sample.observed_monotonic_ns
         self.latest = sample
         if value > self.limit_bytes:
             return RSSThreshold(sample, self.limit_bytes)
