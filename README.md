@@ -1,5 +1,9 @@
 # Video Intelligence Pipeline
 
+**Maintenance mode · Personal macOS release** — Use the [installation guide](docs/ai/INSTALL_MAC.md) for the standalone app. Maintenance covers reproducible defects, compatibility, data integrity and security fixes. Feature work and automated PR generation are paused. This development build requires local model assets and macOS folder consent. Public distribution is unqualified.
+
+[Historical archive and PR decisions](https://github.com/Centaurioun/video-intelligence-pipeline/tree/a6b95f8ec715eb83696d2443dcea63ce85098371/ARCHIVE) · [Pre-cleanup tree](https://github.com/Centaurioun/video-intelligence-pipeline/tree/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c) · [Maintenance policy](MAINTENANCE.md)
+
 **Installing an existing archive on another Mac?** Start with the [AI installer guide](docs/ai/INSTALL_MAC.md). It covers the desktop app, MCP, signed indexes and optional collections.
 
 > **CURRENT OWNER PRODUCT DIRECTION — 2026-12-01 (docs-only).** VIP is an AI-first, MCP-enabled, local-first video discovery and archive exploration platform. The dedicated desktop UI and independent MCP server share a local search/index core. Quality of retrieval takes precedence over initial indexing speed; use versioned multi-scale representations and independent cached visual previews. AI assistance is the default when available, with direct local search as fallback.

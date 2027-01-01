@@ -174,7 +174,7 @@ S1/S2/S5 are central to the stated human-editable workflow, with S5 conditional 
 - [Project charter](00_PROJECT_CHARTER.md)
 - [Current state and handoff](01_CURRENT_STATE_AND_HANDOFF.md)
 - [State maintenance protocol](STATE_MAINTENANCE_PROTOCOL.md)
-- [PR #309 certification ledger](../agent-runs/vip-antigravity-teamwork-mega-goal-01/ledger.md)
+- [PR #309 certification ledger](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-antigravity-teamwork-mega-goal-01/ledger.md)
 - [PR #309](https://github.com/Centaurioun/video-intelligence-pipeline/pull/309), [PR #310](https://github.com/Centaurioun/video-intelligence-pipeline/pull/310), [Issue #311](https://github.com/Centaurioun/video-intelligence-pipeline/issues/311), and [Issue #312](https://github.com/Centaurioun/video-intelligence-pipeline/issues/312)
 
 **Closeout note:** Initial roadmap head: `f992e33527d711fc5a34f681af78624cf3b530ba`. An interim GitHub readback confirmed PR #310 was `OPEN / DRAFT` at `23bec58ebff2781465fc6192d67575aa4689f225`, based on canonical main `c6c1d040d13a84e88067a66ec6530fb8a9bff797`; later closeout-only documentation commits advanced the branch. Consult PR #310 metadata for its current head. A future merge SHA remains `NOT_OBSERVED`. This document is not itself a Gate decision, product acceptance, or implementation plan.

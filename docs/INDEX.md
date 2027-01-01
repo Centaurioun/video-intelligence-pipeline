@@ -1,5 +1,7 @@
 # Project Reading Order
 
+**Maintenance** — [Installation](ai/INSTALL_MAC.md) · [Current policy](../MAINTENANCE.md) · [Historical runs, experiments and PR dispositions](https://github.com/Centaurioun/video-intelligence-pipeline/tree/a6b95f8ec715eb83696d2443dcea63ce85098371/ARCHIVE). Older citations to retired paths resolve in the [original tree](https://github.com/Centaurioun/video-intelligence-pipeline/tree/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c).
+
 > **2026-12-17 · Discovery completion** — [decision](superpowers/specs/2026-12-17-vip-discovery-finish-design.md) · [schedule](superpowers/plans/2026-12-17-vip-discovery-finish.md) · [H3 packets](superpowers/plans/2026-12-17-vip-discovery-packets.md). Read with the canonical handoff. Planning only.
 
 > **CURRENT EMBEDDINGGEMMA 2 RESEARCH REFERENCE — 2026-12-01.** Read the [Cookbook capability and fine-tuning research pack](research/embeddinggemma2-cookbook-2026-12-01/README.md) before the next EG2 + MediaPipe spike or AI-first retrieval planning. Includes 18 source-only pinned notebooks, source/Colab catalogue, six-cycle refinement, bounded FT experiment protocol and prioritized reuse opportunities. Existing AI clients replace generative Gemma 4 demo role. Documentation only; no operational or Gate authority.
@@ -37,7 +39,7 @@ canonical-main merge authorization) remain in force.
 
 ## 2026-11-15 — Post-alpha evidence registry
 
-The [video retrieval evidence registry](experiments/video-retrieval-evidence/INDEX.md) preserves the owner alpha first-use results, exploratory three-track diagnostic, and archive/benchmark preparation. Treat each study by its stated status; this pointer does not imply benchmark validation or Gate promotion.
+The [video retrieval evidence registry](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/experiments/video-retrieval-evidence/INDEX.md) preserves the owner alpha first-use results, exploratory three-track diagnostic, and archive/benchmark preparation. Treat each study by its stated status; this pointer does not imply benchmark validation or Gate promotion.
 
 ## Fresh-session entry point
 
@@ -46,7 +48,7 @@ Every fresh repo-capable ChatGPT/Codex session should begin with:
 1. [Workspace guidance](../AGENTS.md)
 2. [Project charter](project/00_PROJECT_CHARTER.md)
 3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md), including the [post-#309 completion roadmap](project/16_2026-11-23_PROJECT_COMPLETION_GAP_ANALYSIS_AND_ROADMAP.md)
-   and the later [synthetic Figma v1.4 prototype QA acceptance](agent-runs/vip-gui/2026-11-23_FIGMA_V1_4_FINAL_QA_ACCEPTANCE.md)
+   and the later [synthetic Figma v1.4 prototype QA acceptance](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-gui/2026-11-23_FIGMA_V1_4_FINAL_QA_ACCEPTANCE.md)
 4. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
 5. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
 6. [Current product context](../PRODUCT.md), [Owner product/AI-review specification](superpowers/specs/2026-11-22-vip-editorial-product-goal-and-ai-evaluation-design.md), and [ADR-0004](decisions/ADR-0004-owner-reels-outcome-and-ai-assisted-review.md)
@@ -69,7 +71,7 @@ the durable run index at
 
 ## 2026-10-09 — Owner-approved VIP V2 design; V1 preserved; plan for review
 
-The owner approved the **one VIP codebase / three validated model profiles** direction, then explicitly approved proceeding with written-spec signoff, V1 preservation and planning. The **exact post-design V1 branch is now preserved** at `preservation/vip-v1-post-v2-design-20261009@3586eeaa904fc5a2e6a2745078611886f482f3de` ([preservation receipt](migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md)). The [detailed implementation plan](superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md) is **pending owner plan review and execution method selection**. Read the [eight-round VIP V2 SigLIP2 integration architecture spec](superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md) and its [SO400M experiment-repository evidence handoff](https://github.com/Centaurioun/vip-siglip2-so400m-browser-spike/blob/main/docs/native/VIP_V2_INTEGRATION_EVIDENCE_HANDOFF_2026-10-09.md). The **written spec has subsequent owner approval for planning**; the implementation **plan requires owner review**, and no source-code/model/real-media execution is approved.
+The owner approved the **one VIP codebase / three validated model profiles** direction, then explicitly approved proceeding with written-spec signoff, V1 preservation and planning. The **exact post-design V1 branch is now preserved** at `preservation/vip-v1-post-v2-design-20261009@3586eeaa904fc5a2e6a2745078611886f482f3de` ([preservation receipt](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/31_2026-10-09_V1_POST_DESIGN_BASELINE_PRESERVATION_RECEIPT.md)). The [detailed implementation plan](superpowers/plans/2026-10-09-vip-v2-siglip2-migration-implementation-plan.md) is **pending owner plan review and execution method selection**. Read the [eight-round VIP V2 SigLIP2 integration architecture spec](superpowers/specs/2026-10-09-vip-v2-siglip2-integration-design.md) and its [SO400M experiment-repository evidence handoff](https://github.com/Centaurioun/vip-siglip2-so400m-browser-spike/blob/main/docs/native/VIP_V2_INTEGRATION_EVIDENCE_HANDOFF_2026-10-09.md). The **written spec has subsequent owner approval for planning**; the implementation **plan requires owner review**, and no source-code/model/real-media execution is approved.
 
 **Completed:** both documentary publications verified on main and exact post-design V1 Git ref preserved. **Next:** mandatory post-V1 refresh and readiness receipt -> review the written migration plan and select a repository-compliant execution method -> separately authorize specific code/model/media work. No upgrade execution has occurred. The historical “dormant preparation” heading below describes the pre-activation preparation package; current V1 completion evidence is in the living handoff.
 
@@ -80,13 +82,13 @@ The post-completion SigLIP2 migration/benchmark package is **prepared but dorman
 After V1 reaches a separately verified completion boundary, use this order:
 
 1. [ADR-0002 — post-completion SigLIP2 migration and benchmark](decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md)
-2. [Preparation-pack entrypoint](migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md)
-3. [Machine-readable package manifest](migrations/siglip2-post-completion/02_PACKAGE_MANIFEST.yaml)
-4. [Post-completion refresh protocol](migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md)
-5. [Post-completion refresh receipt template](migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml)
-6. [Six-cycle hardening audit](migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md)
-7. [Three-way benchmark charter](benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md)
-8. [Benchmark pre-execution freeze checklist](benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md)
+2. [Preparation-pack entrypoint](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md)
+3. [Machine-readable package manifest](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/02_PACKAGE_MANIFEST.yaml)
+4. [Post-completion refresh protocol](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md)
+5. [Post-completion refresh receipt template](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml)
+6. [Six-cycle hardening audit](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md)
+7. [Three-way benchmark charter](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md)
+8. [Benchmark pre-execution freeze checklist](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md)
 
 Current repository evidence always supersedes pre-completion snapshots. The refresh protocol must run before migration implementation planning resumes.
 
@@ -141,10 +143,10 @@ choices, execution failures/non-starts, terminal implementation evidence, bounde
 real-media validation, target-scale exact-search measurements, exact-search metadata
 optimization evidence, non-claims, and follow-up authority:
 
-- [Single-video semantic retrieval spike findings](experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
-- [Persistent local semantic index v1 execution evidence ledger](experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md)
+- [Single-video semantic retrieval spike findings](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/experiments/2026-09-15-single-video-semantic-retrieval-spike-findings.md)
+- [Persistent local semantic index v1 execution evidence ledger](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/experiments/2026-09-15-persistent-local-semantic-index-v1-evidence.md)
 - [Persistent local semantic index v1 terminal implementation reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md)
-- [Persistent local semantic index v1 real-media + 320k scale reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md)
+- [Persistent local semantic index v1 real-media + 320k scale reconciliation](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/experiments/2026-09-15-persistent-local-semantic-index-v1-real-media-and-320k-scale-reconciliation.md)
 - [Persistent local semantic index v1 Attempt 4 metadata/result materialization reconciliation](experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md)
 
 The single-video throwaway implementation is historical evidence at commit

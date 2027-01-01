@@ -1,6 +1,6 @@
 # VIP PR portfolio snapshot
 
-Observed 2026-12-25 UTC, before the documentation update on #459. GitHub heads and base branches are exact at the inventory snapshot. The [operating handbook](STITCH_LOOP_OPERATING_HANDBOOK.md) defines routing. The [campaign ledger](../agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md) preserves historical technical decisions.
+Observed 2026-12-25 UTC, before the documentation update on #459. GitHub heads and base branches are exact at the inventory snapshot. The [operating handbook](STITCH_LOOP_OPERATING_HANDBOOK.md) defines routing. The [campaign ledger](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md) preserves historical technical decisions.
 
 This is a routing inventory based on PR titles, changed-file inventories, targets and historical dispositions. It does not certify every historical diff. GitHub account identity and branch association do not prove agent authorship. A merged state applies to the recorded target. Closed unmerged entries without a primary label retain historical status only. Deferred historical open work has no current execution grant. Ruling 22 references describe historical evidence only. A different current head requires fresh review.
 

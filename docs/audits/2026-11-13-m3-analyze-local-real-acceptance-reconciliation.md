@@ -2,7 +2,7 @@
 
 **Disposition:** `M3_SIGLIP_V1_REAL_SINGLE_VIDEO_ACCEPTANCE = PASS_WITH_LIMITATIONS`
 
-**Machine-readable receipt:** [2026-11-13-m3-siglip-v1-real-acceptance-receipt.json](../experiments/2026-11-13-m3-siglip-v1-real-acceptance-receipt.json)
+**Machine-readable receipt:** [2026-11-13-m3-siglip-v1-real-acceptance-receipt.json](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/experiments/2026-11-13-m3-siglip-v1-real-acceptance-receipt.json)
 
 ## 1. Scope and Verified Code Baseline
 
@@ -44,7 +44,7 @@ This reconciliation records the bounded single-video, offline, local SigLIP v1 a
 
 ## 4. Top-5 Results and 2026-09-21 Q2 Pilot Parity
 
-All five candidates carry `POINT` semantic locations (`time_domain = semantic_seconds`, `window_width_seconds = NOT_OBSERVED`), `relevance.evidence_class = MATCHED` (`binding_eligible = false`), and `timing.evidence_class = MEASURED` (`timebase = 1/600`). Rankings, `row_id`s, and `source_pts` match [normalized-results.json](../agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json) 100%:
+All five candidates carry `POINT` semantic locations (`time_domain = semantic_seconds`, `window_width_seconds = NOT_OBSERVED`), `relevance.evidence_class = MATCHED` (`binding_eligible = false`), and `timing.evidence_class = MEASURED` (`timebase = 1/600`). Rankings, `row_id`s, and `source_pts` match [normalized-results.json](https://github.com/Centaurioun/video-intelligence-pipeline/blob/952b7ff1c45e093ddba2e5593d40c04bfa02cb4c/docs/agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json) 100%:
 
 | Rank | `row_id` | `source_pts` (`1/600`) | `POINT` (s) | M3 Score | 2026-09-21 Q2 Score | `\|Δ\|` |
 |---:|---:|---:|---|---:|---:|---:|
