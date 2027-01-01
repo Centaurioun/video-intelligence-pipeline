@@ -30,7 +30,7 @@ The [packet contracts](../../superpowers/plans/2026-12-17-vip-discovery-packets.
 | E12 | Local SwiftUI names and timing matched 50/50 Bridge rows. Bridge and stdio matched 20/20 ranks | Check installed SwiftUI, CLI and MCP parity with scope changes |
 | E21 | Separate SDK stdio process, real search and scope refusal in isolated harness | Verify ordinary installed client with GUI closed, fallback, preview refusal and cancellation |
 | F11 | Component isolation evidence | Verify launch, helper resources, timeout and shutdown on selected execution path |
-| F12 | Native sandbox and inherited Bridge observed. Owner folder grant, persisted bookmark, saved seek and outside-file refusal verified on private copy | External model socket denied. Qualify approved model IPC, indexing, revocation and recovery on supported build |
+| F12 | Local Apple Development signed App Group path verified with real shared model, folder grant, indexing, search, preview, original playback, persistence and unrelated read denial | Formal revocation and release-distribution checks separate. External owner must be running |
 | F21 | Generated selective recovery, unpublished incomplete generations, competing grant writes | Representative interruption, detached media and deployed rollback |
 | F22 | Eight-source local pilot measured build, retry, reuse, repeated Bridge and SDK searches, GUI launch and seek, disk and memory | Cold model, supported installation and representative scale remain open. No extrapolation or larger corpus release |
 | F23 | Integration open | Exact composed Python/Swift/MCP, packaging, workspace, secret checks, hosted matrix, independent critique and Quality |
