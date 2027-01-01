@@ -157,7 +157,7 @@ final class StorageBackupModel: ObservableObject {
             await finishOperation(token, message: feedback)
             return isCurrent(token)
         } catch {
-            await finishOperation(token, message: error.localizedDescription)
+            await finishOperation(token, message: Self.feedback(for: error))
             return false
         }
     }
@@ -183,12 +183,16 @@ final class StorageBackupModel: ObservableObject {
         guard let token = beginOperation(for: workspace, progress: progress) else {
             return false
         }
+        // A helper may commit a grant change before its response is lost.
+        // Only a fresh status read can make these reader controls actionable.
+        if action == "permissions" || action == "remove" { status = nil }
         do {
             _ = try await executeRequest(
                 workspace: workspace,
                 args: mutation.args,
                 scopedURL: mutation.scopedURL
             )
+            try Task.checkCancellation()
             guard isCurrent(token) else {
                 await finishOperation(token, message: nil)
                 return false
@@ -203,7 +207,7 @@ final class StorageBackupModel: ObservableObject {
             await finishOperation(token, message: completion)
             return isCurrent(token)
         } catch {
-            await finishOperation(token, message: error.localizedDescription)
+            await finishOperation(token, message: Self.feedback(for: error))
             return false
         }
     }
@@ -253,7 +257,7 @@ final class StorageBackupModel: ObservableObject {
 
     private func beginOperation(for workspace: URL, progress: String) -> OperationToken? {
         let normalized = workspace.standardizedFileURL
-        guard activeWorkspace == nil || activeWorkspace == normalized,
+        guard !Task.isCancelled, activeWorkspace == nil || activeWorkspace == normalized,
               activity.begin(progress) else { return nil }
         if activeWorkspace == nil {
             activeWorkspace = normalized
@@ -265,13 +269,21 @@ final class StorageBackupModel: ObservableObject {
         return OperationToken(id: id, workspace: normalized, generation: workspaceGeneration)
     }
 
+    private static func feedback(for error: Error) -> String? {
+        if Task.isCancelled || error is CancellationError { return nil }
+        if let local = error as? StorageBackupError { return local.errorDescription }
+        return ((error as? VIPStorage.Failure) ?? .unavailable).errorDescription
+    }
+
     private func finishOperation(_ token: OperationToken, message: String?) async {
         guard activeOperationID == token.id else { return }
         activeOperationID = nil
         activity.finish(isCurrent(token) ? message : nil)
         // A workspace switch during the request deferred its first status load.
         if !isCurrent(token), let activeWorkspace {
-            await refresh(for: activeWorkspace)
+            // The outgoing view may have cancelled its own task. A replacement
+            // workspace must be able to refresh independently of that task.
+            _ = await Task { await refresh(for: activeWorkspace) }.value
         }
     }
 
@@ -282,6 +294,7 @@ final class StorageBackupModel: ObservableObject {
     private func loadStatus(for token: OperationToken) async throws {
         status = nil
         let data = try await requestHandler(token.workspace, ["action": "status"])
+        try Task.checkCancellation()
         let decoded = try JSONDecoder().decode(StorageBackupStatus.self, from: data)
         guard isCurrent(token) else { return }
         status = decoded

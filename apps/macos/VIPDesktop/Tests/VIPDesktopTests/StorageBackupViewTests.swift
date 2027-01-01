@@ -513,3 +513,119 @@ private actor RequestBehaviorState {
         activeCounts.append(count)
     }
 }
+
+extension StorageBackupViewTests {
+    @MainActor
+    func testCancelledRefreshClearsBusyWithoutAnErrorMessage() async {
+        let model = StorageBackupModel(requestHandler: { _, _ in throw CancellationError() })
+        await model.syncWorkspace(URL(fileURLWithPath: "/generated/cancelled"))
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertNil(model.activity.message)
+    }
+
+    @MainActor
+    func testUnrecognizedMutationErrorNeverPublishesRawDetails() async {
+        let model = StorageBackupModel(requestHandler: { _, _ in
+            throw NSError(domain: "generated", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "private detail"])
+        })
+        let result = await model.performMutation(
+            StorageBackupMutation(args: ["action": "save"]),
+            workspace: URL(fileURLWithPath: "/generated/backup")
+        )
+        XCTAssertFalse(result)
+        XCTAssertFalse(model.activity.busy)
+        XCTAssertEqual(model.activity.message, VIPStorage.Failure.unavailable.errorDescription)
+    }
+}
+
+extension StorageBackupViewTests {
+    @MainActor
+    func testCancelledOldWorkspaceReloadsNewWorkspaceWithFreshTask() async {
+        let old = URL(fileURLWithPath: "/generated/old")
+        let new = URL(fileURLWithPath: "/generated/new")
+        let gate = AsyncRequestGate()
+        let model = StorageBackupModel(requestHandler: { workspace, _ in
+            if workspace == old { await gate.wait() }
+            try Task.checkCancellation()
+            return Self.statusPayload(freeBytes: 8192)
+        })
+        let first = Task { await model.syncWorkspace(old) }
+        await gate.waitUntilEntered()
+        first.cancel()
+        await model.syncWorkspace(new)
+        await gate.release()
+        await first.value
+        XCTAssertEqual(model.status?.free_bytes, 8192)
+        XCTAssertEqual(model.activeWorkspace, new)
+        XCTAssertNil(model.activity.message)
+        XCTAssertFalse(model.activity.busy)
+    }
+
+    @MainActor
+    func testCancelledImportReleasesBookmarkAndNeverPublishesStaleSuccess() async {
+        let source = URL(fileURLWithPath: "/generated/import")
+        let gate = AsyncRequestGate()
+        let accessor = RecordingStorageAccessor()
+        let manager = SecurityScopedAccessManager(accessor: accessor)
+        var changes = 0
+        let model = StorageBackupModel(
+            requestHandler: { _, args in
+                if args["action"] == "import" {
+                    await gate.wait()
+                    return Data("{}".utf8)
+                }
+                return Self.statusPayload(freeBytes: 8192)
+            },
+            acquireSecurityScope: { manager.acquire(url: $0, requireAccess: $1) },
+            isSandboxed: { true }
+        )
+        let task = model.startMutation(
+            StorageBackupMutation(args: ["action": "import"], scopedURL: source),
+            workspace: URL(fileURLWithPath: "/generated/import-space"),
+            onChange: { changes += 1 }
+        )
+        await gate.waitUntilEntered()
+        XCTAssertEqual(manager.activeCount(for: source), 1)
+        task.cancel()
+        await gate.release()
+        await task.value
+        XCTAssertEqual(manager.activeCount(for: source), 0)
+        XCTAssertEqual(accessor.stopCalls.count, 1)
+        XCTAssertEqual(changes, 0)
+        XCTAssertNil(model.activity.message)
+        XCTAssertFalse(model.activity.busy)
+    }
+}
+
+extension StorageBackupViewTests {
+    @MainActor
+    func testCancellationAfterPermissionWriteDoesNotLeaveActionableStaleReader() async throws {
+        let workspace = URL(fileURLWithPath: "/generated/perms")
+        let gate = AsyncRequestGate()
+        let model = StorageBackupModel(requestHandler: { _, args in
+            if args["action"] == "permissions" {
+                await gate.wait()
+                try Task.checkCancellation()
+            }
+            return Data("""
+            {"backups":[],"readers":[{"library_id":"id","name":"Reader","visual":false,"search":true}],"free_bytes":3}
+            """.utf8)
+        })
+        await model.syncWorkspace(workspace)
+        let reader = try XCTUnwrap(model.status?.readers.first)
+        let revoke = StorageBackupMutation(
+            args: ["action": "permissions", "library_id": "id", "search": "false", "visual": "false"],
+            expectedReader: reader
+        )
+        let task = model.startMutation(revoke, workspace: workspace)
+        await gate.waitUntilEntered()
+        task.cancel()
+        await gate.release()
+        await task.value
+        XCTAssertNil(model.status)
+        XCTAssertFalse(model.activity.busy)
+        let accepted = await model.performMutation(revoke, workspace: workspace)
+        XCTAssertFalse(accepted)
+    }
+}

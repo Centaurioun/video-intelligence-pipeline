@@ -1,5 +1,6 @@
 """One request per process from the local desktop. Never exposed as MCP tools."""
 import base64
+import errno
 import json
 import os
 import plistlib
@@ -14,6 +15,94 @@ from pathlib import Path
 
 from . import portable_backup as backup, portable_catalog as catalog, portable_snapshot as ps
 from .personal_library_registry import PersonalLibraryRegistry
+
+
+_TOKEN_ERROR_CODES = {
+    "STORAGE_RELEASE_MISMATCH": "STORAGE_RELEASE_MISMATCH",
+    "STORAGE_INTERPRETER_MISMATCH": "STORAGE_INTERPRETER_MISMATCH",
+    "INVALID_AGENT": "INVALID_AGENT",
+    "STALE_LIBRARY_GENERATION": "STALE_LIBRARY_GENERATION",
+    "SOURCE_NOT_FOUND": "SOURCE_NOT_FOUND",
+    "NO_PREVIEW": "NO_PREVIEW",
+    "INVALID_VAULT": "INVALID_VAULT",
+    "UNKNOWN_LIBRARY": "UNKNOWN_LIBRARY",
+    "INVALID_ACTION": "INVALID_ACTION",
+    "WRONG_PUBLISHER": "WRONG_PUBLISHER",
+    "INVALID_NAME": "INVALID_NAME",
+    "ROLLBACK_OR_FORK": "ROLLBACK_OR_FORK",
+    "UNORDERED_EXPORT": "UNORDERED_EXPORT",
+    "DAMAGED_BACKUP_OBJECT": "DAMAGED_BACKUP_OBJECT",
+    "DAMAGED_BACKUP_REFERENCES": "DAMAGED_BACKUP_OBJECT",
+    "BACKUP_BINDING": "DAMAGED_BACKUP_OBJECT",
+    "SNAPSHOT_DIGEST_MISMATCH": "DAMAGED_BACKUP_OBJECT",
+    "WRONG_SNAPSHOT": "DAMAGED_BACKUP_OBJECT",
+    "WRONG_LIBRARY": "DAMAGED_BACKUP_OBJECT",
+    "NO_VALID_VERSION": "DAMAGED_BACKUP_OBJECT",
+    "UNKNOWN_BACKUP": "DAMAGED_BACKUP_OBJECT",
+    "UNKNOWN_VERSION": "DAMAGED_BACKUP_OBJECT",
+    "LIBRARY_SCOPE_DENIED": "LIBRARY_SCOPE_DENIED",
+    "INVALID_PUBLIC_KEY": "INVALID_PUBLIC_KEY",
+    "LAUNCH_AGENT_FAILED": "LAUNCH_AGENT_FAILED",
+}
+
+_EXCEPTION_TYPE_CODES = (
+    (ps.InvalidSignature, "WRONG_PUBLISHER"),
+    (FileExistsError, "DESTINATION_EXISTS"),
+    (PermissionError, "PERMISSION_DENIED"),
+    (FileNotFoundError, "FILE_NOT_FOUND"),
+    (subprocess.SubprocessError, "LAUNCH_AGENT_FAILED"),
+)
+
+ALLOWED_ERROR_CODES = frozenset(
+    (*_TOKEN_ERROR_CODES.values(), *(code for _, code in _EXCEPTION_TYPE_CODES),
+     "DISK_FULL", "STORAGE_UNAVAILABLE")
+)
+
+
+def _token_error_code(exc):
+    if not isinstance(exc, (ValueError, RuntimeError)):
+        return None
+    return _TOKEN_ERROR_CODES.get(str(exc).strip())
+
+
+def _os_error_code(exc):
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return "DISK_FULL"
+    return None
+
+
+def classify_storage_error(exc):
+    token_code = _token_error_code(exc)
+    if token_code is not None:
+        return token_code
+    for exc_type, code in _EXCEPTION_TYPE_CODES:
+        if isinstance(exc, exc_type):
+            return code
+    return _os_error_code(exc) or "STORAGE_UNAVAILABLE"
+
+
+def emit_storage_error(exc, stream=None):
+    target = sys.stderr if stream is None else stream
+    target.write(json.dumps({"error_code": classify_storage_error(exc)}, allow_nan=False) + "\n")
+    target.flush()
+
+
+def _parse_public_key(raw_hex):
+    try:
+        return ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(raw_hex))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("INVALID_PUBLIC_KEY") from exc
+
+
+def _run_launchctl(subcommand, domain, path):
+    try:
+        # stdin and both output streams belong to the desktop JSON protocol.
+        subprocess.run(
+            ["/bin/launchctl", subcommand, domain, str(path)], check=True, timeout=20,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise RuntimeError("LAUNCH_AGENT_FAILED") from exc
 
 
 def _agent(base):
@@ -31,7 +120,7 @@ def _automatic(base, state, enabled):
         if config["Label"] != path.stem or str(base) not in config["ProgramArguments"]:
             raise ValueError("INVALID_AGENT")
         if not enabled:
-            subprocess.run(["/bin/launchctl", "bootout", domain, str(path)], check=True, timeout=20)
+            _run_launchctl("bootout", domain, path)
             path.unlink()
         return
     if not enabled:
@@ -47,7 +136,7 @@ def _automatic(base, state, enabled):
     with path.open("xb") as stream:
         plistlib.dump(config, stream)
     try:
-        subprocess.run(["/bin/launchctl", "bootstrap", domain, str(path)], check=True, timeout=20)
+        _run_launchctl("bootstrap", domain, path)
     except Exception:
         path.unlink()
         raise
@@ -118,7 +207,7 @@ def request(workspace, args):
     state, backups = workspace / "personal", workspace / "backups"
     search, visual = args.get("search") == "true", args.get("visual") == "true"
     if action == "import":
-        public = ps.Ed25519PublicKey.from_public_bytes(bytes.fromhex(args["public"]))
+        public = _parse_public_key(args["public"])
         return dict(library_id=catalog.register(workspace, Path(args["source"]), public, args["name"], search, visual))
     if action in ("permissions", "remove"):
         catalog.set_permissions(workspace, key, search, visual, remove=action == "remove")
@@ -170,4 +259,9 @@ def request(workspace, args):
 
 def main(workspace):
     os.umask(0o077)
-    print(json.dumps(request(workspace, json.load(sys.stdin)), allow_nan=False))
+    try:
+        payload = request(workspace, json.load(sys.stdin))
+    except Exception as exc:
+        emit_storage_error(exc)
+        raise SystemExit(1) from None
+    print(json.dumps(payload, allow_nan=False))
