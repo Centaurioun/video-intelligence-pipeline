@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
-from test_ordinary_v2_build_authority import _build_scope, _release, _source_rights, _trust
+from test_ordinary_v2_build_authority import NOW, _build_scope, _release, _source_rights, _trust
 
 
 @pytest.fixture(autouse=True)
@@ -22,14 +23,33 @@ def _synthetic_torch_fixture(monkeypatch):
     ))
 
 
+def _freeze_build_clock(monkeypatch):
+    """Use the synthetic trust, rights and release clock in each process."""
+    from vip_fvs import eg2_model_loader, ordinary_v2_build
+
+    class FixtureClockMeta(type):
+        def __instancecheck__(cls, value):
+            return isinstance(value, datetime)
+
+    class FixtureClock(datetime, metaclass=FixtureClockMeta):
+        @staticmethod
+        def now(tz):
+            return NOW.astimezone(tz)
+
+    monkeypatch.setattr(eg2_model_loader, "datetime", FixtureClock)
+    monkeypatch.setattr(ordinary_v2_build, "datetime", FixtureClock)
+
+
 def _build_loader_fixture(
     monkeypatch, tmp_path, *, source_rights=None, window_fingerprints=None,
     prepared_frame_ids=None, generation_id=None, revision_id=None, output_root=None,
 ):
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
     from vip_fvs.eg2_runtime import ordered_video_window_fingerprint
     from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
 
-    record, model_root, identity, profiles, window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    record, model_root, identity, _profiles, window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(model_root, identity, monkeypatch)
     rights = source_rights or _source_rights(monkeypatch)
     trust = _trust("ORDINARY_V2_BUILD", monkeypatch)
     base_scope = _build_scope(rights.envelope_sha256, trust.status_sha256)
@@ -51,10 +71,9 @@ def _build_loader_fixture(
         video_profile_fingerprint=profiles[1].profile_fingerprint,
     )
     release, _trust_snapshot, _rights, _scope = _release(monkeypatch, rights=rights, scope=scope)
+    _freeze_build_clock(monkeypatch)
     reservation = _reserve_ordinary_v2_build_for_test(
-        release, reservation_root=tmp_path / "loader-reservations", now_utc=__import__(
-            "datetime"
-        ).datetime(2026, 12, 11, 12, 0, tzinfo=__import__("datetime").timezone.utc),
+        release, reservation_root=tmp_path / "loader-reservations", now_utc=NOW,
     )
     from vip_fvs.eg2_candidate_identity import OrdinaryV2BuildPrecallBinding
 
@@ -271,7 +290,8 @@ def test_invalid_preflight_binding_fails_before_mps(monkeypatch, tmp_path):
     assert events == []
 
 
-def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, tmp_path):
+@pytest.mark.parametrize("denial", ["synthetic final authority expiry", "EG2_ORDINARY_BUILD_AUTHORITY_EXPIRED"])
+def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, tmp_path, denial):
     from vip_fvs import eg2_model_loader, eg2_candidate_identity
     from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
     import sys, types, numpy as np
@@ -282,12 +302,20 @@ def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, 
     from vip_fvs.eg2_runtime import EG2ResourceSnapshot
     monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: (
         events.append("sample") or EG2ResourceSnapshot(.01, 1, 1, 1, 1)))
-    original=eg2_candidate_identity._validate_ordinary_v2_build_binding_for_test
-    def validate(*args, **kwargs):
-        calls["validate"] += 1
-        if calls["validate"] == 2: raise ValueError("synthetic final authority expiry")
-        return original(*args, **kwargs)
-    monkeypatch.setattr(eg2_candidate_identity,"_validate_ordinary_v2_build_binding_for_test",validate)
+    if denial == "EG2_ORDINARY_BUILD_AUTHORITY_EXPIRED":
+        # Let the real validator run at the exact exclusive expiry before the claim.
+        times = iter((NOW, datetime.fromisoformat(scope.expires_at.replace("Z", "+00:00"))))
+        monkeypatch.setattr(eg2_model_loader.datetime, "now", staticmethod(lambda tz: next(times).astimezone(tz)))
+    else:
+        original = eg2_candidate_identity._validate_ordinary_v2_build_binding_for_test
+
+        def validate(*args, **kwargs):
+            calls["validate"] += 1
+            if calls["validate"] == 2:
+                raise ValueError("synthetic final authority expiry")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(eg2_candidate_identity, "_validate_ordinary_v2_build_binding_for_test", validate)
     class Torch:
         bfloat16=object()
         class mps:
@@ -299,7 +327,7 @@ def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, 
                 def is_available(): return True
     class Constructor:
         def __new__(cls,*a,**k): events.append("constructor"); raise AssertionError
-    with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError,match="synthetic final authority expiry"):
+    with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError,match=denial):
         eg2_model_loader.load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=identity.model_revision, weights_sha256=identity.weights_sha256,
             processor_digest=identity.processor_digest, processor_observations_out=[],
@@ -348,7 +376,7 @@ def test_initial_resource_guard_accepts_unavailable_allocated_telemetry():
     guard.enforce(EG2ResourceSnapshot(.1, 1, None, 1, 1), "a"*64)
 
 
-def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(tmp_path):
+def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(monkeypatch, tmp_path):
     from gate0.canonical_json import canonical_bytes
     from vip_fvs import eg2_model_loader
     from vip_fvs.personal_local_video import (
@@ -364,20 +392,17 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
     (model_root / "config_sentence_transformers.json").write_text(json.dumps(
         {"prompts": {"Retrieval-query": "task: search result | query: "}}
     ))
+    from _eg2_synthetic_fixture import bind_synthetic_eg2_identity
+
     tokenizer = model_root / "tokenizer.json"
     tokenizer.write_bytes(b"test-only loader tokenizer")
-    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
-    tokenizer_sha = hashlib.sha256(json.dumps(
-        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
     effective_sha = hashlib.sha256(json.dumps(
         {"text": {"enabled": True}}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
-    record, _model_root, identity, profiles, _window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
-    identity = replace(identity, tokenizer_inventory_sha256=tokenizer_sha,
-                       effective_modality_config_sha256=effective_sha)
-    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
-    profiles = _build_direct_modality_eg2_profiles(identity)
+    record, _model_root, identity, _profiles, _window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    identity, profiles = bind_synthetic_eg2_identity(
+        model_root, replace(identity, effective_modality_config_sha256=effective_sha), monkeypatch,
+    )
     technical = {
         "model": {"identity": identity.representation_id, "revision": identity.model_revision,
                   "weights_sha256": identity.weights_sha256,

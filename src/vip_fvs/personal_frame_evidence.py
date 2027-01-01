@@ -3,15 +3,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
-import json
 import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
+from ._personal_visual_budget import (
+    DEFAULT_VISUAL_RESPONSE_BUDGET_BYTES,
+    fits_visual_response_budget,
+    is_valid_visual_response_budget,
+    serialized_visual_envelope_bytes,
+)
+
 
 _PERSONAL_FRAME_MAX_FRAMES = 4
-_DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES = 256 * 1024
+_DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES = DEFAULT_VISUAL_RESPONSE_BUDGET_BYTES
 _PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
     "library_id",
     "source_ref",
@@ -167,16 +173,7 @@ def _serialized_frame_envelope_bytes(
     bundle: dict[str, object],
     images: list[dict[str, str]],
 ) -> int:
-    bundle_text = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    envelope: list[dict[str, str]] = [{"type": "text", "text": bundle_text}]
-    for img in images:
-        envelope.append({
-            "type": "image",
-            "data": img["data_base64"],
-            "mimeType": img["mime_type"],
-        })
-    encoded = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    return len(encoded.encode("utf-8"))
+    return serialized_visual_envelope_bytes(bundle, images)
 
 
 def _is_within_allowed_root(view: Any, item: Any) -> bool:
@@ -458,7 +455,7 @@ def _build_frame_evidence_response(
     if frames and "position" in frames[0]:
         present = {frame["position"] for frame in frames}
         bundle["missing_positions"] = [p for p in ("before", "after") if p not in present]
-    if _serialized_frame_envelope_bytes(bundle, images) > max_serialized_response_bytes:
+    if not fits_visual_response_budget(bundle, images, max_serialized_response_bytes):
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     return {"status": "OK", "bundle": bundle, "images": images}
 
@@ -485,8 +482,7 @@ def _authorize_and_validate_frame_request(
     if policy.allow_frame_disclosure is not True:
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
     validated = _validate_personal_frame_args(args)
-    budget = policy.max_serialized_response_bytes
-    if type(budget) is not int or budget <= 0:
+    if not is_valid_visual_response_budget(policy.max_serialized_response_bytes):
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     library_id = str(validated["library_id"])
     denied = _authorize_frame_access(view, authorized_ids, library_id)
@@ -553,6 +549,11 @@ def inspect_personal_frame_evidence(
     if not frames:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
 
-    return _build_frame_evidence_response(
+    response = _build_frame_evidence_response(
         ctx, frames, images, effective_policy.max_serialized_response_bytes,
     )
+    if response["status"] != "OK":
+        return response
+    # Sampling and encoding can outlive the binding checked at request entry.
+    denied = _authorize_frame_access(view, authorized_ids, library_id)
+    return denied if denied is not None else response

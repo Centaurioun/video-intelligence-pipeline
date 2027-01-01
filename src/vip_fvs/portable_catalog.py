@@ -2,11 +2,13 @@
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import portable_snapshot as ps
 from . import portable_store as store
+from ._personal_mcp_errors import PersonalMcpDomainError
 from .personal_library_registry import LibraryId
 
 
@@ -17,6 +19,12 @@ class Reader:
     search: bool
     visual: bool
     active: str
+
+    @property
+    def revision(self) -> str:
+        """Identity of the displayed reader and grants, never an access token."""
+        snapshot = (self.library_id, self.active, self.name, self.search, self.visual)
+        return hashlib.sha256(json.dumps(snapshot, separators=(",", ":")).encode()).hexdigest()
 
 
 def _directory(workspace):
@@ -37,11 +45,19 @@ def _alias(public, library, recovery=""):
 
 
 def _reader_from_state(alias, state, public):
-    if not isinstance(state, dict) or not state.get("registered"):
+    if not isinstance(state, dict) or state.get("registered") is not True:
         return None
     recovery = state.get("recovery", "")
     name, active = state["name"], state["active"]
     if not all(isinstance(value, str) for value in (recovery, name, active)):
+        return None
+    if not name.strip() or not name.isprintable() or len(name) > 100:
+        return None
+    if not re.fullmatch("[0-9a-f]{64}", active):
+        return None
+    if type(state["search"]) is not bool or type(state["visual"]) is not bool:
+        return None
+    if state["visual"] and not state["search"]:
         return None
     if alias != _alias(public, state["library"], recovery):
         return None
@@ -54,7 +70,7 @@ def _load_reader(base):
     try:
         state, public = store._load(base)
         return _reader_from_state(base.name, state, public)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
 
 
@@ -103,11 +119,14 @@ def register(workspace, source, public, name, search=False, visual=False, *, res
     return alias
 
 
-def set_permissions(workspace, alias, search, visual, *, remove=False):
+def set_permissions(workspace, alias, search, visual, *, expected_revision, remove=False):
     base = _base(workspace, alias)
     with store._writer(base) as (state, public):
-        if not state.get("registered") or alias != _alias(public, state["library"], state.get("recovery", "")):
+        reader = _reader_from_state(alias, state, public)
+        if reader is None:
             raise ValueError("LIBRARY_SCOPE_DENIED")
+        if type(expected_revision) is not str or expected_revision != reader.revision:
+            raise ValueError("STALE_LIBRARY_GENERATION")
         state.update(registered=not remove, search=not remove and search is True,
                      visual=not remove and search is True and visual is True)
         store._save(base, state)
@@ -119,7 +138,7 @@ def open_reader(workspace, alias, *, mcp=False, visual=False):
         raise ValueError("LIBRARY_SCOPE_DENIED")
     root, _ = store.current(_base(workspace, alias))
     if root.name != entry.active:
-        raise ValueError("STALE_LIBRARY_GENERATION")
+        raise PersonalMcpDomainError("STALE_LIBRARY_GENERATION")
     return root
 
 
@@ -129,11 +148,12 @@ def inspect(root):
 
 
 def search(root, alias, client, query, *, top_k, mode="MOMENT", offset=0, _prefix=0,
-           include_relative_path=False):
+           include_relative_path=False, expand_terms=False):
     from . import personal_library_publication as pub
-    pub.validate_library_query(query, top_k)
+    plan = pub._query_plan(query, top_k, expand_terms)
     pub._validate_search_options(mode, offset, include_relative_path)
-    manifest, identity, matrix = inspect(root)
+    with pub._publication_read():
+        manifest, identity, matrix = inspect(root)
     pub._validate_search_profile(identity, client)
-    return pub.rank_publication(alias, query, manifest, identity, pub._similarities(matrix, client, query),
-                                top_k + _prefix, mode, offset, include_relative_path)
+    return pub._rank_query(alias, query, manifest, identity, matrix, client, plan,
+                           top_k + _prefix, mode, offset, include_relative_path)

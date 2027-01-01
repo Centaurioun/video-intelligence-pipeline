@@ -90,6 +90,23 @@ def _fake_search_result(alias: str, query: str) -> dict:
     }
 
 
+@pytest.mark.parametrize("change", [
+    {"registered": "false"}, {"active": "invalid"}, {"name": " "}, {"search": 1},
+    {"visual": "true"}, {"recovery": None}, None,
+])
+def test_invalid_control_never_grants_or_hides_siblings(tmp_path, monkeypatch, change):
+    workspace, _, _, _ = _make_workspace(tmp_path)
+    good = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    bad = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    control = workspace / "readers" / bad / "control"
+    state = json.loads(control.read_bytes())
+    control.write_text(json.dumps(state | change) if change else "[" * 6000 + "]" * 6000)
+    assert pc.grants(workspace) == {good}
+    assert pc.get_reader(workspace, bad) is None
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        pc.open_reader(workspace, bad, mcp=True)
+
+
 def test_live_discovery_succeeds_with_damaged_reader_directories(tmp_path, monkeypatch):
     workspace, state, media, live_id = _make_workspace(tmp_path)
     _seed_damaged_readers(workspace, tmp_path)
@@ -151,7 +168,7 @@ def test_live_first_fast_path_skips_portable_catalog_for_single_library_live_cal
     visual_calls = []
     monkeypatch.setattr(
         bridge, "_live_visual",
-        lambda v, ids, op, args: visual_calls.append((op, args["library_id"])) or {"status": "OK", "op": op},
+        lambda v, ids, ctx: visual_calls.append((ctx.operation, ctx.args["library_id"])) or {"status": "OK", "op": ctx.operation},
     )
     for op in ("library_filmstrip", "library_contact_sheet"):
         ctx = McpDispatchContext(op, {"library_id": live_id}, policy, FrameDisclosurePolicy(True), None)
@@ -185,25 +202,69 @@ def test_healthy_portable_reader_isolated_from_damaged_siblings(tmp_path, monkey
     )
     client = SimpleNamespace(client_id="synthetic-client")
 
-    listed = _invoke_personal_mcp_operation(state, client, media, "library_list", {}, session_policy=policy)
+    listed = _invoke_personal_mcp_operation(state, client, None, "library_list", {}, session_policy=policy)
     assert listed["status"] == "OK"
     assert {item["library_id"] for item in listed["libraries"]} == {live_id, healthy_id}
 
     monkeypatch.setattr(pc, "listing", lambda *a, **kw: pytest.fail("single-library portable call must not scan listing"))
     status = _invoke_personal_mcp_operation(
-        state, client, media, "library_status", {"library_id": healthy_id}, session_policy=policy,
+        state, client, None, "library_status", {"library_id": healthy_id}, session_policy=policy,
     )
     assert status["status"] == "OK"
     assert status["library_id"] == healthy_id
     assert status["portable"] is True
 
     searched = _invoke_personal_mcp_operation(
-        state, client, media, "library_search",
+        state, client, None, "library_search",
         {"library_id": healthy_id, "query": "ocean", "top_k": 5},
         session_policy=policy,
     )
     assert searched["status"] == "OK"
     assert searched["library_id"] == healthy_id
+
+
+@pytest.mark.parametrize("failure", [OSError("reader disconnected"), ValueError("EMPTY_INDEX")])
+def test_portable_inspection_failure_after_open_keeps_live_results(tmp_path, monkeypatch, failure):
+    from test_personal_query_vector_lru import _CountingTextClient, _publish_synthetic_library
+
+    workspace, state, _, _ = _make_workspace(tmp_path)
+    live, _ = _publish_synthetic_library(state, tmp_path / "generated", "clip.mp4", [1.0, 0.0])
+    reader = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    policy = PersonalMcpSessionPolicy("mixed", allowed_library_ids=frozenset({live, reader}))
+
+    def fail_inspection(root):
+        raise failure
+
+    monkeypatch.setattr(pc, "inspect", fail_inspection)
+    result = _invoke_personal_mcp_operation(
+        state, _CountingTextClient(), None, "library_search", {"query": "dance"}, session_policy=policy,
+    )
+    assert result["status"] == "OK"
+    assert result["coverage"] == "PARTIAL"
+    assert result["unavailable"] == {reader: "LIBRARY_INDEX_VERIFICATION_FAILED"}
+    assert [hit["library_id"] for hit in result["hits"]] == [live]
+
+
+def test_portable_profile_and_text_failures_are_not_publication_failures(tmp_path, monkeypatch):
+    workspace, state, _, _ = _make_workspace(tmp_path)
+    reader = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    policy = PersonalMcpSessionPolicy("portable", allowed_library_ids=frozenset({reader}))
+    identity = SimpleNamespace(generation={"qualification_mode": "SYNTHETIC"})
+    monkeypatch.setattr(pc, "inspect", lambda root: (None, identity, SimpleNamespace(shape=(1, 2))))
+
+    def search(client):
+        return _invoke_personal_mcp_operation(
+            state, client, None, "library_search", {"query": "dance"}, session_policy=policy,
+        )
+
+    result = search(SimpleNamespace(_release=SimpleNamespace(production_images=True)))
+    assert result == {"status": "ERROR", "error_code": "LIBRARY_INDEX_PROFILE_MISMATCH", "hits": []}
+
+    def fail_embedding(texts, *, timeout):
+        raise OSError("embedding unavailable")
+
+    with pytest.raises(OSError, match="embedding unavailable"):
+        search(SimpleNamespace(embed_texts=fail_embedding))
 
 
 @pytest.mark.parametrize("damaged_id", [_EMPTY_READER_ID, _CORRUPT_READER_ID, _MISMATCH_READER_ID, _SYMLINK_READER_ID])
@@ -320,9 +381,85 @@ def test_startup_grants_and_management_read_exclude_damaged_readers(tmp_path, mo
         allow_collection_read=True,
     )
     service = SimpleNamespace(state=state, client=None, allowed=media)
+    limited = Management(service, policy, config_path).read()
+    assert limited["status"] == "OK"
+    assert {item["title"] for item in limited["collections"]} == {"Live Picks"}
+    service.allowed = None
     result = Management(service, policy, config_path).read()
     assert result["status"] == "OK"
     assert {item["title"] for item in result["collections"]} == {"Live Picks", "Portable Picks"}
+
+
+@pytest.mark.parametrize("action", ["permissions", "remove"])
+def test_stale_settings_cannot_undo_another_writers_revocation(tmp_path, monkeypatch, action):
+    from vip_fvs import portable_settings as settings
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    shown = settings.request(workspace, {"action": "status"})["readers"][0]
+    assert shown["visual"] and shown["search"]
+    # Two windows saw the same grant. Only the first toggle should commit.
+    request = dict(library_id=alias, expected_revision=shown["revision"])
+    settings.request(workspace, dict(request, action="permissions", search="false", visual="false"))
+    revoked = pc.get_reader(workspace, alias)
+    assert not revoked.search and not revoked.visual
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        settings.request(workspace, dict(request, action=action, search="true", visual="false"))
+    assert pc.get_reader(workspace, alias) == revoked
+
+
+@pytest.mark.parametrize("revision", [None, "", True, 1, "old"])
+def test_permissions_require_current_reader_revision(tmp_path, monkeypatch, revision):
+    from vip_fvs import portable_settings as settings
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch)
+    initial = pc.get_reader(workspace, alias)
+    request = dict(action="permissions", library_id=alias, search="true", visual="true")
+    if revision is not None:
+        request["expected_revision"] = revision
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        settings.request(workspace, request)
+    assert pc.get_reader(workspace, alias) == initial
+
+
+def test_one_of_two_competing_toggles_can_commit_per_reader_revision(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    shown = pc.get_reader(workspace, alias)
+    ready = Barrier(2, timeout=5)
+
+    def update(search):
+        ready.wait()
+        try:
+            pc.set_permissions(workspace, alias, search, False, expected_revision=shown.revision)
+        except ValueError as exc:
+            assert str(exc) == "STALE_LIBRARY_GENERATION"
+            return None
+        return search
+
+    with ThreadPoolExecutor(max_workers=2) as writers:
+        outcomes = list(writers.map(update, [False, True]))
+    assert outcomes.count(None) == 1
+    reader = pc.get_reader(workspace, alias)
+    assert reader.search is next(value for value in outcomes if value is not None)
+    assert not reader.visual and reader.revision != shown.revision
+
+
+def test_changed_generation_rejects_same_grants_from_old_card(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    workspace, *_ = _make_workspace(tmp_path)
+    alias = _register_healthy_reader(workspace, tmp_path, monkeypatch, visual=True)
+    current = pc.get_reader(workspace, alias)
+    previous = replace(current, active="a" * 64)
+    with pytest.raises(ValueError, match="^STALE_LIBRARY_GENERATION$"):
+        pc.set_permissions(workspace, alias, False, False, remove=True,
+                           expected_revision=previous.revision)
+    assert pc.get_reader(workspace, alias) == current
 
 
 def test_mid_call_revocation_enforced_via_get_reader(tmp_path, monkeypatch):
@@ -339,7 +476,8 @@ def test_mid_call_revocation_enforced_via_get_reader(tmp_path, monkeypatch):
     )
 
     def _revoke_during_overview(*args, **kwargs):
-        pc.set_permissions(workspace, healthy_id, False, False, remove=True)
+        pc.set_permissions(workspace, healthy_id, False, False, remove=True,
+                           expected_revision=pc.get_reader(workspace, healthy_id).revision)
         return {"images": ["hidden"]}
 
     monkeypatch.setattr(bridge, "overview", _revoke_during_overview)
