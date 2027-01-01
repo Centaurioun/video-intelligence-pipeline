@@ -1357,6 +1357,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(config.executable, "/dev/python")
         XCTAssertEqual(config.arguments.prefix(2), ["-m", "vip_fvs.bridge"])
         XCTAssertEqual(config.environment["PYTHONPATH"], "/dev/checkout/src:/dev/checkout/experiments")
+        XCTAssertEqual(config.environment["PYTHONDONTWRITEBYTECODE"], "1")
     }
 
     func testLaunchConfigurationUsesSharedLocalV2StartupContractOnlyWhenSelected() throws {
