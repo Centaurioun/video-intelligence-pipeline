@@ -228,6 +228,12 @@ def test_unregistered_approved_offline_folder_returns_library_offline(
     service = personal_delivery.DeliveryService(
         fx.state, SimpleNamespace(libraries=lambda: ()), None, None, allowed=None, desktop=False,
     )
+    restricted = index_control.FolderManager(service, _allow_policy(fx.lib_id), fx.config)
+    _assert_no_leak(
+        index_control.folder_operation(restricted, "library_register", folder="studio_secret"),
+        "LIBRARY_SCOPE_DENIED",
+        tmp_path,
+    )
     manager = index_control.FolderManager(service, _unrestricted_management_policy(), fx.config)
     _assert_no_leak(
         index_control.folder_operation(manager, "library_register", folder="studio_secret"),

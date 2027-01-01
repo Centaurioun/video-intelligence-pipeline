@@ -33,7 +33,12 @@ PERSONAL_VIDEO = (
     "src/vip_fvs/_personal_local_video_workflow.py",
 )
 
-QUALIFICATION = (
+_EG2_ARTIFACT_IO = (
+    "src/vip_fvs/_eg2_artifact_io.py",
+    "src/vip_fvs/_preview_auth_io.py",
+)
+
+_QUALIFICATION_ONLY = (
     *PILOT_RUNTIME,
     *SESSION,
     "src/vip_fvs/_eg2_qualification_artifacts.py",
@@ -68,8 +73,9 @@ PERSISTENCE = (
     "experiments/persistent_local_index/_video_persistence_writes.py",
 )
 
-READ_MODULES = (INVENTORY, *EVIDENCE, *PERSISTENCE, *PERSONAL_VIDEO)
-BUILD_MODULES = (*READ_MODULES, *QUALIFICATION)
+QUALIFICATION = (*_QUALIFICATION_ONLY, *_EG2_ARTIFACT_IO)
+READ_MODULES = (INVENTORY, *EVIDENCE, *PERSISTENCE, *PERSONAL_VIDEO, *_EG2_ARTIFACT_IO)
+BUILD_MODULES = (*READ_MODULES, *_QUALIFICATION_ONLY)
 
 
 def qualification_digest(root: Path) -> str:

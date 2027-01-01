@@ -63,3 +63,33 @@ def test_invalid_initial_sample_never_produces_permission_evidence():
         with pytest.raises(ResourceMonitorError):
             monitor.check(os.getpid())
         assert monitor.latest is None
+
+
+def test_zero_native_read_invalidates_previous_sample_and_interval(monkeypatch):
+    import ctypes
+    import sys
+    import pytest
+    from types import SimpleNamespace
+    from vip_fvs.personal_model_resources import ResourceMonitorError
+
+    values = iter([16, 0, 64])
+
+    def read(pid, flavor, arg, info, size):
+        assert (pid, flavor, arg, size) == (123, 4, 0, 96)
+        info[1] = next(values)
+        return size
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(ctypes, "CDLL", lambda *a, **kw: SimpleNamespace(proc_pidinfo=read))
+    monitor = ProcessRSSMonitor(32, interval=60)
+    assert monitor.check(123) is None
+    with pytest.raises(ResourceMonitorError, match="RSS_SAMPLE_UNAVAILABLE"):
+        monitor.check(123, force=True)
+    assert monitor.latest is None
+    assert monitor.check(123).sample.rss_bytes == 64
+
+
+def test_interval_never_reuses_another_process_sample():
+    monitor = ProcessRSSMonitor(32, interval=60, sampler=lambda pid: pid)
+    assert monitor.check(16) is None
+    assert monitor.check(64).sample.process_id == 64
