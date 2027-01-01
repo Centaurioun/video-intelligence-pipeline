@@ -112,6 +112,11 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
         self.authorizedURLsProvider = authorizedURLsProvider
     }
 
+    func stopPlayback() {
+        playbackController.invalidate()
+        stopCurrentPlayback()
+    }
+
     private func stopCurrentPlayback() {
         player?.pause()
         player = nil
@@ -135,6 +140,7 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
 
     func search(using client: PersonalLocalDiscoveryClient) async {
         guard !isWorking else { return }
+        stopPlayback()
         let submittedQuery = query
         guard !submittedQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             status = "Enter a search query."
@@ -186,15 +192,14 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     }
 
     func playOriginalSource(for hit: PersonalLocalSearchHit, using client: PersonalLocalDiscoveryClient) async {
+        guard !isWorking else { return }
         guard PlaybackController.isBindingEligible(hit.binding_eligible) else {
-            playbackController.invalidate()
-            stopCurrentPlayback()
+            stopPlayback()
             playbackStatus = "Original playback is unavailable because this hit is not eligible for source binding."
             return
         }
         guard let occurrence = hit.uniqueOccurrenceBinding else {
-            playbackController.invalidate()
-            stopCurrentPlayback()
+            stopPlayback()
             playbackStatus = "Original playback is unavailable because source identity is ambiguous."
             return
         }

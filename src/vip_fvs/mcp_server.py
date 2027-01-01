@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections.abc import MutableMapping
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -14,6 +15,7 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from ._mcp_arguments import _ARGUMENT_VALIDATORS, _is_positive_int, _valid_arguments
+from ._retrieval_history import SessionHistoryTransactionStore
 from .mcp_tools import build_product_handlers
 from ._mcp_startup import (
     StartupSessions,
@@ -47,6 +49,10 @@ from ._mcp_tool_schemas import (
     _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES,
     _VISUAL_EVIDENCE_CANDIDATE_REQUIRED,
     _VISUAL_EVIDENCE_CANDIDATE_SCHEMA,
+)
+from ._personal_mcp_errors import (
+    PERSONAL_MCP_ERROR_CODES as PERSONAL_MCP_ERROR_CODES,
+    personal_mcp_refusal_code,
 )
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
@@ -136,15 +142,37 @@ def _clear_handler_session_state(handler: Any) -> None:
         clear_cache()
 
 
+def _begin_session_history_transaction(
+    session_history: MutableMapping[str, dict[str, object]] | None,
+) -> None:
+    begin = getattr(session_history, "begin", None)
+    if callable(begin):
+        begin()
+
+
+def _finish_session_history_transaction(
+    session_history: MutableMapping[str, dict[str, object]] | None,
+    *,
+    commit: bool,
+) -> None:
+    action = getattr(session_history, "commit" if commit else "rollback", None)
+    if callable(action):
+        action()
+
+
 def _clear_server_session_state(
     active_handlers: dict[str, Any],
-    session_history: dict[str, dict[str, object]] | None,
+    session_history: MutableMapping[str, dict[str, object]] | None,
     video_reference_session_history: object | None,
 ) -> None:
     for handler in active_handlers.values():
         _clear_handler_session_state(handler)
-    if isinstance(session_history, dict):
-        session_history.clear()
+    rollback = getattr(session_history, "rollback", None)
+    if callable(rollback):
+        rollback()
+    clear = getattr(session_history, "clear", None)
+    if callable(clear):
+        clear()
     _reset_video_reference_history(video_reference_session_history)
 
 
@@ -167,16 +195,24 @@ def _execute_tool_call(
     args_dict: dict[str, Any],
     name: str,
     max_serialized_response_bytes: int,
+    *,
+    session_history: MutableMapping[str, dict[str, object]] | None = None,
 ) -> types.CallToolResult:
     discard = getattr(handler, "discard_session_history", None)
     if callable(discard):
         discard()
-    content, is_err = _invoke_handler(
-        handler,
-        args_dict,
-        tool_name=name,
-        max_serialized_response_bytes=max_serialized_response_bytes,
-    )
+    _begin_session_history_transaction(session_history)
+    try:
+        content, is_err = _invoke_handler(
+            handler,
+            args_dict,
+            tool_name=name,
+            max_serialized_response_bytes=max_serialized_response_bytes,
+        )
+    except BaseException:
+        _finish_session_history_transaction(session_history, commit=False)
+        raise
+    _finish_session_history_transaction(session_history, commit=not is_err)
     commit = getattr(handler, "commit_session_history", None)
     if not is_err and callable(commit):
         try:
@@ -194,7 +230,7 @@ def _make_server(
     personal_local_library_search_session: object | None = None,
     actual_pilot_retrieval_session: object | None = None,
     session_policy: PersonalMcpSessionPolicy | None = None,
-    session_history: dict[str, dict[str, object]] | None = None,
+    session_history: MutableMapping[str, dict[str, object]] | None = None,
     video_reference_session_history: object | None = None,
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> Server:
@@ -222,7 +258,11 @@ def _make_server(
             return error_result
         async with discovery_lock:
             return _execute_tool_call(
-                active_handlers[name], args_dict, name, max_serialized_response_bytes,
+                active_handlers[name],
+                args_dict,
+                name,
+                max_serialized_response_bytes,
+                session_history=session_history,
             )
 
     @asynccontextmanager
@@ -268,45 +308,6 @@ def _unexpected_error_result(
     return _json_result(_unexpected_error_payload(tool_name)), True
 
 
-_PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_UNAUTHORIZED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "LIBRARY_CURSOR_INVALID",
-    "LIBRARY_CURSOR_MISMATCH",
-    "LIBRARY_CURSOR_STALE",
-    "BRIDGE_ARGUMENTS_INVALID",
-    "VISUAL_DISCLOSURE_UNAUTHORIZED",
-    "RESPONSE_BUDGET_EXCEEDED",
-    "FRAME_EVIDENCE_NOT_FOUND",
-    "FRAME_EVIDENCE_UNAVAILABLE",
-    "COLLECTION_ACCESS_DENIED",
-    "COLLECTION_NOT_FOUND",
-    "COLLECTION_NAME_IN_USE",
-    "LIBRARY_BUSY",
-    "LIBRARY_OFFLINE",
-})
-
-
-def _personal_library_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
-    try:
-        from .personal_delivery import _PERSONAL_MCP_ERROR_CODES as personal_codes
-    except ModuleNotFoundError as exc:
-        if exc.name not in {"vip_fvs.personal_delivery", "personal_delivery"}:
-            raise
-        personal_codes = _PERSONAL_MCP_ERROR_CODES_FALLBACK
-
-    if exc_type is KeyError:
-        return code if code == "LIBRARY_NOT_FOUND" else None
-    if exc_type is ValueError and code != "LIBRARY_NOT_FOUND":
-        return code if code in personal_codes else None
-    return None
-
-
 def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
     if exc_type is PermissionError:
         return code if code in _IMAGE_REFERENCE_PERMISSION_CODES else None
@@ -320,13 +321,10 @@ def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> s
 
 def _project_public_refusal_code(exc: Exception, *, tool_name: str | None) -> str | None:
     """Project intentional public refusal exceptions using governed domain contracts."""
-    if len(exc.args) != 1 or type(exc.args[0]) is not str:
-        return None
-    code = exc.args[0]
     if tool_name in _PERSONAL_LIBRARY_TOOLS:
-        return _personal_library_refusal_code(type(exc), code)
-    if tool_name == "search_by_image":
-        return _image_reference_refusal_code(type(exc), code)
+        return personal_mcp_refusal_code(exc)
+    if tool_name == "search_by_image" and len(exc.args) == 1 and type(exc.args[0]) is str:
+        return _image_reference_refusal_code(type(exc), exc.args[0])
     return None
 
 
@@ -445,6 +443,10 @@ def _invoke_handler(
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
+        # An explicit opt-out must also work with pre-expansion library handlers.
+        if tool_name == "library_search" and arguments.get("expand_terms") is False:
+            arguments = arguments.copy()
+            del arguments["expand_terms"]
         payload = handler(**arguments)
     except Exception as exc:
         code = _project_public_refusal_code(exc, tool_name=tool_name)
@@ -488,7 +490,7 @@ def _build_server(
         args, video_reference_context, bundle,
     )
     video_session_history = VideoReferenceSessionHistory()
-    session_history: dict[str, dict[str, object]] = {}
+    session_history = SessionHistoryTransactionStore()
     handlers = build_product_handlers(
         **build_core_handler_kwargs(args, paths, bundle),
         session_history=session_history,

@@ -77,12 +77,18 @@ def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None)
                         try:
                             written = os.write(stream.fileno(), pending[:4096])
                             pending = pending[written:]
+                        except BlockingIOError:
+                            # Readiness can change before the nonblocking write.
+                            continue
                         except BrokenPipeError:
                             pending = pending[len(pending):]
                         if pending:
                             continue
                     else:
-                        chunk = os.read(stream.fileno(), _MAX_STREAM_BYTES + 1)
+                        try:
+                            chunk = os.read(stream.fileno(), _MAX_STREAM_BYTES + 1)
+                        except BlockingIOError:
+                            continue
                         if chunk:
                             output = stdout if label == "stdout" else stderr
                             output.extend(chunk)

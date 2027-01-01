@@ -26,6 +26,7 @@ from _active_synthetic_ci_manifest_rules import (
     has_prefix,
     parse_dedicated_workflows,
     parse_excluded_prefixes,
+    parse_lockfile_packages,
     parse_shards,
 )
 
@@ -104,6 +105,7 @@ def _audit_loaded_manifest(
     valid_shards = parse_shards(payload, errors)
     summary["shard_counts"] = {shard_id: 0 for shard_id in valid_shards}
     valid_workflows = parse_dedicated_workflows(repo_root, payload, errors)
+    pinned_packages = parse_lockfile_packages(repo_root, payload, errors)
 
     modules_raw = payload.get("modules")
     if not isinstance(modules_raw, list):
@@ -121,6 +123,7 @@ def _audit_loaded_manifest(
         "excluded_prefixes": excluded_prefixes,
         "valid_shards": valid_shards,
         "valid_workflows": valid_workflows,
+        "pinned_packages": pinned_packages,
         "tier_counts": summary["tier_counts"],
         "shard_counts": summary["shard_counts"],
     }

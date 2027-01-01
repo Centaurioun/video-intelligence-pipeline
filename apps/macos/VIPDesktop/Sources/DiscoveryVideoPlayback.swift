@@ -20,14 +20,12 @@ extension DiscoveryModel {
             return
         }
         let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
-        preparePlayback(for: owner)
+        let token = beginPlaybackRequest(for: owner)
         ensureBridgeAccessLease()
-        isWorking = true
         previewStatus = "Checking original source playback authorization…"
-        let settings = startupSettings
-        let requestContextID = startupContextID
+        let settings = token.startupSettings
         Task {
-            defer { isWorking = false }
+            defer { finishPlaybackRequest(token) }
             do {
                 let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
                     try await bridge.performOnIOWorker {
@@ -44,36 +42,31 @@ extension DiscoveryModel {
                     occurrenceID: occurrenceID,
                     sourceRevisionID: sourceRevisionID
                 )
-                guard startupContextID == requestContextID,
-                      startupSettings == settings,
-                      selectedVideoHit == hit,
-                      let locator = playback.source_locator else {
+                guard isCurrentPlaybackRequest(token), selectedVideoHit == hit else { return }
+                guard let locator = playback.source_locator else {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
                 let assetURL = URL(fileURLWithPath: locator)
-                let playbackLease = acquirePlaybackLease(for: assetURL)
+                var pendingLease = acquirePlaybackLease(for: assetURL)
+                defer { pendingLease?.release() }
                 let target = try await mappedTarget(presentationTime, url: assetURL)
-                guard startupContextID == requestContextID,
-                      startupSettings == settings,
-                      selectedVideoHit == hit else {
-                    setPlaybackFailure("Original source playback unavailable.", for: owner)
-                    return
-                }
+                guard isCurrentPlaybackRequest(token), selectedVideoHit == hit else { return }
+                let playbackLease = pendingLease
+                pendingLease = nil
                 await seekVideoHit(hit, player: makePlaybackPlayer(assetURL), target: target,
-                                   lease: playbackLease, settings: settings, requestContextID: requestContextID)
+                                   lease: playbackLease, token: token)
             } catch {
-                guard startupContextID == requestContextID,
-                      selectedVideoHit == hit else { return }
+                guard isCurrentPlaybackRequest(token), selectedVideoHit == hit else { return }
                 setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
             }
         }
     }
 
     private func seekVideoHit(_ hit: BridgeVideoHit, player: AVPlayer, target: CMTime,
-                              lease playbackLease: SecurityScopedAccessLease?, settings: BridgeStartupSettings,
-                              requestContextID: UUID) async {
-        let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
+                              lease playbackLease: SecurityScopedAccessLease?,
+                              token: PlaybackRequestToken) async {
+        let owner = token.owner
         bindPlayer(player, to: owner, accessLease: playbackLease)
         previewStatus = SourceTimingFormatting.seekInProgress(
             pts: hit.start_pts,
@@ -81,10 +74,10 @@ extension DiscoveryModel {
             timebaseDenominator: hit.timebase_den
         )
         let outcome = await performSeekWhenReady(player: player, to: target)
-        let isCurrent = startupContextID == requestContextID
-            && startupSettings == settings
+        // A newer request can reuse the same player. A late seek must not retire it.
+        guard activePlaybackRequest?.id == token.id else { return }
+        let isCurrent = isCurrentPlaybackRequest(token)
             && selectedVideoHit == hit
-            && playerPresentationOwner == owner
             && self.player === player
         finalizePlaybackSeek(
             outcome,

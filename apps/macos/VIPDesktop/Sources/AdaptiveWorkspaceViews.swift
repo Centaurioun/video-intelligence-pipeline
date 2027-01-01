@@ -443,6 +443,10 @@ struct LibrarySourcePresentation: View {
 }
 
 struct CandidatePresentation: View {
+    let context: UUID
+    let loadPreview: @MainActor (UUID) async -> NSImage?
+    @State private var preview: NSImage?
+    @State private var finished = false
     let candidate: BridgeCandidate
     let isSelected: Bool
     let display: WorkspaceDisplay
@@ -462,11 +466,26 @@ struct CandidatePresentation: View {
                     .foregroundStyle(cardStyle.titleColor.color)
                 CandidateRow(candidate: candidate)
                 if display == .cards {
-                    Label("Preview \(candidate.preview_availability ?? "NOT_OBSERVED") · not loaded", systemImage: "photo")
-                        .font(cardStyle.metadataTypography.font)
-                        .foregroundStyle(cardStyle.metadataColor.color)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(VIPThemeColors.surfacePanel.color, in: RoundedRectangle(cornerRadius: CGFloat(VIPSpacingTokens.componentGap)))
+                    Group {
+                        if let preview {
+                            Image(nsImage: preview).resizable().scaledToFit()
+                                .accessibilityLabel("Cached source contact sheet")
+                        } else {
+                            Label(finished ? "No cached contact sheet" : "Loading contact sheet…", systemImage: "photo")
+                                .font(cardStyle.metadataTypography.font)
+                                .foregroundStyle(cardStyle.metadataColor.color)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 64, maxHeight: 120)
+                    .background(VIPThemeColors.surfacePanel.color, in: RoundedRectangle(cornerRadius: CGFloat(VIPSpacingTokens.componentGap)))
+                    .task(id: context) {
+                        preview = nil
+                        finished = false
+                        let loaded = await loadPreview(context)
+                        guard !Task.isCancelled else { return }
+                        preview = loaded
+                        finished = true
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
